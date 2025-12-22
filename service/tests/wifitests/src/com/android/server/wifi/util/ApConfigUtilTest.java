@@ -1562,7 +1562,6 @@ public class ApConfigUtilTest extends WifiBaseTest {
                 true /* isMultipleMLMDSupportedOnSap */));
 
         // New overlay, MLD number is configured. It will check multiple MLD supported value.
-        when(Flags.multipleMldOnSapSupported()).thenReturn(true);
         when(mResources.getInteger(R.integer.config_wifiSoftApMaxNumberMLDSupported))
                 .thenReturn(2);
         assertEquals(1, ApConfigUtil.getMaximumSupportedMLD(mContext,
