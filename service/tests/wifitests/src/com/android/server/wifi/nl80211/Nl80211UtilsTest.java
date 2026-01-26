@@ -515,6 +515,7 @@ public class Nl80211UtilsTest {
                 .setSupportsHighAccuracyOneShotScan(false)
                 .setSupportsTxMgmtFrameMcs(false)
                 .setSupportsExtSchedScanRelativeRssi(false)
+                .setSupportsGetChipStats(false)
                 .build();
         assertFalse(features.supportsRandomMacOneShotScan);
         assertFalse(features.supportsRandomMacSchedScan);
@@ -523,6 +524,7 @@ public class Nl80211UtilsTest {
         assertFalse(features.supportsHighAccuracyOneShotScan);
         assertFalse(features.supportsTxMgmtFrameMcs);
         assertFalse(features.supportsExtSchedScanRelativeRssi);
+        assertFalse(features.supportsGetChipStats);
     }
 
     @Test
@@ -535,6 +537,7 @@ public class Nl80211UtilsTest {
                 .setSupportsHighAccuracyOneShotScan(true)
                 .setSupportsTxMgmtFrameMcs(true)
                 .setSupportsExtSchedScanRelativeRssi(true)
+                .setSupportsGetChipStats(true)
                 .build();
         assertTrue(features.supportsRandomMacOneShotScan);
         assertTrue(features.supportsRandomMacSchedScan);
@@ -543,6 +546,7 @@ public class Nl80211UtilsTest {
         assertTrue(features.supportsHighAccuracyOneShotScan);
         assertTrue(features.supportsTxMgmtFrameMcs);
         assertTrue(features.supportsExtSchedScanRelativeRssi);
+        assertTrue(features.supportsGetChipStats);
     }
 
     @Test
@@ -555,6 +559,7 @@ public class Nl80211UtilsTest {
                 .setSupportsHighAccuracyOneShotScan(true)
                 .setSupportsTxMgmtFrameMcs(false)
                 .setSupportsExtSchedScanRelativeRssi(true)
+                .setSupportsGetChipStats(true)
                 .build();
         assertTrue(features.supportsRandomMacOneShotScan);
         assertFalse(features.supportsRandomMacSchedScan);
@@ -563,6 +568,7 @@ public class Nl80211UtilsTest {
         assertTrue(features.supportsHighAccuracyOneShotScan);
         assertFalse(features.supportsTxMgmtFrameMcs);
         assertTrue(features.supportsExtSchedScanRelativeRssi);
+        assertTrue(features.supportsGetChipStats);
     }
 
     @Test
@@ -695,6 +701,52 @@ public class Nl80211UtilsTest {
         msg.addAttribute(new StructNlAttr(NL80211_ATTR_MAX_NUM_SCHED_SCAN_SSIDS, (byte) 16));
         msg.addAttribute(new StructNlAttr(NL80211_ATTR_MAX_MATCH_SETS, (byte) 8));
         assertNull(mNl80211Utils.parseWiphyInfo(List.of(msg)));
+    }
+
+    @Test
+    public void testParseWiphyInfo_withVendorData_supportsGetChipStats() {
+        GenericNetlinkMsg msg = createBasicWiphyInfoMsg();
+        msg.addAttribute(createWiphyBandsAttribute());
+
+        // Create vendor data attribute indicating support for GET_PWRSTATS
+        ByteBuffer vendorDataPayload = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
+        vendorDataPayload.putInt(NetlinkConstants.ANDROID_OUI);
+        vendorDataPayload.putInt(NetlinkConstants.ANDROID_NL80211_SUBCMD_GET_PWRSTATS);
+
+        StructNlAttr nestedVendorAttr = new StructNlAttr((short) 1, vendorDataPayload.array());
+        ByteBuffer nestedPayload = ByteBuffer.allocate(nestedVendorAttr.getAlignedLength());
+        nestedVendorAttr.pack(nestedPayload);
+
+        msg.addAttribute(new StructNlAttr(NetlinkConstants.NL80211_ATTR_VENDOR_DATA,
+                nestedPayload.array()));
+
+        Nl80211Utils.WiphyInfo info = mNl80211Utils.parseWiphyInfo(List.of(msg));
+
+        assertNotNull(info);
+        assertTrue(info.wiphyFeatures.supportsGetChipStats);
+    }
+
+    @Test
+    public void testParseWiphyInfo_withVendorData_doesNotSupportGetChipStats() {
+        GenericNetlinkMsg msg = createBasicWiphyInfoMsg();
+        msg.addAttribute(createWiphyBandsAttribute());
+
+        // Create vendor data attribute with a different subcmd
+        ByteBuffer vendorDataPayload = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
+        vendorDataPayload.putInt(NetlinkConstants.ANDROID_OUI);
+        vendorDataPayload.putInt(0); // Not GET_PWRSTATS
+
+        StructNlAttr nestedVendorAttr = new StructNlAttr((short) 1, vendorDataPayload.array());
+        ByteBuffer nestedPayload = ByteBuffer.allocate(nestedVendorAttr.getAlignedLength());
+        nestedVendorAttr.pack(nestedPayload);
+
+        msg.addAttribute(new StructNlAttr(NetlinkConstants.NL80211_ATTR_VENDOR_DATA,
+                nestedPayload.array()));
+
+        Nl80211Utils.WiphyInfo info = mNl80211Utils.parseWiphyInfo(List.of(msg));
+
+        assertNotNull(info);
+        assertFalse(info.wiphyFeatures.supportsGetChipStats);
     }
 
     @Test
@@ -1575,12 +1627,15 @@ public class Nl80211UtilsTest {
     public void testWiphyFeaturesEquals() {
         Nl80211Utils.WiphyFeatures features1 = new Nl80211Utils.WiphyFeatures.Builder()
                 .setSupportsRandomMacOneShotScan(true)
+                .setSupportsGetChipStats(true)
                 .build();
         Nl80211Utils.WiphyFeatures features2 = new Nl80211Utils.WiphyFeatures.Builder()
                 .setSupportsRandomMacOneShotScan(true)
+                .setSupportsGetChipStats(true)
                 .build();
         Nl80211Utils.WiphyFeatures features3 = new Nl80211Utils.WiphyFeatures.Builder()
                 .setSupportsRandomMacOneShotScan(false)
+                .setSupportsGetChipStats(false)
                 .build();
 
         assertEquals(features1, features2);
