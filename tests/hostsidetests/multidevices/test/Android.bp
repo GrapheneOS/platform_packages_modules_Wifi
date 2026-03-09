@@ -143,22 +143,6 @@ python_library_host {
 }
 
 python_test_host {
-    name: "WifiDirectMoblyTests",
-    main: "direct/wifi_direct_test.py",
-    srcs: ["direct/wifi_direct_test.py"],
-    libs: [
-        "mobly",
-        "wifi_direct_constants",
-    ],
-    device_common_data: [":wifi_direct_mobly_snippet"],
-    test_options: {
-        unit_test: false,
-        tags: ["mobly"],
-    },
-    test_suites: ["general-tests"],
-}
-
-python_test_host {
     name: "CtsWifiDirectTests",
     main: "direct/cts_wifi_direct_test_suite.py",
     srcs: [
