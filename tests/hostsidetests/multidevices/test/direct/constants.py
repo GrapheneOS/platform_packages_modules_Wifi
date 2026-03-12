@@ -54,6 +54,7 @@ EXTRA_WIFI_STATE = 'wifi_p2p_state'
 
 ON_CONNECTION_INFO_AVAILABLE = 'WifiP2pOnConnectionInfoAvailable'
 ON_DEVICE_INFO_AVAILABLE = 'WifiP2pOnDeviceInfoAvailable'
+ON_GROUP_INFO_AVAILABLE = 'WifiP2pOnGroupInfoAvailable'
 ON_PERSISTENT_GROUP_INFO_AVAILABLE = 'onPersistentGroupInfoAvailable'
 ON_UPNP_SERVICE_AVAILABLE = 'onUpnpServiceAvailable'
 ON_DNS_SD_SERVICE_AVAILABLE = 'onDnsSdServiceAvailable'
@@ -128,6 +129,34 @@ class ExtraWifiState(enum.IntEnum):
 
 
 @enum.unique
+class ChannelWidth(enum.IntEnum):
+  """Indicates the channel width.
+
+  https://developer.android.com/reference/android/net/wifi/ScanResult#CHANNEL_WIDTH_20MHZ
+  """
+
+  CHANNEL_WIDTH_20MHZ = 0
+  CHANNEL_WIDTH_40MHZ = 1
+  CHANNEL_WIDTH_80MHZ = 2
+
+
+@enum.unique
+class WifiStandard(enum.IntEnum):
+  """Indicates the Wi-Fi standard.
+
+  https://developer.android.com/reference/android/net/wifi/ScanResult#WIFI_STANDARD_UNKNOWN
+  """
+
+  WIFI_STANDARD_UNKNOWN = 0
+  WIFI_STANDARD_LEGACY = 1
+  WIFI_STANDARD_11N = 4
+  WIFI_STANDARD_11AC = 5
+  WIFI_STANDARD_11AX = 6
+  WIFI_STANDARD_11AD = 7
+  WIFI_STANDARD_11BE = 8
+
+
+@enum.unique
 class WifiP2pDeviceStatus(enum.IntEnum):
   """Represents status code for WifiP2pDevice.and
 
@@ -180,6 +209,31 @@ class WifiP2pConfig:
     }
 
 
+@dataclasses.dataclass(frozen=True)
+class WifiP2pConnectionInfo:
+  """Represents a connection information about a Wi-Fi p2p link.
+
+  https://developer.android.com/reference/android/net/wifi/p2p/WifiP2pConnectionInfo
+  """
+
+  wifi_standard: int
+  channel_width: int
+  tx_nss: int
+  rx_nss: int
+
+  @classmethod
+  def from_dict(cls, info: dict[str, Any] | None) -> Optional[WifiP2pConnectionInfo]:
+    """Generates a WifiP2pConnectionInfo object from a dictionary."""
+    if not info:
+      return None
+    return WifiP2pConnectionInfo(
+        wifi_standard=info["wifiStandard"],
+        channel_width=info["channelWidth"],
+        tx_nss=info["txNss"],
+        rx_nss=info["rxNss"],
+    )
+
+
 @dataclasses.dataclass
 class WifiP2pDevice:
   """Represents a Wi-Fi p2p device.
@@ -193,6 +247,7 @@ class WifiP2pDevice:
   status: int
   primary_device_type: str
   secondary_device_type: str
+  connection_info: Optional[WifiP2pConnectionInfo] = None
 
   @classmethod
   def from_dict(cls, device: dict[str, Any]) -> WifiP2pDevice:
@@ -208,6 +263,9 @@ class WifiP2pDevice:
         status=device["status"],
         primary_device_type=device["primaryDeviceType"],
         secondary_device_type=device["secondaryDeviceType"],
+        connection_info=WifiP2pConnectionInfo.from_dict(
+            device.get("connectionInfo")
+        ),
     )
 
   @classmethod
@@ -253,18 +311,26 @@ class WifiP2pGroup:
   owner: WifiP2pDevice
   passphrase: str
   is_group_owner: bool
+  client_connection_info: Optional[WifiP2pConnectionInfo] = None
+  client_list: Sequence[WifiP2pDevice] = dataclasses.field(
+      default_factory=list
+  )
 
   @classmethod
   def from_dict(cls, group: dict[str, Any]) -> WifiP2pGroup:
     """Generates a WifiP2pGroup object from a dictionary."""
     return WifiP2pGroup(
-        frequency=group['frequency'],
-        interface=group['interface'],
-        network_id=group['networkId'],
-        network_name=group['networkName'],
-        owner=WifiP2pDevice.from_dict(group['owner']),
-        passphrase=group['passphrase'],
-        is_group_owner=group['isGroupOwner'],
+        frequency=group["frequency"],
+        interface=group["interface"],
+        network_id=group["networkId"],
+        network_name=group["networkName"],
+        owner=WifiP2pDevice.from_dict(group["owner"]),
+        passphrase=group["passphrase"],
+        is_group_owner=group["isGroupOwner"],
+        client_connection_info=WifiP2pConnectionInfo.from_dict(
+            group.get("clientConnectionInfo")
+        ),
+        client_list=WifiP2pDevice.from_dict_list(group.get("clientList", [])),
     )
 
   @classmethod

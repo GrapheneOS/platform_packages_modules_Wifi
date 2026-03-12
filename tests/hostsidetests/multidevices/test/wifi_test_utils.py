@@ -145,3 +145,39 @@ def check_hotspot_device_supports_hotspot(ad: android_device.AndroidDevice):
     """Checks if the hotspot device supports hotspot, and skips the test if not."""
     if not ad.wifi.wifiIsPortableHotspotSupported():
         asserts.skip("Hotspot device does not support hotspot.")
+
+
+def is_mainline_supplicant(ad: android_device.AndroidDevice) -> bool:
+    """Returns True if the device is using mainline supplicant."""
+    output = ad.adb.shell('dumpsys wifi').decode('utf-8')
+    return 'SupplicantStaIfaceHalAidlMainlineImpl' in output
+
+
+def get_supplicant_hal_aidl_version(ad: android_device.AndroidDevice) -> int:
+    """Returns the Supplicant HAL AIDL version of the device."""
+    output = ad.adb.shell(
+        'dumpsys wifi | grep supplicant_hal_aidl_service_version'
+    ).decode('utf-8')
+    if not output:
+        return 0
+    match = re.search(r'supplicant_hal_aidl_service_version=(\d+)', output)
+    if match:
+        return int(match.group(1))
+    return 0
+
+
+def skip_if_supplicant_hal_aidl_version_less_than(
+    ad: android_device.AndroidDevice, min_version: int
+):
+    """Skips the test if the Supplicant HAL AIDL version is less than the min version."""
+    # Mainline supplicant uses an unstable AIDL interface that doesn't report a
+    # version number. However, it is designed to support the latest features,
+    # so skip the version check if mainline supplicant is used.
+    if is_mainline_supplicant(ad):
+        return
+    version = get_supplicant_hal_aidl_version(ad)
+    if version < min_version:
+        asserts.skip(
+            f'Supplicant HAL AIDL version {version} is less than {min_version} '
+            f'on device {ad.serial}.'
+        )

@@ -165,6 +165,7 @@ python_test_host {
         "direct/group_owner_negotiation_test.py",
         "direct/group_owner_test.py",
         "direct/group_owner_with_config_test.py",
+        "direct/p2p_connection_info_test.py",
         "direct/service_discovery_test.py",
         "direct/cts_wifi_direct_test_suite.py",
     ],
@@ -176,6 +177,7 @@ python_test_host {
         "wifi_direct_test_utils",
         "platform-test-py-annotations",
         "py-snippet-uiautomator",
+        "net-tests-utils-host-python-common",
     ],
     device_common_data: [":wifi_mobly_snippet"],
     test_options: {

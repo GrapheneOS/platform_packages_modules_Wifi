@@ -21,6 +21,7 @@ from mobly import suite_runner
 from direct import group_owner_negotiation_test
 from direct import group_owner_test
 from direct import group_owner_with_config_test
+from direct import p2p_connection_info_test
 from direct import service_discovery_test
 
 
@@ -34,6 +35,7 @@ class CtsWifiDirectTests(base_suite.BaseSuite):
         )
         self.add_test_class(group_owner_test.GroupOwnerTest)
         self.add_test_class(group_owner_with_config_test.GroupOwnerWithConfigTest)
+        self.add_test_class(p2p_connection_info_test.P2pConnectionInfoTest)
         self.add_test_class(service_discovery_test.ServiceDiscoveryTest)
 
 
