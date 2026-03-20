@@ -6180,7 +6180,7 @@ public class WifiManager {
         if (executor == null) throw new IllegalArgumentException("executor cannot be null");
         if (callback == null) throw new IllegalArgumentException("callback cannot be null");
         ISoftApCallback.Stub binderCallback = new SoftApCallbackProxy(executor, callback,
-                IFACE_IP_MODE_TETHERED);
+                IFACE_IP_MODE_TETHERED, this);
         try {
             mService.startTetheredHotspotRequest(request, binderCallback,
                     mContext.getOpPackageName());
@@ -6494,7 +6494,7 @@ public class WifiManager {
         try {
             synchronized (sLocalOnlyHotspotSoftApCallbackMap) {
                 ISoftApCallback.Stub binderCallback = new SoftApCallbackProxy(executor, callback,
-                        IFACE_IP_MODE_LOCAL_ONLY);
+                        IFACE_IP_MODE_LOCAL_ONLY, this);
                 sLocalOnlyHotspotSoftApCallbackMap.put(System.identityHashCode(callback),
                         binderCallback);
                 Bundle extras = new Bundle();
@@ -7256,7 +7256,8 @@ public class WifiManager {
      *
      * @hide
      */
-    private class SoftApCallbackProxy extends ISoftApCallback.Stub {
+    private static class SoftApCallbackProxy extends ISoftApCallback.Stub {
+        private final WeakReference<WifiManager> mWifiManager;
         private final Executor mExecutor;
         private final SoftApCallback mCallback;
         // Either {@link #IFACE_IP_MODE_TETHERED} or {@link #IFACE_IP_MODE_LOCAL_ONLY}.
@@ -7272,19 +7273,27 @@ public class WifiManager {
             return connectedClientList;
         }
 
-        SoftApCallbackProxy(Executor executor, SoftApCallback callback, int mode) {
+        private boolean isVerboseEnabled() {
+            WifiManager manager = mWifiManager.get();
+            if (manager == null) {
+                return false;
+            }
+            return manager.mVerboseLoggingEnabled;
+        }
+
+        SoftApCallbackProxy(Executor executor, SoftApCallback callback, int mode, WifiManager m) {
             mExecutor = executor;
             mCallback = callback;
             mIpMode = mode;
+            mWifiManager = new WeakReference<>(m);
         }
 
         @Override
         public void onStateChanged(SoftApState state) {
-            if (mVerboseLoggingEnabled) {
+            if (isVerboseEnabled()) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ", onStateChanged: " + state);
             }
-
             Binder.clearCallingIdentity();
             mExecutor.execute(() -> {
                 mCallback.onStateChanged(state);
@@ -7294,7 +7303,7 @@ public class WifiManager {
         @Override
         public void onConnectedClientsOrInfoChanged(Map<String, SoftApInfo> infos,
                 Map<String, List<WifiClient>> clients, boolean isBridged, boolean isRegistration) {
-            if (mVerboseLoggingEnabled) {
+            if (isVerboseEnabled()) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ", onConnectedClientsOrInfoChanged: clients: "
                         + clients + ", infos: " + infos + ", isBridged is " + isBridged
@@ -7402,7 +7411,7 @@ public class WifiManager {
 
         @Override
         public void onCapabilityChanged(SoftApCapability capability) {
-            if (mVerboseLoggingEnabled) {
+            if (isVerboseEnabled()) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ",  onCapabilityChanged: SoftApCapability = " + capability);
             }
@@ -7415,7 +7424,7 @@ public class WifiManager {
 
         @Override
         public void onBlockedClientConnecting(@NonNull WifiClient client, int blockedReason) {
-            if (mVerboseLoggingEnabled) {
+            if (isVerboseEnabled()) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ", onBlockedClientConnecting: client =" + client
                         + " with reason = " + blockedReason);
@@ -7429,7 +7438,7 @@ public class WifiManager {
 
         @Override
         public void onClientsDisconnected(SoftApInfo info, List<WifiClient> clients) {
-            if (mVerboseLoggingEnabled) {
+            if (isVerboseEnabled()) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ", onClientsDisconnected: info =" + info
                         + " with clients = " + clients);
@@ -7490,7 +7499,7 @@ public class WifiManager {
         try {
             synchronized (sSoftApCallbackMap) {
                 ISoftApCallback.Stub binderCallback = new SoftApCallbackProxy(executor, callback,
-                        IFACE_IP_MODE_TETHERED);
+                        IFACE_IP_MODE_TETHERED, this);
                 sSoftApCallbackMap.put(System.identityHashCode(callback), binderCallback);
                 mService.registerSoftApCallback(binderCallback);
             }
