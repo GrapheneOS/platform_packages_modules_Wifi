@@ -526,6 +526,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
         mNetworkKey = null;
         mApMloLinkId = MloLink.INVALID_MLO_LINK_ID;
         mVendorData = Collections.emptyList();
+        mMaxSupportedRxLinkSpeed = LINK_SPEED_UNKNOWN;
+        mMaxSupportedTxLinkSpeed = LINK_SPEED_UNKNOWN;
     }
 
     /** @hide */

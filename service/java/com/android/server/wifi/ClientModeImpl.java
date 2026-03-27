@@ -3648,6 +3648,98 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         }
     }
 
+    /**
+     * Checks if the device is Multi-Link Multi-Radio (MLMR) capable.
+     *
+     * @return true if MLMR capable, false otherwise.
+     */
+    boolean isMlmrCapable() {
+
+        boolean isMlmr = false;
+        int maxMloAssocLinks = mWifiNative.getMaxMloAssociationLinkCount(mInterfaceName);
+        int maxMloStrLinks = mWifiNative.getMaxMloStrLinkCount(mInterfaceName);
+        if (maxMloAssocLinks > 1 && maxMloAssocLinks == maxMloStrLinks) {
+            isMlmr = true; // Supports MLMR
+        }
+        if (mVerboseLoggingEnabled) {
+            Log.d(TAG, "updateWifiInfoLinkParamsAfterAssociation: isMlmr=" + isMlmr
+                    + " maxMloAssocLinks=" + maxMloAssocLinks + " maxMloStrLinks="
+                    + maxMloStrLinks);
+        }
+        return isMlmr;
+    }
+
+    /**
+     * Updates the aggregated link speed based on the Multi-Link Operation (MLO) capabilities.
+     * Calculates either the sum of speeds for MLMR capable devices or the maximum speed for
+     * MLSR/EMLSR devices.
+     */
+    private void updateAggregatedLinkSpeed() {
+        int aggregatedTxLinkSpeedMbps = WifiInfo.LINK_SPEED_UNKNOWN;
+        int aggregatedRxLinkSpeedMbps = WifiInfo.LINK_SPEED_UNKNOWN;
+
+        List<MloLink> activeLinks = new ArrayList<>();
+        for (MloLink link : mWifiInfo.getAffiliatedMloLinks()) {
+            if (link.getState() == MloLink.MLO_LINK_STATE_ACTIVE) {
+                activeLinks.add(link);
+            }
+        }
+
+        if (activeLinks.isEmpty()) {
+            if (mVerboseLoggingEnabled) {
+                Log.d(TAG, "updateAggregatedLinkSpeed: No active MLO links");
+            }
+            mWifiInfo.setMaxSupportedTxLinkSpeedMbps(WifiInfo.LINK_SPEED_UNKNOWN);
+            mWifiInfo.setMaxSupportedRxLinkSpeedMbps(WifiInfo.LINK_SPEED_UNKNOWN);
+            return;
+        }
+
+        boolean mlmrCapable = isMlmrCapable();
+        if (mVerboseLoggingEnabled) {
+            Log.d(TAG, "updateAggregatedLinkSpeed: " + (mlmrCapable ? "MLMR" : "MLSR/EMLSR")
+                    + " activeLinks=" + activeLinks.size());
+        }
+
+        for (MloLink link : activeLinks) {
+            int linkRxSpeed = link.getMaxSupportedRxLinkSpeedMbps();
+            int linkTxSpeed = link.getMaxSupportedTxLinkSpeedMbps();
+
+            if (mVerboseLoggingEnabled) {
+                Log.d(TAG, "Link " + link.getLinkId() + " RxSpeed=" + linkRxSpeed + " TxSpeed="
+                        + linkTxSpeed);
+            }
+
+            if (mlmrCapable) { // SUM speeds for MLMR
+                if (linkRxSpeed != WifiInfo.LINK_SPEED_UNKNOWN) {
+                    aggregatedRxLinkSpeedMbps =
+                            (aggregatedRxLinkSpeedMbps == WifiInfo.LINK_SPEED_UNKNOWN) ? linkRxSpeed
+                                    : aggregatedRxLinkSpeedMbps + linkRxSpeed;
+                }
+                if (linkTxSpeed != WifiInfo.LINK_SPEED_UNKNOWN) {
+                    aggregatedTxLinkSpeedMbps =
+                            (aggregatedTxLinkSpeedMbps == WifiInfo.LINK_SPEED_UNKNOWN) ? linkTxSpeed
+                                    : aggregatedTxLinkSpeedMbps + linkTxSpeed;
+                }
+            } else { // MAX speeds for EMLSR or MLSR
+                if (linkRxSpeed != WifiInfo.LINK_SPEED_UNKNOWN) {
+                    aggregatedRxLinkSpeedMbps = Math.max(aggregatedRxLinkSpeedMbps, linkRxSpeed);
+                }
+                if (linkTxSpeed != WifiInfo.LINK_SPEED_UNKNOWN) {
+                    aggregatedTxLinkSpeedMbps = Math.max(aggregatedTxLinkSpeedMbps, linkTxSpeed);
+                }
+            }
+        }
+
+        if (mVerboseLoggingEnabled) {
+            Log.d(TAG,
+                    "updateAggregatedLinkSpeed: Aggregated MLO RxSpeed=" + aggregatedRxLinkSpeedMbps
+                            + " TxSpeed=" + aggregatedTxLinkSpeedMbps);
+        }
+
+        mWifiInfo.setMaxSupportedTxLinkSpeedMbps(aggregatedTxLinkSpeedMbps);
+        mWifiInfo.setMaxSupportedRxLinkSpeedMbps(aggregatedRxLinkSpeedMbps);
+    }
+
     private void updateWifiInfoLinkParamsAfterAssociation() {
         mLastConnectionCapabilities = mWifiNative.getConnectionCapabilities(mInterfaceName);
         int maxTxLinkSpeedMbps = mThroughputPredictor.predictMaxTxThroughput(
@@ -3666,16 +3758,20 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         if (mLastConnectionCapabilities.wifiStandard == ScanResult.WIFI_STANDARD_11BE) {
             updateMloLinkAddrAndStates(mWifiNative.getConnectionMloLinksInfo(mInterfaceName));
             updateBlockListAffiliatedBssids();
+            updateAggregatedLinkSpeed();
         }
+
         if (SdkLevel.isAtLeastV() && mLastConnectionCapabilities.vendorData != null) {
             mWifiInfo.setVendorData(mLastConnectionCapabilities.vendorData);
         }
         if (mVerboseLoggingEnabled) {
             StringBuilder sb = new StringBuilder();
-            logd(sb.append("WifiStandard: ").append(ScanResult.wifiStandardToString(
-                            mLastConnectionCapabilities.wifiStandard))
-                    .append(" maxTxSpeed: ").append(maxTxLinkSpeedMbps)
-                    .append(" maxRxSpeed: ").append(maxRxLinkSpeedMbps)
+            logd(sb.append("WifiStandard: ")
+                    .append(ScanResult.wifiStandardToString(mLastConnectionCapabilities
+                            .wifiStandard)).append(" maxTxLinkSpeedMbps: ")
+                    .append(mWifiInfo.getMaxSupportedTxLinkSpeedMbps())
+                    .append(" maxRxLinkSpeedMbps: ")
+                    .append(mWifiInfo.getMaxSupportedRxLinkSpeedMbps())
                     .toString());
         }
         updateCurrentConnectionInfo();
@@ -7034,6 +7130,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                         if (isNeedUpdate) {
                             updateCurrentConnectionInfo();
                             updateCapabilities();
+                            updateWifiInfoLinkParamsAfterAssociation();
                         }
                     }
                     break;
