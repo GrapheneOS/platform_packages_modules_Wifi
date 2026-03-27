@@ -1400,19 +1400,21 @@ public class ClientModeImplTest extends WifiBaseTest {
         validateConnectionInfo();
     }
 
-    /**
-     * Tests MLO link speed update.
-     */
-    @Test
-    public void testMloLinkSpeedUpdate() throws Exception {
 
+    private void testMloLinkSpeed(int individualTxSpeed, int individualRxSpeed, int assocLinkCount,
+            int strLinkCount, int numLinks, int[] frequencies, MacAddress[] linkMacAddresses,
+            int expectedMaxTxSpeed, int expectedMaxRxSpeed) throws Exception {
         // Initialize
-        when(mThroughputPredictor.predictMaxRxThroughputForMloLink(any(), any())).thenReturn(100);
-        when(mThroughputPredictor.predictMaxTxThroughputForMloLink(any(), any())).thenReturn(200);
+        when(mThroughputPredictor.predictMaxRxThroughputForMloLink(any(), any())).thenReturn(
+                individualRxSpeed);
+        when(mThroughputPredictor.predictMaxTxThroughputForMloLink(any(), any())).thenReturn(
+                individualTxSpeed);
+        when(mWifiNative.getMaxMloAssociationLinkCount(WIFI_IFACE_NAME)).thenReturn(assocLinkCount);
+        when(mWifiNative.getMaxMloStrLinkCount(WIFI_IFACE_NAME)).thenReturn(strLinkCount);
 
         connect();
         setScanResultWithMloInfo();
-        setConnectionMloLinksInfo();
+        setConnectionMloLinksInfo(numLinks, frequencies, linkMacAddresses);
         mLooper.dispatchAll();
 
         // Association
@@ -1422,11 +1424,143 @@ public class ClientModeImplTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         // Verify
+        assertEquals(expectedMaxRxSpeed, mWifiInfo.getMaxSupportedRxLinkSpeedMbps());
+        assertEquals(expectedMaxTxSpeed, mWifiInfo.getMaxSupportedTxLinkSpeedMbps());
         List<MloLink> affiliatedMloLinks = mWifiInfo.getAffiliatedMloLinks();
-        assertEquals(2, affiliatedMloLinks.size());
-        MloLink link = affiliatedMloLinks.get(0);
-        assertEquals(100, link.getMaxSupportedRxLinkSpeedMbps());
-        assertEquals(200, link.getMaxSupportedTxLinkSpeedMbps());
+        assertEquals(numLinks, affiliatedMloLinks.size());
+        for (int i = 0; i < numLinks; i++) {
+            MloLink link = affiliatedMloLinks.get(i);
+            assertEquals(individualRxSpeed, link.getMaxSupportedRxLinkSpeedMbps());
+            assertEquals(individualTxSpeed, link.getMaxSupportedTxLinkSpeedMbps());
+            assertEquals(linkMacAddresses[i % linkMacAddresses.length], link.getStaMacAddress());
+        }
+    }
+
+    /**
+     * Tests MLO link speed update when ThroughputPredictor returns UNKNOWN.
+     */
+    @Test
+    public void testMloLinkSpeedUpdate_PredictorReturnsUnknown() throws Exception {
+        when(mThroughputPredictor.predictMaxRxThroughputForMloLink(any(), any())).thenReturn(
+                WifiInfo.LINK_SPEED_UNKNOWN);
+        when(mThroughputPredictor.predictMaxTxThroughputForMloLink(any(), any())).thenReturn(
+                WifiInfo.LINK_SPEED_UNKNOWN);
+        when(mWifiNative.getMaxMloAssociationLinkCount(WIFI_IFACE_NAME)).thenReturn(2);
+        when(mWifiNative.getMaxMloStrLinkCount(WIFI_IFACE_NAME)).thenReturn(2); // MLMR
+
+        connect();
+        setScanResultWithMloInfo();
+        MacAddress[] macs = new MacAddress[]{TEST_MLO_LINK_ADDR, TEST_MLO_LINK_ADDR_1};
+        setConnectionMloLinksInfo(2, new int[]{2437, 5180}, macs);
+        mLooper.dispatchAll();
+
+        // Association
+        mCmi.sendMessage(WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT, 0, 0,
+                new StateChangeResult(FRAMEWORK_NETWORK_ID, TEST_WIFI_SSID, TEST_BSSID_STR, sFreq,
+                        SupplicantState.ASSOCIATED));
+        mLooper.dispatchAll();
+
+        assertEquals(WifiInfo.LINK_SPEED_UNKNOWN, mWifiInfo.getMaxSupportedRxLinkSpeedMbps());
+        assertEquals(WifiInfo.LINK_SPEED_UNKNOWN, mWifiInfo.getMaxSupportedTxLinkSpeedMbps());
+    }
+
+    /**
+     * Tests MLO link speed update when ConnectionMloLinksInfo has empty links.
+     */
+    @Test
+    public void testMloLinkSpeedUpdate_EmptyLinks() throws Exception {
+        when(mWifiNative.getMaxMloAssociationLinkCount(WIFI_IFACE_NAME)).thenReturn(2);
+        when(mWifiNative.getMaxMloStrLinkCount(WIFI_IFACE_NAME)).thenReturn(2);
+
+        connect();
+        setScanResultWithMloInfo();
+
+        // Setup empty links
+        mConnectionCapabilities.wifiStandard = ScanResult.WIFI_STANDARD_11BE;
+        WifiNative.ConnectionMloLinksInfo info = new WifiNative.ConnectionMloLinksInfo();
+        info.links = new WifiNative.ConnectionMloLink[0]; // Empty array
+        when(mWifiNative.getConnectionMloLinksInfo(WIFI_IFACE_NAME)).thenReturn(info);
+        mLooper.dispatchAll();
+
+        // Association
+        mCmi.sendMessage(WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT, 0, 0,
+                new StateChangeResult(FRAMEWORK_NETWORK_ID, TEST_WIFI_SSID, TEST_BSSID_STR, sFreq,
+                        SupplicantState.ASSOCIATED));
+        mLooper.dispatchAll();
+
+        assertEquals(WifiInfo.LINK_SPEED_UNKNOWN, mWifiInfo.getMaxSupportedRxLinkSpeedMbps());
+        assertEquals(WifiInfo.LINK_SPEED_UNKNOWN, mWifiInfo.getMaxSupportedTxLinkSpeedMbps());
+    }
+
+    /**
+     * Tests MLO link speed update when chip capabilities are invalid (0).
+     */
+    @Test
+    public void testMloLinkSpeedUpdate_InvalidChipCaps() throws Exception {
+        when(mThroughputPredictor.predictMaxRxThroughputForMloLink(any(), any())).thenReturn(100);
+        when(mThroughputPredictor.predictMaxTxThroughputForMloLink(any(), any())).thenReturn(200);
+        when(mWifiNative.getMaxMloAssociationLinkCount(WIFI_IFACE_NAME)).thenReturn(0);
+        when(mWifiNative.getMaxMloStrLinkCount(WIFI_IFACE_NAME)).thenReturn(0);
+
+        connect();
+        setScanResultWithMloInfo();
+        MacAddress[] macs = new MacAddress[]{TEST_MLO_LINK_ADDR, TEST_MLO_LINK_ADDR_1};
+        setConnectionMloLinksInfo(2, new int[]{2437, 5180}, macs);
+        mLooper.dispatchAll();
+
+        // Association
+        mCmi.sendMessage(WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT, 0, 0,
+                new StateChangeResult(FRAMEWORK_NETWORK_ID, TEST_WIFI_SSID, TEST_BSSID_STR, sFreq,
+                        SupplicantState.ASSOCIATED));
+        mLooper.dispatchAll();
+
+        // Should fallback to default behavior
+        assertEquals(100, mWifiInfo.getMaxSupportedRxLinkSpeedMbps());
+        assertEquals(200, mWifiInfo.getMaxSupportedTxLinkSpeedMbps());
+    }
+
+    /**
+     * Tests MLO MLMR link speed update.
+     */
+    @Test
+
+    public void testMloMlmrLinkSpeedUpdate() throws Exception {
+        // MLMR: Expected speeds are sum of links
+        MacAddress[] macs = new MacAddress[]{TEST_MLO_LINK_ADDR, TEST_MLO_LINK_ADDR_1};
+        testMloLinkSpeed(100, 200, 2, 2, 2, new int[]{2437, 5180}, macs, 200, 400);
+    }
+
+    /**
+     * Tests MLO MLSR link speed update.
+     */
+    @Test
+    public void testMloMlsrLinkSpeedUpdate() throws Exception {
+        // MLSR: Expected speeds are max of links
+        MacAddress[] macs = new MacAddress[]{TEST_MLO_LINK_ADDR, TEST_MLO_LINK_ADDR_1};
+        testMloLinkSpeed(300, 500, 2, 1, 2, new int[]{2437, 5180}, macs, 300, 500);
+    }
+
+    /**
+     * Tests BSS_FREQUENCY_CHANGED_EVENT updates link speed.
+     */
+    @Test
+    public void testBssFrequencyChangedEventUpdatesLinkSpeed() throws Exception {
+        MacAddress[] macs = new MacAddress[]{TEST_MLO_LINK_ADDR, TEST_MLO_LINK_ADDR_1};
+        // Initial connection state
+        testMloLinkSpeed(300, 500, 2, 1, 2, new int[]{2437, 5180}, macs, 300, 500);
+
+
+        // Simulate frequency change and capabilities update
+        when(mThroughputPredictor.predictMaxRxThroughputForMloLink(any(), any())).thenReturn(1200);
+        when(mThroughputPredictor.predictMaxTxThroughputForMloLink(any(), any())).thenReturn(1100);
+        setConnectionMloLinksInfo(2, new int[]{5180, 5745}, macs);
+
+        mCmi.sendMessage(WifiMonitor.BSS_FREQUENCY_CHANGED_EVENT, 5745, 0);
+        mLooper.dispatchAll();
+
+        // Verify speeds are updated
+        assertEquals(1100, mWifiInfo.getMaxSupportedTxLinkSpeedMbps());
+        assertEquals(1200, mWifiInfo.getMaxSupportedRxLinkSpeedMbps());
     }
 
     private void connectWithIpProvisionTimeout(boolean lateDhcpResponse) throws Exception {
@@ -10659,16 +10793,20 @@ public class ClientModeImplTest extends WifiBaseTest {
         validateSuccessfulConnectSequence(config);
     }
 
-    private void setConnectionMloLinksInfo() {
+    private void setConnectionMloLinksInfo(int numLinks, int[] frequencies,
+            MacAddress[] linkMacAddresses) {
         mConnectionCapabilities.wifiStandard = ScanResult.WIFI_STANDARD_11BE;
         WifiNative.ConnectionMloLinksInfo info = new WifiNative.ConnectionMloLinksInfo();
-        info.links = new WifiNative.ConnectionMloLink[2];
-        info.links[0] = new WifiNative.ConnectionMloLink(TEST_MLO_LINK_ID, TEST_MLO_LINK_ADDR,
-                TEST_AP_MLD_MAC_ADDRESS, Byte.MIN_VALUE, Byte.MAX_VALUE, 5160,
-                ScanResult.CHANNEL_WIDTH_20MHZ, 2, 2);
-        info.links[1] = new WifiNative.ConnectionMloLink(TEST_MLO_LINK_ID_1, TEST_MLO_LINK_ADDR_1,
-                TEST_AP_MLD_MAC_ADDRESS, Byte.MAX_VALUE, Byte.MIN_VALUE, 2437,
-                ScanResult.CHANNEL_WIDTH_20MHZ, 2, 2);
+        info.links = new WifiNative.ConnectionMloLink[numLinks];
+        for (int i = 0; i < numLinks; i++) {
+            info.links[i] = new WifiNative.ConnectionMloLink(
+                    TEST_MLO_LINK_ID + i, // Ensure unique link IDs
+                    linkMacAddresses[i
+                            % linkMacAddresses.length], // Cycle through provided MAC addresses
+                    TEST_AP_MLD_MAC_ADDRESS, Byte.MIN_VALUE, Byte.MAX_VALUE,
+                    frequencies[i % frequencies.length], // Cycle through provided frequencies
+                    ScanResult.CHANNEL_WIDTH_20MHZ, 2, 2);
+        }
         when(mWifiNative.getConnectionMloLinksInfo(WIFI_IFACE_NAME)).thenReturn(info);
     }
 
@@ -10786,7 +10924,8 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         connect();
         setScanResultWithMloInfo();
-        setConnectionMloLinksInfo();
+        setConnectionMloLinksInfo(2, new int[]{2437, 5180},
+                new MacAddress[]{TEST_MLO_LINK_ADDR, TEST_MLO_LINK_ADDR_1});
         mLooper.dispatchAll();
 
         // Association
@@ -10845,7 +10984,8 @@ public class ClientModeImplTest extends WifiBaseTest {
         // Initialize
         connect();
         setScanResultWithMloInfo();
-        setConnectionMloLinksInfo();
+        setConnectionMloLinksInfo(2, new int[]{2437, 5180},
+                new MacAddress[]{TEST_MLO_LINK_ADDR, TEST_MLO_LINK_ADDR_1});
         mLooper.dispatchAll();
 
         // Association
@@ -10903,7 +11043,8 @@ public class ClientModeImplTest extends WifiBaseTest {
         // Initialize
         connect();
         setScanResultWithMloInfo();
-        setConnectionMloLinksInfo();
+        setConnectionMloLinksInfo(2, new int[]{2437, 5180},
+                new MacAddress[]{TEST_MLO_LINK_ADDR, TEST_MLO_LINK_ADDR_1});
         mLooper.dispatchAll();
 
         // Association
