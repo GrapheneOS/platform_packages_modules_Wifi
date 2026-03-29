@@ -16,6 +16,7 @@
 
 package com.android.server.wifi;
 
+import static android.net.wifi.WifiManager.MAX_LOCK_TAG_LENGTH;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_LOCAL_ONLY;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_PRIMARY;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_SECONDARY_TRANSIENT;
@@ -2390,5 +2391,48 @@ public class WifiLockManagerTest extends WifiBaseTest {
         assertEquals(WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
                 mWifiLockManager.getStrongestLockMode());
         verify(mBatteryStats).reportFullWifiLockAcquiredFromSource(mWorkSource);
+    }
+
+    private String getDumpString() {
+        StringWriter sw = new StringWriter();
+        PrintWriter pw = new PrintWriter(sw);
+        mWifiLockManager.dump(pw);
+        return sw.toString();
+    }
+
+    /**
+     * Verifies that a lock tag exceeding the maximum allowed length is trimmed.
+     */
+    @Test
+    public void testAcquireLockWithLongTagIsTrimmed() throws Exception {
+        setScreenState(true);
+        when(mActivityManager.getUidImportance(anyInt())).thenReturn(
+                ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+
+        String longTag = new String(new char[MAX_LOCK_TAG_LENGTH + 50]).replace('\0', 'a');
+        String expectedTag = longTag.substring(0, MAX_LOCK_TAG_LENGTH);
+
+        acquireWifiLockSuccessful(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, longTag,
+                mBinder, mWorkSource);
+
+        String dumpString = getDumpString();
+        assertTrue(dumpString.contains("WifiLock{" + expectedTag + " type="));
+        assertFalse(dumpString.contains("WifiLock{" + longTag + " type="));
+    }
+
+    /**
+     * Verifies that acquiring a lock with a null tag does not crash and is handled correctly.
+     */
+    @Test
+    public void testAcquireLockWithNullTag() throws Exception {
+        setScreenState(true);
+        when(mActivityManager.getUidImportance(anyInt())).thenReturn(
+                ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+
+        acquireWifiLockSuccessful(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, null,
+                mBinder, mWorkSource);
+
+        String dumpString = getDumpString();
+        assertTrue(dumpString.contains("WifiLock{null type="));
     }
 }
