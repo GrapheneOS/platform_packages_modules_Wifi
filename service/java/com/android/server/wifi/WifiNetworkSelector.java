@@ -39,6 +39,7 @@ import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiNetworkSelectionConfig.AssociatedNetworkSelectionOverride;
 import android.net.wifi.WifiSsid;
+import android.net.wifi.util.Environment;
 import android.net.wifi.util.ScanResultUtil;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
@@ -55,6 +56,7 @@ import com.android.server.wifi.hotspot2.NetworkDetail;
 import com.android.server.wifi.proto.nano.WifiMetricsProto;
 import com.android.server.wifi.util.InformationElementUtil.BssLoad;
 import com.android.server.wifi.util.WifiPermissionsUtil;
+import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.lang.annotation.Retention;
@@ -87,6 +89,12 @@ public class WifiNetworkSelector {
      */
     @VisibleForTesting
     public static final int MINIMUM_NETWORK_SELECTION_INTERVAL_MS = 10 * 1000;
+
+    /**
+     * Maximum time (10 minutes) since last disconnected to ignore auto join disabled on AAP SSID.
+     */
+    @VisibleForTesting
+    public static final long AAPM_IGNORE_TIMEOUT_MILLIS = 10 * 60 * 1000;
 
     /**
      * Connected score value used to decide whether a still-connected wifi should be treated
@@ -1198,12 +1206,25 @@ public class WifiNetworkSelector {
         List<Pair<ScanDetail, WifiConfiguration>> passpointCandidates = mWifiInjector
                 .getPasspointNetworkNominateHelper()
                 .getPasspointNetworkCandidates(new ArrayList<>(mFilteredNetworks));
+        boolean isAapmEnabled = mWifiInjector.getWifiDeviceStateChangeManager().isAapmEnabled();
         for (NetworkNominator registeredNominator : mNominators) {
             localLog("About to run " + registeredNominator.getName() + " :");
             registeredNominator.nominateNetworks(
                     new ArrayList<>(mFilteredNetworks), passpointCandidates,
                     untrustedNetworkAllowed, oemPaidNetworkAllowed, oemPrivateNetworkAllowed,
                     restrictedNetworkAllowedUids, (scanDetail, config) -> {
+                        if (Environment.isSdkAtLeastC()
+                                && Flags.disableInsecureWifiAutojoinWhenAapmOn()
+                                && isAapmEnabled
+                                && !config.isAutoJoinInAdvancedProtectionModeEnabled()) {
+                            long currentTimeMs = mClock.getWallClockMillis();
+                            if ((currentTimeMs - config.lastDisconnected)
+                                        > AAPM_IGNORE_TIMEOUT_MILLIS) {
+                                localLog("Auto join is disabled on AAPM, SSID: " + config.SSID);
+                                return;
+                            }
+                        }
+
                         WifiCandidates.Key key = wifiCandidates.keyFromScanDetailAndConfig(
                                 scanDetail, config);
                         if (key != null) {

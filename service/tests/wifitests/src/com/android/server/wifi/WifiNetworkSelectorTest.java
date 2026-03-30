@@ -110,6 +110,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
     }
 
     private MockitoSession mSession;
+    private @Mock WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
 
     /** Sets up test. */
     @Before
@@ -161,6 +162,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         mThroughputScorer.enableVerboseLogging(true);
         when(mWifiInjector.getActiveModeWarden()).thenReturn(mActiveModeWarden);
         when(mWifiInjector.getWifiGlobals()).thenReturn(mWifiGlobals);
+        when(mWifiInjector.getWifiDeviceStateChangeManager())
+                .thenReturn(mWifiDeviceStateChangeManager);
         when(mWifiGlobals.getWifiLowConnectedScoreThresholdToTriggerScanForMbb()).thenReturn(
                 ConnectedScorer.WIFI_TRANSITION_SCORE);
         when(mClientModeManager.getSupportedFeaturesBitSet()).thenReturn(new BitSet());
@@ -3870,4 +3873,73 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
                 privateConfig.networkId, candidate.networkId);
     }
 
+    @Test
+    public void testAapmModeAndAllowedAutoJoinInAdvancedProtection_recentlyDisconnected() {
+        assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC());
+        when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
+        when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(true);
+        when(mClock.getWallClockMillis())
+                .thenReturn(WifiNetworkSelector.AAPM_IGNORE_TIMEOUT_MILLIS - 1000);
+
+        String[] ssids = {"\"test1\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3"};
+        int[] freqs = {2470};
+        String[] caps = {"[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + 1};
+        int[] securities = {SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        savedConfigs[0].setAutoJoinInAdvancedProtectionModeEnabled(false);
+        // Set lastDisconnected to within the timeout
+        savedConfigs[0].lastDisconnected = 0L;
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Verify network is selected because it was recently disconnected
+        assertEquals(1, candidates.size());
+    }
+
+    @Test
+    public void testAapmModeAndAllowedAutoJoinInAdvancedProtection_notRecentlyDisconnected() {
+        assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC());
+        when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
+        when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(true);
+        when(mClock.getWallClockMillis())
+                .thenReturn(WifiNetworkSelector.AAPM_IGNORE_TIMEOUT_MILLIS + 1000);
+
+        String[] ssids = {"\"test1\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3"};
+        int[] freqs = {2470};
+        String[] caps = {"[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + 1};
+        int[] securities = {SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        savedConfigs[0].setAutoJoinInAdvancedProtectionModeEnabled(false);
+        // Set lastDisconnected to older than the timeout
+        savedConfigs[0].lastDisconnected = 0L;
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Verify network is ignored
+        assertTrue(candidates == null || candidates.isEmpty());
+    }
 }
