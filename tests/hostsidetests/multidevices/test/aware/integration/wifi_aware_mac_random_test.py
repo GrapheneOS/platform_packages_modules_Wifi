@@ -61,11 +61,11 @@ class MacRandomTest(base_test.BaseTestClass):
 
     def setup_device(device: android_device.AndroidDevice):
       autils.control_wifi(device, True)
-      device.load_snippet('wifi_aware_snippet', PACKAGE_NAME)
+      device.load_snippet('wifi', PACKAGE_NAME)
       for permission in RUNTIME_PERMISSIONS:
         device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
       asserts.abort_all_if(
-          not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+          not device.wifi.wifiAwareIsAvailable(),
           f'{device} Wi-Fi Aware is not available.',
       )
 
@@ -80,10 +80,10 @@ class MacRandomTest(base_test.BaseTestClass):
   def setup_test(self):
     for ad in self.ads:
       autils.control_wifi(ad, True)
-      aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+      aware_avail = ad.wifi.wifiAwareIsAvailable()
       if not aware_avail:
         ad.log.info('Aware not available. Waiting ...')
-        state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+        state_handler = ad.wifi.wifiAwareMonitorStateChange()
         state_handler.waitAndGet(
             constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE
         )
@@ -102,8 +102,8 @@ class MacRandomTest(base_test.BaseTestClass):
     )
 
   def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-    ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    ad.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    ad.wifi.wifiAwareCloseAllWifiAwareSession()
+    ad.wifi.wifiAwareMonitorStopStateChange()
     autils.control_wifi(ad, True)
 
   def on_fail(self, record: records.TestResult) -> None:
@@ -124,7 +124,7 @@ class MacRandomTest(base_test.BaseTestClass):
         The Wi-Fi interface MAC address as a upper-case string of hex digits
         without any separators (e.g. ':').
     """
-    results = ad.wifi_aware_snippet.wifiGetActiveNetworkMacAddress()
+    results = ad.wifi.wifiGetActiveNetworkMacAddress()
     return results.upper().replace(':', '')
 
   def get_mac_addr(self, device: android_device.AndroidDevice, interface: str):
@@ -187,7 +187,7 @@ class MacRandomTest(base_test.BaseTestClass):
     # DUT: attach and wait for confirmation & identity 10 times
     mac_addresses = {}
     for _ in range(self.NUM_ITERATIONS):
-      attach_id = dut.wifi_aware_snippet.wifiAwareAttached(True)
+      attach_id = dut.wifi.wifiAwareAttached(True)
       identity_changed_event = attach_id.waitAndGet(
           event_name=constants.AttachCallBackMethodType.ID_CHANGED,
           timeout=_DEFAULT_TIMEOUT,
@@ -210,7 +210,7 @@ class MacRandomTest(base_test.BaseTestClass):
           mac_addresses[ndi_mac] = mac_addresses[ndi_mac] + 1
         else:
           mac_addresses[ndi_mac] = 1
-      dut.wifi_aware_snippet.wifiAwareDetach(attach_id.callback_id)
+      dut.wifi.wifiAwareDetach(attach_id.callback_id)
     # Test for uniqueness
     for mac in mac_addresses:
       if mac_addresses[mac] != 1:
@@ -246,7 +246,7 @@ class MacRandomTest(base_test.BaseTestClass):
     # set randomization interval to 120 seconds
     self.configure_mac_random_interval(dut, self.RANDOM_INTERVAL)
 
-    attach_id = dut.wifi_aware_snippet.wifiAwareAttached(True)
+    attach_id = dut.wifi.wifiAwareAttached(True)
     identity_changed_event = attach_id.waitAndGet(
         event_name=constants.AttachCallBackMethodType.ID_CHANGED,
         timeout=_DEFAULT_TIMEOUT,

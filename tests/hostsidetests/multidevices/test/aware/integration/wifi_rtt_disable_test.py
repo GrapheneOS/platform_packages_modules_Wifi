@@ -111,11 +111,11 @@ class RttDisableTest(base_test.BaseTestClass):
 
     def setup_device(device: android_device.AndroidDevice):
       autils.control_wifi(device, True)
-      device.load_snippet('wifi_aware_snippet', PACKAGE_NAME)
+      device.load_snippet('wifi', PACKAGE_NAME)
       for permission in RUNTIME_PERMISSIONS:
         device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
       asserts.abort_all_if(
-          not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+          not device.wifi.wifiAwareIsAvailable(),
           f'{device} Wi-Fi Aware is not available.',
       )
 
@@ -131,10 +131,10 @@ class RttDisableTest(base_test.BaseTestClass):
     for ad in self.ads:
       autils.control_wifi(ad, True)
       self.set_location_service(ad, True)
-      aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+      aware_avail = ad.wifi.wifiAwareIsAvailable()
       if not aware_avail:
         ad.log.info('Aware not available. Waiting ...')
-        state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+        state_handler = ad.wifi.wifiAwareMonitorStateChange()
         state_handler.waitAndGet(
             constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE
         )
@@ -153,8 +153,8 @@ class RttDisableTest(base_test.BaseTestClass):
     )
 
   def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-    ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    ad.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    ad.wifi.wifiAwareCloseAllWifiAwareSession()
+    ad.wifi.wifiAwareMonitorStopStateChange()
     # autils.control_wifi(ad, True)
 
   def on_fail(self, record: records.TestResult) -> None:
@@ -176,7 +176,7 @@ class RttDisableTest(base_test.BaseTestClass):
     """
     scan_results = []
     for _ in range(max_tries):
-        scan_results = dut.wifi_aware_snippet.wifiScanAndGetResults()
+        scan_results = dut.wifi.wifiScanAndGetResults()
         if scan_results:
             break
 
@@ -286,7 +286,7 @@ class RttDisableTest(base_test.BaseTestClass):
 
     # validate start-up conditions
     asserts.assert_true(
-        dut.wifi_aware_snippet.wifiRttIsAvailable(), 'RTT is not available'
+        dut.wifi.wifiRttIsAvailable(), 'RTT is not available'
     )
 
     # scan to get some APs to be used later
@@ -308,16 +308,16 @@ class RttDisableTest(base_test.BaseTestClass):
       self.set_location_service(dut, False)
     time.sleep(10)
     dut.log.info(
-        'WiFi RTT status: %s', dut.wifi_aware_snippet.wifiRttIsAvailable()
+        'WiFi RTT status: %s', dut.wifi.wifiRttIsAvailable()
     )
     asserts.assert_false(
-        dut.wifi_aware_snippet.wifiRttIsAvailable(), 'RTT is available'
+        dut.wifi.wifiRttIsAvailable(), 'RTT is available'
     )
 
     # request a range and validate error
     dut.log.info('access points input: %s', all_aps[0:1])
     ranging_cb_handler = (
-        dut.wifi_aware_snippet.wifiRttStartRangingToAccessPoints(all_aps[0:1])
+        dut.wifi.wifiRttStartRangingToAccessPoints(all_aps[0:1])
     )
     event = ranging_cb_handler.waitAndGet(
         event_name=constants.RangingResultCb.EVENT_NAME_ON_RANGING_RESULT,
@@ -352,7 +352,7 @@ class RttDisableTest(base_test.BaseTestClass):
       self.set_location_service(dut, True)
 
     asserts.assert_true(
-        dut.wifi_aware_snippet.wifiRttIsAvailable(), 'RTT is not available'
+        dut.wifi.wifiRttIsAvailable(), 'RTT is not available'
     )
 
   def test_disable_wifi(self):

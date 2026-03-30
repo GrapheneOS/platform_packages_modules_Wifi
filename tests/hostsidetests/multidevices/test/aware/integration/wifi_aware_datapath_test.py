@@ -124,12 +124,12 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
 
         def setup_device(device: android_device.AndroidDevice):
             device.load_snippet(
-                'wifi_aware_snippet', PACKAGE_NAME
+                'wifi', PACKAGE_NAME
             )
             for permission in RUNTIME_PERMISSIONS:
                 device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
             asserts.abort_all_if(
-                not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+                not device.wifi.wifiAwareIsAvailable(),
                 f'{device} Wi-Fi Aware is not available.',
             )
 
@@ -144,10 +144,10 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
     def setup_test(self):
         for ad in self.ads:
             autils.control_wifi(ad, True)
-            aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+            aware_avail = ad.wifi.wifiAwareIsAvailable()
             if not aware_avail:
                 ad.log.info('Aware not available. Waiting ...')
-                state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+                state_handler = ad.wifi.wifiAwareMonitorStateChange()
                 state_handler.waitAndGet(
                     constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
 
@@ -166,8 +166,8 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         )
 
     def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-        ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-        ad.wifi_aware_snippet.connectivityReleaseAllSockets()
+        ad.wifi.wifiAwareCloseAllWifiAwareSession()
+        ad.wifi.connectivityReleaseAllSockets()
         if ad.is_adb_root:
           autils.reset_device_parameters(ad)
           autils.validate_forbidden_callbacks(ad)
@@ -180,13 +180,13 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
 
     def _start_attach(self, ad: android_device.AndroidDevice) -> str:
         """Starts the attach process on the provided device."""
-        handler = ad.wifi_aware_snippet.wifiAwareAttach()
+        handler = ad.wifi.wifiAwareAttach()
         attach_event = handler.waitAndGet(
             event_name = constants.AttachCallBackMethodType.ATTACHED,
             timeout = _DEFAULT_TIMEOUT,
         )
         asserts.assert_true(
-            ad.wifi_aware_snippet.wifiAwareIsSessionAttached(handler.callback_id),
+            ad.wifi.wifiAwareIsSessionAttached(handler.callback_id),
             f'{ad} attach succeeded, but Wi-Fi Aware session is still null.'
         )
         ad.log.info('Attach Wi-Fi Aware session succeeded.')
@@ -214,7 +214,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
     ) -> callback_handler_v2.CallbackHandlerV2:
         """Requests and configures a Wi-Fi Aware network connection."""
         network_specifier_parcel = (
-            ad.wifi_aware_snippet.wifiAwareCreateNetworkSpecifier(
+            ad.wifi.wifiAwareCreateNetworkSpecifier(
                 discovery_session,
                 peer,
                 is_accept_any_peer,
@@ -227,7 +227,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
             network_specifier_parcel=network_specifier_parcel,
         ).to_dict()
         ad.log.debug('Requesting Wi-Fi Aware network: %s', network_request_dict)
-        return ad.wifi_aware_snippet.connectivityRequestNetwork(
+        return ad.wifi.connectivityRequestNetwork(
             net_work_request_id, network_request_dict, _REQUEST_NETWORK_TIMEOUT_MS
         )
 
@@ -262,7 +262,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         p_config = autils.create_discovery_config(self.SERVICE_NAME,
                                                   p_type =ptype,
                                                   s_type = None)
-        p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        p_disc_id = p_dut.wifi.wifiAwarePublish(
             p_id, p_config
                 )
         logging.info('Created the DUT publish session %s', p_disc_id)
@@ -282,7 +282,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
             if not pub_on_both_same:
                 p2_config[constants.SERVICE_NAME] = (
                         p2_config[constants.SERVICE_NAME] + "-XYZXYZ")
-            s_disc_id= s_dut.wifi_aware_snippet.wifiAwarePublish(
+            s_disc_id= s_dut.wifi.wifiAwarePublish(
                 s_id, p2_config)
             s_dut.log.info('Created the DUT publish session %s', s_disc_id)
             s_discovery = s_disc_id.waitAndGet(
@@ -299,7 +299,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                                                   p_type = None,
                                                   s_type = stype
                                                   )
-        s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        s_disc_id = s_dut.wifi.wifiAwareSubscribe(
             s_id, s_config
                 )
         s_dut.log.info('Created the DUT subscribe session.: %s', s_disc_id)
@@ -320,7 +320,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         if get_peer_id:  # only need message to receive peer ID
             # Subscriber: send message to peer (
             # Publisher - so it knows our address)
-            s_dut.wifi_aware_snippet.wifiAwareSendMessage(
+            s_dut.wifi.wifiAwareSendMessage(
                 s_disc_id.callback_id,
                 peer_id_on_sub,
                 self.get_next_msg_id(),
@@ -403,7 +403,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         receiver_callback_id: str,
     ):
         """Sends a message from one device to another and verifies receipt."""
-        is_write_socket = sender_ad.wifi_aware_snippet.connectivityWriteSocket(
+        is_write_socket = sender_ad.wifi.connectivityWriteSocket(
             send_callback_id, msg
         )
         asserts.assert_true(
@@ -413,7 +413,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         sender_ad.log.info('Wrote data to the socket.')
         self.publisher.log.info('Server socket accepted the connection.')
         # Verify received message
-        received_message = receiver_ad.wifi_aware_snippet.connectivityReadSocket(
+        received_message = receiver_ad.wifi.connectivityReadSocket(
             receiver_callback_id, len(msg)
         )
         logging.info(
@@ -437,7 +437,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         """Handles socket-based communication between publisher and subscriber."""
         # Init socket
         # Create a ServerSocket and makes it listen for client connections.
-        self.subscriber.wifi_aware_snippet.connectivityCreateSocketOverWiFiAware(
+        self.subscriber.wifi.connectivityCreateSocketOverWiFiAware(
             network_id, pub_local_port
         )
         self._wait_accept_success(pub_accept_handler)
@@ -457,10 +457,10 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
             send_callback_id=network_id,
             receiver_callback_id=network_id
         )
-        self.publisher.wifi_aware_snippet.connectivityCloseWrite(network_id)
-        self.subscriber.wifi_aware_snippet.connectivityCloseWrite(network_id)
-        self.publisher.wifi_aware_snippet.connectivityCloseRead(network_id)
-        self.subscriber.wifi_aware_snippet.connectivityCloseRead(network_id)
+        self.publisher.wifi.connectivityCloseWrite(network_id)
+        self.subscriber.wifi.connectivityCloseWrite(network_id)
+        self.publisher.wifi.connectivityCloseRead(network_id)
+        self.subscriber.wifi.connectivityCloseRead(network_id)
         logging.info('Communicated through socket connection of'+
             'Wi-Fi Aware network successfully.')
 
@@ -571,7 +571,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
 
         # Publisher: request network
         pub_accept_handler = (
-            p_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+            p_dut.wifi.connectivityServerSocketAccept())
         network_id = pub_accept_handler.callback_id
         pub_local_port = pub_accept_handler.ret_value
         self.publish_session = p_disc_id.callback_id
@@ -743,8 +743,8 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 )
 
             # terminate sessions and wait for ON_LOST callbacks
-            p_dut.wifi_aware_snippet.wifiAwareDetach(p_id)
-            s_dut.wifi_aware_snippet.wifiAwareDetach(s_id)
+            p_dut.wifi.wifiAwareDetach(p_id)
+            s_dut.wifi.wifiAwareDetach(s_id)
             time.sleep(10)
             p_network_callback_lost = p_req_key.waitAndGet(
                 event_name=constants.NetworkCbEventName.NETWORK_CB_LOST,
@@ -754,8 +754,8 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 event_name=constants.NetworkCbEventName.NETWORK_CB_LOST,
                 timeout=_DEFAULT_TIMEOUT,
             )
-        p_dut.wifi_aware_snippet.connectivityUnregisterNetwork(network_id)
-        s_dut.wifi_aware_snippet.connectivityUnregisterNetwork(network_id)
+        p_dut.wifi.connectivityUnregisterNetwork(network_id)
+        s_dut.wifi.connectivityUnregisterNetwork(network_id)
 
 
     def attach_with_identity(self, dut):
@@ -768,7 +768,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
             id: Aware session ID.
         mac: Discovery MAC address of this device.
         """
-        handler = dut.wifi_aware_snippet.wifiAwareAttached(True)
+        handler = dut.wifi.wifiAwareAttached(True)
         id = handler.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
         even = handler.waitAndGet(constants.AttachCallBackMethodType.ID_CHANGED)
         mac = even.data["mac"]
@@ -786,7 +786,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
     ) -> callback_handler_v2.CallbackHandlerV2:
         """Requests a Wi-Fi Aware network."""
         network_specifier_parcel = (
-            ad.wifi_aware_snippet.createNetworkSpecifierOob(
+            ad.wifi.createNetworkSpecifierOob(
               aware_session, role, mac, passphrase, pmk)
         )
         logging.info("network_specifier_parcel: %s", network_specifier_parcel)
@@ -796,7 +796,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
             network_specifier_parcel=network_specifier_parcel["result"],
         ).to_dict()
         logging.info("network_request_dict: %s", network_request_dict)
-        return ad.wifi_aware_snippet.connectivityRequestNetwork(
+        return ad.wifi.connectivityRequestNetwork(
             net_work_request_id,
             network_request_dict,
             _REQUEST_NETWORK_TIMEOUT_MS
@@ -829,7 +829,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
             pconfig = autils.create_discovery_config(
                 self.SERVICE_NAME, p_type =_PUBLISH_TYPE_UNSOLICITED,
                 s_type = None)
-            init_disc_id = init_dut.wifi_aware_snippet.wifiAwarePublish(
+            init_disc_id = init_dut.wifi.wifiAwarePublish(
                 init_id, pconfig
                     )
             logging.info('Created the DUT publish session %s', init_disc_id)
@@ -842,7 +842,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 f'{init_dut} DUT publish failed, got callback: {init_name}.',
                 )
 
-            resp_disc_id = resp_dut.wifi_aware_snippet.wifiAwarePublish(
+            resp_disc_id = resp_dut.wifi.wifiAwarePublish(
                 resp_id, pconfig
                     )
             logging.info('Created the DUT publish session %s', resp_disc_id)
@@ -856,7 +856,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 )
             sconfig = autils.create_discovery_config(
                 self.SERVICE_NAME, p_type =None, s_type =_SUBSCRIBE_TYPE_PASSIVE)
-            resp_disc_id = resp_dut.wifi_aware_snippet.wifiAwareSubscribe(
+            resp_disc_id = resp_dut.wifi.wifiAwareSubscribe(
                 resp_id, sconfig
                     )
             resp_dut.log.info('Created the DUT subscribe session.: %s',
@@ -880,7 +880,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
             pmk = self.PMK
         # Responder: request network
         init_dut_accept_handler =(
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+            init_dut.wifi.connectivityServerSocketAccept())
         network_id = init_dut_accept_handler.callback_id
         init_local_port = init_dut_accept_handler.ret_value
         resp_req_key = self.request_oob_network(
@@ -1020,8 +1020,8 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 )
 
             # terminate sessions and wait for ON_LOST callbacks
-            init_dut.wifi_aware_snippet.wifiAwareDetach(init_id)
-            resp_dut.wifi_aware_snippet.wifiAwareDetach(resp_id)
+            init_dut.wifi.wifiAwareDetach(init_id)
+            resp_dut.wifi.wifiAwareDetach(resp_id)
             time.sleep(self.WAIT_FOR_CLUSTER)
             init_callback_lost = init_req_key.waitAndGet(
                     event_name=constants.NetworkCbEventName.NETWORK_CB_LOST,
@@ -1031,9 +1031,9 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                     event_name=constants.NetworkCbEventName.NETWORK_CB_LOST,
                     timeout=_DEFAULT_TIMEOUT,
                 )
-        init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        init_dut.wifi.connectivityUnregisterNetwork(
             init_callback_link.callback_id)
-        resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        resp_dut.wifi.connectivityUnregisterNetwork(
             resp_callback_link.callback_id)
 
     def wait_for_request_responses(self, dut, req_keys, aware_ifs, aware_ipv6):
@@ -1108,8 +1108,8 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         init_dut.pretty_name = "Initiator"
         resp_dut = self.ads[1]
         resp_dut.pretty_name = "Responder"
-        init_handler = init_dut.wifi_aware_snippet.wifiAwareAttached(True)
-        resp_handler = resp_dut.wifi_aware_snippet.wifiAwareAttached(True)
+        init_handler = init_dut.wifi.wifiAwareAttached(True)
+        resp_handler = resp_dut.wifi.wifiAwareAttached(True)
         init_id, init_mac = self.attach_with_identity(init_dut)
         resp_id, resp_mac = self.attach_with_identity(resp_dut)
         if init_mismatch_mac:  # assumes legit ones don't start with "00"
@@ -1138,7 +1138,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
 
         # Responder: request network
         init_dut_accept_handler =(
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+            init_dut.wifi.connectivityServerSocketAccept())
         network_id = init_dut_accept_handler.callback_id
         init_local_port = init_dut_accept_handler.ret_value
         resp_req_key = self.request_oob_network(
@@ -1194,8 +1194,8 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 f'{resp_dut} failed to request the network, got callback'
                 f' {s_callback_name}.'
                 )
-        init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(network_id)
-        resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(network_id)
+        init_dut.wifi.connectivityUnregisterNetwork(network_id)
+        resp_dut.wifi.connectivityUnregisterNetwork(network_id)
 
     def get_network_specifier(
             self, dut, id, dev_type, peer_mac, sec, net_work_request_id):
@@ -1211,17 +1211,17 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         """
         if sec is None:
             network_specifier_parcel = (
-                dut.wifi_aware_snippet.createNetworkSpecifierOob(
+                dut.wifi.createNetworkSpecifierOob(
                 id, dev_type, peer_mac, None, None)
                 )
         if isinstance(sec, str):
             network_specifier_parcel = (
-                dut.wifi_aware_snippet.createNetworkSpecifierOob(
+                dut.wifi.createNetworkSpecifierOob(
                 id, dev_type, peer_mac, sec, None)
                 )
         else:
             network_specifier_parcel = (
-                dut.wifi_aware_snippet.createNetworkSpecifierOob(
+                dut.wifi.createNetworkSpecifierOob(
                 id, dev_type, peer_mac, None, sec)
                 )
         network_request_dict = constants.NetworkRequest(
@@ -1229,7 +1229,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 constants.NetworkCapabilities.Transport.TRANSPORT_WIFI_AWARE),
             network_specifier_parcel=network_specifier_parcel["result"],
         ).to_dict()
-        return dut.wifi_aware_snippet.connectivityRequestNetwork(
+        return dut.wifi.connectivityRequestNetwork(
             net_work_request_id,
             network_request_dict,
             _REQUEST_NETWORK_TIMEOUT_MS
@@ -1288,7 +1288,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
 
         passphrase = None if same_request else self.PASSPHRASE
         pub_accept_handler = (
-            p_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+            p_dut.wifi.connectivityServerSocketAccept())
         network_id = pub_accept_handler.callback_id
         self.publish_session = p_disc_id.callback_id
         self.subscribe_session = s_disc_id.callback_id
@@ -1335,7 +1335,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
 
         # request out-of-band network
         init_dut_accept_handler = (
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+            init_dut.wifi.connectivityServerSocketAccept())
         network_id = init_dut_accept_handler.callback_id
         resp_req_key = self.request_oob_network(
             resp_dut,
@@ -1481,13 +1481,13 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 "NDP IPv6 match on Sub/other")
 
         # release requests
-        init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        init_dut.wifi.connectivityUnregisterNetwork(
             init_net_event_nc.callback_id)
-        resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        resp_dut.wifi.connectivityUnregisterNetwork(
             resp_net_event_nc.callback_id)
-        p_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        p_dut.wifi.connectivityUnregisterNetwork(
             p_net_event_nc.callback_id)
-        s_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        s_dut.wifi.connectivityUnregisterNetwork(
             s_net_event_nc.callback_id)
 
     def create_oob_ndp_on_sessions(self,
@@ -1517,7 +1517,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         """
         # Responder: request network
         init_dut_accept_handler = (
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept()
+            init_dut.wifi.connectivityServerSocketAccept()
         )
         network_id = init_dut_accept_handler.callback_id
         init_local_port = init_dut_accept_handler.ret_value
@@ -1660,7 +1660,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 )
         )
         pub_accept_handler = (
-            p_dut.wifi_aware_snippet.connectivityServerSocketAccept()
+            p_dut.wifi.connectivityServerSocketAccept()
         )
         network_id = pub_accept_handler.callback_id
 
@@ -1757,12 +1757,12 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         logging.info("Interface addresses (IPv6): I=%s, R=%s", init_ipv6,
                       resp_ipv6)
         pub_accept_handler = (
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept()
+            init_dut.wifi.connectivityServerSocketAccept()
         )
         network_id = pub_accept_handler.callback_id
         # clean-up
-        resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(network_id)
-        init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(network_id)
+        resp_dut.wifi.connectivityUnregisterNetwork(network_id)
+        init_dut.wifi.connectivityUnregisterNetwork(network_id)
 
     #######################################
     # Positive In-Band (IB) tests key:
@@ -2518,7 +2518,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         resp_aware_ipv6 = []
         init_aware_ipv6 = []
         init_dut_accept_handler = (
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+            init_dut.wifi.connectivityServerSocketAccept())
         network_id = init_dut_accept_handler.callback_id
         for i in range(N):
             init_req_key = self.request_oob_network(
@@ -2603,16 +2603,16 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 asserts.assert_equal(
                     resp_ipv6 is None, if_name not in resp_aware_ifs,
                     "Responder interface %s in unexpected state" % if_name)
-        resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        resp_dut.wifi.connectivityUnregisterNetwork(
             network_id)
         for resp_req_key in resp_req_keys:
             resp_req_callback_event = resp_req_key.waitAndGet(
                 event_name=constants.NetworkCbEventName.NETWORK_CALLBACK,
                 timeout=_DEFAULT_TIMEOUT,
             )
-            resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+            resp_dut.wifi.connectivityUnregisterNetwork(
                 resp_req_callback_event.callback_id)
-        init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        init_dut.wifi.connectivityUnregisterNetwork(
             network_id)
         logging.info("init_req_key %S",init_req_keys)
         for init_req_key in init_req_keys:
@@ -2621,7 +2621,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 timeout=_DEFAULT_TIMEOUT,
             )
             logging.info("init_req_key %S",init_req_key)
-            init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+            init_dut.wifi.connectivityUnregisterNetwork(
                 init_req_callback_event.callback_id)
 
     @ApiTest(
@@ -2648,7 +2648,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         time.sleep(self.WAIT_FOR_CLUSTER)
         # first NDP: DUT1 (Init) -> DUT2 (Resp)
         init_dut_accept_handler = (
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+            init_dut.wifi.connectivityServerSocketAccept())
         network_id = init_dut_accept_handler.callback_id
         resp_req_key_a = self.request_oob_network(
             resp_dut,
@@ -2868,13 +2868,13 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
         asserts.assert_equal(r_ipv6_1, r_ipv6_2,
                              "DUT2 NDPs are using different IPv6 addresses")
         # release requests
-        init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        init_dut.wifi.connectivityUnregisterNetwork(
             i_network_callback_event_a.callback_id)
-        resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        resp_dut.wifi.connectivityUnregisterNetwork(
             r_network_callback_event_a.callback_id)
-        init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        init_dut.wifi.connectivityUnregisterNetwork(
             i_network_callback_event.callback_id)
-        resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+        resp_dut.wifi.connectivityUnregisterNetwork(
             r_network_callback_event.callback_id)
 
     def run_multiple_ndi(self, sec_configs, flip_init_resp=False):
@@ -2923,7 +2923,7 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
             dut2_is_responder = not dut2_is_responder
         # first NDP: DUT1 (Init) -> DUT2 (Resp)
         dut1_accept_handler = (
-            dut1.wifi_aware_snippet.connectivityServerSocketAccept())
+            dut1.wifi.connectivityServerSocketAccept())
         network_id = dut1_accept_handler.callback_id
         for sec in sec_configs:
             if dut2_is_responder:
@@ -3032,10 +3032,10 @@ class WifiAwareDatapathTest(base_test.BaseTestClass):
                 dut2_ipv6 is None, if_name not in dut2_aware_ifs,
                 "Responder interface %s in unexpected state" % if_name)
         for dut1_req_key in dut1_req_keys:
-            dut1.wifi_aware_snippet.connectivityUnregisterNetwork(
+            dut1.wifi.connectivityUnregisterNetwork(
                 dut1_key_even.callback_id)
         for dut2_key_even in dut2_key_evens:
-            dut2.wifi_aware_snippet.connectivityUnregisterNetwork(
+            dut2.wifi.connectivityUnregisterNetwork(
                 dut2_key_even.callback_id)
 
     @ApiTest(

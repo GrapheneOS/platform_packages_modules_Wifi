@@ -67,11 +67,11 @@ class WifiAwareCapabilitiesTest(base_test.BaseTestClass):
     self.ads = self.register_controller(android_device, min_number=1)
 
     def setup_device(device: android_device.AndroidDevice):
-      device.load_snippet('wifi_aware_snippet', PACKAGE_NAME)
+      device.load_snippet('wifi', PACKAGE_NAME)
       for permission in RUNTIME_PERMISSIONS:
         device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
       asserts.abort_all_if(
-          not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+          not device.wifi.wifiAwareIsAvailable(),
           f'{device} Wi-Fi Aware is not available.',
       )
 
@@ -86,10 +86,10 @@ class WifiAwareCapabilitiesTest(base_test.BaseTestClass):
   def setup_test(self):
     for ad in self.ads:
       autils.control_wifi(ad, True)
-      aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+      aware_avail = ad.wifi.wifiAwareIsAvailable()
       if not aware_avail:
         ad.log.info('Aware not available. Waiting ...')
-        state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+        state_handler = ad.wifi.wifiAwareMonitorStateChange()
         state_handler.waitAndGet(
             constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE
         )
@@ -108,8 +108,8 @@ class WifiAwareCapabilitiesTest(base_test.BaseTestClass):
     )
 
   def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-    ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    ad.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    ad.wifi.wifiAwareCloseAllWifiAwareSession()
+    ad.wifi.wifiAwareMonitorStopStateChange()
     autils.set_airplane_mode(ad, False)
     autils.control_wifi(ad, True)
 
@@ -224,13 +224,13 @@ class WifiAwareCapabilitiesTest(base_test.BaseTestClass):
 
   def _start_attach(self, ad: android_device.AndroidDevice) -> str:
     """Starts the attach process on the provided device."""
-    handler = ad.wifi_aware_snippet.wifiAwareAttach()
+    handler = ad.wifi.wifiAwareAttach()
     attach_event = handler.waitAndGet(
         event_name=constants.AttachCallBackMethodType.ATTACHED,
         timeout=_DEFAULT_TIMEOUT,
     )
     asserts.assert_true(
-        ad.wifi_aware_snippet.wifiAwareIsSessionAttached(handler.callback_id),
+        ad.wifi.wifiAwareIsSessionAttached(handler.callback_id),
         f'{ad} attach succeeded, but Wi-Fi Aware session is still null.',
     )
     ad.log.info('Attach Wi-Fi Aware session succeeded.')
@@ -266,7 +266,7 @@ class WifiAwareCapabilitiesTest(base_test.BaseTestClass):
           dtype,
           p_config[constants.SERVICE_NAME],
       )
-      disc_id = dut.wifi_aware_snippet.wifiAwarePublish(session_id, p_config)
+      disc_id = dut.wifi.wifiAwarePublish(session_id, p_config)
       event_name = constants.DiscoverySessionCallbackMethodType.PUBLISH_STARTED
     else:
       s_config = self.create_subscribe_config(
@@ -282,7 +282,7 @@ class WifiAwareCapabilitiesTest(base_test.BaseTestClass):
           dtype,
           s_config[constants.SERVICE_NAME],
       )
-      disc_id = dut.wifi_aware_snippet.wifiAwareSubscribe(session_id, s_config)
+      disc_id = dut.wifi.wifiAwareSubscribe(session_id, s_config)
       event_name = (
           constants.DiscoverySessionCallbackMethodType.SUBSCRIBE_STARTED
       )
@@ -377,7 +377,7 @@ class WifiAwareCapabilitiesTest(base_test.BaseTestClass):
     # Delete one of the publishes and try again (see if can create subscribe
     # instead - should not).
     dut.log.info('Close last one of the publish session.')
-    dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    dut.wifi.wifiAwareCloseDiscoverSession(
         pub_disc_id.callback_id
     )
     self._start_discovery_session(
@@ -400,7 +400,7 @@ class WifiAwareCapabilitiesTest(base_test.BaseTestClass):
     # Delete one of the subscribes and try again (see if can create publish
     # instead - should not).
     dut.log.info('Close last one of the subscribe session.')
-    dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    dut.wifi.wifiAwareCloseDiscoverSession(
         sub_disc_id.callback_id
     )
     self._start_discovery_session(
