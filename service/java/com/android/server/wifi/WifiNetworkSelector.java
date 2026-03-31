@@ -129,6 +129,7 @@ public class WifiNetworkSelector {
     private final WifiScoreCard mWifiScoreCard;
     private final ScoringParams mScoringParams;
     private final WifiInjector mWifiInjector;
+    private final WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
     private final ThroughputPredictor mThroughputPredictor;
     private final WifiChannelUtilization mWifiChannelUtilization;
     private final WifiGlobals mWifiGlobals;
@@ -1206,7 +1207,9 @@ public class WifiNetworkSelector {
         List<Pair<ScanDetail, WifiConfiguration>> passpointCandidates = mWifiInjector
                 .getPasspointNetworkNominateHelper()
                 .getPasspointNetworkCandidates(new ArrayList<>(mFilteredNetworks));
-        boolean isAapmEnabled = mWifiInjector.getWifiDeviceStateChangeManager().isAapmEnabled();
+        boolean isAapmEnabled = mWifiDeviceStateChangeManager.isAapmEnabled();
+        boolean isDisableInsecureWifiAutojoinEnabled =
+                mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled();
         for (NetworkNominator registeredNominator : mNominators) {
             localLog("About to run " + registeredNominator.getName() + " :");
             registeredNominator.nominateNetworks(
@@ -1216,6 +1219,7 @@ public class WifiNetworkSelector {
                         if (Environment.isSdkAtLeastC()
                                 && Flags.disableInsecureWifiAutojoinWhenAapmOn()
                                 && isAapmEnabled
+                                && isDisableInsecureWifiAutojoinEnabled
                                 && !config.isAutoJoinInAdvancedProtectionModeEnabled()) {
                             long currentTimeMs = mClock.getWallClockMillis();
                             if ((currentTimeMs - config.lastDisconnected)
@@ -1853,6 +1857,7 @@ public class WifiNetworkSelector {
         mLocalLog = localLog;
         mWifiMetrics = wifiMetrics;
         mWifiInjector = wifiInjector;
+        mWifiDeviceStateChangeManager = wifiInjector.getWifiDeviceStateChangeManager();
         mThroughputPredictor = throughputPredictor;
         mWifiChannelUtilization = wifiChannelUtilization;
         mWifiGlobals = wifiGlobals;

@@ -24,6 +24,7 @@ import android.content.IntentFilter;
 import android.net.wifi.util.Environment;
 import android.os.PowerManager;
 import android.security.Flags;
+import android.security.advancedprotection.AdvancedProtectionFeature;
 import android.security.advancedprotection.AdvancedProtectionManager;
 import android.text.TextUtils;
 import android.util.ArraySet;
@@ -36,6 +37,7 @@ import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Set;
 
 /** A centralized manager to handle all the device state changes */
@@ -156,6 +158,11 @@ public class WifiDeviceStateChangeManager {
         return Flags.aapmApi();
     }
 
+    @VisibleForTesting
+    public boolean isAapmApiV2FlagEnabled() {
+        return Flags.aapmApiV2();
+    }
+
     /**
      * Checks if advanced protection is enabled on the device.
      *
@@ -168,6 +175,35 @@ public class WifiDeviceStateChangeManager {
         }
         return false;
     }
+
+    /**
+     * Checks if the disable insecure wifi autojoin feature is enabled.
+     *
+     * @return {@code true} if the feature is enabled, {@code false} otherwise.
+     */
+    @SuppressLint("NewApi")
+    public boolean isDisableInsecureWifiAutojoinEnabled() {
+        if (!Flags.aapmFeatureDisableInsecureWifiAutojoin()) {
+            return false;
+        }
+        if (!Environment.isSdkAtLeastB() || mAdvancedProtectionManager == null) {
+            return false;
+        }
+        if (!isAapmApiV2FlagEnabled()) {
+            return false;
+        }
+        List<AdvancedProtectionFeature> features =
+                mAdvancedProtectionManager.getAdvancedProtectionFeatures(
+                        new int[] {
+                            AdvancedProtectionManager
+                                    .FEATURE_ID_DISALLOW_INSECURE_WIFI_AUTOJOIN
+                        });
+        if (features != null && !features.isEmpty()) {
+            return features.get(0).isEnabled();
+        }
+        return false;
+    }
+
     /**
      * Register a state change callback. When the state is changed, caller with receive the callback
      * event

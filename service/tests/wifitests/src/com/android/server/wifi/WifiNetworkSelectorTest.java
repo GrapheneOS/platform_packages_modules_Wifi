@@ -126,6 +126,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mWifiInjector.getPasspointNetworkNominateHelper())
                 .thenReturn(mPasspointNetworkNominateHelper);
         when(Flags.multiUserWifiEnhancement()).thenReturn(false);
+        when(mWifiInjector.getWifiDeviceStateChangeManager())
+                .thenReturn(mWifiDeviceStateChangeManager);
         setupContext();
         setupResources();
         setupWifiConfigManager();
@@ -136,7 +138,6 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         setupThresholds();
 
         mLocalLog = new LocalLog(512);
-
         mWifiNetworkSelector = new WifiNetworkSelector(
                 mContext,
                 mWifiScoreCard,
@@ -162,8 +163,6 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         mThroughputScorer.enableVerboseLogging(true);
         when(mWifiInjector.getActiveModeWarden()).thenReturn(mActiveModeWarden);
         when(mWifiInjector.getWifiGlobals()).thenReturn(mWifiGlobals);
-        when(mWifiInjector.getWifiDeviceStateChangeManager())
-                .thenReturn(mWifiDeviceStateChangeManager);
         when(mWifiGlobals.getWifiLowConnectedScoreThresholdToTriggerScanForMbb()).thenReturn(
                 ConnectedScorer.WIFI_TRANSITION_SCORE);
         when(mClientModeManager.getSupportedFeaturesBitSet()).thenReturn(new BitSet());
@@ -3880,6 +3879,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(true);
         when(mClock.getWallClockMillis())
                 .thenReturn(WifiNetworkSelector.AAPM_IGNORE_TIMEOUT_MILLIS - 1000);
+        when(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled()).thenReturn(true);
 
         String[] ssids = {"\"test1\""};
         String[] bssids = {"6c:f3:7f:ae:8c:f3"};
@@ -3895,7 +3895,6 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
 
         savedConfigs[0].setAutoJoinInAdvancedProtectionModeEnabled(false);
-        // Set lastDisconnected to within the timeout
         savedConfigs[0].lastDisconnected = 0L;
 
         List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
@@ -3915,6 +3914,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(true);
         when(mClock.getWallClockMillis())
                 .thenReturn(WifiNetworkSelector.AAPM_IGNORE_TIMEOUT_MILLIS + 1000);
+        when(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled()).thenReturn(true);
 
         String[] ssids = {"\"test1\""};
         String[] bssids = {"6c:f3:7f:ae:8c:f3"};
@@ -3930,7 +3930,6 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
 
         savedConfigs[0].setAutoJoinInAdvancedProtectionModeEnabled(false);
-        // Set lastDisconnected to older than the timeout
         savedConfigs[0].lastDisconnected = 0L;
 
         List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
@@ -3941,5 +3940,41 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         // Verify network is ignored
         assertTrue(candidates == null || candidates.isEmpty());
+    }
+
+    @Test
+    public void testNetworknotRecentlyDisconnected_butAutojoinEnabled() {
+        assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC());
+        when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
+        when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(true);
+        when(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled())
+                .thenReturn(false);
+        when(mClock.getWallClockMillis())
+                .thenReturn(WifiNetworkSelector.AAPM_IGNORE_TIMEOUT_MILLIS - 1000);
+
+        String[] ssids = {"\"test1\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3"};
+        int[] freqs = {2470};
+        String[] caps = {"[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + 1};
+        int[] securities = {SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        savedConfigs[0].setAutoJoinInAdvancedProtectionModeEnabled(false);
+        savedConfigs[0].lastDisconnected = 0L;
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Verify network is selected because isDisableInsecureWifiAutojoinEnabled is false
+        assertEquals(1, candidates.size());
     }
 }
