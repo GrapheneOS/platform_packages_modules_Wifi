@@ -2820,7 +2820,7 @@ public class InformationElementUtilTest extends WifiBaseTest {
     @Test
     public void getCountryCodeWithCountryIE() throws Exception {
         InformationElement ie = new InformationElement();
-        ie.id = InformationElement.EID_EXTENSION_PRESENT;
+        ie.id = InformationElement.EID_COUNTRY;
         /** Country IE format (size unit: byte)
          *
          * |ElementID | Length | country string | triplet | padding
@@ -2830,6 +2830,40 @@ public class InformationElementUtilTest extends WifiBaseTest {
         InformationElementUtil.Country country = new InformationElementUtil.Country();
         country.from(ie);
         assertEquals("US", country.getCountryCode());
+    }
+
+    /**
+     * Test Country.from() with operating environment values 0x01-0x06.
+     */
+    @Test
+    public void getCountryCodeWithCountryIeOperatingEnvironmentValues() throws Exception {
+        InformationElement ie = new InformationElement();
+        ie.id = InformationElement.EID_COUNTRY;
+        // Test values 0x01 to 0x06
+        for (byte i = 1; i <= 6; i++) {
+            ie.bytes = new byte[]{(byte) 'u', (byte) 's', i};
+            InformationElementUtil.Country country = new InformationElementUtil.Country();
+            country.from(ie);
+            assertTrue("Value " + i + " should be valid", country.isValid());
+            assertEquals("US", country.getCountryCode());
+        }
+    }
+
+    /**
+     * Test Country.from() with invalid operating environment values.
+     */
+    @Test
+    public void getCountryCodeWithCountryIeInvalidOperatingEnvironmentValues() throws Exception {
+        InformationElement ie = new InformationElement();
+        ie.id = InformationElement.EID_COUNTRY;
+
+        byte[] invalidValues = {0x00, 0x07, (byte) 'A', (byte) 'B'};
+        for (byte i : invalidValues) {
+            ie.bytes = new byte[]{(byte) 'u', (byte) 's', i};
+            InformationElementUtil.Country country = new InformationElementUtil.Country();
+            country.from(ie);
+            assertFalse("Value " + i + " should be invalid", country.isValid());
+        }
     }
     // TODO: SAE, OWN, SUITE_B
 
