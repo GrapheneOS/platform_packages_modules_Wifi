@@ -98,7 +98,7 @@ class GroupOwnerTest(base_test.BaseTestClass):
 
         # Step 3. Create a p2p group on the group owner.
         group_owner.ad.log.debug('Creating a p2p group.')
-        p2p_utils.create_group(group_owner, config=None)
+        frequency = p2p_utils.create_group(group_owner, config=None)
 
         # Step 4. Add UPnP service request and initiate p2p service discovery on
         # the client.
@@ -165,7 +165,7 @@ class GroupOwnerTest(base_test.BaseTestClass):
 
         # Step 3. Create a p2p group on the group owner.
         group_owner.ad.log.debug('Creating a p2p group.')
-        p2p_utils.create_group(group_owner, config=None)
+        frequency = p2p_utils.create_group(group_owner, config=None)
 
         # Step 4. Perform p2p service discovery on the client.
         client.ad.log.info('Searching for target p2p services.')
@@ -203,6 +203,39 @@ class GroupOwnerTest(base_test.BaseTestClass):
             constants.WpsInfo.DISPLAY,
         )
 
+    @ApiTest([
+        'android.net.wifi.p2p.WifiP2pManager#createGroup(android.net.wifi.p2p.WifiP2pManager.Channel, android.net.wifi.p2p.WifiP2pConfig, android.net.wifi.p2p.WifiP2pManager.ActionListener)',
+        'android.net.wifi.p2p.WifiP2pManager#removeGroup(android.net.wifi.p2p.WifiP2pManager.Channel, android.net.wifi.p2p.WifiP2pManager.ActionListener)',
+        'android.net.wifi.p2p.WifiP2pManager#discoverPeersOnSpecificFrequency(android.net.wifi.p2p.WifiP2pManager.Channel, int, android.net.wifi.p2p.WifiP2pManager.ActionListener)',
+    ])
+    def test_group_owner_targeted_discovery(self) -> None:
+        """Test p2p client discovers the group owner using targeted discovery.
+
+        Steps:
+        1. Initialize Wi-Fi p2p on both group owner and client.
+        2. Create a p2p group on the group owner and get its operating frequency.
+        3. Initiate targeted p2p device discovery on the client using the group's frequency. Verify that the client discovers the group owner.
+        4. The client connects the group owner with WPS PBC. Verify both devices show connection established status.
+        5. Remove the p2p group on the requester. Verify both devices show connection stopped status.
+        """
+
+        # Step 1. Initialize Wi-Fi p2p on both group owner and client.
+        logging.info('Initializing Wi-Fi p2p.')
+        group_owner = p2p_utils.setup_wifi_p2p(self.group_owner_ad)
+        client = p2p_utils.setup_wifi_p2p(self.client_ad)
+
+        # Step 2. Create a p2p group on the group owner.
+        group_owner.ad.log.debug('Creating a p2p group.')
+        frequency = p2p_utils.create_group(group_owner, config=None)
+
+        # Step 3 - 5. Verify that the client can join the group with targeted discovery.
+        self._test_join_group(
+            client,
+            group_owner,
+            constants.WpsInfo.PBC,
+            frequency=frequency,
+        )
+
     def _add_local_services(self, device: p2p_utils.DeviceState) -> None:
         """Adds local services on the given device."""
         device.ad.log.debug('Setting up p2p local services.')
@@ -222,12 +255,14 @@ class GroupOwnerTest(base_test.BaseTestClass):
         client: p2p_utils.DeviceState,
         group_owner: p2p_utils.DeviceState,
         wps_config: constants.WpsInfo,
+        frequency: int | None = None,
     ):
         # Step 5. Initiate p2p device discovery on the client.
         client.ad.log.info('Searching for the target group owner.')
         peer_p2p_device = p2p_utils.discover_group_owner(
             client=client,
             group_owner_address=group_owner.p2p_device.device_address,
+            frequency=frequency,
         )
         asserts.assert_true(
             peer_p2p_device.is_group_owner,
