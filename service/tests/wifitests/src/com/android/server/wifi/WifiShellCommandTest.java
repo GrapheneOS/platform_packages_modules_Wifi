@@ -1958,4 +1958,18 @@ public class WifiShellCommandTest extends WifiBaseTest {
                 new String[]{"get-power-stats"}));
         verify(powerStatsManager).getPowerStatsForMetrics();
     }
+
+    @Test
+    public void testSetMobilityDetectionNotificationEnabled() throws Exception {
+        BinderUtil.setUid(Process.ROOT_UID);
+        assertEquals(0, mWifiShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"set-mobility-detection-notification-enabled", "enabled"}));
+        verify(mWifiService).setMobilityDetectionNotificationEnabled(true);
+
+        assertEquals(0, mWifiShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"set-mobility-detection-notification-enabled", "disabled"}));
+        verify(mWifiService).setMobilityDetectionNotificationEnabled(false);
+    }
 }

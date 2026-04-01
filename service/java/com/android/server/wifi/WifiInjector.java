@@ -293,6 +293,7 @@ public class WifiInjector {
     private final MainlineSupplicantAidlManager mMainlineSupplicant;
     private RttServiceImpl mRttServiceImpl;
     private final WifiPowerStatsManager mWifiPowerStatsManager;
+    private final DeviceMobilityDetectionNotifier mDeviceMobilityDetectionNotifier;
 
     public WifiInjector(WifiContext context) {
         if (context == null) {
@@ -685,6 +686,8 @@ public class WifiInjector {
         } else {
             mWifiVoipDetector = null;
         }
+        mDeviceMobilityDetectionNotifier = new DeviceMobilityDetectionNotifier(mContext,
+                mFrameworkFacade, mWifiNotificationManager);
         mHasActiveModem = makeTelephonyManager().getActiveModemCount() > 0;
 
     }
@@ -1430,5 +1433,9 @@ public class WifiInjector {
 
     public WifiPowerStatsManager getWifiPowerStatsManager() {
         return mWifiPowerStatsManager;
+    }
+
+    public DeviceMobilityDetectionNotifier getDeviceMobilityDetectionNotifier() {
+        return mDeviceMobilityDetectionNotifier;
     }
 }

@@ -399,6 +399,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     private int mDeviceMobilityState = WifiManager.DEVICE_MOBILITY_STATE_UNKNOWN;
     @VisibleForTesting
     int mMobilityDetectionAppUid = INVALID_UID;
+    private boolean mMobilityDetectionNotificationEnabled = false;
 
     /**
      * Callback for use with LocalOnlyHotspot to unregister requesting applications upon death.
@@ -576,6 +577,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     private final OpenNetworkNotifier mOpenNetworkNotifier;
     private final Nl80211Native mNl80211Native;
     private final WifiPowerStatsManager mWifiPowerStatsManager;
+    private final DeviceMobilityDetectionNotifier mDeviceMobilityDetectionNotifier;
 
     /**
      * The wrapper of SoftApCallback is used in WifiService internally.
@@ -849,6 +851,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         mOpenNetworkNotifier = mWifiInjector.getOpenNetworkNotifier();
         mWifiPowerStatsManager = mWifiInjector.getWifiPowerStatsManager();
+        mDeviceMobilityDetectionNotifier = mWifiInjector.getDeviceMobilityDetectionNotifier();
     }
 
     /**
@@ -6668,6 +6671,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     notifyFactoryReset();
                     mContext.resetResourceCache();
                     mWifiInjector.getPairingConfigManager().reset();
+                    mMobilityDetectionNotificationEnabled = false;
+                    mDeviceMobilityDetectionNotifier.dismissDeviceMobilityNotification();
                 }, TAG + "#factoryReset3");
     }
 
@@ -7229,6 +7234,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             if (state == mDeviceMobilityState) {
                 // Ignore repeated mobility state updates
                 return;
+            }
+            if (mMobilityDetectionNotificationEnabled) {
+                mDeviceMobilityDetectionNotifier.showDeviceMobilityNotification(
+                        mDeviceMobilityState, state);
             }
             mDeviceMobilityState = state;
             mWifiConnectivityManager.setDeviceMobilityState(state);
@@ -9991,5 +10000,30 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         Log.e(TAG, e.getMessage(), e);
                     }
                 }, TAG + "#getSupportedInterfaceNames");
+    }
+
+    /**
+     * Set Mobility Detection Notification for testing
+     */
+    public void setMobilityDetectionNotificationEnabled(boolean enabled) {
+        int uid = Binder.getCallingUid();
+        if (!mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)) {
+            throw new SecurityException(TAG + " Uid " + uid
+                    + " Missing NETWORK_SETTINGS permission");
+        }
+        if (mVerboseLoggingEnabled) {
+            mLog.info("setMobilityDetectionNotificationEnabled uid=% enable=%")
+                    .c(uid)
+                    .c(enabled).flush();
+        }
+        mWifiThreadRunner.post(() -> {
+            mMobilityDetectionNotificationEnabled = enabled;
+            if (!enabled) {
+                mDeviceMobilityDetectionNotifier.dismissDeviceMobilityNotification();
+            } else {
+                mDeviceMobilityDetectionNotifier.showDeviceMobilityNotification(
+                        mDeviceMobilityState, mDeviceMobilityState);
+            }
+        }, TAG + "#setMobilityDetectionNotificationEnabled");
     }
 }
