@@ -37,10 +37,6 @@ RUNTIME_PERMISSIONS = (
     'android.permission.NEARBY_WIFI_DEVICES',
 )
 PACKAGE_NAME = constants.WIFI_SNIPPET_PACKAGE_NAME
-snippets_to_load = [
-    ('wifi_aware_snippet', PACKAGE_NAME),
-    ('wifi', constants.WIFI_SNIPPET_PACKAGE_NAME),
-]
 _DEFAULT_TIMEOUT = constants.WAIT_WIFI_STATE_TIME_OUT.total_seconds()
 _MSG_ID_SUB_TO_PUB = random.randint(1000, 5000)
 _MSG_ID_PUB_TO_SUB = random.randint(5001, 9999)
@@ -111,12 +107,11 @@ class WifiAwareMatchFilterTest(base_test.BaseTestClass):
         self.subscriber = self.ads[1]
 
         def setup_device(device: android_device.AndroidDevice):
-            for snippet_name, package_name in snippets_to_load:
-                device.load_snippet(snippet_name, package_name)
+            device.load_snippet("wifi", PACKAGE_NAME)
             for permission in RUNTIME_PERMISSIONS:
-                device.adb.shell(['pm', 'grant', package_name, permission])
+                device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
             asserts.abort_all_if(
-                not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+                not device.wifi.wifiAwareIsAvailable(),
                 f'{device} Wi-Fi Aware is not available.',
             )
 
@@ -131,11 +126,11 @@ class WifiAwareMatchFilterTest(base_test.BaseTestClass):
     def setup_test(self):
         for ad in self.ads:
             ad.wifi.wifiEnable()
-            aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+            aware_avail = ad.wifi.wifiAwareIsAvailable()
             if not aware_avail:
                 ad.log.info('Aware not available. Waiting ...')
                 state_handler = (
-                    ad.wifi_aware_snippet.wifiAwareMonitorStateChange())
+                    ad.wifi.wifiAwareMonitorStateChange())
                 state_handler.waitAndGet(
                     constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
 
@@ -155,7 +150,7 @@ class WifiAwareMatchFilterTest(base_test.BaseTestClass):
 
     def _teardown_test_on_device(self,
                                  ad: android_device.AndroidDevice) -> None:
-        ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+        ad.wifi.wifiAwareCloseAllWifiAwareSession()
         ad.wifi.wifiClearConfiguredNetworks()
         ad.wifi.wifiEnable()
         if ad.is_adb_root:
@@ -170,13 +165,13 @@ class WifiAwareMatchFilterTest(base_test.BaseTestClass):
 
     def _start_attach(self, ad: android_device.AndroidDevice) -> str:
         """Starts the attach process on the provided device."""
-        handler = ad.wifi_aware_snippet.wifiAwareAttach()
+        handler = ad.wifi.wifiAwareAttach()
         attach_event = handler.waitAndGet(
             event_name=AttachCallBackMethodType.ATTACHED,
             timeout=_DEFAULT_TIMEOUT,
         )
         asserts.assert_true(
-            ad.wifi_aware_snippet.wifiAwareIsSessionAttached(
+            ad.wifi.wifiAwareIsSessionAttached(
                 handler.callback_id),
             f'{ad} attach succeeded, but Wi-Fi Aware session is still null.'
         )
@@ -224,7 +219,7 @@ class WifiAwareMatchFilterTest(base_test.BaseTestClass):
                                                   else  _PUBLISH_TYPE_SOLICITED,
                                                   s_type = None,
                                                   match_filter_list = p_mf)
-        dut_p_mf = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        dut_p_mf = p_dut.wifi.wifiAwarePublish(
             p_id, p_config
                 )
         p_dut.log.info('Created the DUT publish session %s', dut_p_mf)
@@ -245,7 +240,7 @@ class WifiAwareMatchFilterTest(base_test.BaseTestClass):
                                                   if do_unsolicited_passive
                                                   else  _SUBSCRIBE_TYPE_ACTIVE,
                                                   match_filter_list=s_mf)
-        dut_s_mf = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        dut_s_mf = s_dut.wifi.wifiAwareSubscribe(
             s_id, s_config
                 )
         s_dut.log.info('Created the DUT subscribe session.: %s', dut_s_mf)
@@ -269,14 +264,14 @@ class WifiAwareMatchFilterTest(base_test.BaseTestClass):
             s_dut.log.info(
                 "[Subscriber] No SESSION_CB_ON_SERVICE_DISCOVERED: %s",event)
             pass
-        p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        p_dut.wifi.wifiAwareCloseDiscoverSession(
             dut_p_mf.callback_id)
-        s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        s_dut.wifi.wifiAwareCloseDiscoverSession(
             dut_s_mf.callback_id)
 
-        p_dut.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+        p_dut.wifi.wifiAwareCloseAllWifiAwareSession()
 
-        s_dut.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+        s_dut.wifi.wifiAwareCloseAllWifiAwareSession()
 
         if expect_discovery:
             return event is not None

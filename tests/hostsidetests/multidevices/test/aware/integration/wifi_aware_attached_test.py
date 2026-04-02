@@ -33,10 +33,6 @@ RUNTIME_PERMISSIONS = (
     'android.permission.NEARBY_WIFI_DEVICES',
 )
 PACKAGE_NAME = constants.WIFI_SNIPPET_PACKAGE_NAME
-snippets_to_load = [
-    ('wifi_aware_snippet', PACKAGE_NAME),
-    ('wifi', constants.WIFI_SNIPPET_PACKAGE_NAME),
-]
 
 class WifiAwareAttachTest(base_test.BaseTestClass):
   """Wi-Fi Aware Attach test class."""
@@ -48,12 +44,11 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
     self.ads = self.register_controller(android_device, min_number=1)
 
     def setup_device(device: android_device.AndroidDevice):
-      for snippet_name, package_name in snippets_to_load:
-                device.load_snippet(snippet_name, package_name)
+      device.load_snippet("wifi", PACKAGE_NAME)
       for permission in RUNTIME_PERMISSIONS:
-        device.adb.shell(['pm', 'grant', package_name, permission])
+        device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
       asserts.abort_all_if(
-          not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+          not device.wifi.wifiAwareIsAvailable(),
           f'{device} Wi-Fi Aware is not available.',
       )
 
@@ -68,10 +63,10 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
   def setup_test(self):
     for ad in self.ads:
       ad.wifi.wifiEnable()
-      aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+      aware_avail = ad.wifi.wifiAwareIsAvailable()
       if not aware_avail:
         ad.log.info('Aware not available. Waiting ...')
-        state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+        state_handler = ad.wifi.wifiAwareMonitorStateChange()
         state_handler.waitAndGet(constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
 
   def teardown_test(self):
@@ -88,8 +83,8 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
     )
 
   def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-    ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    ad.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    ad.wifi.wifiAwareCloseAllWifiAwareSession()
+    ad.wifi.wifiAwareMonitorStopStateChange()
     ad.wifi.wifiEnable()
     if ad.is_adb_root:
           autils.set_airplane_mode(ad, False)
@@ -112,7 +107,7 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
     without IdentityChanged callback.
     """
     dut = self.ads[0]
-    handler = dut.wifi_aware_snippet.wifiAwareAttached(False)
+    handler = dut.wifi.wifiAwareAttached(False)
     handler.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
     autils.callback_no_response(
         handler, constants.AttachCallBackMethodType.ID_CHANGED
@@ -131,7 +126,7 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
     with IdentityChanged callback.
     """
     dut = self.ads[0]
-    handler = dut.wifi_aware_snippet.wifiAwareAttached(True)
+    handler = dut.wifi.wifiAwareAttached(True)
     handler.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
     handler.waitAndGet(constants.AttachCallBackMethodType.ID_CHANGED)
 
@@ -148,9 +143,9 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
     multiple request at same time.
     """
     dut = self.ads[0]
-    handler_1 = dut.wifi_aware_snippet.wifiAwareAttached(False)
-    handler_2 = dut.wifi_aware_snippet.wifiAwareAttached(True)
-    handler_3 = dut.wifi_aware_snippet.wifiAwareAttached(False)
+    handler_1 = dut.wifi.wifiAwareAttached(False)
+    handler_2 = dut.wifi.wifiAwareAttached(True)
+    handler_3 = dut.wifi.wifiAwareAttached(False)
     handler_1.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
     autils.callback_no_response(
         handler_1, constants.AttachCallBackMethodType.ID_CHANGED, 10, True
@@ -176,12 +171,12 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
     broadcast for Aware unavailable is received.
     """
     dut = self.ads[0]
-    state_handler = dut.wifi_aware_snippet.wifiAwareMonitorStateChange()
+    state_handler = dut.wifi.wifiAwareMonitorStateChange()
     autils.control_wifi(dut, False)
     state_handler.waitAndGet(constants.WifiAwareBroadcast.WIFI_AWARE_NOT_AVAILABLE)
-    attach_callback = dut.wifi_aware_snippet.wifiAwareAttached(True)
+    attach_callback = dut.wifi.wifiAwareAttached(True)
     attach_callback.waitAndGet(constants.AttachCallBackMethodType.ATTACH_FAILED)
-    dut.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    dut.wifi.wifiAwareMonitorStopStateChange()
 
   @ApiTest(
       apis=[
@@ -203,14 +198,14 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
         ),
         'From T build Aware will not be disabled due to location off',
     )
-    state_handler = dut.wifi_aware_snippet.wifiAwareMonitorStateChange()
+    state_handler = dut.wifi.wifiAwareMonitorStateChange()
     dut.adb.shell('settings put secure location_mode 0')
     state_handler.waitAndGet(constants.WifiAwareBroadcast.WIFI_AWARE_NOT_AVAILABLE)
-    attach_callback = dut.wifi_aware_snippet.wifiAwareAttached(True)
+    attach_callback = dut.wifi.wifiAwareAttached(True)
     attach_callback.waitAndGet(constants.AttachCallBackMethodType.ATTACH_FAILED)
     dut.adb.shell('settings put secure location_mode 3')
     state_handler.waitAndGet(constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
-    dut.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    dut.wifi.wifiAwareMonitorStopStateChange()
 
   @ApiTest(
       apis=[
@@ -230,8 +225,8 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
         not dut.is_adb_root,
         'APM toggle needs Android device(s) with root permission',
     )
-    state_handler = dut.wifi_aware_snippet.wifiAwareMonitorStateChange()
-    attach_callback = dut.wifi_aware_snippet.wifiAwareAttached(True)
+    state_handler = dut.wifi.wifiAwareMonitorStateChange()
+    attach_callback = dut.wifi.wifiAwareAttached(True)
     attach_callback.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
     autils.set_airplane_mode(dut, True)
     if autils.check_android_os_version(
@@ -249,9 +244,9 @@ class WifiAwareAttachTest(base_test.BaseTestClass):
     state_handler.waitAndGet(constants.WifiAwareBroadcast.WIFI_AWARE_NOT_AVAILABLE)
     autils.set_airplane_mode(dut, False)
     state_handler.waitAndGet(constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
-    attach_callback = dut.wifi_aware_snippet.wifiAwareAttached(True)
+    attach_callback = dut.wifi.wifiAwareAttached(True)
     attach_callback.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
-    dut.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    dut.wifi.wifiAwareMonitorStopStateChange()
 
 
 if __name__ == '__main__':

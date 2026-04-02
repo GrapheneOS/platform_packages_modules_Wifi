@@ -63,11 +63,11 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
 
     def setup_device(device: android_device.AndroidDevice):
       autils.control_wifi(device, True)
-      device.load_snippet('wifi_aware_snippet', PACKAGE_NAME)
+      device.load_snippet('wifi', PACKAGE_NAME)
       for permission in RUNTIME_PERMISSIONS:
         device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
       asserts.abort_all_if(
-          not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+          not device.wifi.wifiAwareIsAvailable(),
           f'{device} Wi-Fi Aware is not available.',
       )
 
@@ -83,10 +83,10 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
     for ad in self.ads:
       ad.log.info('setup_test: open wifi')
       autils.control_wifi(ad, True)
-      aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+      aware_avail = ad.wifi.wifiAwareIsAvailable()
       if not aware_avail:
         ad.log.info('Aware not available. Waiting ...')
-        state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+        state_handler = ad.wifi.wifiAwareMonitorStateChange()
         state_handler.waitAndGet(
             constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE
         )
@@ -105,8 +105,8 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
     )
 
   def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-    ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    ad.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    ad.wifi.wifiAwareCloseAllWifiAwareSession()
+    ad.wifi.wifiAwareMonitorStopStateChange()
     autils.control_wifi(ad, True)
 
   def on_fail(self, record: records.TestResult) -> None:
@@ -155,7 +155,7 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
     )
 
     pub_accept_handler = (
-        p_dut.wifi_aware_snippet.connectivityServerSocketAccept()
+        p_dut.wifi.connectivityServerSocketAccept()
     )
     network_id = pub_accept_handler.callback_id
 
@@ -198,11 +198,11 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
         constants.NetworkCbEventKey.NETWORK_INTERFACE_NAME
     ]
 
-    p_ipv6 = p_dut.wifi_aware_snippet.connectivityGetLinkLocalIpv6Address(
+    p_ipv6 = p_dut.wifi.connectivityGetLinkLocalIpv6Address(
         p_aware_if
     )
     p_dut.log.info('interfaceName = %s, ipv6=%s', p_aware_if, p_ipv6)
-    s_ipv6 = s_dut.wifi_aware_snippet.connectivityGetLinkLocalIpv6Address(
+    s_ipv6 = s_dut.wifi.connectivityGetLinkLocalIpv6Address(
         s_aware_if
     )
     s_dut.log.info('interfaceName = %s, ipv6=%s', s_aware_if, s_ipv6)
@@ -246,8 +246,8 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
     autils.run_ping6(s_dut, p_ipv6)
 
     # Session clean-up.
-    p_dut.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    s_dut.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+    p_dut.wifi.wifiAwareCloseAllWifiAwareSession()
+    s_dut.wifi.wifiAwareCloseAllWifiAwareSession()
 
   def test_ping6_ib_solicited_active(self):
     """"Validate ping6 works with  SOLICITED/ACTIVE sessions.
@@ -277,8 +277,8 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
     autils.run_ping6(s_dut, p_ipv6)
 
     # Session clean-up.
-    p_dut.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    s_dut.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+    p_dut.wifi.wifiAwareCloseAllWifiAwareSession()
+    s_dut.wifi.wifiAwareCloseAllWifiAwareSession()
 
   def request_oob_network(
       self,
@@ -292,7 +292,7 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
   ) -> callback_handler_v2.CallbackHandlerV2:
     """Requests a Wi-Fi Aware network."""
     network_specifier_parcel = (
-        ad.wifi_aware_snippet.createNetworkSpecifierOob(
+        ad.wifi.createNetworkSpecifierOob(
             aware_session, role, mac, passphrase, pmk
         )
     )
@@ -300,7 +300,7 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
         transport_type=constants.NetworkCapabilities.Transport.TRANSPORT_WIFI_AWARE,
         network_specifier_parcel=network_specifier_parcel['result'],
     ).to_dict()
-    return ad.wifi_aware_snippet.connectivityRequestNetwork(
+    return ad.wifi.connectivityRequestNetwork(
         net_work_request_id, network_request_dict, _REQUEST_NETWORK_TIMEOUT_MS
     )
 
@@ -331,7 +331,7 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
     """
     # Responder: request network.
     init_dut_accept_handler = (
-        init_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+        init_dut.wifi.connectivityServerSocketAccept())
     network_id = init_dut_accept_handler.callback_id
     resp_network_cb_handler = self.request_oob_network(
         resp_dut,
@@ -448,14 +448,14 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
     time.sleep(3)
 
     # Clean-up.
-    init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+    init_dut.wifi.connectivityUnregisterNetwork(
         init_network_cb.callback_id
     )
-    resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+    resp_dut.wifi.connectivityUnregisterNetwork(
         resp_network_cb.callback_id
     )
-    init_dut.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    resp_dut.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+    init_dut.wifi.wifiAwareCloseAllWifiAwareSession()
+    resp_dut.wifi.wifiAwareCloseAllWifiAwareSession()
 
 
 if __name__ == '__main__':

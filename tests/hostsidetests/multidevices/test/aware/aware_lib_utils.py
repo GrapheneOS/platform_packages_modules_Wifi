@@ -441,7 +441,7 @@ def start_attach(
     is_ranging_enabled: bool = True,
 ) -> str:
   """Starts the attach process on the provided device."""
-  attach_handler = ad.wifi_aware_snippet.wifiAwareAttached(
+  attach_handler = ad.wifi.wifiAwareAttached(
       is_ranging_enabled
   )
   attach_event = attach_handler.waitAndGet(
@@ -449,7 +449,7 @@ def start_attach(
       timeout=_DEFAULT_TIMEOUT,
   )
   asserts.assert_true(
-      ad.wifi_aware_snippet.wifiAwareIsSessionAttached(
+      ad.wifi.wifiAwareIsSessionAttached(
           attach_event.callback_id
       ),
       f'{ad} attach succeeded, but Wi-Fi Aware session is still null.',
@@ -504,7 +504,7 @@ def create_discovery_pair(
   p_id, _ = start_attach(p_dut)
   time.sleep(device_startup_delay)
   s_id, _ = start_attach(s_dut)
-  p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+  p_disc_id = p_dut.wifi.wifiAwarePublish(
       p_id, p_config
       )
   p_dut.log.info('Created the publish session.')
@@ -518,7 +518,7 @@ def create_discovery_pair(
       )
   time.sleep(device_startup_delay)
   # Subscriber: start subscribe and wait for confirmation
-  s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+  s_disc_id = s_dut.wifi.wifiAwareSubscribe(
       s_id, s_config
       )
   s_dut.log.info('Created the subscribe session.')
@@ -540,7 +540,7 @@ def create_discovery_pair(
   if msg_id is not None:
     ping_msg = 'PING'
     # Subscriber: send message to peer (Publisher)
-    s_dut.wifi_aware_snippet.wifiAwareSendMessage(
+    s_dut.wifi.wifiAwareSendMessage(
         s_disc_id.callback_id, peer_id_on_sub, msg_id, ping_msg
         )
     message_send_result = s_disc_id.waitAndGet(
@@ -589,7 +589,7 @@ def request_network(
 ) -> callback_handler_v2.CallbackHandlerV2:
   """Requests and configures a Wi-Fi Aware network connection."""
   network_specifier_parcel = (
-      ad.wifi_aware_snippet.wifiAwareCreateNetworkSpecifier(
+      ad.wifi.wifiAwareCreateNetworkSpecifier(
           discovery_session,
           peer,
           is_accept_any_peer,
@@ -603,7 +603,7 @@ def request_network(
       network_specifier_parcel=network_specifier_parcel,
   ).to_dict()
   ad.log.debug('Requesting Wi-Fi Aware network: %r', network_request_dict)
-  return ad.wifi_aware_snippet.connectivityRequestNetwork(
+  return ad.wifi.connectivityRequestNetwork(
       net_work_request_id, network_request_dict, _REQUEST_NETWORK_TIMEOUT_MS
   )
 
@@ -838,7 +838,7 @@ def _send_socket_msg(
     receiver_callback_id: str,
 ):
     """Sends a message from one device to another and verifies receipt."""
-    is_write_socket = sender_ad.wifi_aware_snippet.connectivityWriteSocket(
+    is_write_socket = sender_ad.wifi.connectivityWriteSocket(
         send_callback_id, msg
     )
     asserts.assert_true(
@@ -847,7 +847,7 @@ def _send_socket_msg(
     )
     sender_ad.log.info('Wrote data to the socket.')
     # Verify received message
-    received_message = receiver_ad.wifi_aware_snippet.connectivityReadSocket(
+    received_message = receiver_ad.wifi.connectivityReadSocket(
         receiver_callback_id, len(msg)
     )
     asserts.assert_equal(
@@ -868,7 +868,7 @@ def establish_socket_and_send_msg(
     """Handles socket-based communication between publisher and subscriber."""
     # Init socket
     # Create a ServerSocket and makes it listen for client connections.
-    subscriber.wifi_aware_snippet.connectivityCreateSocketOverWiFiAware(
+    subscriber.wifi.connectivityCreateSocketOverWiFiAware(
         network_id, pub_local_port
     )
     _wait_accept_success(pub_accept_handler)
@@ -888,10 +888,10 @@ def establish_socket_and_send_msg(
         send_callback_id=network_id,
         receiver_callback_id=network_id
     )
-    publisher.wifi_aware_snippet.connectivityCloseWrite(network_id)
-    subscriber.wifi_aware_snippet.connectivityCloseWrite(network_id)
-    publisher.wifi_aware_snippet.connectivityCloseRead(network_id)
-    subscriber.wifi_aware_snippet.connectivityCloseRead(network_id)
+    publisher.wifi.connectivityCloseWrite(network_id)
+    subscriber.wifi.connectivityCloseWrite(network_id)
+    publisher.wifi.connectivityCloseRead(network_id)
+    subscriber.wifi.connectivityCloseRead(network_id)
     logging.info('Communicated through socket connection of Wi-Fi Aware network successfully.')
 
 

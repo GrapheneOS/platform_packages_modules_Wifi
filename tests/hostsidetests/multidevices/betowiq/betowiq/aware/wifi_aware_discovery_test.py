@@ -38,10 +38,6 @@ RUNTIME_PERMISSIONS = (
     'android.permission.NEARBY_WIFI_DEVICES',
 )
 PACKAGE_NAME = constants.WIFI_SNIPPET_PACKAGE_NAME
-snippets_to_load = [
-    ('wifi_aware_snippet', PACKAGE_NAME),
-    ('wifi', constants.WIFI_SNIPPET_PACKAGE_NAME),
-]
 _DEFAULT_TIMEOUT = constants.WAIT_WIFI_STATE_TIME_OUT.total_seconds()
 _MSG_ID_SUB_TO_PUB = random.randint(1000, 5000)
 _MSG_ID_PUB_TO_SUB = random.randint(5001, 9999)
@@ -74,12 +70,11 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         self.subscriber = self.ads[1]
 
         def setup_device(device: android_device.AndroidDevice):
-            for snippet_name, package_name in snippets_to_load:
-                device.load_snippet(snippet_name, package_name)
+            device.load_snippet("wifi", PACKAGE_NAME)
             for permission in RUNTIME_PERMISSIONS:
-                device.adb.shell(['pm', 'grant', package_name, permission])
+                device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
             asserts.abort_all_if(
-                not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+                not device.wifi.wifiAwareIsAvailable(),
                 f'{device} Wi-Fi Aware is not available.',
             )
 
@@ -94,10 +89,10 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
     def setup_test(self):
         for ad in self.ads:
             ad.wifi.wifiEnable()
-            aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+            aware_avail = ad.wifi.wifiAwareIsAvailable()
             if not aware_avail:
                 ad.log.info('Aware not available. Waiting ...')
-                state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+                state_handler = ad.wifi.wifiAwareMonitorStateChange()
                 state_handler.waitAndGet(
                     constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
 
@@ -116,7 +111,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         )
 
     def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-        ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+        ad.wifi.wifiAwareCloseAllWifiAwareSession()
         ad.wifi.wifiClearConfiguredNetworks()
         ad.wifi.wifiEnable()
         if ad.is_adb_root:
@@ -130,13 +125,13 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
 
     def _start_attach(self, ad: android_device.AndroidDevice) -> str:
         """Starts the attach process on the provided device."""
-        handler = ad.wifi_aware_snippet.wifiAwareAttach()
+        handler = ad.wifi.wifiAwareAttach()
         attach_event = handler.waitAndGet(
             event_name=constants.AttachCallBackMethodType.ATTACHED,
             timeout=_DEFAULT_TIMEOUT,
         )
         asserts.assert_true(
-            ad.wifi_aware_snippet.wifiAwareIsSessionAttached(handler.callback_id),
+            ad.wifi.wifiAwareIsSessionAttached(handler.callback_id),
             f'{ad} attach succeeded, but Wi-Fi Aware session is still null.'
         )
         ad.log.info('Attach Wi-Fi Aware session succeeded.')
@@ -154,7 +149,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         send_message: str,
         send_message_id: int,
     ) -> int:
-        sender.wifi_aware_snippet.wifiAwareSendMessage(
+        sender.wifi.wifiAwareSendMessage(
             discovery_session, peer, send_message_id, send_message
         )
         message_send_result = sender_aware_session_cb_handler.waitAndGet(
@@ -269,14 +264,14 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         pid = self._start_attach(self.publisher)
         sid = self._start_attach(self.subscriber)
         p_config = self.create_publish_config(
-            self.publisher.wifi_aware_snippet.getCharacteristics(),
+            self.publisher.wifi.getCharacteristics(),
             ptype,
             payload_size,
             ttl=0,
             term_ind_on=False,
             null_match=False,
             )
-        p_disc_id = self.publisher.wifi_aware_snippet.wifiAwarePublish(
+        p_disc_id = self.publisher.wifi.wifiAwarePublish(
             pid, p_config
             )
         self.publisher.log.info('Created the publish session.')
@@ -289,14 +284,14 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{self.publisher} publish failed, got callback: {callback_name}.',
             )
         s_config = self.create_subscribe_config(
-            self.subscriber.wifi_aware_snippet.getCharacteristics(),
+            self.subscriber.wifi.getCharacteristics(),
             stype,
             payload_size,
             ttl=0,
             term_ind_on=False,
             null_match=True,
             )
-        s_disc_id = self.subscriber.wifi_aware_snippet.wifiAwareSubscribe(
+        s_disc_id = self.subscriber.wifi.wifiAwareSubscribe(
             sid, s_config
             )
         s_discovery = s_disc_id.waitAndGet(
@@ -366,7 +361,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             'The publisher sent a message and the subscriber received it.'
         )
         p_config[constants.SERVICE_SPECIFIC_INFO] = "something else"
-        self.publisher.wifi_aware_snippet.wifiAwareUpdatePublish(
+        self.publisher.wifi.wifiAwareUpdatePublish(
             p_disc_id.callback_id, p_config
             )
         p_disc_id.waitAndGet(
@@ -396,21 +391,21 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         asserts.assert_equal(subscriber_peer, disc_peer_id,
                              "Peer ID changed when publish was updated!?")
         s_config = self.create_subscribe_config(
-            self.subscriber.wifi_aware_snippet.getCharacteristics(),
+            self.subscriber.wifi.getCharacteristics(),
             stype,
             payload_size,
             ttl=0,
             term_ind_on=False,
             null_match=False,
             )
-        s_disc_id_1 = self.subscriber.wifi_aware_snippet.wifiAwareUpdateSubscribe(
+        s_disc_id_1 = self.subscriber.wifi.wifiAwareUpdateSubscribe(
             discovered_event_1.callback_id, s_config
             )
         s_disc_id.waitAndGet(
             constants.DiscoverySessionCallbackMethodType.SESSION_CONFIG_UPDATED)
-        self.publisher.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        self.publisher.wifi.wifiAwareCloseDiscoverSession(
             p_disc_id.callback_id)
-        self.subscriber.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        self.subscriber.wifi.wifiAwareCloseDiscoverSession(
             s_disc_id.callback_id)
         p_disc_id.waitAndGet(
             constants.DiscoverySessionCallbackMethodType.SESSION_TERMINATED)
@@ -420,8 +415,8 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         if self.publisher.is_adb_root:
             # Verify that forbidden callbacks aren't called.
             autils.validate_forbidden_callbacks(self.publisher, {"4": 0})
-        self.publisher.wifi_aware_snippet.wifiAwareDetach(pid)
-        self.subscriber.wifi_aware_snippet.wifiAwareDetach(sid)
+        self.publisher.wifi.wifiAwareDetach(pid)
+        self.subscriber.wifi.wifiAwareDetach(sid)
 
     def verify_discovery_session_term(self, dut, disc_id, config, is_publish,
                                       term_ind_on):
@@ -447,11 +442,11 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 timeout = _DEFAULT_TIMEOUT)
         config[constants.SERVICE_SPECIFIC_INFO] = "something else"
         if is_publish:
-            dut.wifi_aware_snippet.wifiAwareUpdatePublish(
+            dut.wifi.wifiAwareUpdatePublish(
             disc_id.callback_id, config
             )
         else:
-            dut.wifi_aware_snippet.wifiAwareUpdateSubscribe(
+            dut.wifi.wifiAwareUpdateSubscribe(
             disc_id.callback_id, config
             )
         if not term_ind_on:
@@ -480,7 +475,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         id = self._start_attach(dut)
         # Iteration 1: Start discovery session with TTL
         config = self.create_base_config(
-            dut.wifi_aware_snippet.getCharacteristics(),
+            dut.wifi.getCharacteristics(),
             is_publish,
             ptype, stype,
             _PAYLOAD_SIZE_TYPICAL,
@@ -488,7 +483,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             term_ind_on,
             False)
         if is_publish:
-            disc_id = dut.wifi_aware_snippet.wifiAwarePublish(
+            disc_id = dut.wifi.wifiAwarePublish(
                 id, config
                 )
             p_discovery = disc_id.waitAndGet(
@@ -501,7 +496,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 f'{dut} publish failed, got callback: {callback_name}.',
                 )
         else:
-            disc_id = dut.wifi_aware_snippet.wifiAwareSubscribe(
+            disc_id = dut.wifi.wifiAwareSubscribe(
                 id, config
                 )
             s_discovery = disc_id.waitAndGet(
@@ -518,7 +513,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                                            term_ind_on)
         # Iteration 2: Start a discovery session without TTL
         config = self.create_base_config(
-            dut.wifi_aware_snippet.getCharacteristics(),
+            dut.wifi.getCharacteristics(),
             is_publish,
             ptype, stype,
             _PAYLOAD_SIZE_TYPICAL,
@@ -526,7 +521,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             term_ind_on,
             False)
         if is_publish:
-            disc_id = dut.wifi_aware_snippet.wifiAwarePublish(
+            disc_id = dut.wifi.wifiAwarePublish(
                 id, config
                 )
             p_discovery = disc_id.waitAndGet(
@@ -539,7 +534,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 f'{dut} publish failed, got callback: {callback_name}.',
                 )
         else:
-            disc_id = dut.wifi_aware_snippet.wifiAwareSubscribe(
+            disc_id = dut.wifi.wifiAwareSubscribe(
                 id, config
                 )
             s_discovery = disc_id.waitAndGet(
@@ -553,7 +548,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 )
         # Update with a TTL
         config = self.create_base_config(
-            dut.wifi_aware_snippet.getCharacteristics(),
+            dut.wifi.getCharacteristics(),
             is_publish,
             ptype, stype,
             _PAYLOAD_SIZE_TYPICAL,
@@ -561,7 +556,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             term_ind_on,
             False)
         if is_publish:
-            disc_id = dut.wifi_aware_snippet.wifiAwarePublish(
+            disc_id = dut.wifi.wifiAwarePublish(
                 id, config
                 )
             p_discovery = disc_id.waitAndGet(
@@ -574,7 +569,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 f'{dut} publish failed, got callback: {callback_name}.',
                 )
         else:
-            disc_id = dut.wifi_aware_snippet.wifiAwareSubscribe(
+            disc_id = dut.wifi.wifiAwareSubscribe(
                 id, config
                 )
             s_discovery = disc_id.waitAndGet(
@@ -591,7 +586,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                                            term_ind_on)
         # Iteration 3: Start a discovery session with (long) TTL
         config = self.create_base_config(
-            dut.wifi_aware_snippet.getCharacteristics(),
+            dut.wifi.getCharacteristics(),
             is_publish,
             ptype, stype,
             _PAYLOAD_SIZE_TYPICAL,
@@ -599,7 +594,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             term_ind_on,
             False)
         if is_publish:
-            disc_id = dut.wifi_aware_snippet.wifiAwarePublish(
+            disc_id = dut.wifi.wifiAwarePublish(
                 id, config
                 )
             p_discovery = disc_id.waitAndGet(
@@ -612,7 +607,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 f'{dut} publish failed, got callback: {callback_name}.',
                 )
         else:
-            disc_id = dut.wifi_aware_snippet.wifiAwareSubscribe(
+            disc_id = dut.wifi.wifiAwareSubscribe(
                 id, config
                 )
             s_discovery = disc_id.waitAndGet(
@@ -626,7 +621,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 )
         # Update with a TTL
         config = self.create_base_config(
-            dut.wifi_aware_snippet.getCharacteristics(),
+            dut.wifi.getCharacteristics(),
             is_publish,
             ptype, stype,
             _PAYLOAD_SIZE_TYPICAL,
@@ -634,7 +629,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             term_ind_on,
             False)
         if is_publish:
-            disc_id = dut.wifi_aware_snippet.wifiAwarePublish(
+            disc_id = dut.wifi.wifiAwarePublish(
                 id, config
                 )
             p_discovery = disc_id.waitAndGet(
@@ -647,7 +642,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 f'{dut} publish failed, got callback: {callback_name}.',
                 )
         else:
-            disc_id = dut.wifi_aware_snippet.wifiAwareSubscribe(
+            disc_id = dut.wifi.wifiAwareSubscribe(
                 id, config
                 )
             s_discovery = disc_id.waitAndGet(
@@ -693,7 +688,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         s_dut = self.ads[1]
         # create configurations
         p_config = self.create_publish_config(
-            p_dut.wifi_aware_snippet.getCharacteristics(),
+            p_dut.wifi.getCharacteristics(),
             p_type,
             _PAYLOAD_SIZE_TYPICAL,
             ttl=0,
@@ -705,7 +700,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             p_config[constants.MATCH_FILTER] = autils.encode_list(
               [(10).to_bytes(1, byteorder="big"), p_mf_1 , bytes(range(40))])
         s_config = self.create_subscribe_config(
-            s_dut.wifi_aware_snippet.getCharacteristics(),
+            s_dut.wifi.getCharacteristics(),
             s_type,
             _PAYLOAD_SIZE_TYPICAL,
             ttl=0,
@@ -719,7 +714,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         p_id = self._start_attach(p_dut)
         s_id = self._start_attach(s_dut)
         # Publisher: start publish and wait for confirmation
-        p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        p_disc_id = p_dut.wifi.wifiAwarePublish(
                 p_id, p_config
                 )
         p_dut.log.info('Created the publish session.')
@@ -731,7 +726,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             callback_name,
             f'{p_dut} publish failed, got callback: {callback_name}.',
             )
-        s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        s_disc_id = s_dut.wifi.wifiAwareSubscribe(
                 s_id, s_config
                 )
         s_discovery = s_disc_id.waitAndGet(
@@ -753,9 +748,9 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
                 constants.DiscoverySessionCallbackMethodType.SERVICE_DISCOVERED,
                 timeout = _DEFAULT_TIMEOUT)
         # Publisher+Subscriber: Terminate sessions
-        p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        p_dut.wifi.wifiAwareCloseDiscoverSession(
             p_disc_id.callback_id)
-        s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        s_dut.wifi.wifiAwareCloseDiscoverSession(
             s_disc_id.callback_id)
         p_disc_id.waitAndGet(
             constants.DiscoverySessionCallbackMethodType.SESSION_TERMINATED)
@@ -793,7 +788,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         # attach and wait for confirmation
         p_id = self._start_attach(p_dut)
         s_id = self._start_attach(s_dut)
-        p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        p_disc_id = p_dut.wifi.wifiAwarePublish(
                 p_id, p_config
                 )
         p_dut.log.info('Created the publish session.')
@@ -806,7 +801,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{p_dut} publish failed, got callback: {callback_name}.',
             )
         # Subscriber: start subscribe and wait for confirmation
-        s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        s_disc_id = s_dut.wifi.wifiAwareSubscribe(
             s_id, s_config
             )
         s_dut.log.info('Created the subscribe session.')
@@ -826,7 +821,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         if msg_id is not None:
             ping_msg = 'PING'
             # Subscriber: send message to peer (Publisher)
-            s_dut.sender.wifi_aware_snippet.wifiAwareSendMessage(
+            s_dut.sender.wifi.wifiAwareSendMessage(
                 s_disc_id, peer_id_on_sub, _MSG_ID_SUB_TO_PUB, ping_msg
                 )
             message_send_result = s_disc_id.waitAndGet(
@@ -946,7 +941,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         s_id = self._start_attach(s_dut)
         # DUT1 & DUT2: start publishing both X & Y services and wait for
         # confirmations
-        dut1_x_pid = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        dut1_x_pid = p_dut.wifi.wifiAwarePublish(
             p_id, autils.create_discovery_config(X_SERVICE_NAME, type_x[0], None)
                 )
         p_dut.log.info('Created the DUT1 X publish session.')
@@ -958,7 +953,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             callback_name,
             f'{p_dut} DUT1 X publish failed, got callback: {callback_name}.',
             )
-        dut1_y_pid = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        dut1_y_pid = p_dut.wifi.wifiAwarePublish(
                 p_id, autils.create_discovery_config(Y_SERVICE_NAME, type_y[0], None)
                 )
         p_dut.log.info('Created the DUT1 Y publish session.')
@@ -970,7 +965,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             callback_name,
             f'{p_dut} DUT1 Y publish failed, got callback: {callback_name}.',
             )
-        dut2_x_pid = s_dut.wifi_aware_snippet.wifiAwarePublish(
+        dut2_x_pid = s_dut.wifi.wifiAwarePublish(
                 s_id, autils.create_discovery_config(X_SERVICE_NAME, type_x[0], None)
                 )
         s_dut.log.info('Created the DUT2 X publish session.')
@@ -982,7 +977,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             callback_name,
             f'{s_dut} DUT2 X publish failed, got callback: {callback_name}.',
             )
-        dut2_y_pid = s_dut.wifi_aware_snippet.wifiAwarePublish(
+        dut2_y_pid = s_dut.wifi.wifiAwarePublish(
                 s_id, autils.create_discovery_config(Y_SERVICE_NAME, type_y[0], None)
                 )
         s_dut.log.info('Created the DUT2 Y publish session.')
@@ -995,7 +990,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{s_dut} DUT1 Y publish failed, got callback: {callback_name}.',
             )
         # DUT1: start subscribing for X
-        dut1_x_sid = p_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        dut1_x_sid = p_dut.wifi.wifiAwareSubscribe(
             p_id, autils.create_discovery_config(X_SERVICE_NAME, None, type_x[1])
             )
         p_dut.log.info('Created the DUT1 X subscribe session.')
@@ -1009,7 +1004,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{p_dut} DUT1 X subscribe failed, got callback: {callback_name}.',
             )
         # DUT1: start subscribing for Y
-        dut1_y_sid = p_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        dut1_y_sid = p_dut.wifi.wifiAwareSubscribe(
                 p_id, autils.create_discovery_config(Y_SERVICE_NAME, None, type_y[1])
                 )
         p_dut.log.info('Created the DUT1 Y subscribe session.')
@@ -1022,7 +1017,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{p_dut} DUT1 Y subscribe failed, got callback: {callback_name}.',
             )
         # DUT2: start subscribing for X
-        dut2_x_sid = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        dut2_x_sid = s_dut.wifi.wifiAwareSubscribe(
             s_id, autils.create_discovery_config(X_SERVICE_NAME, None, type_x[1])
             )
         s_dut.log.info('Created the DUT2 X subscribe session.')
@@ -1036,7 +1031,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{s_dut} DUT2 X subscribe failed, got callback: {callback_name}.',
             )
         # DUT2: start subscribing for Y
-        dut2_y_sid = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        dut2_y_sid = s_dut.wifi.wifiAwareSubscribe(
                 s_id, autils.create_discovery_config(Y_SERVICE_NAME, None, type_y[1])
                 )
         s_dut.log.info('Created the DUT2 Y subscribe session.')
@@ -1124,7 +1119,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         # attach and wait for confirmation
         p_id = self._start_attach(p_dut)
         s_id = self._start_attach(s_dut)
-        p_disc_id_x = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        p_disc_id_x = p_dut.wifi.wifiAwarePublish(
             p_id, autils.create_discovery_config(SERVICE_NAME, type_x[0], None, X_SERVICE_SSI)
                 )
         p_dut.log.info('Created the DUT1 X publish session.')
@@ -1136,7 +1131,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             callback_name,
             f'{p_dut} DUT1 X publish failed, got callback: {callback_name}.',
             )
-        p_disc_id_y = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        p_disc_id_y = p_dut.wifi.wifiAwarePublish(
                 p_id, autils.create_discovery_config(SERVICE_NAME, type_x[0], None, Y_SERVICE_SSI)
                 )
         p_dut.log.info('Created the DUT1 Y publish session.')
@@ -1149,7 +1144,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{p_dut} DUT1 Y publish failed, got callback: {callback_name}.',
             )
         # Subscriber: start subscribe session A
-        s_disc_id_a = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        s_disc_id_a = s_dut.wifi.wifiAwareSubscribe(
             s_id, autils.create_discovery_config(SERVICE_NAME, None, type_x[1] )
             )
         s_dut.log.info('Created the DUT2 X subscribe session.')
@@ -1163,7 +1158,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{s_dut} DUT2 X subscribe failed, got callback: {callback_name}.',
             )
         # Subscriber: start subscribe session B
-        s_disc_id_b = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        s_disc_id_b = s_dut.wifi.wifiAwareSubscribe(
                 s_id, autils.create_discovery_config(SERVICE_NAME, None, type_y[1])
                 )
         s_dut.log.info('Created the DUT2 Y subscribe session.')
@@ -1234,14 +1229,14 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         p_id = self._start_attach(p_dut)
         s_id = self._start_attach(s_dut)
         p_config = self.create_publish_config(
-            p_dut.wifi_aware_snippet.getCharacteristics(),
+            p_dut.wifi.getCharacteristics(),
             p_type,
             _PAYLOAD_SIZE_TYPICAL,
             ttl=0,
             term_ind_on=False,
             null_match=False,
             )
-        p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        p_disc_id = p_dut.wifi.wifiAwarePublish(
             p_id, p_config
             )
         p_dut.log.info('Created the publish session.')
@@ -1254,14 +1249,14 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
             f'{p_dut} publish failed, got callback: {callback_name}.',
             )
         s_config = self.create_subscribe_config(
-            s_dut.wifi_aware_snippet.getCharacteristics(),
+            s_dut.wifi.getCharacteristics(),
             s_type,
             _PAYLOAD_SIZE_TYPICAL,
             ttl=0,
             term_ind_on=False,
             null_match=True,
             )
-        s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        s_disc_id = s_dut.wifi.wifiAwareSubscribe(
             s_id, s_config
             )
         s_dut.log.info('Created the subscribe session.')
@@ -1278,7 +1273,7 @@ class WifiAwareDiscoveryTest(base_test.BaseTestClass):
         peer_id_on_sub = discovered_event.data[
             constants.WifiAwareSnippetParams.PEER_ID]
         # Publisher+Subscriber: Terminate sessions
-        p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        p_dut.wifi.wifiAwareCloseDiscoverSession(
             p_disc_id.callback_id)
         time.sleep(10)
         service_lost_event = s_disc_id.waitAndGet(

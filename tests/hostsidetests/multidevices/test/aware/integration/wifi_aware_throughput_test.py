@@ -88,13 +88,11 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
         self.subscriber = self.ads[1]
 
         def setup_device(device: android_device.AndroidDevice):
-            device.load_snippet(
-                'wifi_aware_snippet', PACKAGE_NAME
-            )
+            device.load_snippet('wifi', PACKAGE_NAME)
             for permission in RUNTIME_PERMISSIONS:
                 device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
             asserts.abort_all_if(
-                not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+                not device.wifi.wifiAwareIsAvailable(),
                 f'{device} Wi-Fi Aware is not available.',
             )
 
@@ -109,11 +107,11 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
     def setup_test(self):
         for ad in self.ads:
             autils.control_wifi(ad, True)
-            aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+            aware_avail = ad.wifi.wifiAwareIsAvailable()
             if not aware_avail:
                 ad.log.info('Aware not available. Waiting ...')
                 state_handler = (
-                    ad.wifi_aware_snippet.wifiAwareMonitorStateChange())
+                    ad.wifi.wifiAwareMonitorStateChange())
                 state_handler.waitAndGet(
                     constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
 
@@ -133,8 +131,8 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
 
     def _teardown_test_on_device(
             self, ad: android_device.AndroidDevice) -> None:
-        ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-        ad.wifi_aware_snippet.connectivityReleaseAllSockets()
+        ad.wifi.wifiAwareCloseAllWifiAwareSession()
+        ad.wifi.connectivityReleaseAllSockets()
         if ad.is_adb_root:
           autils.reset_device_parameters(ad)
           autils.validate_forbidden_callbacks(ad)
@@ -156,7 +154,7 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
     ) -> callback_handler_v2.CallbackHandlerV2:
         """Requests and configures a Wi-Fi Aware network connection."""
         network_specifier_parcel = (
-            ad.wifi_aware_snippet.wifiAwareCreateNetworkSpecifier(
+            ad.wifi.wifiAwareCreateNetworkSpecifier(
                 discovery_session,
                 peer,
                 is_accept_any_peer,
@@ -171,7 +169,7 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
         ).to_dict()
         ad.log.debug(
             'Requesting Wi-Fi Aware network: %s', network_request_dict)
-        return ad.wifi_aware_snippet.connectivityRequestNetwork(
+        return ad.wifi.connectivityRequestNetwork(
             net_work_request_id,
             network_request_dict, _REQUEST_NETWORK_TIMEOUT_MS
         )
@@ -236,7 +234,7 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
             id: Aware session ID.
         mac: Discovery MAC address of this device.
         """
-        handler = dut.wifi_aware_snippet.wifiAwareAttached(True)
+        handler = dut.wifi.wifiAwareAttached(True)
         id = handler.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
         even = handler.waitAndGet(constants.AttachCallBackMethodType.ID_CHANGED)
         mac = even.data["mac"]
@@ -254,14 +252,14 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
     ) -> callback_handler_v2.CallbackHandlerV2:
         """Requests a Wi-Fi Aware network."""
         network_specifier_parcel = (
-            ad.wifi_aware_snippet.createNetworkSpecifierOob(
+            ad.wifi.createNetworkSpecifierOob(
                 aware_session, role, mac, passphrase, pmk)
         )
         network_request_dict = constants.NetworkRequest(
             transport_type=constants.NetworkCapabilities.Transport.TRANSPORT_WIFI_AWARE,
             network_specifier_parcel=network_specifier_parcel["result"],
         ).to_dict()
-        return ad.wifi_aware_snippet.connectivityRequestNetwork(
+        return ad.wifi.connectivityRequestNetwork(
             net_work_request_id, network_request_dict, _REQUEST_NETWORK_TIMEOUT_MS
         )
 
@@ -291,7 +289,7 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
         """
         # Responder: request network
         init_dut_accept_handler = (
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept())
+            init_dut.wifi.connectivityServerSocketAccept())
         network_id = init_dut_accept_handler.callback_id
         init_local_port = init_dut_accept_handler.ret_value
         resp_req_key = self.request_oob_network(
@@ -417,7 +415,7 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
                 )
         )
         pub_accept_handler = (
-            p_dut.wifi_aware_snippet.connectivityServerSocketAccept()
+            p_dut.wifi.connectivityServerSocketAccept()
         )
         network_id = pub_accept_handler.callback_id
 
@@ -523,12 +521,12 @@ class WifiAwareThroughputTest(base_test.BaseTestClass):
         autils.iperf_server(resp_dut,  "-D")
         result, data = init_dut.run_iperf_client(resp_ipv6, "-6 -J")
         pub_accept_handler = (
-            init_dut.wifi_aware_snippet.connectivityServerSocketAccept()
+            init_dut.wifi.connectivityServerSocketAccept()
         )
         network_id = pub_accept_handler.callback_id
         # clean-up
-        resp_dut.wifi_aware_snippet.connectivityUnregisterNetwork(network_id)
-        init_dut.wifi_aware_snippet.connectivityUnregisterNetwork(network_id)
+        resp_dut.wifi.connectivityUnregisterNetwork(network_id)
+        init_dut.wifi.connectivityUnregisterNetwork(network_id)
         # Collect results
         data_json = json.loads("".join(data))
         if "error" in data_json:

@@ -35,10 +35,6 @@ RUNTIME_PERMISSIONS = (
     'android.permission.NEARBY_WIFI_DEVICES',
 )
 PACKAGE_NAME = constants.WIFI_SNIPPET_PACKAGE_NAME
-snippets_to_load = [
-    ('wifi_aware_snippet', PACKAGE_NAME),
-    ('wifi', constants.WIFI_SNIPPET_PACKAGE_NAME),
-]
 _DEFAULT_TIMEOUT = constants.WAIT_WIFI_STATE_TIME_OUT.total_seconds()
 _CALLBACK_NAME = constants.DiscoverySessionCallbackParamsType.CALLBACK_NAME
 _IS_SESSION_INIT = constants.DiscoverySessionCallbackParamsType.IS_SESSION_INIT
@@ -86,12 +82,11 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
         self.subscriber = self.ads[1]
 
         def setup_device(device: android_device.AndroidDevice):
-            for snippet_name, package_name in snippets_to_load:
-                device.load_snippet(snippet_name, package_name)
+            device.load_snippet("wifi", PACKAGE_NAME)
             for permission in RUNTIME_PERMISSIONS:
-                device.adb.shell(['pm', 'grant', package_name, permission])
+                device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
             asserts.abort_all_if(
-                not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+                not device.wifi.wifiAwareIsAvailable(),
                 f'{device} Wi-Fi Aware is not available.',
             )
 
@@ -106,10 +101,10 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
     def setup_test(self):
         for ad in self.ads:
             ad.wifi.wifiEnable()
-            aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+            aware_avail = ad.wifi.wifiAwareIsAvailable()
             if not aware_avail:
                 ad.log.info('Aware not available. Waiting ...')
-                state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+                state_handler = ad.wifi.wifiAwareMonitorStateChange()
                 state_handler.waitAndGet(
                     constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
 
@@ -128,7 +123,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
         )
 
     def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-        ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+        ad.wifi.wifiAwareCloseAllWifiAwareSession()
         ad.wifi.wifiClearConfiguredNetworks()
         ad.wifi.wifiEnable()
         if ad.is_adb_root:
@@ -143,13 +138,13 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
 
     def _start_attach(self, ad: android_device.AndroidDevice) -> str:
         """Starts the attach process on the provided device."""
-        handler = ad.wifi_aware_snippet.wifiAwareAttach()
+        handler = ad.wifi.wifiAwareAttach()
         attach_event = handler.waitAndGet(
             event_name = constants.AttachCallBackMethodType.ATTACHED,
             timeout = _DEFAULT_TIMEOUT,
         )
         asserts.assert_true(
-            ad.wifi_aware_snippet.wifiAwareIsSessionAttached(handler.callback_id),
+            ad.wifi.wifiAwareIsSessionAttached(handler.callback_id),
             f'{ad} attach succeeded, but Wi-Fi Aware session is still null.'
         )
         ad.log.info('Attach Wi-Fi Aware session succeeded.')
@@ -242,7 +237,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
         use_id = extra_diff is not None
         p_id = self._start_attach(p_dut)
         s_id = self._start_attach(s_dut)
-        p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+        p_disc_id = p_dut.wifi.wifiAwarePublish(
                 p_id, self.create_config(True, extra_diff=extra_diff)
                 )
         p_dut.log.info('Created the publish session.')
@@ -255,7 +250,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             f'{p_dut} publish failed, got callback: {callback_name}.',
             )
         # Subscriber: start subscribe and wait for confirmation
-        s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+        s_disc_id = s_dut.wifi.wifiAwareSubscribe(
                 s_id, self.create_config(False, extra_diff=extra_diff)
                 )
         s_dut.log.info('Created the subscribe session.')
@@ -299,7 +294,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             msg = self.create_msg(payload_size, i)
             msg_id = self.get_next_msg_id()
             logging.info("msg: %s", msg)
-            s_dut.wifi_aware_snippet.wifiAwareSendMessage(
+            s_dut.wifi.wifiAwareSendMessage(
                 s_disc_id.callback_id, peer_id_on_sub, msg_id, msg
                 )
             tx_event = s_disc_id.waitAndGet(
@@ -340,7 +335,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             msg = self.create_msg(payload_size, 1000 + i)
             msg_id = self.get_next_msg_id()
 
-            p_dut.wifi_aware_snippet.wifiAwareSendMessage(
+            p_dut.wifi.wifiAwareSendMessage(
                 p_disc_id.callback_id, peer_id_on_pub, msg_id, msg)
             tx_event = p_disc_id.waitAndGet(
                 event_name=_MESSAGE_SEND_RESULT,
@@ -473,7 +468,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             msg_id = self.get_next_msg_id()
             msgs[msg] = 0
             msg_ids[msg_id] = 0
-            s_dut.wifi_aware_snippet.wifiAwareSendMessage(s_disc_id.callback_id,
+            s_dut.wifi.wifiAwareSendMessage(s_disc_id.callback_id,
                                                           peer_id_on_sub,
                                                           msg_id,
                                                           msg)
@@ -493,7 +488,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             msg_id = self.get_next_msg_id()
             msgs[msg] = 0
             msg_ids[msg_id] = 0
-            p_dut.wifi_aware_snippet.wifiAwareSendMessage(p_disc_id.callback_id,
+            p_dut.wifi.wifiAwareSendMessage(p_disc_id.callback_id,
                                                           peer_id_on_pub,
                                                           msg_id,
                                                           msg)
@@ -529,7 +524,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             msg_id1 = self.get_next_msg_id()
             msgs1[msg1] = 0
             msg_ids1[msg_id1] = 0
-            s_dut.wifi_aware_snippet.wifiAwareSendMessage(s_disc_id1.callback_id,
+            s_dut.wifi.wifiAwareSendMessage(s_disc_id1.callback_id,
                                                           peer_id_on_sub1,
                                                           msg_id1,
                                                           msg1)
@@ -537,7 +532,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             msg_id2 = self.get_next_msg_id()
             msgs2[msg2] = 0
             msg_ids2[msg_id2] = 0
-            s_dut.wifi_aware_snippet.wifiAwareSendMessage(s_disc_id2.callback_id,
+            s_dut.wifi.wifiAwareSendMessage(s_disc_id2.callback_id,
                                                           peer_id_on_sub2,
                                                           msg_id2,
                                                           msg2)
@@ -557,7 +552,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             msg_id1 = self.get_next_msg_id()
             msgs1[msg1] = 0
             msg_ids1[msg_id1] = 0
-            p_dut.wifi_aware_snippet.wifiAwareSendMessage(p_disc_id1.callback_id,
+            p_dut.wifi.wifiAwareSendMessage(p_disc_id1.callback_id,
                                                           peer_id_on_pub1,
                                                           msg_id1,
                                                           msg1)
@@ -566,7 +561,7 @@ class WifiAwareMessageTest(base_test.BaseTestClass):
             msgs2[msg2] = 0
             msg_ids2[msg_id2] = 0
 
-            p_dut.wifi_aware_snippet.wifiAwareSendMessage(
+            p_dut.wifi.wifiAwareSendMessage(
                 p_disc_id2.callback_id, peer_id_on_pub2, msg_id2,msg2)
         self.wait_for_messages(msgs1, msg_ids1, p_disc_id1, s_disc_id1, p_dut,
                                s_dut, payload_size == _PAYLOAD_SIZE_MIN)

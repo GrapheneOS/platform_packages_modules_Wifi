@@ -116,12 +116,12 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
 
         def setup_device(device: android_device.AndroidDevice):
             device.load_snippet(
-                'wifi_aware_snippet', PACKAGE_NAME
+                'wifi', PACKAGE_NAME
             )
             for permission in RUNTIME_PERMISSIONS:
                 device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
             asserts.abort_all_if(
-                not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+                not device.wifi.wifiAwareIsAvailable(),
                 f'{device} Wi-Fi Aware is not available.',
             )
 
@@ -136,12 +136,12 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
     def setup_test(self):
         for ad in self.ads:
             autils.control_wifi(ad, True)
-            aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
-            ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
+            aware_avail = ad.wifi.wifiAwareIsAvailable()
+            ad.wifi.wifiAwareCloseAllWifiAwareSession()
             if not aware_avail:
                 ad.log.info('Aware not available. Waiting ...')
                 state_handler = (
-                    ad.wifi_aware_snippet.wifiAwareMonitorStateChange())
+                    ad.wifi.wifiAwareMonitorStateChange())
                 state_handler.waitAndGet(
                     constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE)
 
@@ -161,8 +161,8 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
 
     def _teardown_test_on_device(
             self, ad: android_device.AndroidDevice) -> None:
-        ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-        ad.wifi_aware_snippet.connectivityReleaseAllSockets()
+        ad.wifi.wifiAwareCloseAllWifiAwareSession()
+        ad.wifi.connectivityReleaseAllSockets()
         if ad.is_adb_root:
           autils.reset_device_parameters(ad)
           autils.reset_device_statistics(ad)
@@ -174,13 +174,13 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
 
     def _start_attach(self, ad: android_device.AndroidDevice) -> str:
         """Starts the attach process on the provided device."""
-        handler = ad.wifi_aware_snippet.wifiAwareAttach()
+        handler = ad.wifi.wifiAwareAttach()
         attach_event = handler.waitAndGet(
             event_name = constants.AttachCallBackMethodType.ATTACHED,
             timeout = _DEFAULT_TIMEOUT,
         )
         asserts.assert_true(
-            ad.wifi_aware_snippet.wifiAwareIsSessionAttached(handler.callback_id),
+            ad.wifi.wifiAwareIsSessionAttached(handler.callback_id),
             f'{ad} attach succeeded, but Wi-Fi Aware session is still null.'
         )
         ad.log.info('Attach Wi-Fi Aware session succeeded.')
@@ -205,7 +205,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
             config[constants.INSTANT_MODE] = instant_mode
         if is_publish:
             config[constants.PUBLISH_TYPE] = dtype
-            disc_id = dut.wifi_aware_snippet.wifiAwarePublish(
+            disc_id = dut.wifi.wifiAwarePublish(
                 session_id, config
             )
             discovery = disc_id.waitAndGet(
@@ -218,7 +218,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
             )
         else:
             config[constants.SUBSCRIBE_TYPE] = dtype
-            disc_id = dut.wifi_aware_snippet.wifiAwareSubscribe(
+            disc_id = dut.wifi.wifiAwareSubscribe(
                 session_id, config
             )
             discovery = disc_id.waitAndGet(
@@ -288,12 +288,12 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                 failed_discoveries = failed_discoveries + 1
                 continue
             finally:
-                self.publisher.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+                self.publisher.wifi.wifiAwareCloseDiscoverSession(
                     p_disc_id.callback_id)
-                self.subscriber.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+                self.subscriber.wifi.wifiAwareCloseDiscoverSession(
                     s_disc_id.callback_id)
-                self.publisher.wifi_aware_snippet.wifiAwareDetach(p_id)
-                self.subscriber.wifi_aware_snippet.wifiAwareDetach(s_id)
+                self.publisher.wifi.wifiAwareDetach(p_id)
+                self.subscriber.wifi.wifiAwareDetach(s_id)
             # collect latency information
             latencies.append(
                 discovered_event.data["timestampMs"] - s_session_event.data["timestampMs"]
@@ -359,9 +359,9 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                 failed_discoveries = failed_discoveries + 1
                 continue
             finally:
-                s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+                s_dut.wifi.wifiAwareCloseDiscoverSession(
                     s_disc_id.callback_id)
-                self.subscriber.wifi_aware_snippet.wifiAwareDetach(s_id)
+                self.subscriber.wifi.wifiAwareDetach(s_id)
 
             # collect latency information
             latencies.append(
@@ -379,7 +379,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                              csv_filepath=output_file)
         results[key]["num_failed_discovery"] = failed_discoveries
         logging.info("How many times for failed discovery %s times", failed_discoveries)
-        p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        p_dut.wifi.wifiAwareCloseDiscoverSession(
             p_disc_id.callback_id)
 
     def get_next_msg_id(self):
@@ -439,7 +439,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
             # send message
             msg_s2p = "Message Subscriber -> Publisher #%d" % i
             next_msg_id = self.get_next_msg_id()
-            s_dut.wifi_aware_snippet.wifiAwareSendMessage(
+            s_dut.wifi.wifiAwareSendMessage(
                 s_disc_id.callback_id, peer_id_on_sub, next_msg_id, msg_s2p
             )
             time.sleep(5)
@@ -485,9 +485,9 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
         results[key]["messages_rx"] = messages_rx
         results[key]["missing_rx"] = missing_rx
         results[key]["corrupted_rx"] = corrupted_rx
-        p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        p_dut.wifi.wifiAwareCloseDiscoverSession(
             p_disc_id.callback_id)
-        s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+        s_dut.wifi.wifiAwareCloseDiscoverSession(
             s_disc_id.callback_id)
 
     def attach_with_identity(self, dut):
@@ -500,7 +500,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
             id: Aware session ID.
         mac: Discovery MAC address of this device.
         """
-        handler = dut.wifi_aware_snippet.wifiAwareAttached(True)
+        handler = dut.wifi.wifiAwareAttached(True)
         dut_id = handler.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
         even = handler.waitAndGet(constants.AttachCallBackMethodType.ID_CHANGED)
         mac = even.data["mac"]
@@ -518,7 +518,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
     ) -> callback_handler_v2.CallbackHandlerV2:
         """Requests a Wi-Fi Aware network."""
         network_specifier_parcel = (
-            ad.wifi_aware_snippet.createNetworkSpecifierOob(
+            ad.wifi.createNetworkSpecifierOob(
                 aware_session, role, mac, passphrase, pmk)
         )
         network_request_dict = constants.NetworkRequest(
@@ -526,7 +526,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                 constants.NetworkCapabilities.Transport.TRANSPORT_WIFI_AWARE),
             network_specifier_parcel=network_specifier_parcel["result"],
         ).to_dict()
-        return ad.wifi_aware_snippet.connectivityRequestNetwork(
+        return ad.wifi.connectivityRequestNetwork(
             net_work_request_id,
             network_request_dict,
             _REQUEST_NETWORK_TIMEOUT_MS
@@ -574,7 +574,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                 time.sleep(self.WAIT_FOR_CLUSTER) # Wait for devices to be ready
                 # Initiator (p_dut) sets up server socket
                 p_dut_accept_handler = (
-                    p_dut.wifi_aware_snippet.connectivityServerSocketAccept()
+                    p_dut.wifi.connectivityServerSocketAccept()
                 )
                 network_id = p_dut_accept_handler.callback_id
                 logging.info(f"Iteration {i}: network_id={network_id}")
@@ -639,14 +639,14 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                 # CLEANUP for this iteration
                 if network_id:
                     try:
-                        s_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+                        s_dut.wifi.connectivityUnregisterNetwork(
                             network_id)
                     except Exception as e:
                         logging.warning(
                             f"Iteration {i}:"
                             f" Error unregistering network on s_dut: {e}")
                     try:
-                        p_dut.wifi_aware_snippet.connectivityUnregisterNetwork(
+                        p_dut.wifi.connectivityUnregisterNetwork(
                             network_id)
                     except Exception as e:
                         logging.warning(f"Iteration {i}: "
@@ -654,13 +654,13 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                                         f"p_dut: {e}")
                 if s_id:
                     try:
-                        s_dut.wifi_aware_snippet.wifiAwareDetach(s_id)
+                        s_dut.wifi.wifiAwareDetach(s_id)
                     except Exception as e:
                         logging.warning(f"Iteration {i}: "
                                         f"Error detaching Aware on s_dut: {e}")
                 if p_id:
                     try:
-                        p_dut.wifi_aware_snippet.wifiAwareDetach(p_id)
+                        p_dut.wifi.wifiAwareDetach(p_id)
                     except Exception as e:
                         logging.warning(f"Iteration {i}: "
                                         f"Error detaching Aware on p_dut: {e}")
@@ -764,7 +764,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
     ) -> callback_handler_v2.CallbackHandlerV2:
         """Requests and configures a Wi-Fi Aware network connection."""
         network_specifier_parcel = (
-            ad.wifi_aware_snippet.wifiAwareCreateNetworkSpecifier(
+            ad.wifi.wifiAwareCreateNetworkSpecifier(
                 discovery_session,
                 peer,
                 is_accept_any_peer,
@@ -779,7 +779,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
         ).to_dict()
         ad.log.debug(
             'Requesting Wi-Fi Aware network: %s', network_request_dict)
-        return ad.wifi_aware_snippet.connectivityRequestNetwork(
+        return ad.wifi.connectivityRequestNetwork(
             net_work_request_id,
             network_request_dict, _REQUEST_NETWORK_TIMEOUT_MS
         )
@@ -826,7 +826,7 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
             p_id, p_mac = self.attach_with_identity(p_dut)
             s_id, s_mac = self.attach_with_identity(s_dut)
         p_dut_accept_handler = (
-            p_dut.wifi_aware_snippet.connectivityServerSocketAccept()
+            p_dut.wifi.connectivityServerSocketAccept()
         )
         network_id = p_dut_accept_handler.callback_id
         for i in range(num_iterations):
@@ -896,14 +896,14 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                     constants.NetworkCbEventKey.NETWORK_INTERFACE_NAME
                     ]
                 p_ipv6 = (
-                    p_dut.wifi_aware_snippet.connectivityGetLinkLocalIpv6Address(
+                    p_dut.wifi.connectivityGetLinkLocalIpv6Address(
                         p_aware_if
                     )
                 )
                 p_dut.log.info(
                     'interfaceName = %s, ipv6=%s', p_aware_if, p_ipv6)
                 s_ipv6 = (
-                    s_dut.wifi_aware_snippet.connectivityGetLinkLocalIpv6Address(
+                    s_dut.wifi.connectivityGetLinkLocalIpv6Address(
                         s_aware_if
                     )
                 )
@@ -911,13 +911,13 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
                     'interfaceName = %s, ipv6=%s', s_aware_if, s_ipv6)
                 latencies.append(time.perf_counter() - timestamp_start)
                 break
-            p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+            p_dut.wifi.wifiAwareCloseDiscoverSession(
                 p_disc_id.callback_id)
-            s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+            s_dut.wifi.wifiAwareCloseDiscoverSession(
                 s_disc_id.callback_id)
             if include_setup:
-                p_dut.wifi_aware_snippet.wifiAwareDetach(p_id)
-                s_dut.wifi_aware_snippet.wifiAwareDetach(s_id)
+                p_dut.wifi.wifiAwareDetach(p_id)
+                s_dut.wifi.wifiAwareDetach(s_id)
 
         filename = f"{csv_name}.csv"
         output_file = os.path.join(self.log_path, filename)
