@@ -82,8 +82,9 @@ public class ClientModeManagerBroadcastQueue {
             // Primary or scan only, send existing queued broadcasts and send the new broadcast
             // immediately. Assume that queue is empty for this manager (flushed when it originally
             // became primary).
-            // TODO: b/192612399 - look into the race issue causing the ClientModeManager to be
-            // already in ROLE_CLIENT_SCAN_ONLY when ClientModeImpl sends the broadcast.
+            // A race condition can cause the ClientModeManager to already be in
+            // ROLE_CLIENT_SCAN_ONLY when ClientModeImpl sends the broadcast.
+            // See b/192612399 for context.
             broadcast.send();
         } else if (manager.getRole() == ROLE_CLIENT_SECONDARY_TRANSIENT) {
             // buffer the broadcast until the ClientModeManager becomes primary.
