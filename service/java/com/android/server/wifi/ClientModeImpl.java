@@ -3801,6 +3801,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         mWifiScoreReport.reset();
         mWifiBlocklistMonitor.removeAffiliatedBssids(mWifiInfo.getBSSID());
         mWifiInfo.reset();
+        updateCurrentConnectionInfo();
         /* Reset roaming parameters */
         mIsAutoRoaming = false;
 
@@ -3831,7 +3832,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         if (!newConnectionInProgress) {
             mIsUserSelected = false;
         }
-        updateCurrentConnectionInfo();
     }
 
     void handlePreDhcpSetup() {

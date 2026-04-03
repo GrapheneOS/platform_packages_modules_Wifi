@@ -4972,6 +4972,22 @@ public class ClientModeImplTest extends WifiBaseTest {
                 eq(WifiConfiguration.NetworkSelectionStatus.DISABLED_CONSECUTIVE_FAILURES));
     }
 
+    /**
+     * Verify that updateCurrentConnectionInfo() is called before the network state change broadcast
+     * is sent when a network disconnection event is received.
+     */
+    @Test
+    public void testUpdateCurrentConnectionInfoBeforeBroadcastOnDisconnect() throws Exception {
+        connect();
+        clearInvocations(mActiveModeWarden, mBroadcastQueue);
+        InOrder inOrder = inOrder(mActiveModeWarden, mBroadcastQueue);
+        mCmi.sendMessage(WifiMonitor.NETWORK_DISCONNECTION_EVENT,
+                new DisconnectEventInfo(mConnectedNetwork.SSID, TEST_BSSID_STR, 0, false));
+        mLooper.dispatchAll();
+        inOrder.verify(mActiveModeWarden).updateCurrentConnectionInfo();
+        inOrder.verify(mBroadcastQueue).queueOrSendBroadcast(any(), any());
+    }
+
     private void triggerConnectionWithConsecutiveFailure() throws Exception {
         when(mPerNetworkRecentStats.getCount(WifiScoreCard.CNT_CONSECUTIVE_CONNECTION_FAILURE))
                 .thenReturn(WifiBlocklistMonitor.NUM_CONSECUTIVE_FAILURES_PER_NETWORK_EXP_BACKOFF);
