@@ -117,15 +117,15 @@ public class Nl80211BroadcastMonitor extends PacketReader {
     /**
      * Called by the parent class if a read error is encountered. We will use the same
      * implementation as {@link com.android.net.module.util.ip.NetlinkMonitor}.
-     * Also see {@link FdEventsReader#handleReadError(ErrnoException)}.
+     * Also see {@link FdEventsReader#handleReadError(int)}.
      */
     @Override
-    protected boolean handleReadError(ErrnoException e) {
-        if (e.errno == ENOBUFS) {
+    protected boolean handleReadError(int errno) {
+        if (errno == ENOBUFS) {
             Log.w(TAG, "Ignoring read error of type ENOBUFS");
             return false;
         }
-        Log.e(TAG, "Read error in parent class: " + e);
+        Log.e(TAG, "Read error in parent class: " + errno);
         return true;
     }
 

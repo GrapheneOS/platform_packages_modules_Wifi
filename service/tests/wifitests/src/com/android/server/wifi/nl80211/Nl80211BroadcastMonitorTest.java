@@ -167,4 +167,14 @@ public class Nl80211BroadcastMonitorTest {
         mWifiLooper.dispatchNext();
         verifyNoMoreInteractions(mEventCallback);
     }
+
+    /**
+     * Verify that handleReadError ignores ENOBUFS but propagates other errors.
+     */
+    @Test
+    public void testHandleReadError() {
+        assertFalse(mDut.handleReadError(android.system.OsConstants.ENOBUFS));
+        assertTrue(mDut.handleReadError(android.system.OsConstants.EBADF));
+        assertTrue(mDut.handleReadError(android.system.OsConstants.EINVAL));
+    }
 }
