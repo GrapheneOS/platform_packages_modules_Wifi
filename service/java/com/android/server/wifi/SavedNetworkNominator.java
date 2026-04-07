@@ -128,7 +128,6 @@ public class SavedNetworkNominator implements WifiNetworkSelector.NetworkNominat
                 }
                 matchedNetworkCandidates = List.of(candidate);
             }
-            boolean isAapmEnabled = mWifiDeviceStateChangeManager.isAapmEnabled();
             for (WifiConfiguration network : matchedNetworkCandidates) {
                 if (network == null) {
                     continue;
@@ -143,14 +142,6 @@ public class SavedNetworkNominator implements WifiNetworkSelector.NetworkNominat
                 // Ignore networks that the user has disallowed auto-join for.
                 if (!network.allowAutojoin) {
                     localLog("Ignoring auto join disabled SSID: " + network.SSID);
-                    continue;
-                }
-
-                if (Environment.isSdkAtLeastC()
-                        && Flags.disableInsecureWifiAutojoinWhenAapmOn()
-                        && isAapmEnabled
-                        && !network.isAutoJoinInAdvancedProtectionModeEnabled()) {
-                    localLog("Ignoring auto join disabled on AAP SSID: " + network.SSID);
                     continue;
                 }
 
