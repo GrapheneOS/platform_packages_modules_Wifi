@@ -3042,7 +3042,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                 case NOTIFICATION_TYPE_ON_BOOTSTRAPPING_CONFIRM: {
                     Bundle data = msg.getData();
                     int reason = msg.arg2;
-                    int sessionId = data.getInt(MESSAGE_BUNDLE_KEY_SESSION_ID);
+                    int pubSubId = data.getInt(MESSAGE_BUNDLE_KEY_SESSION_ID);
                     int bootstrappingId = data.getInt(MESSAGE_BUNDLE_KEY_BOOTSTRAPPING_REQUEST_ID);
                     int responseCode = data.getInt(MESSAGE_BUNDLE_KEY_BOOTSTRAPPING_RESPONSE_CODE);
                     int comBackDelay = data.getInt(
@@ -3051,7 +3051,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     byte[] cookie = data.getByteArray(
                             MESSAGE_BUNDLE_KEY_BOOTSTRAPPING_COME_BACK_COOKIE);
                     byte[] peerDiscMacAddr = data.getByteArray(MESSAGE_BUNDLE_KEY_MAC_ADDRESS);
-                    boolean success = onBootStrappingConfirmReceivedLocal(sessionId,
+                    boolean success = onBootStrappingConfirmReceivedLocal(pubSubId,
 			    bootstrappingId, reason, responseCode, comBackDelay,
 			    bootstrappingMethod, cookie, peerDiscMacAddr);
                     if (success) {
@@ -5936,13 +5936,13 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         sendAwareResourcesChangedBroadcast();
     }
 
-    private void onPairingRequestReceivedLocal(int discoverySessionId, int requestorInstanceId,
+    private void onPairingRequestReceivedLocal(int pubSubId, int requestorInstanceId,
             byte[] peerDiscMacAddr, int pairingId, int requestType, byte[] nonce, byte[] tag) {
         Pair<WifiAwareClientState, WifiAwareDiscoverySessionState> data =
-                getClientSessionForPubSubId(discoverySessionId);
+                getClientSessionForPubSubId(pubSubId);
         if (data == null) {
             Log.e(TAG, "onPairingRequestReceivedLocal: no session found for pubSubId="
-                    + discoverySessionId);
+                    + pubSubId);
             return;
         }
         if (requestType == NAN_PAIRING_REQUEST_TYPE_SETUP) {
@@ -6046,13 +6046,13 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         Log.v(TAG, "onPairingSecurityAssociationReceivedLocal:" + npksa.toString());
     }
 
-    private void onBootstrappingRequestReceivedLocal(int discoverySessionId, int peerId,
+    private void onBootstrappingRequestReceivedLocal(int pubSubId, int peerId,
             byte[] peerDiscMacAddr, int bootstrappingId, int method, byte[] serviceSpecificInfo) {
         Pair<WifiAwareClientState, WifiAwareDiscoverySessionState> data =
-                getClientSessionForPubSubId(discoverySessionId);
+                getClientSessionForPubSubId(pubSubId);
         if (data == null) {
             Log.e(TAG, "onBootstrappingRequestReceivedLocal: no session found for pubSubId="
-                    + discoverySessionId);
+                    + pubSubId);
             return;
         }
         int responseMethod = data.second.getMatchedBootstrappingMethod(method);
@@ -6062,7 +6062,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     responseMethod != 0, responseMethod, serviceSpecificInfo, peerDiscMacAddr);
     }
 
-    private boolean onBootStrappingConfirmReceivedLocal(int sessionId, int bootstrappingId,
+    private boolean onBootStrappingConfirmReceivedLocal(int pubSubId, int bootstrappingId,
         int reason, int responseCode, int comeBackDelay, int bootstrappingMethod,
         byte[] cookie, byte[] peerDiscMacAddr) {
         BootstrappingInfo info = mBootstrappingRequest.get(bootstrappingId);
@@ -6072,10 +6072,10 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         if (info == null) {
             /* There is no Bootstrapping Request Event from supplicant */
             Pair<WifiAwareClientState, WifiAwareDiscoverySessionState> data =
-                getClientSessionForPubSubId(sessionId);
+                    getClientSessionForPubSubId(pubSubId);
             if (data == null) {
                 Log.e(TAG, "onBootStrappingConfirmReceivedLocal: no session "
-			+ "found for sessionId=" + sessionId);
+			+ "found for pubSubId=" + pubSubId);
                 return false;
             }
             PeerHandle peerHandle = data.second.getPeerHandleFromPeerMac(peerDiscMacAddr);
