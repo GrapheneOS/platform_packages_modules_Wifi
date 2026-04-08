@@ -2179,7 +2179,7 @@ public class WifiManager {
     private final int mTargetSdkVersion;
 
     private Looper mLooper;
-    private boolean mVerboseLoggingEnabled = false;
+    private static boolean sVerboseLoggingEnabled = false;
 
     private final Object mLock = new Object(); // lock guarding access to the following vars
     @GuardedBy("mLock")
@@ -3477,7 +3477,7 @@ public class WifiManager {
 
         @Override
         public void select(@NonNull WifiConfiguration wifiConfiguration) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "NetworkRequestUserSelectionCallbackProxy: select "
                         + "wificonfiguration: " + wifiConfiguration);
             }
@@ -3491,7 +3491,7 @@ public class WifiManager {
 
         @Override
         public void reject() {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "NetworkRequestUserSelectionCallbackProxy: reject");
             }
             try {
@@ -3519,7 +3519,7 @@ public class WifiManager {
         @Override
         public void onUserSelectionCallbackRegistration(
                 INetworkRequestUserSelectionCallback userSelectionCallback) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "NetworkRequestMatchCallbackProxy: "
                         + "onUserSelectionCallbackRegistration callback: " + userSelectionCallback);
             }
@@ -3532,7 +3532,7 @@ public class WifiManager {
 
         @Override
         public void onAbort() {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "NetworkRequestMatchCallbackProxy: onAbort");
             }
             Binder.clearCallingIdentity();
@@ -3543,7 +3543,7 @@ public class WifiManager {
 
         @Override
         public void onMatch(List<ScanResult> scanResults) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "NetworkRequestMatchCallbackProxy: onMatch scanResults: "
                         + scanResults);
             }
@@ -3555,7 +3555,7 @@ public class WifiManager {
 
         @Override
         public void onUserSelectionConnectSuccess(WifiConfiguration wifiConfiguration) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "NetworkRequestMatchCallbackProxy: onUserSelectionConnectSuccess "
                         + " wificonfiguration: " + wifiConfiguration);
             }
@@ -3567,7 +3567,7 @@ public class WifiManager {
 
         @Override
         public void onUserSelectionConnectFailure(WifiConfiguration wifiConfiguration) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "NetworkRequestMatchCallbackProxy: onUserSelectionConnectFailure"
                         + " wificonfiguration: " + wifiConfiguration);
             }
@@ -5093,7 +5093,7 @@ public class WifiManager {
         }
         if (executor == null) throw new IllegalArgumentException("executor cannot be null");
         if (callback == null) throw new IllegalArgumentException("callback cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "registerActiveCountryCodeChangedCallback: callback=" + callback
                     + ", executor=" + executor);
         }
@@ -5130,7 +5130,7 @@ public class WifiManager {
             throw new UnsupportedOperationException();
         }
         if (callback == null) throw new IllegalArgumentException("Callback cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "unregisterActiveCountryCodeChangedCallback: callback=" + callback);
         }
         final int callbackIdentifier = System.identityHashCode(callback);
@@ -5292,7 +5292,7 @@ public class WifiManager {
             @NonNull WifiNetworkStateChangedListener listener) {
         if (executor == null) throw new IllegalArgumentException("executor cannot be null");
         if (listener == null) throw new IllegalArgumentException("listener cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "addWifiNetworkStateChangedListener: listener=" + listener
                     + ", executor=" + executor);
         }
@@ -5323,7 +5323,7 @@ public class WifiManager {
     public void removeWifiNetworkStateChangedListener(
             @NonNull WifiNetworkStateChangedListener listener) {
         if (listener == null) throw new IllegalArgumentException("listener cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "removeWifiNetworkStateChangedListener: listener=" + listener);
         }
         final int listenerIdentifier = System.identityHashCode(listener);
@@ -5711,7 +5711,7 @@ public class WifiManager {
             @NonNull WifiStateChangedListener listener) {
         Objects.requireNonNull(executor);
         Objects.requireNonNull(listener);
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "addWifiStateChangedListener: listener=" + listener
                     + ", executor=" + executor);
         }
@@ -5742,7 +5742,7 @@ public class WifiManager {
     @RequiresPermission(android.Manifest.permission.ACCESS_WIFI_STATE)
     public void removeWifiStateChangedListener(@NonNull WifiStateChangedListener listener) {
         Objects.requireNonNull(listener);
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "removeWifiStateChangedListener: listener=" + listener);
         }
         final int listenerIdentifier = System.identityHashCode(listener);
@@ -6180,7 +6180,7 @@ public class WifiManager {
         if (executor == null) throw new IllegalArgumentException("executor cannot be null");
         if (callback == null) throw new IllegalArgumentException("callback cannot be null");
         ISoftApCallback.Stub binderCallback = new SoftApCallbackProxy(executor, callback,
-                IFACE_IP_MODE_TETHERED, this);
+                IFACE_IP_MODE_TETHERED);
         try {
             mService.startTetheredHotspotRequest(request, binderCallback,
                     mContext.getOpPackageName());
@@ -6494,7 +6494,7 @@ public class WifiManager {
         try {
             synchronized (sLocalOnlyHotspotSoftApCallbackMap) {
                 ISoftApCallback.Stub binderCallback = new SoftApCallbackProxy(executor, callback,
-                        IFACE_IP_MODE_LOCAL_ONLY, this);
+                        IFACE_IP_MODE_LOCAL_ONLY);
                 sLocalOnlyHotspotSoftApCallbackMap.put(System.identityHashCode(callback),
                         binderCallback);
                 Bundle extras = new Bundle();
@@ -7257,7 +7257,6 @@ public class WifiManager {
      * @hide
      */
     private static class SoftApCallbackProxy extends ISoftApCallback.Stub {
-        private final WeakReference<WifiManager> mWifiManager;
         private final Executor mExecutor;
         private final SoftApCallback mCallback;
         // Either {@link #IFACE_IP_MODE_TETHERED} or {@link #IFACE_IP_MODE_LOCAL_ONLY}.
@@ -7273,24 +7272,15 @@ public class WifiManager {
             return connectedClientList;
         }
 
-        private boolean isVerboseEnabled() {
-            WifiManager manager = mWifiManager.get();
-            if (manager == null) {
-                return false;
-            }
-            return manager.mVerboseLoggingEnabled;
-        }
-
-        SoftApCallbackProxy(Executor executor, SoftApCallback callback, int mode, WifiManager m) {
+        SoftApCallbackProxy(Executor executor, SoftApCallback callback, int mode) {
             mExecutor = executor;
             mCallback = callback;
             mIpMode = mode;
-            mWifiManager = new WeakReference<>(m);
         }
 
         @Override
         public void onStateChanged(SoftApState state) {
-            if (isVerboseEnabled()) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ", onStateChanged: " + state);
             }
@@ -7303,7 +7293,7 @@ public class WifiManager {
         @Override
         public void onConnectedClientsOrInfoChanged(Map<String, SoftApInfo> infos,
                 Map<String, List<WifiClient>> clients, boolean isBridged, boolean isRegistration) {
-            if (isVerboseEnabled()) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ", onConnectedClientsOrInfoChanged: clients: "
                         + clients + ", infos: " + infos + ", isBridged is " + isBridged
@@ -7411,7 +7401,7 @@ public class WifiManager {
 
         @Override
         public void onCapabilityChanged(SoftApCapability capability) {
-            if (isVerboseEnabled()) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ",  onCapabilityChanged: SoftApCapability = " + capability);
             }
@@ -7424,7 +7414,7 @@ public class WifiManager {
 
         @Override
         public void onBlockedClientConnecting(@NonNull WifiClient client, int blockedReason) {
-            if (isVerboseEnabled()) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ", onBlockedClientConnecting: client =" + client
                         + " with reason = " + blockedReason);
@@ -7438,7 +7428,7 @@ public class WifiManager {
 
         @Override
         public void onClientsDisconnected(SoftApInfo info, List<WifiClient> clients) {
-            if (isVerboseEnabled()) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "SoftApCallbackProxy on mode " + mIpMode
                         + ", onClientsDisconnected: info =" + info
                         + " with clients = " + clients);
@@ -7499,7 +7489,7 @@ public class WifiManager {
         try {
             synchronized (sSoftApCallbackMap) {
                 ISoftApCallback.Stub binderCallback = new SoftApCallbackProxy(executor, callback,
-                        IFACE_IP_MODE_TETHERED, this);
+                        IFACE_IP_MODE_TETHERED);
                 sSoftApCallbackMap.put(System.identityHashCode(callback), binderCallback);
                 mService.registerSoftApCallback(binderCallback);
             }
@@ -8024,7 +8014,7 @@ public class WifiManager {
             @NonNull RestrictAutoJoinToSubscriptionIdCallback callback) {
         Objects.requireNonNull(executor);
         Objects.requireNonNull(callback);
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "addRestrictAutoJoinToSubscriptionIdCallback: callback=" + callback
                     + ", executor=" + executor);
         }
@@ -8066,7 +8056,7 @@ public class WifiManager {
     public void removeRestrictAutoJoinToSubscriptionIdCallback(
             @NonNull RestrictAutoJoinToSubscriptionIdCallback callback) {
         Objects.requireNonNull(callback);
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "removeRestrictAutoJoinToSubscriptionIdCallback: callback=" + callback);
         }
         if (!SdkLevel.isAtLeastS()) {
@@ -8793,7 +8783,7 @@ public class WifiManager {
             @NonNull WifiLowLatencyLockListener listener) {
         if (executor == null) throw new IllegalArgumentException("executor cannot be null");
         if (listener == null) throw new IllegalArgumentException("listener cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "addWifiLowLatencyLockListener: listener=" + listener + ", executor="
                     + executor);
         }
@@ -8826,7 +8816,7 @@ public class WifiManager {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     public void removeWifiLowLatencyLockListener(@NonNull WifiLowLatencyLockListener listener) {
         if (listener == null) throw new IllegalArgumentException("listener cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.d(TAG, "removeWifiLowLatencyLockListener: listener=" + listener);
         }
         final int listenerIdentifier = System.identityHashCode(listener);
@@ -9124,7 +9114,7 @@ public class WifiManager {
     public void enableVerboseLogging(@VerboseLoggingLevel int verbose) {
         try {
             mService.enableVerboseLogging(verbose);
-            mVerboseLoggingEnabled =
+            sVerboseLoggingEnabled =
                     verbose == VERBOSE_LOGGING_LEVEL_ENABLED_SHOW_KEY
                             || verbose == VERBOSE_LOGGING_LEVEL_ENABLED;
         } catch (RemoteException e) {
@@ -9472,7 +9462,7 @@ public class WifiManager {
 
         @Override
         public void onStateChanged(int state) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "TrafficStateCallbackProxy: onStateChanged state=" + state);
             }
             Binder.clearCallingIdentity();
@@ -9552,7 +9542,7 @@ public class WifiManager {
      * level from wifi service.
      */
     private void updateVerboseLoggingEnabledFromService() {
-        mVerboseLoggingEnabled = isVerboseLoggingEnabled();
+        sVerboseLoggingEnabled = isVerboseLoggingEnabled();
     }
 
     /**
@@ -10204,7 +10194,7 @@ public class WifiManager {
             @NonNull OnWifiUsabilityStatsListener listener) {
         if (executor == null) throw new IllegalArgumentException("executor cannot be null");
         if (listener == null) throw new IllegalArgumentException("listener cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "addOnWifiUsabilityStatsListener: listener=" + listener);
         }
         try {
@@ -10214,7 +10204,7 @@ public class WifiManager {
                             @Override
                             public void onWifiUsabilityStats(int seqNum, boolean isSameBssidAndFreq,
                                     WifiUsabilityStatsEntry stats) {
-                                if (mVerboseLoggingEnabled) {
+                                if (sVerboseLoggingEnabled) {
                                     Log.v(TAG, "OnWifiUsabilityStatsListener: "
                                             + "onWifiUsabilityStats: seqNum=" + seqNum);
                                 }
@@ -10244,7 +10234,7 @@ public class WifiManager {
     @RequiresPermission(android.Manifest.permission.WIFI_UPDATE_USABILITY_STATS_SCORE)
     public void removeOnWifiUsabilityStatsListener(@NonNull OnWifiUsabilityStatsListener listener) {
         if (listener == null) throw new IllegalArgumentException("listener cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "removeOnWifiUsabilityStatsListener: listener=" + listener);
         }
         try {
@@ -10585,7 +10575,7 @@ public class WifiManager {
             @NonNull WifiVerboseLoggingStatusChangedListener listener) {
         if (listener == null) throw new IllegalArgumentException("Listener cannot be null");
         if (executor == null) throw new IllegalArgumentException("Executor cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "addWifiVerboseLoggingStatusChangedListener listener=" + listener
                     + ", executor=" + executor);
         }
@@ -10595,7 +10585,7 @@ public class WifiManager {
                         new IWifiVerboseLoggingStatusChangedListener.Stub() {
                             @Override
                             public void onStatusChanged(boolean enabled) {
-                                if (mVerboseLoggingEnabled) {
+                                if (sVerboseLoggingEnabled) {
                                     Log.v(TAG, "WifiVerboseLoggingStatusListener: "
                                             + "onVerboseLoggingStatusChanged: enabled=" + enabled);
                                 }
@@ -11346,7 +11336,7 @@ public class WifiManager {
 
         @Override
         public void onScanResultsAvailable(List<ScanResult> scanResults) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "PnoScanResultsCallback: " + "onScanResultsAvailable");
             }
             Binder.clearCallingIdentity();
@@ -11355,7 +11345,7 @@ public class WifiManager {
 
         @Override
         public void onRegisterSuccess() {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "PnoScanResultsCallback: " + "onRegisterSuccess");
             }
             Binder.clearCallingIdentity();
@@ -11364,7 +11354,7 @@ public class WifiManager {
 
         @Override
         public void onRegisterFailed(int reason) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "PnoScanResultsCallback: " + "onRegisterFailed " + reason);
             }
             Binder.clearCallingIdentity();
@@ -11373,7 +11363,7 @@ public class WifiManager {
 
         @Override
         public void onRemoved(int reason) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "PnoScanResultsCallback: " + "onRemoved");
             }
             Binder.clearCallingIdentity();
@@ -11397,7 +11387,7 @@ public class WifiManager {
 
         @Override
         public void onStart(@NonNull WifiConnectedSessionInfo sessionInfo) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "WifiConnectedNetworkScorer: " + "onStart: sessionInfo=" + sessionInfo);
             }
             Binder.clearCallingIdentity();
@@ -11406,7 +11396,7 @@ public class WifiManager {
 
         @Override
         public void onStop(int sessionId) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "WifiConnectedNetworkScorer: " + "onStop: sessionId=" + sessionId);
             }
             Binder.clearCallingIdentity();
@@ -11415,7 +11405,7 @@ public class WifiManager {
 
         @Override
         public void onSetScoreUpdateObserver(IScoreUpdateObserver observerImpl) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "WifiConnectedNetworkScorer: "
                         + "onSetScoreUpdateObserver: observerImpl=" + observerImpl);
             }
@@ -11427,7 +11417,7 @@ public class WifiManager {
         @Override
         public void onNetworkSwitchAccepted(
                 int sessionId, int targetNetworkId, @NonNull String targetBssid) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "WifiConnectedNetworkScorer: onNetworkSwitchAccepted:"
                         + " sessionId=" + sessionId
                         + " targetNetworkId=" + targetNetworkId
@@ -11440,7 +11430,7 @@ public class WifiManager {
         @Override
         public void onNetworkSwitchRejected(
                 int sessionId, int targetNetworkId, @NonNull String targetBssid) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "WifiConnectedNetworkScorer: onNetworkSwitchRejected:"
                                 + " sessionId=" + sessionId
                                 + " targetNetworkId=" + targetNetworkId
@@ -11453,7 +11443,7 @@ public class WifiManager {
 
         @Override
         public void onL3DataStallSuspected(int sessionId) {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "WifiConnectedNetworkScorer: onDataStallSuspected(" + sessionId + ")");
             }
             Binder.clearCallingIdentity();
@@ -11682,7 +11672,7 @@ public class WifiManager {
             @NonNull WifiConnectedNetworkScorer scorer) {
         if (executor == null) throw new IllegalArgumentException("executor cannot be null");
         if (scorer == null) throw new IllegalArgumentException("scorer cannot be null");
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "setWifiConnectedNetworkScorer: scorer=" + scorer);
         }
         try {
@@ -11702,7 +11692,7 @@ public class WifiManager {
     @SystemApi
     @RequiresPermission(android.Manifest.permission.WIFI_UPDATE_USABILITY_STATS_SCORE)
     public void clearWifiConnectedNetworkScorer() {
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "clearWifiConnectedNetworkScorer");
         }
         try {
@@ -11983,7 +11973,7 @@ public class WifiManager {
     @SystemApi
     @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)
     public boolean setWifiScoringEnabled(boolean enabled) {
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "setWifiScoringEnabled: " + enabled);
         }
         try {
@@ -12149,7 +12139,7 @@ public class WifiManager {
             android.Manifest.permission.NETWORK_SETUP_WIZARD
     })
     public void setWifiPasspointEnabled(boolean enabled) {
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "setWifiPasspointEnabled: " + enabled);
         }
         try {
@@ -12194,7 +12184,7 @@ public class WifiManager {
     @SystemApi
     @RequiresPermission(android.Manifest.permission.MANAGE_DEVICE_ADMINS)
     public void notifyMinimumRequiredWifiSecurityLevelChanged(int level) {
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "notifyMinimumRequiredWifiSecurityLevelChanged");
         }
         try {
@@ -12215,7 +12205,7 @@ public class WifiManager {
     @SystemApi
     @RequiresPermission(android.Manifest.permission.MANAGE_DEVICE_ADMINS)
     public void notifyWifiSsidPolicyChanged(@NonNull WifiSsidPolicy policy) {
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "notifyWifiSsidPolicyChanged");
         }
         try {
@@ -12248,7 +12238,7 @@ public class WifiManager {
             android.Manifest.permission.NETWORK_SETUP_WIZARD
     })
     public boolean setStaConcurrencyForMultiInternetMode(@WifiMultiInternetMode int mode) {
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "setStaConcurrencyForMultiInternetMode: " + mode);
         }
         try {
@@ -12503,7 +12493,7 @@ public class WifiManager {
      * @hide
      */
     public void replyToSimpleDialog(int dialogId, @DialogReply int reply) {
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "replyToWifiEnableRequestDialog: dialogId=" + dialogId
                     + " reply=" + reply);
         }
@@ -12523,7 +12513,7 @@ public class WifiManager {
      */
     public void replyToP2pInvitationReceivedDialog(
             int dialogId, boolean accepted, @Nullable String optionalPin) {
-        if (mVerboseLoggingEnabled) {
+        if (sVerboseLoggingEnabled) {
             Log.v(TAG, "replyToP2pInvitationReceivedDialog: "
                     + "dialogId=" + dialogId
                     + ", accepted=" + accepted
@@ -13572,7 +13562,7 @@ public class WifiManager {
         @Override
         public void onFailure(@TwtSessionCallback.TwtErrorCode int errorCode)
                 throws RemoteException {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "TwtCallbackProxy: onFailure(errorCode = " + errorCode + " )");
             }
             Binder.clearCallingIdentity();
@@ -13582,7 +13572,7 @@ public class WifiManager {
         @Override
         public void onTeardown(@TwtSessionCallback.TwtReasonCode int reasonCode)
                 throws RemoteException {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "TwtCallbackProxy: onTeardown(errorCode = " + reasonCode + " )");
             }
             Binder.clearCallingIdentity();
@@ -13592,7 +13582,7 @@ public class WifiManager {
         @Override
         public void onCreate(int wakeDuration, long wakeInterval, int mloLinkId, int owner,
                 int sessionId) throws RemoteException {
-            if (mVerboseLoggingEnabled) {
+            if (sVerboseLoggingEnabled) {
                 Log.v(TAG, "TwtCallbackProxy: onCreate " + sessionId);
             }
 
