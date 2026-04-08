@@ -98,6 +98,7 @@ import android.hardware.wifi.supplicant.V1_4.ISupplicantStaIfaceCallback.Associa
 import android.hardware.wifi.supplicant.V1_4.ISupplicantStaIfaceCallback.MboAssocDisallowedReasonCode;
 import android.net.CaptivePortalData;
 import android.net.ConnectivityDiagnosticsManager;
+import android.net.ConnectivityDiagnosticsManager.ConnectivityDiagnosticsCallback;
 import android.net.DhcpResultsParcelable;
 import android.net.InetAddresses;
 import android.net.IpConfiguration;
@@ -11997,8 +11998,42 @@ public class ClientModeImplTest extends WifiBaseTest {
         when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         connect();
 
+        assertNotNull(mCmi.mConnectivityDiagnosticsCallback);
+        ConnectivityDiagnosticsCallback cb = mCmi.mConnectivityDiagnosticsCallback;
         verify(mConnectivityDiagnosticsManager)
-                .registerConnectivityDiagnosticsCallback(any(), any(), any());
+                .registerConnectivityDiagnosticsCallback(any(), any(), eq(cb));
+
+        mCmi.disconnect();
+        mLooper.dispatchAll();
+        mCmi.sendMessage(
+                WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT,
+                0,
+                0,
+                new StateChangeResult(
+                        0,
+                        WifiSsid.fromUtf8Text(mConnectedNetwork.SSID),
+                        TEST_BSSID_STR,
+                        sFreq,
+                        SupplicantState.DISCONNECTED));
+        mLooper.dispatchAll();
+
+        verify(mConnectivityDiagnosticsManager).unregisterConnectivityDiagnosticsCallback(eq(cb));
+        assertNull(mCmi.mConnectivityDiagnosticsCallback);
+    }
+
+    /** Verify that ConnectivityDiagnosticsCallback is unregistered if primary has changed. */
+    @Test
+    public void testConnectivityDiagnosticsCallbackWhenRoleChanges() throws Exception {
+        when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
+        when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
+        connect();
+
+        assertNotNull(mCmi.mConnectivityDiagnosticsCallback);
+        ConnectivityDiagnosticsCallback cb = mCmi.mConnectivityDiagnosticsCallback;
+        verify(mConnectivityDiagnosticsManager)
+                .registerConnectivityDiagnosticsCallback(any(), any(), eq(cb));
+
+        when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_SECONDARY_TRANSIENT);
 
         mCmi.disconnect();
         mLooper.dispatchAll();
@@ -12007,7 +12042,7 @@ public class ClientModeImplTest extends WifiBaseTest {
                         TEST_BSSID_STR, sFreq, SupplicantState.DISCONNECTED));
         mLooper.dispatchAll();
 
-        verify(mConnectivityDiagnosticsManager).unregisterConnectivityDiagnosticsCallback(any());
+        verify(mConnectivityDiagnosticsManager).unregisterConnectivityDiagnosticsCallback(eq(cb));
         assertNull(mCmi.mConnectivityDiagnosticsCallback);
     }
 
@@ -12021,6 +12056,7 @@ public class ClientModeImplTest extends WifiBaseTest {
         when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(false);
         connect();
 
+        assertNull(mCmi.mConnectivityDiagnosticsCallback);
         verify(mConnectivityDiagnosticsManager, never())
                 .registerConnectivityDiagnosticsCallback(any(), any(), any());
 
@@ -12045,6 +12081,7 @@ public class ClientModeImplTest extends WifiBaseTest {
         when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         connect();
 
+        assertNull(mCmi.mConnectivityDiagnosticsCallback);
         verify(mConnectivityDiagnosticsManager, never())
                 .registerConnectivityDiagnosticsCallback(any(), any(), any());
 
@@ -12078,9 +12115,11 @@ public class ClientModeImplTest extends WifiBaseTest {
         when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
         when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         connect();
-        verify(mConnectivityDiagnosticsManager)
-                .registerConnectivityDiagnosticsCallback(any(), any(), any());
+
         assertNotNull(mCmi.mConnectivityDiagnosticsCallback);
+        ConnectivityDiagnosticsCallback cb = mCmi.mConnectivityDiagnosticsCallback;
+        verify(mConnectivityDiagnosticsManager)
+                .registerConnectivityDiagnosticsCallback(any(), any(), eq(cb));
 
         ConnectivityDiagnosticsManager.DataStallReport mockReport =
                 mock(ConnectivityDiagnosticsManager.DataStallReport.class);
@@ -12098,7 +12137,6 @@ public class ClientModeImplTest extends WifiBaseTest {
                 .registerConnectivityDiagnosticsCallback(any(), any(), any());
         assertNotNull(mCmi.mConnectivityDiagnosticsCallback);
 
-        //ClientModeImpl.L3ConnectedState state = new ClientModeImpl.L3ConnectedState(1);
         ClientModeImpl.L3ConnectedState state = mCmi.new L3ConnectedState(1);
         state.registerConnectivityDiagnosticsCallbackIfNeeded();
 
