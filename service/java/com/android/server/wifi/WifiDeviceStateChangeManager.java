@@ -183,10 +183,10 @@ public class WifiDeviceStateChangeManager {
      */
     @SuppressLint("NewApi")
     public boolean isDisableInsecureWifiAutojoinEnabled() {
-        if (!Flags.aapmFeatureDisableInsecureWifiAutojoin()) {
+        if (!Environment.isSdkAtLeastC() || mAdvancedProtectionManager == null) {
             return false;
         }
-        if (!Environment.isSdkAtLeastB() || mAdvancedProtectionManager == null) {
+        if (!Flags.aapmFeatureDisableInsecureWifiAutojoin()) {
             return false;
         }
         if (!isAapmApiV2FlagEnabled()) {

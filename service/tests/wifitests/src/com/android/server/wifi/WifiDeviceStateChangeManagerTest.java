@@ -244,7 +244,7 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
 
     @Test
     public void testIsDisableInsecureWifiAutojoinEnabled_aapmApiV2Disabled() {
-        assumeTrue(Environment.isSdkAtLeastB());
+        assumeTrue(Environment.isSdkAtLeastC());
         mIsAapmApiFlagEnabled = true;
         mIsAapmApiV2FlagEnabled = false;
 
@@ -266,7 +266,7 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
 
     @Test
     public void testIsDisableInsecureWifiAutojoinEnabled_featureEnabled() {
-        assumeTrue(Environment.isSdkAtLeastB());
+        assumeTrue(Environment.isSdkAtLeastC());
         mIsAapmApiFlagEnabled = true;
         mIsAapmApiV2FlagEnabled = true;
 
@@ -289,7 +289,7 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
 
     @Test
     public void testIsDisableInsecureWifiAutojoinEnabled_featureDisabled() {
-        assumeTrue(Environment.isSdkAtLeastB());
+        assumeTrue(Environment.isSdkAtLeastC());
         mIsAapmApiFlagEnabled = true;
         mIsAapmApiV2FlagEnabled = true;
 
