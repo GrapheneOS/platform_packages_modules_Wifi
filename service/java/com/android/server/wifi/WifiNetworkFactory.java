@@ -2153,6 +2153,9 @@ public class WifiNetworkFactory extends NetworkFactory {
         if (mUserApprovedAccessPointMap.remove(packageName) != null) {
             Log.i(TAG, "Removing all approved access points for " + packageName);
         }
+        if (TextUtils.equals(packageName, mApprovedApp)) {
+            mApprovedApp = null;
+        }
         RemoteCallbackList<ILocalOnlyConnectionStatusListener> listenerTracker =
                 mLocalOnlyStatusListenerPerApp.remove(packageName);
         if (listenerTracker != null) listenerTracker.kill();
