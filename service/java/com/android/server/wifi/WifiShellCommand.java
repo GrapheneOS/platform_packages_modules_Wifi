@@ -3536,6 +3536,10 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                         return -1;
                     }
                     return 0;
+                case "set-mobility-detection-notification-enabled":
+                    mWifiService.setMobilityDetectionNotificationEnabled(
+                            getNextArgRequiredTrueOrFalse("enabled", "disabled"));
+                    return 0;
                 default:
                     return handleDefaultCommands(cmd);
             }
@@ -4799,6 +4803,8 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("  nl80211-signal-poll <iface> [-n]");
         pw.println("    Prints out the result of Nl80211Native.signalPoll on the given interface.");
         pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  set-mobility-detection-notification-enabled");
+        pw.println("    Sets whether mobility detection notification should be available.");
     }
 
     @Override

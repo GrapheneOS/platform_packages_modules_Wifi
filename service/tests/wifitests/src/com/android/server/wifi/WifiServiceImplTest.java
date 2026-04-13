@@ -460,6 +460,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
     @Mock WifiHealthMonitor mWifiHealthMonitor;
     @Mock PasspointManager mPasspointManager;
     @Mock DeviceConfigFacade mDeviceConfigFacade;
+    @Mock DeviceMobilityDetectionNotifier mDeviceMobilityDetectionNotifier;
     @Mock FeatureFlags mFeatureFlags;
     @Mock IDppCallback mDppCallback;
     @Mock ILocalOnlyHotspotCallback mLohsCallback;
@@ -637,6 +638,8 @@ public class WifiServiceImplTest extends WifiBaseTest {
         when(mWifiInjector.getWifiBlocklistMonitor()).thenReturn(mWifiBlocklistMonitor);
         when(mWifiInjector.getPasspointManager()).thenReturn(mPasspointManager);
         when(mWifiInjector.getDeviceConfigFacade()).thenReturn(mDeviceConfigFacade);
+        when(mWifiInjector.getDeviceMobilityDetectionNotifier())
+                .thenReturn(mDeviceMobilityDetectionNotifier);
         when(mDeviceConfigFacade.getFeatureFlags()).thenReturn(mFeatureFlags);
         when(mFeatureFlags.delaySaveToStore()).thenReturn(true);
         when(mActiveModeWarden.getPrimaryClientModeManager()).thenReturn(mClientModeManager);
@@ -7105,6 +7108,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
         verify(mPasspointManager).getProviderConfigs(anyInt(), anyBoolean());
         verify(mContext).resetResourceCache();
         verify(mPairingConfigManager).reset();
+        verify(mDeviceMobilityDetectionNotifier).dismissDeviceMobilityNotification();
     }
 
     /**
@@ -8092,6 +8096,45 @@ public class WifiServiceImplTest extends WifiBaseTest {
         verify(mWifiConnectivityManager, never())
                 .setDeviceMobilityState(DEVICE_MOBILITY_STATE_HIGH_MVMT);
         assertThat(mWifiServiceImpl.mMobilityDetectionAppUid).isEqualTo(Binder.getCallingUid() + 1);
+    }
+
+    /**
+     * Verify that setMobilityDetectionNotificationEnabled toggles the feature.
+     */
+    @Test
+    public void testSetMobilityDetectionNotificationEnabled() {
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(true);
+        mWifiServiceImpl.setMobilityDetectionNotificationEnabled(true);
+        mLooper.dispatchAll();
+        verify(mDeviceMobilityDetectionNotifier).showDeviceMobilityNotification(anyInt(), anyInt());
+
+        mWifiServiceImpl.setMobilityDetectionNotificationEnabled(false);
+        mLooper.dispatchAll();
+        verify(mDeviceMobilityDetectionNotifier).dismissDeviceMobilityNotification();
+    }
+
+    /**
+     * Verify that setMobilityDetectionNotificationEnabled throws security exception.
+     */
+    @Test(expected = SecurityException.class)
+    public void testSetMobilityDetectionNotificationEnabledThrowsSecurityException() {
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(false);
+        mWifiServiceImpl.setMobilityDetectionNotificationEnabled(true);
+    }
+
+    /**
+     * Verify that notification is shown when mobility state changes if enabled.
+     */
+    @Test
+    public void testMobilityStateChangeShowsNotificationWhenEnabled() {
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(true);
+        mWifiServiceImpl.setMobilityDetectionNotificationEnabled(true);
+        mLooper.dispatchAll();
+
+        mWifiServiceImpl.setDeviceMobilityState(DEVICE_MOBILITY_STATE_STATIONARY);
+        mLooper.dispatchAll();
+        verify(mDeviceMobilityDetectionNotifier).showDeviceMobilityNotification(
+                WifiManager.DEVICE_MOBILITY_STATE_UNKNOWN, DEVICE_MOBILITY_STATE_STATIONARY);
     }
 
     /**
