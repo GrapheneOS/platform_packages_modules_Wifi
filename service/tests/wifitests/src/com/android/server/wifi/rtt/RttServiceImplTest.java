@@ -2805,7 +2805,8 @@ public class RttServiceImplTest extends WifiBaseTest {
     }
 
     @Test
-    public void testConcurrentRangingFailure() throws Exception {
+    public void testConcurrentRangingFailureAndStartNewRangingRequestSuccessfully()
+        throws Exception {
         setupRttServiceForProximityRanging();
         IContinuousRangingResultCallback callback = mock(IContinuousRangingResultCallback.class);
         IBinder binder = mock(IBinder.class);
@@ -2818,6 +2819,8 @@ public class RttServiceImplTest extends WifiBaseTest {
         mDut.startContinuousRanging(binder, mPackageName, mFeatureId, mDefaultWs, request,
                 callback);
         mMockLooper.dispatchAll();
+        verify(mMockSupplicantRttController).rangeRequest(mIntCaptor.capture(), any());
+        int continuousCmdId = mIntCaptor.getValue();
 
         // Try to start another continuous ranging session
         IContinuousRangingResultCallback anotherCallback = mock(
@@ -2836,6 +2839,31 @@ public class RttServiceImplTest extends WifiBaseTest {
                 oneShotCallback, mExtras);
         mMockLooper.dispatchAll();
         verify(oneShotCallback).onRangingFailure(RangingResultCallback.STATUS_CODE_FAIL);
+
+        // Deliver results for continuous ranging to ensure it's still working
+        List<RangingResult> results = RttTestUtils.getDummyRangingResults(request).first;
+        mDut.mSupplicantRttEventCallback.onRangingResults(continuousCmdId, results);
+        mMockLooper.dispatchAll();
+        verify(callback).onRangingResults(any());
+
+        // Stop the first continuous ranging session
+        mDut.stopContinuousRanging(mDefaultWs);
+        mMockLooper.dispatchAll();
+        verify(mMockSupplicantRttController).rangeCancel(eq(continuousCmdId), any());
+        mDut.mSupplicantRttEventCallback.onContinuousRangingTerminated(continuousCmdId,
+                ContinuousRangingResultCallback.TERMINATE_REASON_USER_REQUEST);
+        mMockLooper.dispatchAll();
+
+        // Trigger single shot ranging request and verify it succeeds after the continuous
+        // ranging session is stopped
+        IRttCallback restartOneShotCallback = mock(IRttCallback.class);
+        mDut.startRanging(mock(IBinder.class), mPackageName, mFeatureId, null, request,
+                restartOneShotCallback, mExtras);
+        mMockLooper.dispatchAll();
+        verify(mockRttControllerHal).rangeRequest(anyInt(), any(RangingRequest.class));
+        // Check the onRangingFailure is not called for the one-shot request since it should succeed
+        verify(restartOneShotCallback, never()).onRangingFailure(anyInt());
+
     }
 
     @Test

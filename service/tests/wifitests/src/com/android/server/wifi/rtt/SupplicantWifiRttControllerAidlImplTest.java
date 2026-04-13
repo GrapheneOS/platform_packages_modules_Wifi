@@ -32,6 +32,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.atLeastOnce;
 
 import android.hardware.wifi.supplicant.ISupplicantWifiRttController;
 import android.hardware.wifi.supplicant.ISupplicantWifiRttControllerEventCallback;
@@ -117,25 +118,7 @@ public class SupplicantWifiRttControllerAidlImplTest {
             }
         }).when(mMockHalRttController).registerEventCallback(callbackCaptor.capture());
 
-        RttCapabilities capabilities = new RttCapabilities();
-        capabilities.prDeviceInfo =
-                new android.hardware.wifi.supplicant.ProximityRangingDeviceInfo();
-        capabilities.prDeviceInfo.maxNumContinuousRangingSeekerSessions = 1;
-        capabilities.prDeviceInfo.protocolInfo =
-                new android.hardware.wifi.supplicant.ProximityRangingProtocolInfo();
-        capabilities.prDeviceInfo.protocolInfo.isEdcaBasedRangingSupported = true;
-        capabilities.prDeviceInfo.protocolInfo.maxSupportedPacketBandwidthEdcaBased =
-                RttBw.BW_80MHZ;
-        capabilities.prDeviceInfo.protocolInfo.maxSupportedPreambleEdcaBased = RttPreamble.VHT;
-        capabilities.prDeviceInfo.protocolInfo.isNtbNonSecureLtfRangingSupported = true;
-        capabilities.prDeviceInfo.protocolInfo.isNtbSecureLtfRangingSupported = true;
-        capabilities.prDeviceInfo.protocolInfo.maxSupportedPacketBandwidthNtb =
-                RttBw.BW_80MHZ;
-        capabilities.prDeviceInfo.protocolInfo.maxSupportedPreambleNtb = RttPreamble.VHT;
-        capabilities.prDeviceInfo.protocolInfo.isNtbIstaRoleSupported = true;
-        capabilities.prDeviceInfo.protocolInfo.isNtbRstaRoleSupported = true;
-        capabilities.prDeviceInfo.protocolInfo.isEdcaBasedIstaRoleSupported = true;
-        capabilities.prDeviceInfo.protocolInfo.isEdcaBasedRstaRoleSupported = true;
+        RttCapabilities capabilities = createDefaultCapabilities();
 
         when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
 
@@ -238,12 +221,8 @@ public class SupplicantWifiRttControllerAidlImplTest {
                 .setRangingFrameProtectionEnabled(true)
                 .setSecureHeLtfEnabled(true)
                 .build();
-        ResponderConfig responder = new ResponderConfig.Builder()
-                .setMacAddress(TEST_MAC_ADDRESS)
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
                 .set80211mcSupported(true)
-                .setResponderType(RESPONDER_STA)
-                .setChannelWidth(ScanResult.CHANNEL_WIDTH_80MHZ)
-                .setPreamble(ScanResult.PREAMBLE_VHT)
                 .setSecureRangingConfig(secureRangingConfig)
                 .setProximityDetectionConfig(pdConfig)
                 .build();
@@ -258,23 +237,7 @@ public class SupplicantWifiRttControllerAidlImplTest {
     public void testRangeRequest_nullPmkAndDevIk() throws RemoteException {
         assumeTrue(Environment.isSdkNewerThanB());
         setupDut();
-        ProximityDetectionConfig pdConfig = new ProximityDetectionConfig
-                .Builder(TEST_RANGING_SERVICE_ROLE)
-                .setDiscoveryChannelFrequencyMhz(TEST_DISCOVERY_CHANNEL_FREQUENCY_MHZ)
-                .build();
-        PasnConfig pasnConfig = new PasnConfig
-                .Builder(PasnConfig.AKM_SAE, PasnConfig.CIPHER_GCMP_256)
-                .build();
-        SecureRangingConfig secureRangingConfig = new SecureRangingConfig
-                .Builder(pasnConfig)
-                .build();
-        ResponderConfig responder = new ResponderConfig.Builder()
-                .setMacAddress(TEST_MAC_ADDRESS)
-                .setResponderType(RESPONDER_STA)
-                .setChannelWidth(ScanResult.CHANNEL_WIDTH_80MHZ)
-                .setPreamble(ScanResult.PREAMBLE_VHT)
-                .setSecureRangingConfig(secureRangingConfig)
-                .setProximityDetectionConfig(pdConfig)
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
                 .build();
         RangingRequest request = new RangingRequest.Builder()
                 .addResponder(responder)
@@ -355,5 +318,118 @@ public class SupplicantWifiRttControllerAidlImplTest {
         assertThrows(IllegalArgumentException.class, () -> {
             SupplicantWifiRttControllerAidlImpl.halToFrameworkRttStatus(-1);
         });
+    }
+
+    @Test
+    public void testRangeRequest_invalidBwPreambleCombination() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        setupDut();
+        // Set capabilities to support high BW and Preamble
+        RttCapabilities capabilities = createDefaultCapabilities();
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPacketBandwidthNtb = RttBw.BW_320MHZ;
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPreambleNtb = RttPreamble.EHT;
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
+
+        // BW_40MHZ and PREAMBLE_LEGACY is invalid
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .setChannelWidth(ScanResult.CHANNEL_WIDTH_40MHZ)
+                .setPreamble(ScanResult.PREAMBLE_LEGACY)
+                .build();
+        RangingRequest request = new RangingRequest.Builder().addResponder(responder).build();
+
+        assertTrue(mDut.rangeRequest(1, request));
+        verify(mFrameworkCallback).onRangingResults(eq(1), any(ArrayList.class));
+    }
+
+    @Test
+    public void testRangeRequest_bwCapabilityLimiter() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        setupDut();
+        // Device only supports up to 80MHz
+        RttCapabilities capabilities = createDefaultCapabilities();
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPacketBandwidthNtb = RttBw.BW_80MHZ;
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
+
+        // Requested 160MHz
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .setChannelWidth(ScanResult.CHANNEL_WIDTH_160MHZ)
+                .setPreamble(ScanResult.PREAMBLE_VHT)
+                .build();
+        RangingRequest request = new RangingRequest.Builder().addResponder(responder).build();
+
+        mDut.rangeRequest(1, request);
+
+        ArgumentCaptor<RttConfig[]> rttConfigCaptor = ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        // Should be limited to 80MHz (RttBw.BW_80MHZ = 4)
+        assertEquals(RttBw.BW_80MHZ, rttConfigCaptor.getValue()[0].bw);
+    }
+
+    @Test
+    public void testRangeRequest_invalidSecureConfig() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        setupDut();
+
+        // Secure config with AKM_NONE is invalid
+        PasnConfig pasnConfig = new PasnConfig
+                .Builder(PasnConfig.AKM_NONE, PasnConfig.CIPHER_GCMP_256)
+                .build();
+        SecureRangingConfig secureRangingConfig = new SecureRangingConfig
+                .Builder(pasnConfig).build();
+
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .setSecureRangingConfig(secureRangingConfig)
+                .build();
+        RangingRequest request = new RangingRequest.Builder()
+                .addResponder(responder)
+                .setSecurityMode(RangingRequest.SECURITY_MODE_SECURE_AUTH)
+                .build();
+
+        mDut.rangeRequest(1, request);
+
+        assertTrue(mDut.rangeRequest(1, request));
+        verify(mFrameworkCallback, atLeastOnce()).onRangingResults(eq(1), any(ArrayList.class));
+    }
+
+    private RttCapabilities createDefaultCapabilities() {
+        RttCapabilities capabilities = new RttCapabilities();
+        capabilities.prDeviceInfo =
+                new android.hardware.wifi.supplicant.ProximityRangingDeviceInfo();
+        capabilities.prDeviceInfo.maxNumContinuousRangingSeekerSessions = 1;
+        capabilities.prDeviceInfo.protocolInfo =
+                new android.hardware.wifi.supplicant.ProximityRangingProtocolInfo();
+        capabilities.prDeviceInfo.protocolInfo.isEdcaBasedRangingSupported = true;
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPacketBandwidthEdcaBased =
+                RttBw.BW_80MHZ;
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPreambleEdcaBased = RttPreamble.VHT;
+        capabilities.prDeviceInfo.protocolInfo.isNtbNonSecureLtfRangingSupported = true;
+        capabilities.prDeviceInfo.protocolInfo.isNtbSecureLtfRangingSupported = true;
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPacketBandwidthNtb = RttBw.BW_80MHZ;
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPreambleNtb = RttPreamble.VHT;
+        capabilities.prDeviceInfo.protocolInfo.isNtbIstaRoleSupported = true;
+        capabilities.prDeviceInfo.protocolInfo.isNtbRstaRoleSupported = true;
+        capabilities.prDeviceInfo.protocolInfo.isEdcaBasedIstaRoleSupported = true;
+        capabilities.prDeviceInfo.protocolInfo.isEdcaBasedRstaRoleSupported = true;
+        return capabilities;
+    }
+
+    private ResponderConfig.Builder createDefaultResponderConfigBuilder() {
+        ProximityDetectionConfig pdConfig = new ProximityDetectionConfig
+                .Builder(TEST_RANGING_SERVICE_ROLE)
+                .setDiscoveryChannelFrequencyMhz(TEST_DISCOVERY_CHANNEL_FREQUENCY_MHZ)
+                .build();
+        PasnConfig pasnConfig = new PasnConfig
+                .Builder(PasnConfig.AKM_SAE, PasnConfig.CIPHER_GCMP_256)
+                .build();
+        SecureRangingConfig secureRangingConfig = new SecureRangingConfig
+                .Builder(pasnConfig).build();
+
+        return new ResponderConfig.Builder()
+                .setMacAddress(TEST_MAC_ADDRESS)
+                .setResponderType(RESPONDER_STA)
+                .setChannelWidth(ScanResult.CHANNEL_WIDTH_80MHZ)
+                .setPreamble(ScanResult.PREAMBLE_VHT)
+                .setSecureRangingConfig(secureRangingConfig)
+                .setProximityDetectionConfig(pdConfig);
     }
 }
