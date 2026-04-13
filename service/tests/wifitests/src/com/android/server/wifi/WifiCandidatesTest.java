@@ -174,6 +174,18 @@ public class WifiCandidatesTest extends WifiBaseTest {
     }
 
     /**
+     * Test retrieving the currently connected network id.
+     */
+    @Test
+    public void testGetConnectedNetworkId() {
+        assertEquals(WifiConfiguration.INVALID_NETWORK_ID, mWifiCandidates.getConnectedNetworkId());
+
+        mWifiCandidates.setCurrent(mConfig1.networkId, mScanResult1.BSSID);
+        assertTrue(mWifiCandidates.add(mScanDetail1, mConfig1, 2, 0.0, false, 100));
+        assertEquals(mConfig1.networkId, mWifiCandidates.getConnectedNetworkId());
+    }
+
+    /**
      * Make sure we catch SSID mismatch due to quoting error
      */
     @Test
