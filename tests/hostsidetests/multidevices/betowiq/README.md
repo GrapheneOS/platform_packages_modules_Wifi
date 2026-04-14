@@ -5,11 +5,26 @@
 Better Together Wi-Fi Quality (BeToWiQ) is a new test suite built by Android to
 test the Wi-Fi quality that isn't covered by the existing Android tests.
 
-This test suite is designed to focus on user aware Wi-Fi behaviors.
+This test suite is designed to focus on user aware Wi-Fi behaviors. This test suite tests core Wi-Fi Aware and Direct behaviors, which helps ensure that Android features relying on peer-to-peer connectivity—such as Quick Share, Cross-Device Copy/Paste, and Seamless Setup—operate with high reliability and minimal latency, delivering a flawless Better Together experience for end users.
 
 ## What Is Tested
 
-TODO
+### Wi-Fi Aware
+
+* Test end-to-end functionality of Wi-Fi Aware discovery and data-path creation.
+* Test end-to-end functionality of Wi-Fi Aware discovery and message exchange.
+* Test the match filter functionality works with different combinations.
+* Test that standard network protocols function correctly running on top of a Wi-Fi Aware data-path.
+* Measure the latency for end-to-end communication link setup.
+* Measure the throughput and traffic latency performance on a Wi-Fi Aware data-path.
+
+### Wi-Fi Direct
+
+* Test the P2P connection CUJ that Group Owner creates a group, a Client joins the group and performs connectivity check.
+* Test the P2P service discovery functionality.
+* Test the P2P connection behaviors when connecting to an existing group.
+* Measure the latency of establish a P2P connection.
+* Measure the throughput on an established P2P link.
 
 ## Prerequisites
 
