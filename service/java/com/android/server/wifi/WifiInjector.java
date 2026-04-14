@@ -302,6 +302,8 @@ public class WifiInjector {
             throw new IllegalStateException(
                     "WifiInjector should not be initialized with a null Context.");
         }
+        com.android.net.module.util.ModuleFlagProvider.setFlagProvider(
+                new com.android.server.wifi.util.WifiModuleFlagProvider());
 
         if (sWifiInjector != null) {
             throw new IllegalStateException(

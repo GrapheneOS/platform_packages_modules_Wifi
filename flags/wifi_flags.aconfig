@@ -566,3 +566,10 @@ flag {
     description: "Terminates idle Wi-Fi Aware sessions after a specified period"
     bug: "496498467"
 }
+
+flag {
+    name: "packet_reader_no_throw"
+    namespace: "wifi"
+    description: "Use NoThrow methods in PacketReader and related classes."
+    bug: "476434241"
+}
