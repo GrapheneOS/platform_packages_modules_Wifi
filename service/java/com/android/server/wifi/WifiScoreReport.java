@@ -77,7 +77,6 @@ public class WifiScoreReport {
 
     private static final int WIFI_CONNECTED_NETWORK_SCORER_IDENTIFIER = 0;
     private static final int INVALID_SESSION_ID = -1;
-    private static final int WIFI_SCORE_TO_TERMINATE_CONNECTION_BLOCKLIST_BSSID = -2;
 
     /**
      * Set lingering score to be artificially lower than all other scores so that it will force
