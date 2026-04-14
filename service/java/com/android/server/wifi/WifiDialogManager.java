@@ -415,6 +415,8 @@ public class WifiDialogManager {
         @Nullable
         private String mNeutralButtonText;
         @Nullable
+        private String mPositiveButtonId;
+        @Nullable
         private SimpleDialogCallback mSimpleDialogCallback;
         @Nullable
         private WifiThreadRunner mCallbackThreadRunner;
@@ -484,6 +486,14 @@ public class WifiDialogManager {
         }
 
         /**
+         * Sets the name of the custom id to set the positive button view to.
+         */
+        public SimpleDialogBuilder setPositiveButtonId(@Nullable String id) {
+            mPositiveButtonId = id;
+            return this;
+        }
+
+        /**
          * Sets a callback to listen to the dialog response. The callback must be accompanied with a
          * WifiThreadRunner to run the response callbacks on.
          */
@@ -537,6 +547,9 @@ public class WifiDialogManager {
                 if (mNeutralButtonText != null) {
                     intent.putExtra(
                             WifiManager.EXTRA_DIALOG_NEUTRAL_BUTTON_TEXT, mNeutralButtonText);
+                }
+                if (mPositiveButtonId != null) {
+                    intent.putExtra(WifiManager.EXTRA_DIALOG_POSITIVE_BUTTON_ID, mPositiveButtonId);
                 }
             }
             return new DialogHandle(

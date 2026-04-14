@@ -12359,6 +12359,14 @@ public class WifiManager {
     public static final String EXTRA_DIALOG_ID = "android.net.wifi.extra.DIALOG_ID";
 
     /**
+     * Extra string indicating the name of a custom id to set the positive button view to.
+     * Used for UI test scripts.
+     * @hide
+     */
+    public static final String EXTRA_DIALOG_POSITIVE_BUTTON_ID =
+            "android.net.wifi.extra.DIALOG_POSITIVE_BUTTON_ID";
+
+    /**
      * Extra String indicating the title of a simple dialog.
      * @hide
      */

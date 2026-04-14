@@ -179,6 +179,7 @@ public class WifiShellCommandTest extends WifiBaseTest {
         when(mDialogBuilder.setPositiveButtonText(any())).thenReturn(mDialogBuilder);
         when(mDialogBuilder.setNegativeButtonText(any())).thenReturn(mDialogBuilder);
         when(mDialogBuilder.setNeutralButtonText(any())).thenReturn(mDialogBuilder);
+        when(mDialogBuilder.setPositiveButtonId(any())).thenReturn(mDialogBuilder);
         when(mDialogBuilder.setCallback(any(), any())).thenReturn(mDialogBuilder);
         when(mContext.getSystemService(WifiScanner.class)).thenReturn(mWifiScanner);
         when(mContext.getResourceCache()).thenReturn(mWifiResourceCache);
@@ -1326,6 +1327,7 @@ public class WifiShellCommandTest extends WifiBaseTest {
         final String positive = "positive";
         final String negative = "negative";
         final String neutral = "neutral";
+        final String positiveId = "positive_id";
 
         mWifiShellCommand.exec(
                 new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
@@ -1337,6 +1339,7 @@ public class WifiShellCommandTest extends WifiBaseTest {
                         "-y", positive,
                         "-n", negative,
                         "-x", neutral,
+                        "-b", positiveId,
                         "-c", "0"
                 });
         verify(mWifiDialogManager).createSimpleDialogBuilder();
@@ -1346,6 +1349,7 @@ public class WifiShellCommandTest extends WifiBaseTest {
         verify(mDialogBuilder).setPositiveButtonText(positive);
         verify(mDialogBuilder).setNegativeButtonText(negative);
         verify(mDialogBuilder).setNeutralButtonText(neutral);
+        verify(mDialogBuilder).setPositiveButtonId(positiveId);
         verify(mDialogBuilder).build();
         verify(mDialogHandle).launchDialog();
     }

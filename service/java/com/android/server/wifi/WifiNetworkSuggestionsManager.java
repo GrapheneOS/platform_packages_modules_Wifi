@@ -1749,6 +1749,7 @@ public class WifiNetworkSuggestionsManager {
                         mResources.getString(R.string.wifi_suggestion_action_allow_app))
                 .setNegativeButtonText(
                         mResources.getString(R.string.wifi_suggestion_action_disallow_app))
+                .setPositiveButtonId("wifi_suggestion_dialog_positive_button")
                 .setCallback(callback, new WifiThreadRunner(mHandler))
                 .build()
                 .launchDialog();
