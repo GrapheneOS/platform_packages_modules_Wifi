@@ -228,6 +228,21 @@ public class WifiP2pManagerSnippet implements Snippet {
     }
 
     /**
+     * Request the p2p group information.
+     *
+     * @param callbackId The callback ID assigned by Mobly.
+     * @param channelId The ID of the channel for Wi-Fi P2P to operate on.
+     * @throws WifiP2pManagerException If got invalid channel ID.
+     */
+    @AsyncRpc(description = "Request the p2p group information.")
+    public void wifiP2pRequestGroupInfo(String callbackId,
+            @RpcDefault(value = "0") Integer channelId)
+            throws WifiP2pManagerException {
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        mP2pManager.requestGroupInfo(channel, new GroupInfoListener(callbackId));
+    }
+
+    /**
      * Initiate peer discovery. A discovery process involves scanning for available Wi-Fi peers for
      * the purpose of establishing a connection.
      *
@@ -1000,7 +1015,7 @@ public class WifiP2pManagerSnippet implements Snippet {
     }
 
     private static class ActionListener implements WifiP2pManager.ActionListener {
-        public static final String CALLBACK_EVENT_NAME = "WifiP2pManagerActionListenerCallback";
+        static final String CALLBACK_EVENT_NAME = "WifiP2pManagerActionListenerCallback";
         private final String mCallbackId;
         ActionListener(String callbackId) {
             this.mCallbackId = callbackId;
@@ -1024,7 +1039,7 @@ public class WifiP2pManagerSnippet implements Snippet {
 
     private static class  WifiP2pConnectionInfoListener
         implements WifiP2pManager.ConnectionInfoListener {
-        public static final String EVENT_NAME_ON_CONNECTION_INFO =
+        static final String EVENT_NAME_ON_CONNECTION_INFO =
             "WifiP2pOnConnectionInfoAvailable";
         private final String mCallbackId;
 
@@ -1043,8 +1058,26 @@ public class WifiP2pManagerSnippet implements Snippet {
         }
     }
 
+    private static class GroupInfoListener implements WifiP2pManager.GroupInfoListener {
+        static final String EVENT_NAME_ON_GROUP_INFO = "WifiP2pOnGroupInfoAvailable";
+
+        private final String mCallbackId;
+
+        GroupInfoListener(String callbackId) {
+            this.mCallbackId = callbackId;
+        }
+
+        @Override
+        public void onGroupInfoAvailable(WifiP2pGroup group) {
+            Log.d(TAG + ": onGroupInfoAvailable: " + (group == null ? "null" : group.toString()));
+            SnippetEvent event = new SnippetEvent(mCallbackId, EVENT_NAME_ON_GROUP_INFO);
+            event.getData().putBundle(EVENT_KEY_P2P_GROUP, BundleUtils.fromWifiP2pGroup(group));
+            EventCache.getInstance().postEvent(event);
+        }
+    }
+
     private static class DeviceInfoListener implements WifiP2pManager.DeviceInfoListener {
-        public static final String EVENT_NAME_ON_DEVICE_INFO = "WifiP2pOnDeviceInfoAvailable";
+        static final String EVENT_NAME_ON_DEVICE_INFO = "WifiP2pOnDeviceInfoAvailable";
 
         private final String mCallbackId;
 

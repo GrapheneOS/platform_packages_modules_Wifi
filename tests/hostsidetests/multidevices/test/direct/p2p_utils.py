@@ -148,6 +148,68 @@ def _request_persistent_group_info(
     return groups
 
 
+def request_group_info(
+    ad: android_device.AndroidDevice,
+) -> constants.WifiP2pGroup:
+    """Requests p2p group information."""
+    callback_handler = ad.wifi.wifiP2pRequestGroupInfo()
+    event = callback_handler.waitAndGet(
+        event_name=constants.ON_GROUP_INFO_AVAILABLE,
+        timeout=_DEFAULT_TIMEOUT.total_seconds(),
+    )
+    return constants.WifiP2pGroup.from_dict(
+        event.data[constants.EVENT_KEY_P2P_GROUP]
+    )
+
+
+def verify_p2p_connection_info(
+    ad: android_device.AndroidDevice,
+    info: constants.WifiP2pConnectionInfo,
+    check_nss: bool = False,
+) -> None:
+    """Verifies p2p connection info is valid.
+
+    Reference to WifiP2pConnectionInfo.
+    """
+    ad.log.info('Verifying p2p connection info: %s', info)
+
+    # wifi_standard corresponds to ScanResult#WIFI_STANDARD_*.
+    # 11AX and above are not supported in WFD-R1.
+    asserts.assert_in(
+        info.wifi_standard,
+        (
+            constants.WifiStandard.WIFI_STANDARD_LEGACY,
+            constants.WifiStandard.WIFI_STANDARD_11N,
+            constants.WifiStandard.WIFI_STANDARD_11AC,
+        ),
+        f'{ad} expected wifi standard to be LEGACY, 11N, or 11AC, got {info.wifi_standard}',
+    )
+
+    # channel_width corresponds to ScanResult#CHANNEL_WIDTH_*.
+    asserts.assert_in(
+        info.channel_width,
+        (
+            constants.ChannelWidth.CHANNEL_WIDTH_20MHZ,
+            constants.ChannelWidth.CHANNEL_WIDTH_40MHZ,
+            constants.ChannelWidth.CHANNEL_WIDTH_80MHZ,
+        ),
+        f'{ad} expected channel width to be 20MHZ, 40MHZ, or 80MHZ, got {info.channel_width}',
+    )
+
+    if check_nss:
+        # 0 is unspecified. If specified, the framework ensures it is between 1 and 4.
+        asserts.assert_in(
+            info.tx_nss,
+            range(1, 5),
+            f'{ad} expected tx_nss to be between 1 and 4, got {info.tx_nss}',
+        )
+        asserts.assert_in(
+            info.rx_nss,
+            range(1, 5),
+            f'{ad} expected rx_nss to be between 1 and 4, got {info.rx_nss}',
+        )
+
+
 def _get_p2p_device(
     ad: android_device.AndroidDevice,
 ) -> constants.WifiP2pDevice:
