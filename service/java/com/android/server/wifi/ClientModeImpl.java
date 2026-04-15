@@ -5806,28 +5806,29 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     }
 
     private void updateLinkBandwidth(NetworkCapabilities.Builder networkCapabilitiesBuilder) {
-        int txTputKbps = 0;
-        int rxTputKbps = 0;
+        int txLinkBandwidthKbps = 0;
+        int rxLinkBandwidthKbps = 0;
         int currRssi = mWifiInfo.getRssi();
         if (currRssi != WifiInfo.INVALID_RSSI) {
             WifiScoreCard.PerNetwork network = mWifiScoreCard.lookupNetwork(mWifiInfo.getSSID());
-            txTputKbps = network.getTxLinkBandwidthKbps();
-            rxTputKbps = network.getRxLinkBandwidthKbps();
+            txLinkBandwidthKbps = network.getTxLinkBandwidthKbps();
+            rxLinkBandwidthKbps = network.getRxLinkBandwidthKbps();
         } else {
             // Fall back to max link speed. This should rarely happen if ever
             int maxTxLinkSpeedMbps = mWifiInfo.getMaxSupportedTxLinkSpeedMbps();
             int maxRxLinkSpeedMbps = mWifiInfo.getMaxSupportedRxLinkSpeedMbps();
-            txTputKbps = maxTxLinkSpeedMbps * 1000;
-            rxTputKbps = maxRxLinkSpeedMbps * 1000;
+            txLinkBandwidthKbps = maxTxLinkSpeedMbps * 1000;
+            rxLinkBandwidthKbps = maxRxLinkSpeedMbps * 1000;
         }
         if (mVerboseLoggingEnabled) {
-            logd("reported txKbps " + txTputKbps + " rxKbps " + rxTputKbps);
+            logd("reported txLinkBandwidthKbps " + txLinkBandwidthKbps
+                    + " rxLinkBandwidthKbps " + rxLinkBandwidthKbps);
         }
-        if (txTputKbps > 0) {
-            networkCapabilitiesBuilder.setLinkUpstreamBandwidthKbps(txTputKbps);
+        if (txLinkBandwidthKbps > 0) {
+            networkCapabilitiesBuilder.setLinkUpstreamBandwidthKbps(txLinkBandwidthKbps);
         }
-        if (rxTputKbps > 0) {
-            networkCapabilitiesBuilder.setLinkDownstreamBandwidthKbps(rxTputKbps);
+        if (rxLinkBandwidthKbps > 0) {
+            networkCapabilitiesBuilder.setLinkDownstreamBandwidthKbps(rxLinkBandwidthKbps);
         }
     }
 
