@@ -3310,6 +3310,16 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     private List<ScanResult.InformationElement> findMatchingInfoElements(@Nullable String bssid) {
         if (bssid == null) return null;
         ScanResult matchingScanResult = mScanRequestProxy.getScanResult(bssid);
+        if (matchingScanResult == null) {
+            int networkId = mWifiInfo.getNetworkId();
+            if (networkId != WifiConfiguration.INVALID_NETWORK_ID) {
+                ScanDetailCache scanDetailCache = mWifiConfigManager.getScanDetailCacheForNetwork(
+                        networkId);
+                if (scanDetailCache != null) {
+                    matchingScanResult = scanDetailCache.getScanResult(bssid);
+                }
+            }
+        }
         if (matchingScanResult == null || matchingScanResult.informationElements == null) {
             return null;
         }
@@ -3443,7 +3453,11 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
 
                 updateWifiInfoLinkParamsAfterAssociation();
             }
-            mWifiInfo.setInformationElements(findMatchingInfoElements(stateChangeResult.bssid));
+            List<ScanResult.InformationElement> informationElements =
+                    findMatchingInfoElements(stateChangeResult.bssid);
+            if (informationElements != null) {
+                mWifiInfo.setInformationElements(informationElements);
+            }
         } else {
             // Reset parameters according to WifiInfo.reset()
             mWifiBlocklistMonitor.removeAffiliatedBssids(mWifiInfo.getBSSID());
