@@ -5194,11 +5194,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                     int netId = message.arg1;
                     int uid = message.arg2;
                     String bssid = (String) message.obj;
-                    mSentHLPs = false;
-                    // Stop lingering (if it was lingering before) if we start a new connection.
-                    // This means that the ClientModeManager was reused for another purpose, so it
-                    // should no longer be in lingering mode.
-                    mClientModeManager.setShouldReduceNetworkScore(false);
 
                     if (!hasConnectionRequests()) {
                         if (mNetworkAgent == null) {
@@ -5221,6 +5216,26 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                         loge("CMD_START_CONNECT and no config, bail out...");
                         break;
                     }
+
+                    SetMacAddressStatus setMacStatus =
+                            setMacAddressBasedOnWifiConfigurationStatus(config);
+                    if (setMacStatus != SetMacAddressStatus.SUCCESS
+                            && setMacStatus != SetMacAddressStatus.MAC_ADDRESS_ALREADY_SET) {
+                        if (com.android.wifi.flags.Flags.dropConnectionWhenMacConfigurationFails()
+                                && mContext.getResources().getBoolean(
+                                    R.bool.config_wifiDropConnectionWhenMacConfigurationFails)) {
+                            loge("Failed to set MAC address based on Wifi configuration. "
+                                    + "CMD_START_CONNECT dropped.");
+                            break;
+                        }
+                    }
+
+                    mSentHLPs = false;
+                    // Stop lingering (if it was lingering before) if we start a new connection.
+                    // This means that the ClientModeManager was reused for another purpose, so it
+                    // should no longer be in lingering mode.
+                    mClientModeManager.setShouldReduceNetworkScore(false);
+
                     mCurrentConnectionDetectedCaptivePortal = false;
                     mCurrentConnectionReportedCertificateExpired = false;
                     mTargetNetworkId = netId;
@@ -8752,8 +8767,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         }
 
         selectCandidateSecurityParamsIfNecessary(config, scanResults);
-
-        setMacAddressBasedOnWifiConfigurationStatus(config);
 
         if (config.enterpriseConfig != null
                 && config.enterpriseConfig.isAuthenticationSimBased()

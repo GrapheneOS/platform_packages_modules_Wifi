@@ -4617,6 +4617,147 @@ public class ClientModeImplTest extends WifiBaseTest {
 
     /**
      * Verifies that when
+     * 1. the corresponding config and flag are enabled and
+     * 2. the MAC configuration fails.
+     *
+     * Then the connection attempt is dropped.
+     */
+    @Test
+    public void testConnectDroppedWhenMacConfigurationFails() throws Exception {
+        when(com.android.wifi.flags.Flags.dropConnectionWhenMacConfigurationFails())
+                .thenReturn(true);
+        mResources.setBoolean(R.bool.config_wifiDropConnectionWhenMacConfigurationFails, true);
+
+        when(mWifiNative.setStaMacAddress(any(), any())).thenReturn(false);
+
+        // Initialize a network and attempt to connect.
+        initializeAndAddNetworkAndVerifySuccess();
+        WifiConfiguration config = mConnectedNetwork;
+        config.networkId = FRAMEWORK_NETWORK_ID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+
+        when(mWifiConfigManager.getConfiguredNetwork(eq(config.networkId)))
+                .thenReturn(config);
+        when(mWifiConfigManager.getConfiguredNetworkWithoutMasking(
+                eq(config.networkId))).thenReturn(config);
+
+        mCmi.sendMessage(ClientModeImpl.CMD_START_CONNECT, config.networkId, Process.SYSTEM_UID,
+                TEST_BSSID_STR);
+        mLooper.dispatchAll();
+
+        assertNotEquals("L2ConnectingState", mCmi.getCurrentState().getName());
+        verify(mWifiNative, never()).connectToNetwork(any(), any());
+    }
+
+    /**
+     * Verifies that when
+     * 1. the corresponding config and flag are enabled and
+     * 2. the MAC address is already set to the desired MAC address.
+     *
+     * Then the connection attempt proceeds.
+     */
+    @Test
+    public void testConnectProceedsWhenMacAddressAlreadySet() throws Exception {
+        when(com.android.wifi.flags.Flags.dropConnectionWhenMacConfigurationFails())
+                .thenReturn(true);
+        mResources.setBoolean(R.bool.config_wifiDropConnectionWhenMacConfigurationFails, true);
+
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_LOCAL_MAC_ADDRESS.toString());
+
+        // Initialize a network and attempt to connect.
+        initializeAndAddNetworkAndVerifySuccess();
+        WifiConfiguration config = mConnectedNetwork;
+        config.networkId = FRAMEWORK_NETWORK_ID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+
+        when(mWifiConfigManager.getConfiguredNetwork(eq(config.networkId)))
+                .thenReturn(config);
+        when(mWifiConfigManager.getConfiguredNetworkWithoutMasking(
+                eq(config.networkId))).thenReturn(config);
+
+        mCmi.sendMessage(ClientModeImpl.CMD_START_CONNECT, config.networkId, Process.SYSTEM_UID,
+                TEST_BSSID_STR);
+        mLooper.dispatchAll();
+
+        assertEquals("L2ConnectingState", mCmi.getCurrentState().getName());
+        verify(mWifiNative).connectToNetwork(any(), any());
+    }
+
+    /**
+     * Verifies that when
+     * 1. the corresponding aconfig flag is disabled and
+     * 2. even if MAC configuration fails.
+     *
+     * Then the connection attempt proceeds.
+     */
+    @Test
+    public void testConnectProceedsWhenMacConfigurationFailsIfFlagDisabled() throws Exception {
+        when(com.android.wifi.flags.Flags.dropConnectionWhenMacConfigurationFails())
+                .thenReturn(false);
+        mResources.setBoolean(R.bool.config_wifiDropConnectionWhenMacConfigurationFails, true);
+
+        when(mWifiNative.setStaMacAddress(any(), any())).thenReturn(false);
+
+        // Initialize a network and attempt to connect.
+        initializeAndAddNetworkAndVerifySuccess();
+        WifiConfiguration config = mConnectedNetwork;
+        config.networkId = FRAMEWORK_NETWORK_ID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+
+        when(mWifiConfigManager.getConfiguredNetwork(eq(config.networkId)))
+                .thenReturn(config);
+        when(mWifiConfigManager.getConfiguredNetworkWithoutMasking(
+                eq(config.networkId))).thenReturn(config);
+
+        mCmi.sendMessage(ClientModeImpl.CMD_START_CONNECT, config.networkId, Process.SYSTEM_UID,
+                TEST_BSSID_STR);
+        mLooper.dispatchAll();
+
+        assertEquals("L2ConnectingState", mCmi.getCurrentState().getName());
+        verify(mWifiNative).connectToNetwork(any(), any());
+    }
+
+    /**
+     * Verifies that when
+     * 1. the corresponding resource config is disabled and
+     * 2. even if MAC configuration fails.
+     *
+     * Then the connection attempt proceeds.
+     */
+    @Test
+    public void testConnectProceedsWhenMacConfigurationFailsIfResourceDisabled() throws Exception {
+        when(com.android.wifi.flags.Flags.dropConnectionWhenMacConfigurationFails())
+                .thenReturn(true);
+        mResources.setBoolean(R.bool.config_wifiDropConnectionWhenMacConfigurationFails, false);
+
+        when(mWifiNative.setStaMacAddress(any(), any())).thenReturn(false);
+
+        // Initialize a network and attempt to connect.
+        initializeAndAddNetworkAndVerifySuccess();
+        WifiConfiguration config = mConnectedNetwork;
+        config.networkId = FRAMEWORK_NETWORK_ID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+
+        when(mWifiConfigManager.getConfiguredNetwork(eq(config.networkId)))
+                .thenReturn(config);
+        when(mWifiConfigManager.getConfiguredNetworkWithoutMasking(
+                eq(config.networkId))).thenReturn(config);
+
+        mCmi.sendMessage(ClientModeImpl.CMD_START_CONNECT, config.networkId, Process.SYSTEM_UID,
+                TEST_BSSID_STR);
+        mLooper.dispatchAll();
+
+        assertEquals("L2ConnectingState", mCmi.getCurrentState().getName());
+        verify(mWifiNative).connectToNetwork(any(), any());
+    }
+
+    /**
+     * Verifies that when
      * 1. connected MAC randomization is on and
      * 2. macRandomizationSetting of the WifiConfiguration is RANDOMIZATION_AUTO and
      * 3. randomized MAC for the network to connect to is same as the current MAC.
