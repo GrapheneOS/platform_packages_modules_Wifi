@@ -4777,7 +4777,6 @@ public class ClientModeImplTest extends WifiBaseTest {
 
     /**
      * Verify that we don't crash when WifiNative returns null as the current MAC address.
-     * @throws Exception
      */
     @Test
     public void testMacRandomizationWifiNativeReturningNull() throws Exception {
@@ -4786,6 +4785,147 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         connect();
         verify(mWifiNative).setStaMacAddress(WIFI_IFACE_NAME, TEST_LOCAL_MAC_ADDRESS);
+    }
+
+    /**
+     * Verifies that configureRandomizedMacAddress returns INVALID_WIFI_CONFIGURATION when the
+     * config is null.
+     */
+    @Test
+    public void testConfigureRandomizedMacAddress_NullConfig() throws Exception {
+        assertEquals(ClientModeImpl.SetMacAddressStatus.INVALID_WIFI_CONFIGURATION,
+                mCmi.configureRandomizedMacAddress(null));
+    }
+
+    /**
+     * Verifies that configureRandomizedMacAddress returns INVALID_MAC_ADDRESS when the config has
+     * an invalid MAC address.
+     */
+    @Test
+    public void testConfigureRandomizedMacAddress_InvalidMac() throws Exception {
+        WifiConfiguration config = new WifiConfiguration();
+        config.setRandomizedMacAddress(MacAddress.fromString(WifiInfo.DEFAULT_MAC_ADDRESS));
+        assertEquals(ClientModeImpl.SetMacAddressStatus.INVALID_MAC_ADDRESS,
+                 mCmi.configureRandomizedMacAddress(config));
+    }
+
+    /**
+     * Verifies that configureRandomizedMacAddress returns MAC_ADDRESS_ALREADY_SET when the config
+     * has a MAC address that is the same as the current MAC address.
+     */
+    @Test
+    public void testConfigureRandomizedMacAddress_AlreadySet() throws Exception {
+        WifiConfiguration config = new WifiConfiguration();
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_LOCAL_MAC_ADDRESS.toString());
+        assertEquals(ClientModeImpl.SetMacAddressStatus.MAC_ADDRESS_ALREADY_SET,
+                mCmi.configureRandomizedMacAddress(config));
+    }
+
+    /**
+     * Verifies that when
+     * 1. the config has a MAC address that is different from the current MAC address and
+     * 2. the MAC address is set successfully.
+     *
+     * Then configureRandomizedMacAddress returns SUCCESS
+     */
+    @Test
+    public void testConfigureRandomizedMacAddress_Success() throws Exception {
+        WifiConfiguration config = new WifiConfiguration();
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS.toString());
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(true);
+        assertEquals(ClientModeImpl.SetMacAddressStatus.SUCCESS,
+                mCmi.configureRandomizedMacAddress(config));
+    }
+
+    /**
+     * Verifies that when
+     * 1. the config has a MAC address that is different from the current MAC address and
+     * 2. the MAC address is not set successfully.
+     *
+     * Then configureRandomizedMacAddress returns FAILED_TO_SET_MAC_ADDRESS.
+     */
+    @Test
+    public void testConfigureRandomizedMacAddress_FailedToSet() throws Exception {
+        WifiConfiguration config = new WifiConfiguration();
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS.toString());
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(false);
+        assertEquals(ClientModeImpl.SetMacAddressStatus.FAILED_TO_SET_MAC_ADDRESS,
+                mCmi.configureRandomizedMacAddress(config));
+    }
+
+    /**
+     * Verifies that setCurrentMacToFactoryMac returns FAILED_TO_GET_FACTORY_MAC_ADDRESS when the
+     * factory MAC address is not available.
+     */
+    @Test
+    public void testSetCurrentMacToFactoryMac_FailedToGetFactoryMac() throws Exception {
+        when(mWifiGlobals.isSaveFactoryMacToConfigStoreEnabled()).thenReturn(false);
+        when(mWifiNative.getStaFactoryMacAddress(WIFI_IFACE_NAME)).thenReturn(null);
+        WifiConfiguration config = new WifiConfiguration();
+        assertEquals(ClientModeImpl.SetMacAddressStatus.FAILED_TO_GET_FACTORY_MAC_ADDRESS,
+                mCmi.setCurrentMacToFactoryMac(config));
+    }
+
+    /**
+     * Verifies that setCurrentMacToFactoryMac returns MAC_ADDRESS_ALREADY_SET when the factory MAC
+     * address is already set.
+     */
+    @Test
+    public void testSetCurrentMacToFactoryMac_SuccessAlreadySet() throws Exception {
+        when(mWifiGlobals.isSaveFactoryMacToConfigStoreEnabled()).thenReturn(false);
+        when(mWifiNative.getStaFactoryMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS);
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS.toString());
+        WifiConfiguration config = new WifiConfiguration();
+        assertEquals(ClientModeImpl.SetMacAddressStatus.MAC_ADDRESS_ALREADY_SET,
+                mCmi.setCurrentMacToFactoryMac(config));
+    }
+
+    /**
+     * Verifies that when
+     * 1. the factory MAC address is different from the current MAC address and
+     * 2. the MAC address is set successfully to the factory MAC address.
+     *
+     * Then setCurrentMacToFactoryMac returns SUCCESS.
+     */
+    @Test
+    public void testSetCurrentMacToFactoryMac_Success() throws Exception {
+        when(mWifiGlobals.isSaveFactoryMacToConfigStoreEnabled()).thenReturn(false);
+        when(mWifiNative.getStaFactoryMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS);
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_LOCAL_MAC_ADDRESS.toString());
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(true);
+        WifiConfiguration config = new WifiConfiguration();
+        assertEquals(ClientModeImpl.SetMacAddressStatus.SUCCESS,
+                mCmi.setCurrentMacToFactoryMac(config));
+    }
+
+    /**
+     * Verifies that when
+     * 1. the factory MAC address is different from the current MAC address and
+     * 2. the MAC address is not set successfully.
+     *
+     * Then setCurrentMacToFactoryMac returns FAILED_TO_SET_MAC_ADDRESS.
+     */
+    @Test
+    public void testSetCurrentMacToFactoryMac_FailedToSet() throws Exception {
+        when(mWifiGlobals.isSaveFactoryMacToConfigStoreEnabled()).thenReturn(false);
+        when(mWifiNative.getStaFactoryMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS);
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_LOCAL_MAC_ADDRESS.toString());
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(false);
+        WifiConfiguration config = new WifiConfiguration();
+        assertEquals(ClientModeImpl.SetMacAddressStatus.FAILED_TO_SET_MAC_ADDRESS,
+                mCmi.setCurrentMacToFactoryMac(config));
     }
 
     /**

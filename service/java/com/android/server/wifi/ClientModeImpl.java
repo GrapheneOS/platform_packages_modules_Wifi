@@ -759,6 +759,25 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             }
         }
 
+    public enum SetMacAddressStatus {
+        SUCCESS,
+
+        // MAC address is already set to the requested value.
+        MAC_ADDRESS_ALREADY_SET,
+
+        // The provided WifiConfiguration is invalid.
+        INVALID_WIFI_CONFIGURATION,
+
+        // The provided MAC address is invalid.
+        INVALID_MAC_ADDRESS,
+
+        // Failed to get the factory MAC address.
+        FAILED_TO_GET_FACTORY_MAC_ADDRESS,
+
+        // Failed to set the MAC address in the wifi native layer.
+        FAILED_TO_SET_MAC_ADDRESS;
+    }
+
     /** Note that this constructor will also start() the StateMachine. */
     public ClientModeImpl(
             @NonNull WifiContext context,
@@ -4664,11 +4683,13 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
      * MAC address generated for each network.
      * @param config WifiConfiguration with mRandomizedMacAddress to change into. If the address
      * is masked out or not set, it will generate a new random MAC address.
+     * @return Status of the MAC address configuration.
      */
-    private void configureRandomizedMacAddress(WifiConfiguration config) {
+    @VisibleForTesting
+    public SetMacAddressStatus configureRandomizedMacAddress(WifiConfiguration config) {
         if (config == null) {
             Log.e(getTag(), "No config to change MAC address to");
-            return;
+            return SetMacAddressStatus.INVALID_WIFI_CONFIGURATION;
         }
         String currentMacString = mWifiNative.getMacAddress(mInterfaceName);
         MacAddress currentMac = NativeUtil.getMacAddressOrNull(currentMacString);
@@ -4676,8 +4697,10 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                 isSecondaryInternet() && mClientModeManager.isSecondaryInternetDbsAp());
         if (!WifiConfiguration.isValidMacAddressForRandomization(newMac)) {
             Log.wtf(getTag(), "Config generated an invalid MAC address");
+            return SetMacAddressStatus.INVALID_MAC_ADDRESS;
         } else if (Objects.equals(newMac, currentMac)) {
             Log.d(getTag(), "No changes in MAC address");
+            return SetMacAddressStatus.MAC_ADDRESS_ALREADY_SET;
         } else {
             mWifiMetrics.logStaEvent(mInterfaceName, StaEvent.TYPE_MAC_CHANGE, config);
             boolean setMacSuccess =
@@ -4690,27 +4713,36 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                         + "). setMacAddress(" + newMac.toString() + ") from "
                         + currentMacString + " = " + setMacSuccess);
             }
+            return setMacSuccess ? SetMacAddressStatus.SUCCESS
+                    : SetMacAddressStatus.FAILED_TO_SET_MAC_ADDRESS;
         }
     }
 
     /**
      * Sets the current MAC to the factory MAC address.
+     * @return Status of the MAC address configuration.
      */
-    private void setCurrentMacToFactoryMac(WifiConfiguration config) {
+    @VisibleForTesting
+    public SetMacAddressStatus setCurrentMacToFactoryMac(WifiConfiguration config) {
         MacAddress factoryMac = retrieveFactoryMacAddressAndStoreIfNecessary();
         if (factoryMac == null) {
             Log.e(getTag(), "Fail to set factory MAC address. Factory MAC is null.");
-            return;
+            return SetMacAddressStatus.FAILED_TO_GET_FACTORY_MAC_ADDRESS;
         }
+
         String currentMacStr = mWifiNative.getMacAddress(mInterfaceName);
-        if (!TextUtils.equals(currentMacStr, factoryMac.toString())) {
-            if (mWifiNative.setStaMacAddress(mInterfaceName, factoryMac)) {
-                mWifiNative.removeNetworkCachedDataIfNeeded(config.networkId, factoryMac);
-                mWifiMetrics.logStaEvent(mInterfaceName, StaEvent.TYPE_MAC_CHANGE, config);
-            } else {
-                Log.e(getTag(), "Failed to set MAC address to " + "'"
-                        + factoryMac.toString() + "'");
-            }
+        if (TextUtils.equals(currentMacStr, factoryMac.toString())) {
+            Log.d(getTag(), "No changes in MAC address");
+            return SetMacAddressStatus.MAC_ADDRESS_ALREADY_SET;
+        }
+
+        if (mWifiNative.setStaMacAddress(mInterfaceName, factoryMac)) {
+            mWifiNative.removeNetworkCachedDataIfNeeded(config.networkId, factoryMac);
+            mWifiMetrics.logStaEvent(mInterfaceName, StaEvent.TYPE_MAC_CHANGE, config);
+            return SetMacAddressStatus.SUCCESS;
+        } else {
+            Log.e(getTag(), "Failed to set MAC address to " + "'" + factoryMac.toString() + "'");
+            return SetMacAddressStatus.FAILED_TO_SET_MAC_ADDRESS;
         }
     }
 
