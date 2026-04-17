@@ -70,7 +70,6 @@ import com.android.server.wifi.hotspot2.PasspointManager;
 import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.server.wifi.scanner.WifiScannerInternal;
 import com.android.server.wifi.util.WifiPermissionsUtil;
-import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.io.FileDescriptor;
@@ -3378,7 +3377,14 @@ public class WifiConnectivityManager {
             // Switch to the disconnected scanning schedule
             setSingleScanningSchedule(mDisconnectedSingleScanScheduleSec);
             setSingleScanningType(mDisconnectedSingleScanType);
-            startConnectivityScan(SCAN_IMMEDIATELY);
+            // Skip scan if WiFi is being disabled. When user turns off WiFi,
+            // ActiveModeWarden sets WIFI_STATE_DISABLING before stopping the
+            // ClientModeManager, so this check catches the case where the
+            // disconnected state notification arrives before mWifiEnabled is set to false.
+            if (mActiveModeWarden.getWifiState() != WifiManager.WIFI_STATE_DISABLING
+                    && mActiveModeWarden.getWifiState() != WifiManager.WIFI_STATE_DISABLED) {
+                startConnectivityScan(SCAN_IMMEDIATELY);
+            }
             ActiveModeManager.ClientRole role = clientModeManager.getRole();
             if (role == ROLE_CLIENT_PRIMARY || role == ROLE_CLIENT_SCAN_ONLY) {
                 resetNetworkSwitchDialog();
