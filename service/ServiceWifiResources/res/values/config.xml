@@ -1479,4 +1479,8 @@
          it will be automatically closed by the system to conserve power.
          A value of 0 indicates no timeout. -->
     <integer translatable="false" name="config_wifiAwareSessionIdleTimeoutMs">0</integer>
+
+    <!-- Boolean indicating whether to enable dropping the WiFi connection attempt when MAC
+         configuration at the early phase of a connection -->
+    <bool translatable="false" name ="config_wifiDropConnectionWhenMacConfigurationFails">false</bool>
 </resources>
