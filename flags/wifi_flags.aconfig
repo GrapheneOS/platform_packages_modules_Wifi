@@ -573,3 +573,10 @@ flag {
     description: "Use NoThrow methods in PacketReader and related classes."
     bug: "476434241"
 }
+
+flag {
+    name: "drop_connection_when_mac_configuration_fails"
+    namespace: "wifi"
+    description: "Enables a mechanism to drop the WiFi connection attempt when MAC configuration at the early phase of a connection"
+    bug: "477693075"
+}
