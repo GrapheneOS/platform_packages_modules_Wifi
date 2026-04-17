@@ -759,6 +759,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             }
         }
 
+    @VisibleForTesting
     public enum SetMacAddressStatus {
         SUCCESS,
 
@@ -8752,22 +8753,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
 
         selectCandidateSecurityParamsIfNecessary(config, scanResults);
 
-        if (mWifiGlobals.isConnectedMacRandomizationEnabled()) {
-            boolean isMacRandomizationForceDisabled = isMacRandomizationForceDisabledOnSsid(config);
-            if (config.macRandomizationSetting == WifiConfiguration.RANDOMIZATION_NONE
-                    || isMacRandomizationForceDisabled) {
-                setCurrentMacToFactoryMac(config);
-            } else {
-                configureRandomizedMacAddress(config);
-            }
-            if (isMacRandomizationForceDisabled
-                    && config.macRandomizationSetting != WifiConfiguration.RANDOMIZATION_NONE) {
-                // update WifiConfigManager to disable MAC randomization so Settings show the right
-                // MAC randomization information.
-                config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_NONE;
-                mWifiConfigManager.addOrUpdateNetwork(config, Process.SYSTEM_UID);
-            }
-        }
+        setMacAddressBasedOnWifiConfigurationStatus(config);
 
         if (config.enterpriseConfig != null
                 && config.enterpriseConfig.isAuthenticationSimBased()
@@ -8779,6 +8765,46 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             // Use anonymous@<realm> when pseudonym is not available
             config.enterpriseConfig.setAnonymousIdentity(anonAtRealm);
         }
+    }
+
+    /**
+     * Set the MAC address based on the provided WifiConfiguration.
+     *
+     * <p>The MAC address is set based on the MAC randomization setting of the configuration and
+     * the MAC randomization capabilities of the device and the MAC randomization force-disable
+     * list.
+     *
+     * @param config The WifiConfiguration to set the MAC address based on.
+     * @return The status of the MAC address setting operation.
+     */
+    @VisibleForTesting
+    public SetMacAddressStatus setMacAddressBasedOnWifiConfigurationStatus(
+            WifiConfiguration config) {
+        SetMacAddressStatus setMacStatus = SetMacAddressStatus.SUCCESS;
+
+        if (mWifiGlobals.isConnectedMacRandomizationEnabled()) {
+            boolean isMacRandomizationForceDisabled = isMacRandomizationForceDisabledOnSsid(config);
+            if (config.macRandomizationSetting == WifiConfiguration.RANDOMIZATION_NONE
+                    || isMacRandomizationForceDisabled) {
+                setMacStatus = setCurrentMacToFactoryMac(config);
+            } else {
+                setMacStatus = configureRandomizedMacAddress(config);
+            }
+            if (isMacRandomizationForceDisabled
+                    && config.macRandomizationSetting != WifiConfiguration.RANDOMIZATION_NONE) {
+                // update WifiConfigManager to disable MAC randomization so Settings show the right
+                // MAC randomization information.
+                config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_NONE;
+                mWifiConfigManager.addOrUpdateNetwork(config, Process.SYSTEM_UID);
+            }
+
+            if (setMacStatus != SetMacAddressStatus.SUCCESS
+                    && setMacStatus != SetMacAddressStatus.MAC_ADDRESS_ALREADY_SET) {
+                Log.e(getTag(), "Failed to update MAC address on Wifi configuration, status: "
+                        + setMacStatus.name());
+            }
+        }
+        return setMacStatus;
     }
 
     private boolean isMacRandomizationForceDisabledOnSsid(WifiConfiguration config) {

@@ -4929,6 +4929,178 @@ public class ClientModeImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verifies that when
+     * 1. the config has a MAC address that is different from the current MAC address and
+     * 2. the MAC address is set successfully.
+     *
+     * Then setMacAddressBasedOnWifiConfigurationStatus returns SUCCESS.
+     */
+    @Test
+    public void testSetMacAddressBasedOnWifiConfigurationStatus_RandomizationAuto_Success()
+            throws Exception {
+        initializeAndAddNetworkAndVerifySuccess();
+        clearInvocations(mWifiNative, mSettingsConfigStore, mWifiConfigManager);
+
+        WifiConfiguration config = new WifiConfiguration();
+        config.SSID = TEST_SSID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS.toString());
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(true);
+
+        assertEquals(ClientModeImpl.SetMacAddressStatus.SUCCESS,
+                mCmi.setMacAddressBasedOnWifiConfigurationStatus(config));
+    }
+
+    /**
+     * Verifies that when
+     * 1. the config has a MAC address that is different from the current MAC address and
+     * 2. the MAC address is not set successfully.
+     *
+     * Then setMacAddressBasedOnWifiConfigurationStatus returns FAILED_TO_SET_MAC_ADDRESS.
+     */
+    @Test
+    public void testSetMacAddressBasedOnWifiConfigurationStatus_RandomizationAuto_Failed()
+            throws Exception {
+        initializeAndAddNetworkAndVerifySuccess();
+        clearInvocations(mWifiNative, mSettingsConfigStore, mWifiConfigManager);
+
+        WifiConfiguration config = new WifiConfiguration();
+        config.SSID = TEST_SSID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS.toString());
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(false);
+
+        assertEquals(ClientModeImpl.SetMacAddressStatus.FAILED_TO_SET_MAC_ADDRESS,
+                mCmi.setMacAddressBasedOnWifiConfigurationStatus(config));
+    }
+
+    /**
+     * Verifies that setMacAddressBasedOnWifiConfigurationStatus returns MAC_ADDRESS_ALREADY_SET
+     * when the config has a MAC address that is the same as the current MAC address.
+     */
+    @Test
+    public void testSetMacAddressBasedOnWifiConfigurationStatus_RandomizationAuto_AlreadySet()
+            throws Exception {
+        initializeAndAddNetworkAndVerifySuccess();
+        clearInvocations(mWifiNative, mSettingsConfigStore, mWifiConfigManager);
+
+        WifiConfiguration config = new WifiConfiguration();
+        config.SSID = TEST_SSID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_LOCAL_MAC_ADDRESS.toString());
+
+        assertEquals(ClientModeImpl.SetMacAddressStatus.MAC_ADDRESS_ALREADY_SET,
+                mCmi.setMacAddressBasedOnWifiConfigurationStatus(config));
+    }
+
+    /**
+     * Verifies that when
+     * 1. the config has a MAC address that is different from the current MAC address and
+     * 2. MAC randomization is AUTO for this SSID.
+     * 3. the MAC address is not set successfully and
+     * 4. MAC randomization is forced disabled.
+     *
+     * Then setMacAddressBasedOnWifiConfigurationStatus returns FAILED_TO_SET_MAC_ADDRESS.
+     */
+    @Test
+    public void testSetMacAddressBasedOnWifiConfigurationStatus_Auto_ForceDisabled_Failed()
+            throws Exception {
+        initializeAndAddNetworkAndVerifySuccess();
+        clearInvocations(mWifiNative, mSettingsConfigStore, mWifiConfigManager);
+
+        WifiConfiguration config = new WifiConfiguration();
+        config.SSID = TEST_SSID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+        config.getNetworkSelectionStatus().setCandidateSecurityParams(
+                SecurityParams.createSecurityParamsBySecurityType(
+                        WifiConfiguration.SECURITY_TYPE_OPEN));
+        mResources.setStringArray(R.array.config_wifiForceDisableMacRandomizationSsidList,
+                new String[]{config.SSID});
+
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_LOCAL_MAC_ADDRESS.toString());
+        when(mWifiNative.getStaFactoryMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS);
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(false);
+
+        assertEquals(ClientModeImpl.SetMacAddressStatus.FAILED_TO_SET_MAC_ADDRESS,
+                mCmi.setMacAddressBasedOnWifiConfigurationStatus(config));
+
+        // Verify setCurrentMacToFactoryMac logic is executed
+        verify(mSettingsConfigStore).get(WIFI_STA_FACTORY_MAC_ADDRESS);
+        verify(mWifiConfigManager, never()).getRandomizedMacAndUpdateIfNeeded(any(), anyBoolean());
+        // Verify macRandomizationSetting is updated
+        assertEquals(WifiConfiguration.RANDOMIZATION_NONE, config.macRandomizationSetting);
+        verify(mWifiConfigManager).addOrUpdateNetwork(config, Process.SYSTEM_UID);
+    }
+
+    /**
+     * Verifies that when
+     * 1. MAC randomization is disabled for this SSID and
+     * 2. the MAC address is set successfully.
+     *
+     * Then setMacAddressBasedOnWifiConfigurationStatus returns SUCCESS.
+     */
+    @Test
+    public void testSetMacAddressBasedOnWifiConfigurationStatus_RandomizationNone_Success()
+            throws Exception {
+        initializeAndAddNetworkAndVerifySuccess();
+        clearInvocations(mWifiNative, mSettingsConfigStore, mWifiConfigManager);
+
+        WifiConfiguration config = new WifiConfiguration();
+        config.SSID = TEST_SSID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_NONE;
+
+        when(mWifiGlobals.isSaveFactoryMacToConfigStoreEnabled()).thenReturn(false);
+        when(mWifiNative.getStaFactoryMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS);
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_LOCAL_MAC_ADDRESS.toString());
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(true);
+
+        assertEquals(ClientModeImpl.SetMacAddressStatus.SUCCESS,
+                mCmi.setMacAddressBasedOnWifiConfigurationStatus(config));
+    }
+
+    /**
+     * Verifies that when
+     * 1. MAC randomization is disabled for this SSID and
+     * 2. the MAC address is not set successfully.
+     *
+     * Then setMacAddressBasedOnWifiConfigurationStatus returns FAILED_TO_SET_MAC_ADDRESS.
+     */
+    @Test
+    public void testSetMacAddressBasedOnWifiConfigurationStatus_RandomizationNone_Failed()
+            throws Exception {
+        initializeAndAddNetworkAndVerifySuccess();
+        clearInvocations(mWifiNative, mSettingsConfigStore, mWifiConfigManager);
+
+        WifiConfiguration config = new WifiConfiguration();
+        config.SSID = TEST_SSID;
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_NONE;
+
+        when(mWifiGlobals.isSaveFactoryMacToConfigStoreEnabled()).thenReturn(false);
+        when(mWifiNative.getStaFactoryMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_GLOBAL_MAC_ADDRESS);
+        when(mWifiNative.getMacAddress(WIFI_IFACE_NAME))
+                .thenReturn(TEST_LOCAL_MAC_ADDRESS.toString());
+        when(mWifiNative.setStaMacAddress(eq(WIFI_IFACE_NAME), any())).thenReturn(false);
+
+        assertEquals(ClientModeImpl.SetMacAddressStatus.FAILED_TO_SET_MAC_ADDRESS,
+                mCmi.setMacAddressBasedOnWifiConfigurationStatus(config));
+    }
+
+    /**
      * Verifies that a notification is posted when a connection failure happens on a network
      * in the hotlist. Then verify that tapping on the notification launches an dialog, which
      * could be used to set the randomization setting for a network to "Trusted".
