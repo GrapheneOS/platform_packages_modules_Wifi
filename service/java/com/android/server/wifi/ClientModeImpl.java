@@ -736,7 +736,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
 
     @VisibleForTesting
     ConnectivityDiagnosticsCallback mConnectivityDiagnosticsCallback;
-    private class WifiConnectivityDiagnosticsCallback
+    class WifiConnectivityDiagnosticsCallback
         extends ConnectivityDiagnosticsCallback {
             @Override
             public void onConnectivityReportAvailable(
@@ -1997,6 +1997,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     public void stop() {
         mInsecureEapNetworkHandler.cleanup();
         mSupplicantStateTracker.stop();
+        unregisterConnectivityDiagnosticsCallbackIfNeeded();
         mWifiScoreCard.noteWifiDisabled(mWifiInfo);
         // capture StateMachine LogRecs since we will lose them after we call quitNow()
         // This is used for debugging.
@@ -3862,16 +3863,9 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             if (!newConnectionInProgress) {
                 enableRoaming(true);
             }
-            // Unregister callback
-            if (com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()
-                    && mConnectivityDiagnosticsManager != null
-                    && mConnectivityDiagnosticsCallback != null) {
-                mConnectivityDiagnosticsManager.unregisterConnectivityDiagnosticsCallback(
-                        mConnectivityDiagnosticsCallback);
-                mConnectivityDiagnosticsCallback = null;
-                Log.d(getTag(), "Unregistered mConnectivityDiagnosticsCallback");
-            }
         }
+
+        unregisterConnectivityDiagnosticsCallbackIfNeeded();
 
         clearTargetBssid("handleNetworkDisconnect");
 
@@ -7928,21 +7922,19 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             if (!com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()) {
                 return;
             }
-            if (mConnectivityDiagnosticsManager == null) {
-                mConnectivityDiagnosticsManager =
-                        mContext.getSystemService(ConnectivityDiagnosticsManager.class);
-            }
-            if (mConnectivityDiagnosticsManager == null) {
-                loge("ConnectivityDiagnosticsManager is null");
+
+            ConnectivityDiagnosticsManager manager = getConnectivityDiagnosticsManager();
+            if (manager == null) {
                 return;
             }
-            if (mConnectivityDiagnosticsCallback == null) {
-                mConnectivityDiagnosticsCallback = new WifiConnectivityDiagnosticsCallback();
-            } else {
+
+            if (mConnectivityDiagnosticsCallback != null) {
                 logd("mConnectivityDiagnosticsCallback already registered, skip registering again");
                 return;
             }
-            mConnectivityDiagnosticsManager.registerConnectivityDiagnosticsCallback(
+
+            mConnectivityDiagnosticsCallback = new WifiConnectivityDiagnosticsCallback();
+            manager.registerConnectivityDiagnosticsCallback(
                     sNetworkRequestForInternet,
                     new HandlerExecutor(getHandler()),
                     mConnectivityDiagnosticsCallback);
@@ -9492,5 +9484,35 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         if (mIpClient != null) {
             setCurrentMulticastFilter();
         }
+    }
+
+    private void unregisterConnectivityDiagnosticsCallbackIfNeeded() {
+        if (!com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()) {
+            return;
+        }
+
+        if (mConnectivityDiagnosticsCallback == null) {
+            return;
+        }
+
+        ConnectivityDiagnosticsManager manager = getConnectivityDiagnosticsManager();
+        if (manager == null) {
+            return;
+        }
+
+        manager.unregisterConnectivityDiagnosticsCallback(mConnectivityDiagnosticsCallback);
+        mConnectivityDiagnosticsCallback = null;
+        logd("Unregistered mConnectivityDiagnosticsCallback");
+    }
+
+    private ConnectivityDiagnosticsManager getConnectivityDiagnosticsManager() {
+        if (mConnectivityDiagnosticsManager == null) {
+            mConnectivityDiagnosticsManager =
+                    mContext.getSystemService(ConnectivityDiagnosticsManager.class);
+            if (mConnectivityDiagnosticsManager == null) {
+                loge("ConnectivityDiagnosticsManager is null");
+            }
+        }
+        return mConnectivityDiagnosticsManager;
     }
 }
