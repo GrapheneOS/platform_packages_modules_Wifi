@@ -641,7 +641,6 @@ public class WifiServiceImplTest extends WifiBaseTest {
         when(mWifiInjector.getDeviceMobilityDetectionNotifier())
                 .thenReturn(mDeviceMobilityDetectionNotifier);
         when(mDeviceConfigFacade.getFeatureFlags()).thenReturn(mFeatureFlags);
-        when(mFeatureFlags.delaySaveToStore()).thenReturn(true);
         when(mActiveModeWarden.getPrimaryClientModeManager()).thenReturn(mClientModeManager);
         when(mClientModeManager.getInterfaceName()).thenReturn(WIFI_IFACE_NAME);
         when(mWifiInjector.getWifiScoreCard()).thenReturn(mWifiScoreCard);
