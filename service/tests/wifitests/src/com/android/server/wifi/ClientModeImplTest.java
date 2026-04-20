@@ -12749,4 +12749,63 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         verify(mWifiPowerStatsManager).updateLatestLinkLayerStats(stats);
     }
+
+    /**
+     * Verify that information elements are updated from ScanDetailCache if not found in
+     * ScanRequestProxy.
+     */
+    @Test
+    public void testInformationElementUpdateFromScanDetailCache() throws Exception {
+        triggerConnect();
+
+        // Clear ScanRequestProxy result
+        when(mScanRequestProxy.getScanResult(anyString())).thenReturn(null);
+
+        // Setup ScanDetailCache to have the result
+        when(mWifiConfigManager.getScanDetailCacheForNetwork(FRAMEWORK_NETWORK_ID))
+                .thenReturn(mScanDetailCache);
+        ScanResult scanResult = new ScanResult.Builder(WifiSsid.fromUtf8Text(SSID_NO_QUOTE),
+                TEST_BSSID_STR)
+                .setRssi(TEST_RSSI)
+                .setFrequency(sFreq)
+                .build();
+        ScanResult.InformationElement ie = createIE(ScanResult.InformationElement.EID_SSID,
+                SSID_NO_QUOTE.getBytes(StandardCharsets.UTF_8));
+        scanResult.informationElements = new ScanResult.InformationElement[]{ie};
+        when(mScanDetailCache.getScanResult(TEST_BSSID_STR)).thenReturn(scanResult);
+
+        // Trigger association
+        mCmi.sendMessage(WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT, 0, 0,
+                new StateChangeResult(0, TEST_WIFI_SSID, TEST_BSSID_STR, sFreq,
+                        SupplicantState.ASSOCIATED));
+        mLooper.dispatchAll();
+
+        // Verify information elements are updated from ScanDetailCache
+        assertEquals(Arrays.asList(scanResult.informationElements),
+                mWifiInfo.getInformationElements());
+    }
+
+    /**
+     * Verify that information elements are not overridden to null if not found in any cache.
+     */
+    @Test
+    public void testInformationElementNotOverriddenToNull() throws Exception {
+        // First, successfully connect with IEs
+        connect();
+        List<ScanResult.InformationElement> oldIes = mWifiInfo.getInformationElements();
+        assertNotNull(oldIes);
+
+        // Both caches now return null
+        when(mScanRequestProxy.getScanResult(anyString())).thenReturn(null);
+        when(mWifiConfigManager.getScanDetailCacheForNetwork(anyInt())).thenReturn(null);
+
+        // Trigger association again (e.g. roaming or re-association)
+        mCmi.sendMessage(WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT, 0, 0,
+                new StateChangeResult(0, TEST_WIFI_SSID, TEST_BSSID_STR, sFreq,
+                        SupplicantState.ASSOCIATED));
+        mLooper.dispatchAll();
+
+        // Verify information elements are NOT updated to null, they should keep the old value
+        assertEquals(oldIes, mWifiInfo.getInformationElements());
+    }
 }
