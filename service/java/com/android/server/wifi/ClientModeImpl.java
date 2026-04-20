@@ -8746,6 +8746,13 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                 config.networkId,
                 freshConfig == null ? null : freshConfig.getNetworkSelectionStatus().getCandidate(),
                 0, params);
+        // Update local config here
+        if (freshConfig != null) {
+            config.getNetworkSelectionStatus().setCandidate(
+                    freshConfig.getNetworkSelectionStatus().getCandidate());
+            config.getNetworkSelectionStatus().setCandidateScore(0);
+            config.getNetworkSelectionStatus().setSeenInLastQualifiedNetworkSelection(true);
+        }
     }
 
     /**
