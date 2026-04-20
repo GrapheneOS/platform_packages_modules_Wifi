@@ -820,6 +820,20 @@ public class WifiCandidates {
     }
 
     /**
+     * Return the networkId of the currently connected candidate, or
+     * WifiConfiguration.INVALID_NETWORK_ID if not connected.
+     */
+    public int getConnectedNetworkId() {
+        for (Map.Entry<Key, Candidate> entry : mCandidates.entrySet()) {
+            Candidate candidate = entry.getValue();
+            if (candidate.isCurrentNetwork()) {
+                return candidate.getNetworkConfigId();
+            }
+        }
+        return WifiConfiguration.INVALID_NETWORK_ID;
+    }
+
+    /**
      * Make a choice from among the candidates, using the provided scorer.
      *
      * @return the chosen scored candidate, or ScoredCandidate.NONE.

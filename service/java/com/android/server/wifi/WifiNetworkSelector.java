@@ -828,8 +828,9 @@ public class WifiNetworkSelector {
      *
      * @return the user chosen {@link WifiConfiguration} if one exists, {@code candidate} otherwise
      */
-    private WifiConfiguration overrideCandidateWithUserConnectChoice(
-            @NonNull WifiConfiguration candidate) {
+    @VisibleForTesting
+    public WifiConfiguration overrideCandidateWithUserConnectChoice(
+            @NonNull WifiConfiguration candidate, int connectedNetworkId) {
         WifiConfiguration tempConfig = Preconditions.checkNotNull(candidate);
         WifiConfiguration originalCandidate = candidate;
         ScanResult scanResultCandidate = candidate.getNetworkSelectionStatus().getCandidate();
@@ -860,8 +861,9 @@ public class WifiNetworkSelector {
                         && tempConfig.hasNoInternetAccess();
                 if (tempStatus.getCandidate() != null && tempStatus.isNetworkEnabled()
                         && !noInternetButInternetIsExpected
-                        && isUserChoiceRssiCloseToOrGreaterThanExpectedValue(
-                                tempStatus.getCandidate().level, userSelectedRssi)) {
+                        && (tempConfig.networkId == connectedNetworkId
+                        || isUserChoiceRssiCloseToOrGreaterThanExpectedValue(
+                                tempStatus.getCandidate().level, userSelectedRssi))) {
                     scanResultCandidate = tempStatus.getCandidate();
                     candidate = tempConfig;
                 }
@@ -1600,6 +1602,7 @@ public class WifiNetworkSelector {
         ArrayMap<Integer, Integer> experimentNetworkSelections = new ArrayMap<>(); // for metrics
 
         int selectedNetworkId = WifiConfiguration.INVALID_NETWORK_ID;
+        int currentConnectedNetworkId = wifiCandidates.getConnectedNetworkId();
 
         // Run all the CandidateScorers
         boolean legacyOverrideWanted = true;
@@ -1646,7 +1649,8 @@ public class WifiNetworkSelector {
                 mWifiConfigManager.getConfiguredNetwork(selectedNetworkId);
         if (selectedNetwork != null && legacyOverrideWanted && overrideEnabled
                 && mUserConnectChoiceOverrideEnabled) {
-            selectedNetwork = overrideCandidateWithUserConnectChoice(selectedNetwork);
+            selectedNetwork = overrideCandidateWithUserConnectChoice(selectedNetwork,
+                    currentConnectedNetworkId);
         }
         if (selectedNetwork != null) {
             mLastNetworkSelectionTimeStamp = mClock.getElapsedSinceBootMillis();

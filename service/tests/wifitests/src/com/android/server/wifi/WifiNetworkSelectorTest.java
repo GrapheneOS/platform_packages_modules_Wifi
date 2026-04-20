@@ -1717,6 +1717,53 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
     }
 
     /**
+     * Verify that overrideCandidateWithUserConnectChoice stays on the current network if it is
+     * the user's choice, even if its RSSI is below the threshold.
+     */
+    @Test
+    public void testOverrideCandidateWithUserConnectChoiceStayOnCurrent() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int observedUserChoiceRssi = WifiNetworkSelector.MINIMUM_CONNECT_CHOICE_RSSI - 10;
+        int[] levels = {observedUserChoiceRssi, -60};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                        freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] wifiConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        WifiConfiguration userChoice = wifiConfigs[0];
+        WifiConfiguration networkSelectorChoice = wifiConfigs[1];
+
+        // UCC setup: test1 is the user choice for test2.
+        userChoice.getNetworkSelectionStatus().setConnectChoice(null);
+        userChoice.getNetworkSelectionStatus().setCandidate(scanDetails.get(0).getScanResult());
+        networkSelectorChoice.getNetworkSelectionStatus()
+                .setConnectChoice(userChoice.getProfileKey());
+        // Set expected RSSI high so that the override would normally fail.
+        networkSelectorChoice.getNetworkSelectionStatus()
+                .setConnectChoiceRssi(WifiNetworkSelector.MINIMUM_CONNECT_CHOICE_RSSI);
+
+        when(mWifiConfigManager.getConfiguredNetwork(userChoice.getProfileKey()))
+                .thenReturn(userChoice);
+
+        // Case 1: userChoice is NOT connected. Override should FAIL due to low RSSI.
+        WifiConfiguration result = mWifiNetworkSelector.overrideCandidateWithUserConnectChoice(
+                networkSelectorChoice, WifiConfiguration.INVALID_NETWORK_ID);
+        assertEquals("Should NOT override due to low RSSI",
+                networkSelectorChoice.networkId, result.networkId);
+
+        // Case 2: userChoice IS connected. Override should SUCCEED even with low RSSI.
+        result = mWifiNetworkSelector.overrideCandidateWithUserConnectChoice(
+                networkSelectorChoice, userChoice.networkId);
+        assertEquals("Should override because it is already connected",
+                userChoice.networkId, result.networkId);
+    }
+
+    /**
      * Tests last selection weight calculation returns 0.0 for the latest selected network
      * when last selection weight is disabled
      */
