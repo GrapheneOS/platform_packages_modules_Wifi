@@ -611,6 +611,7 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
                 });
         when(ns.isSufficiencyCheckEnabled()).thenReturn(true);
         when(ns.isAssociatedNetworkSelectionEnabled()).thenReturn(true);
+        when(mActiveModeWarden.getWifiState()).thenReturn(WifiManager.WIFI_STATE_ENABLED);
         return ns;
     }
 
@@ -2352,6 +2353,42 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         verify(mWifiScanner).startScan(any(WifiScanner.ScanSettings.class), any());
+    }
+
+    @Test
+    public void testNoScanWhenWifiIsDisabling() {
+        // Set screen to on
+        setScreenState(true);
+
+        // Simulate WiFi disabling state
+        when(mActiveModeWarden.getWifiState()).thenReturn(WifiManager.WIFI_STATE_DISABLING);
+
+        // Set WiFi to disconnected state
+        mWifiConnectivityManager.handleConnectionStateChanged(
+                mPrimaryClientModeManager,
+                WifiConnectivityManager.WIFI_STATE_DISCONNECTED);
+        mLooper.dispatchAll();
+
+        // Verify that startScan is never called
+        verify(mWifiScanner, never()).startScan(any(), any());
+    }
+
+    @Test
+    public void testNoScanWhenWifiIsDisabled() {
+        // Set screen to on
+        setScreenState(true);
+
+        // Simulate WiFi disabled state
+        when(mActiveModeWarden.getWifiState()).thenReturn(WifiManager.WIFI_STATE_DISABLED);
+
+        // Set WiFi to disconnected state
+        mWifiConnectivityManager.handleConnectionStateChanged(
+                mPrimaryClientModeManager,
+                WifiConnectivityManager.WIFI_STATE_DISCONNECTED);
+        mLooper.dispatchAll();
+
+        // Verify that startScan is never called
+        verify(mWifiScanner, never()).startScan(any(), any());
     }
 
     private class WifiPartialScanSettingMatcher implements ArgumentMatcher<ScanSettings> {
