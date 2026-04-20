@@ -35,7 +35,6 @@ import logging
 from typing import Any, Optional, Union
 
 WIFI_SNIPPET_PACKAGE_NAME = "com.google.snippet.wifi"
-WIFI_DIRECT_SNIPPET_PACKAGE_NAME = 'com.google.snippet.wifi.direct'
 
 ACTION_LISTENER_CALLBACK_EVENT = "WifiP2pManagerActionListenerCallback"
 ACTION_LISTENER_ON_SUCCESS = 'onSuccess'
