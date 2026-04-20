@@ -99,6 +99,7 @@ public class WifiDialogManagerTest extends WifiBaseTest {
     private static final String TEST_POSITIVE_BUTTON_TEXT = "Yes";
     private static final String TEST_NEGATIVE_BUTTON_TEXT = "No";
     private static final String TEST_NEUTRAL_BUTTON_TEXT = "Maybe";
+    private static final String TEST_POSITIVE_BUTTON_ID = "test_positive_button_id";
     private static final String TEST_DEVICE_NAME = "TEST_DEVICE_NAME";
     private static final int TEST_P2P_TIMEOUT_MS = 15 * 60 * 1000;
     private static final String WIFI_DIALOG_APK_PKG_NAME = "WifiDialogApkPkgName";
@@ -239,7 +240,8 @@ public class WifiDialogManagerTest extends WifiBaseTest {
             @Nullable List<String> expectedListContents,
             @Nullable String expectedPositiveButtonText,
             @Nullable String expectedNegativeButtonText,
-            @Nullable String expectedNeutralButtonText) {
+            @Nullable String expectedNeutralButtonText,
+            @Nullable String expectedPositiveButtonId) {
         assertThat(launchIntent.getAction()).isEqualTo(WifiManager.ACTION_LAUNCH_DIALOG);
         ComponentName component = launchIntent.getComponent();
         assertThat(component.getPackageName()).isEqualTo(WIFI_DIALOG_APK_PKG_NAME);
@@ -274,6 +276,13 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         assertThat(launchIntent.hasExtra(WifiManager.EXTRA_DIALOG_NEUTRAL_BUTTON_TEXT)).isTrue();
         assertThat(launchIntent.getStringExtra(WifiManager.EXTRA_DIALOG_NEUTRAL_BUTTON_TEXT))
                 .isEqualTo(expectedNeutralButtonText);
+        if (expectedPositiveButtonId != null) {
+            assertThat(launchIntent.getStringExtra(WifiManager.EXTRA_DIALOG_POSITIVE_BUTTON_ID))
+                    .isEqualTo(expectedPositiveButtonId);
+        } else {
+            assertThat(launchIntent.hasExtra(WifiManager.EXTRA_DIALOG_POSITIVE_BUTTON_ID))
+                    .isFalse();
+        }
         return dialogId;
     }
 
@@ -289,6 +298,7 @@ public class WifiDialogManagerTest extends WifiBaseTest {
                 .setPositiveButtonText(TEST_POSITIVE_BUTTON_TEXT)
                 .setNegativeButtonText(TEST_NEGATIVE_BUTTON_TEXT)
                 .setNeutralButtonText(TEST_NEUTRAL_BUTTON_TEXT)
+                .setPositiveButtonId(TEST_POSITIVE_BUTTON_ID)
                 .setCallback(callback, callbackThreadRunner)
                 .build();
     }
@@ -309,7 +319,9 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         Intent intent = verifyStartActivityAsUser(1, mWifiContext);
         int dialogId = verifySimpleDialogLaunchIntent(intent, TEST_TITLE, TEST_MESSAGE,
                 TEST_LIST_LABELS, TEST_LIST_CONTENTS, TEST_POSITIVE_BUTTON_TEXT,
-                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT);
+                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT,
+                TEST_POSITIVE_BUTTON_ID);
+
         mDialogManager.replyToSimpleDialog(dialogId, WifiManager.DIALOG_REPLY_POSITIVE);
         dispatchMockWifiThreadRunner(callbackThreadRunner);
         verify(callback, times(1)).onPositiveButtonClicked();
@@ -331,7 +343,9 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         intent = verifyStartActivityAsUser(2, mWifiContext);
         dialogId = verifySimpleDialogLaunchIntent(intent, TEST_TITLE, TEST_MESSAGE,
                 TEST_LIST_LABELS, TEST_LIST_CONTENTS, TEST_POSITIVE_BUTTON_TEXT,
-                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT);
+                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT,
+                TEST_POSITIVE_BUTTON_ID);
+
         mDialogManager.replyToSimpleDialog(dialogId, WifiManager.DIALOG_REPLY_NEGATIVE);
         dispatchMockWifiThreadRunner(callbackThreadRunner);
         verify(callback, times(1)).onPositiveButtonClicked();
@@ -345,7 +359,9 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         intent = verifyStartActivityAsUser(3, mWifiContext);
         dialogId = verifySimpleDialogLaunchIntent(intent, TEST_TITLE, TEST_MESSAGE,
                 TEST_LIST_LABELS, TEST_LIST_CONTENTS, TEST_POSITIVE_BUTTON_TEXT,
-                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT);
+                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT,
+                TEST_POSITIVE_BUTTON_ID);
+
         mDialogManager.replyToSimpleDialog(dialogId, WifiManager.DIALOG_REPLY_NEUTRAL);
         dispatchMockWifiThreadRunner(callbackThreadRunner);
         verify(callback, times(1)).onPositiveButtonClicked();
@@ -359,7 +375,9 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         intent = verifyStartActivityAsUser(4, mWifiContext);
         dialogId = verifySimpleDialogLaunchIntent(intent, TEST_TITLE, TEST_MESSAGE,
                 TEST_LIST_LABELS, TEST_LIST_CONTENTS, TEST_POSITIVE_BUTTON_TEXT,
-                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT);
+                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT,
+                TEST_POSITIVE_BUTTON_ID);
+
         mDialogManager.replyToSimpleDialog(dialogId, WifiManager.DIALOG_REPLY_CANCELLED);
         dispatchMockWifiThreadRunner(callbackThreadRunner);
         verify(callback, times(1)).onPositiveButtonClicked();
@@ -385,7 +403,9 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         Intent intent = verifyStartActivityAsUser(1, mWifiContext);
         int dialogId = verifySimpleDialogLaunchIntent(intent, TEST_TITLE, TEST_MESSAGE,
                 TEST_LIST_LABELS, TEST_LIST_CONTENTS, TEST_POSITIVE_BUTTON_TEXT,
-                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT);
+                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT,
+                TEST_POSITIVE_BUTTON_ID);
+
         dismissDialogSynchronous(dialogHandle, mWifiThreadRunner);
         intent = verifyStartActivityAsUser(2, mWifiContext);
         verifyDismissIntent(intent);
@@ -406,7 +426,9 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         intent = verifyStartActivityAsUser(3, mWifiContext);
         dialogId = verifySimpleDialogLaunchIntent(intent, TEST_TITLE, TEST_MESSAGE,
                 TEST_LIST_LABELS, TEST_LIST_CONTENTS, TEST_POSITIVE_BUTTON_TEXT,
-                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT);
+                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT,
+                TEST_POSITIVE_BUTTON_ID);
+
 
         // Callback should receive replies to the corresponding dialogId now.
         mDialogManager.replyToSimpleDialog(dialogId, WifiManager.DIALOG_REPLY_POSITIVE);
@@ -430,7 +452,8 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         Intent intent = verifyStartActivityAsUser(1, mWifiContext);
         int dialogId1 = verifySimpleDialogLaunchIntent(intent, TEST_TITLE, TEST_MESSAGE,
                 TEST_LIST_LABELS, TEST_LIST_CONTENTS, TEST_POSITIVE_BUTTON_TEXT,
-                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT);
+                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT,
+                TEST_POSITIVE_BUTTON_ID);
 
         // Launch Dialog2
         SimpleDialogCallback callback2 = mock(SimpleDialogCallback.class);
@@ -439,7 +462,9 @@ public class WifiDialogManagerTest extends WifiBaseTest {
         intent = verifyStartActivityAsUser(2, mWifiContext);
         int dialogId2 = verifySimpleDialogLaunchIntent(intent, TEST_TITLE, TEST_MESSAGE,
                 TEST_LIST_LABELS, TEST_LIST_CONTENTS, TEST_POSITIVE_BUTTON_TEXT,
-                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT);
+                TEST_NEGATIVE_BUTTON_TEXT, TEST_NEUTRAL_BUTTON_TEXT,
+                TEST_POSITIVE_BUTTON_ID);
+
 
         // callback1 notified
         mDialogManager.replyToSimpleDialog(dialogId1, WifiManager.DIALOG_REPLY_POSITIVE);

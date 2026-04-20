@@ -1759,6 +1759,9 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                             case "-x":
                                 dialogBuilder.setNeutralButtonText(getNextArgRequired());
                                 break;
+                            case "-b":
+                                dialogBuilder.setPositiveButtonId(getNextArgRequired());
+                                break;
                             case "-c":
                                 simpleTimeoutMs = Integer.parseInt(getNextArgRequired());
                                 break;
@@ -4302,6 +4305,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                 + " [-y <positive_button_text>]"
                 + " [-n <negative_button_text>]"
                 + " [-x <neutral_button_text>]"
+                + " [-b <positive_button_id>]"
                 + " [-c <timeout_millis>]");
         pw.println("    Launches a simple dialog and waits up to 15 seconds to"
                 + " print the response.");
@@ -4311,6 +4315,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    -y - Positive Button Text");
         pw.println("    -n - Negative Button Text");
         pw.println("    -x - Neutral Button Text");
+        pw.println("    -b - Positive Button ID");
         pw.println("    -c - Optional timeout in milliseconds");
         pw.println("  launch-dialog-simple-legacy [-t <title>] [-m <message>]"
                 + " [-l <url> <url_start> <url_end>] [-y <positive_button_text>]"

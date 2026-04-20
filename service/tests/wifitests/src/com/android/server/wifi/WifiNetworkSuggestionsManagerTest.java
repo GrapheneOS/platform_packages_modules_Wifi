@@ -272,6 +272,7 @@ public class WifiNetworkSuggestionsManagerTest extends WifiBaseTest {
         when(mDialogBuilder.setNeutralButtonText(any())).thenReturn(mDialogBuilder);
         when(mDialogBuilder.setMessageUrl(any(), anyInt(), anyInt())).thenReturn(mDialogBuilder);
         when(mDialogBuilder.setCallback(any(), any())).thenReturn(mDialogBuilder);
+        when(mDialogBuilder.setPositiveButtonId(any())).thenReturn(mDialogBuilder);
         when(mDialogBuilder.build()).thenReturn(mDialogHandle);
         when(mFrameworkFacade.makeNotificationBuilder(any(), anyString()))
                 .thenReturn(mNotificationBuilder);

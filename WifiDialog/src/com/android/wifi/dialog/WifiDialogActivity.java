@@ -21,6 +21,7 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
@@ -54,6 +55,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -395,6 +397,18 @@ public class WifiDialogActivity extends Activity  {
         }
         mActiveDialogsPerId.put(dialogId, dialog);
         dialog.show();
+
+        String posBtnIdName = intent.getStringExtra(WifiManager.EXTRA_DIALOG_POSITIVE_BUTTON_ID);
+        if (posBtnIdName != null) {
+            int posBtnId = getWifiResourceId(posBtnIdName, "id");
+            if (posBtnId != 0) {
+                Button posBtn = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+                if (posBtn != null) {
+                    posBtn.setId(posBtnId);
+                }
+            }
+        }
+
         if (mIsVerboseLoggingEnabled) {
             Log.v(TAG, "Showing dialog " + dialogId);
         }
