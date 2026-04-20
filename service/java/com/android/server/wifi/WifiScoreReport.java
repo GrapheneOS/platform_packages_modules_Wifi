@@ -398,7 +398,9 @@ public class WifiScoreReport {
      */
     public void setShouldReduceNetworkScore(boolean shouldReduceNetworkScore) {
         Log.d(TAG, "setShouldReduceNetworkScore=" + shouldReduceNetworkScore
-                + " mNetworkAgent is null? " + (mNetworkAgent == null));
+                + " mNetworkAgent is null? " + (mNetworkAgent == null)
+                + " mInterfaceName=" + mInterfaceName
+                + " hash=" + System.identityHashCode(this));
         mShouldReduceNetworkScore = shouldReduceNetworkScore;
         // inform the external scorer that ongoing session has ended (since the score is no longer
         // under their control)
@@ -480,6 +482,7 @@ public class WifiScoreReport {
         public void startSession(int sessionId, boolean isUserSelected,
                 boolean isPreEvaluationActive, boolean isCarrierNetwork) {
             if (sessionId == INVALID_SESSION_ID) {
+                Log.e(TAG, "Invalid session id " + sessionId);
                 throw new IllegalArgumentException();
             }
             if (mSessionId != INVALID_SESSION_ID) {
@@ -489,6 +492,7 @@ public class WifiScoreReport {
             }
             // Bail now if the scorer has gone away
             if (this != mWifiConnectedNetworkScorerHolder) {
+                Log.w(TAG, "Bailing from startSession because the scorer has gone away");
                 return;
             }
             mSessionId = sessionId;
@@ -1042,7 +1046,9 @@ public class WifiScoreReport {
      * @return true if pre-evaluation is needed, false otherwise.
      */
     public boolean startConnectedNetworkScorer(int netId, boolean isUserSelected) {
-        Log.d(TAG, "startConnectedNetworkScorer(" + netId + ", " + isUserSelected + ")");
+        Log.d(TAG, "startConnectedNetworkScorer(" + netId + ", " + isUserSelected + ")"
+                + " mInterfaceName=" + mInterfaceName
+                + " hash=" + System.identityHashCode(this));
         mIsUserSelected = isUserSelected;
         final int sessionId = getCurrentSessionId();
         if (mWifiConnectedNetworkScorerHolder == null
@@ -1056,6 +1062,8 @@ public class WifiScoreReport {
                 sb.append(" currentNetCapabilities=").append(getCurrentNetCapabilities());
             }
             sb.append(" sessionId=").append(sessionId);
+            sb.append(" mWifiConnectedNetworkScorerHolder=")
+                    .append(mWifiConnectedNetworkScorerHolder);
             Log.w(TAG, sb.toString());
             return false;
         }
@@ -1076,6 +1084,8 @@ public class WifiScoreReport {
      * Stop the registered Wi-Fi connected network scorer.
      */
     public void stopConnectedNetworkScorer() {
+        Log.d(TAG, "stopConnectedNetworkScorer mInterfaceName=" + mInterfaceName
+                + " hash=" + System.identityHashCode(this));
         mNetworkAgent = null;
         if (mWifiConnectedNetworkScorerHolder == null) {
             return;
@@ -1087,6 +1097,8 @@ public class WifiScoreReport {
      * Set NetworkAgent
      */
     public void setNetworkAgent(WifiNetworkAgent agent) {
+        Log.d(TAG, "setNetworkAgent=" + agent + " mInterfaceName=" + mInterfaceName
+                + " hash=" + System.identityHashCode(this));
         WifiNetworkAgent oldAgent = mNetworkAgent;
         mNetworkAgent = agent;
         // if mNetworkAgent was null previously, then the score wasn't sent to ConnectivityService.
