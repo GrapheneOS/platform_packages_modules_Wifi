@@ -277,7 +277,8 @@ public class WifiConnectivityManager {
     private @DeviceMobilityState int mDeviceMobilityState =
             WifiManager.DEVICE_MOBILITY_STATE_UNKNOWN;
     private Set<Integer> mMobilityFilterCarrierIdBlocklist = new HashSet<>();
-
+    private Set<Integer> mCarrierIdsAffectedByMobilityFilter = new HashSet<>();
+    private boolean mIsCarrierMobilityFilterEnabledByDefault = true;
 
     // A helper to log debugging information in the local log buffer, which can
     // be retrieved in bugreport.
@@ -958,22 +959,39 @@ public class WifiConnectivityManager {
         if (candidates == null || candidates.isEmpty()) {
             return candidates;
         }
+        if (!mIsCarrierMobilityFilterEnabledByDefault
+                && mCarrierIdsAffectedByMobilityFilter.isEmpty()) {
+            // No carrier networks are affected by the mobility filter.
+            return candidates;
+        }
 
-        int numCarrierCandidates = 0;
+        int numFilteredCarrierCandidates = 0;
         List<WifiCandidates.Candidate> filteredCandidates = new ArrayList<>();
         for (WifiCandidates.Candidate candidate : candidates) {
             // Carrier networks are associated with a valid carrier ID
             WifiConfiguration configuration =
                     mConfigManager.getConfiguredNetwork(candidate.getNetworkConfigId());
-            if (configuration != null && !configuration.carrierMerged
-                    && configuration.carrierId != TelephonyManager.UNKNOWN_CARRIER_ID
-                    && !mMobilityFilterCarrierIdBlocklist.contains(configuration.carrierId)) {
-                numCarrierCandidates++;
-            } else {
+            boolean isCarrierNetwork = configuration != null && !configuration.carrierMerged
+                    && configuration.carrierId != TelephonyManager.UNKNOWN_CARRIER_ID;
+            // Non-carrier networks are not affected by the mobility filter.
+            if (!isCarrierNetwork) {
                 filteredCandidates.add(candidate);
+                continue;
             }
+
+            boolean shouldFilterByDefault = mIsCarrierMobilityFilterEnabledByDefault
+                    && !mMobilityFilterCarrierIdBlocklist.contains(configuration.carrierId);
+            boolean shouldFilterByOverride = !mIsCarrierMobilityFilterEnabledByDefault
+                    && mCarrierIdsAffectedByMobilityFilter.contains(configuration.carrierId);
+            if (shouldFilterByDefault || shouldFilterByOverride) {
+                numFilteredCarrierCandidates++;
+                continue;
+            }
+            // Carrier network is not affected by the mobility filter.
+            filteredCandidates.add(candidate);
         }
-        Log.i(TAG, "Filtered " + numCarrierCandidates + " carrier candidates while in motion");
+        Log.i(TAG, "Filtered " + numFilteredCarrierCandidates
+                + " carrier candidates while in motion");
         return filteredCandidates;
     }
 
@@ -1487,12 +1505,29 @@ public class WifiConnectivityManager {
         mWifiNative = wifiNative;
         mResourceCache = mContext.getResourceCache();
 
-        int[] mobilityFilterCarrierIdBlocklist = mResourceCache.getIntArray(
-            R.array.config_wifiMobilityFilterCarrierIdBlocklist);
-        if (mobilityFilterCarrierIdBlocklist != null
-                && mobilityFilterCarrierIdBlocklist.length != 0) {
-            for (Integer carrierId : mobilityFilterCarrierIdBlocklist) {
-                mMobilityFilterCarrierIdBlocklist.add(carrierId);
+        mIsCarrierMobilityFilterEnabledByDefault = mResourceCache.getBoolean(
+                R.bool.config_wifiEnableCarrierMobilityFilterByDefault);
+        if (mIsCarrierMobilityFilterEnabledByDefault) {
+            // If the carrier ID mobility filter is enabled by default, then we need to add
+            // any exempted carrier IDs to the blocklist.
+            int[] mobilityFilterCarrierIdBlocklist = mResourceCache.getIntArray(
+                    R.array.config_wifiMobilityFilterCarrierIdBlocklist);
+            if (mobilityFilterCarrierIdBlocklist != null
+                    && mobilityFilterCarrierIdBlocklist.length != 0) {
+                for (Integer carrierId : mobilityFilterCarrierIdBlocklist) {
+                    mMobilityFilterCarrierIdBlocklist.add(carrierId);
+                }
+            }
+        } else {
+            // If the carrier ID mobility filter is disabled by default, then we need to add
+            // any affected carrier IDs to the filter list.
+            int[] carrierIdsAffectedByMobilityFilter = mResourceCache.getIntArray(
+                    R.array.config_wifiCarrierIdsAffectedByMobilityFilter);
+            if (carrierIdsAffectedByMobilityFilter != null
+                    && carrierIdsAffectedByMobilityFilter.length != 0) {
+                for (Integer carrierId : carrierIdsAffectedByMobilityFilter) {
+                    mCarrierIdsAffectedByMobilityFilter.add(carrierId);
+                }
             }
         }
 
@@ -3721,6 +3756,10 @@ public class WifiConnectivityManager {
         pw.println("mPnoScanEnabledByFramework: " + mPnoScanEnabledByFramework);
         pw.println("mEnablePnoScanAfterWifiToggle: " + mEnablePnoScanAfterWifiToggle);
         pw.println("mMultiInternetConnectionState " + mMultiInternetConnectionState);
+        pw.println("mIsCarrierMobilityFilterEnabledByDefault: "
+                + mIsCarrierMobilityFilterEnabledByDefault);
+        pw.println("mCarrierIdsAffectedByMobilityFilter: " + mCarrierIdsAffectedByMobilityFilter);
+        pw.println("mMobilityFilterCarrierIdBlocklist: " + mMobilityFilterCarrierIdBlocklist);
         mLocalLog.dump(fd, pw, args);
         pw.println("WifiConnectivityManager - Log End ----");
         mOpenNetworkNotifier.dump(fd, pw, args);

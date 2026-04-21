@@ -1415,6 +1415,27 @@
         -->
     </integer-array>
 
+    <!-- Array containing carrier IDs whose networks should be affected by the carrier mobility
+         filter. For any carrier whose ID is in this list, their networks will be prevented
+         from auto-connecting while the device is in motion (ex. while driving, biking, etc).
+     -->
+    <integer-array translatable="false" name="config_wifiCarrierIdsAffectedByMobilityFilter">
+        <!-- Below is a sample configuration for this list:
+        <item>1234</item>
+        <item>5678</item>
+        -->
+    </integer-array>
+
+    <!-- Boolean indicating whether the carrier mobility filter is enabled by default.
+         If true, the carrier mobility filter will be enabled for all carriers by default.
+         Specific carriers can be exempted from the filter by adding their carrier IDs to
+         config_wifiMobilityFilterCarrierIdBlocklist.
+         If false, the carrier mobility filter will be disabled for all carriers by default.
+         Specific carriers can be affected by the filter by adding their carrier IDs to
+         config_wifiCarrierIdsAffectedByMobilityFilter.
+     -->
+    <bool translatable="false" name="config_wifiEnableCarrierMobilityFilterByDefault">true</bool>
+
     <!-- Boolean indicating whether the device supports Wi-Fi Alliance WPA3 Specification
          version 3.3 Section 14 - RSN Overriding.
          Enabling this config allows framework to parse the RSNO IE and RSNO2 IE on devices running
