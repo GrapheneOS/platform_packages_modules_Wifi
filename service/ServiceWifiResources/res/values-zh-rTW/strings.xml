@@ -174,7 +174,7 @@
     <string name="wifi_tofu_invalid_cert_chain_title" msgid="332710627417595752">"無法連線至「<xliff:g id="VALUE">%1$s</xliff:g>」"</string>
     <string name="wifi_tofu_invalid_cert_chain_message" msgid="7047987920029432392">"伺服器憑證鏈結無效。"</string>
     <string name="wifi_tofu_invalid_cert_chain_ok_text" msgid="9098567577510279854">"確定"</string>
-    <string name="wifi_tofu_dialog2_title" msgid="1053868315289884596">"安全性憑證"</string>
+    <string name="wifi_tofu_dialog2_title" msgid="1053868315289884596">"安全憑證"</string>
     <string name="wifi_tofu_dialog2_message" msgid="7838488246818419952">"請先確認這是信任的網路，且下方資訊正確無誤，再繼續進行。"</string>
     <string name="wifi_tofu_dialog2_negative_button" msgid="4366875989711122647">"取消"</string>
     <string name="wifi_tofu_dialog2_positive_button" msgid="2560667815737369161">"信任"</string>
