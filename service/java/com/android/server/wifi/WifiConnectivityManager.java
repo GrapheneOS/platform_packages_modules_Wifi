@@ -225,10 +225,8 @@ public class WifiConnectivityManager {
     private Object mDelayedPnoScanToken = new Object();
     private boolean mDelayedPnoScanPending = false;
     private boolean mPeriodicScanTimerSet = false;
-    private boolean mDelayedCarrierPartialScanScheduled = false;
     private Object mPeriodicScanTimerToken = new Object();
     private Object mDelayedStartPeriodicScanToken = new Object();
-    private Object mDelayedCarrierPartialScanToken = new Object();
     private boolean mHighMvmtDelayedPartialScanTimerSet = false;
     private boolean mWatchdogScanTimerSet = false;
     private boolean mIsLocationModeEnabled;
@@ -279,11 +277,6 @@ public class WifiConnectivityManager {
             WifiManager.DEVICE_MOBILITY_STATE_UNKNOWN;
     private Set<Integer> mMobilityFilterCarrierIdBlocklist = new HashSet<>();
 
-    // Cached WifiCandidate timestamps for delayed carrier network selection
-    private Map<WifiCandidates.Key, Long> mDelayedCarrierCandidateTimestamps = new HashMap<>();
-    private Set<Integer> mDelayedCarrierCandidateFrequencies = new HashSet<>();
-    private Set<Integer> mDelayedSelectionCarrierIds = new HashSet<>();
-    private long mDelayedCarrierSelectionTimeMs;
 
     // A helper to log debugging information in the local log buffer, which can
     // be retrieved in bugreport.
@@ -344,22 +337,6 @@ public class WifiConnectivityManager {
                     mHighMvmtDelayedPartialScanTimerSet = false;
                 }
             };
-
-    private void startDelayedCarrierPartialScan() {
-        if (!mDelayedCarrierPartialScanScheduled) {
-            Log.i(TAG, "Ignoring delayed carrier partial scan");
-            return;
-        }
-        mDelayedCarrierPartialScanScheduled = false;
-
-        if (mDelayedCarrierCandidateFrequencies == null
-                || mDelayedCarrierCandidateFrequencies.isEmpty()) {
-            Log.i(TAG, "No frequencies found for the delayed carrier partial scan");
-            return;
-        }
-        Log.i(TAG, "Starting delayed carrier partial scan");
-        startPartialScan(mDelayedCarrierCandidateFrequencies);
-    }
 
     private void startPartialScan(Set<Integer> frequencies) {
         ScanSettings settings = new ScanSettings();
@@ -736,14 +713,8 @@ public class WifiConnectivityManager {
                 mOemPaidConnectionAllowed, mOemPrivateConnectionAllowed,
                 mRestrictedConnectionAllowedUids, skipSufficiencyCheck,
                 mAutojoinDisallowedSecurityTypes);
-        // Filter carrier candidates before caching to avoid reconnecting on failure. The mobility
-        // based logic will run by default if the delay-based overlay is empty.
-        if (mDelayedSelectionCarrierIds.isEmpty()) {
-            candidates = filterCarrierCandidatesWhileInMotion(candidates);
-        } else {
-            candidates = filterDelayedCarrierSelectionCandidates(candidates, listenerName,
-                    isFullScan);
-        }
+        // Filter carrier candidates before caching to avoid reconnecting on failure.
+        candidates = filterCarrierCandidatesWhileInMotion(candidates);
         mLatestCandidates = candidates;
         mLatestCandidatesTimestampMs = mClock.getElapsedSinceBootMillis();
 
@@ -1003,98 +974,6 @@ public class WifiConnectivityManager {
         }
         Log.i(TAG, "Filtered " + numCarrierCandidates + " carrier candidates while in motion");
         return filteredCandidates;
-    }
-
-    /**
-     * Filter carrier candidates affected by the delayed carrier selection optimization.
-     */
-    private List<WifiCandidates.Candidate> filterDelayedCarrierSelectionCandidates(
-            List<WifiCandidates.Candidate> candidates, String listenerName, boolean isFullScan) {
-        if (mDelayedSelectionCarrierIds == null || mDelayedSelectionCarrierIds.isEmpty()) {
-            // No carrier IDs apply to this filter
-            return candidates;
-        }
-
-        boolean isNotPartialScan = isFullScan || listenerName.equals(PNO_SCAN_LISTENER);
-        if (candidates == null || candidates.isEmpty()) {
-            // No connectable networks nearby or network selection is unnecessary
-            if (isNotPartialScan) {
-                mDelayedCarrierCandidateTimestamps.clear();
-            }
-            return null;
-        }
-
-        List<WifiCandidates.Candidate> delayedCarrierCandidates = new ArrayList<>();
-        List<WifiCandidates.Candidate> nonAffectedCandidates = new ArrayList<>();
-        for (WifiCandidates.Candidate candidate : candidates) {
-            WifiConfiguration configuration =
-                    mConfigManager.getConfiguredNetwork(candidate.getNetworkConfigId());
-            if (configuration != null
-                    && mDelayedSelectionCarrierIds.contains(configuration.carrierId)) {
-                delayedCarrierCandidates.add(candidate);
-            } else {
-                nonAffectedCandidates.add(candidate);
-            }
-        }
-
-        if (isNotPartialScan) {
-            updateDelayedCarrierCandidateCache(delayedCarrierCandidates);
-        }
-        if (delayedCarrierCandidates.isEmpty()) {
-            return candidates;
-        }
-
-        // Include delayed carrier candidates that were first seen
-        // at least mDelayedCarrierSelectionTimeMs ago
-        long currentTimeMs = mClock.getElapsedSinceBootMillis();
-        List<WifiCandidates.Candidate> filteredCandidates = new ArrayList<>();
-        for (WifiCandidates.Candidate candidate : delayedCarrierCandidates) {
-            long firstSeenTimeMs = mDelayedCarrierCandidateTimestamps
-                    .getOrDefault(candidate.getKey(), currentTimeMs);
-            if ((currentTimeMs - firstSeenTimeMs) > mDelayedCarrierSelectionTimeMs) {
-                filteredCandidates.add(candidate);
-            }
-        }
-        Log.i(TAG, filteredCandidates.size() + " of " + delayedCarrierCandidates.size()
-                + " delayed carrier candidates are eligible for network selection");
-        filteredCandidates.addAll(nonAffectedCandidates);
-        scheduleDelayedCarrierPartialScanIfNeeded(isNotPartialScan);
-        return filteredCandidates;
-    }
-
-    /**
-     * Update the first seen timestamp for all delayed carrier scan candidates,
-     * as well as the frequencies where the candidates were last seen.
-     */
-    private void updateDelayedCarrierCandidateCache(
-            List<WifiCandidates.Candidate> delayedCarrierCandidates) {
-        Map<WifiCandidates.Key, Long> updatedTimestamps = new HashMap<>();
-        Set<Integer> updatedFrequencies = new HashSet<>();
-        long currentTimeMs = mClock.getElapsedSinceBootMillis();
-        for (WifiCandidates.Candidate candidate : delayedCarrierCandidates) {
-            WifiCandidates.Key candidateKey = candidate.getKey();
-            // Use the existing first-seen time if this candidate has been seen before
-            long firstSeenTimestamp = mDelayedCarrierCandidateTimestamps.getOrDefault(
-                    candidateKey, currentTimeMs);
-            updatedTimestamps.put(candidateKey, firstSeenTimestamp);
-            updatedFrequencies.add(candidate.getFrequency());
-        }
-        mDelayedCarrierCandidateTimestamps = updatedTimestamps;
-        mDelayedCarrierCandidateFrequencies = updatedFrequencies;
-    }
-
-    private void scheduleDelayedCarrierPartialScanIfNeeded(boolean isNotPartialScan) {
-        if (!isNotPartialScan || mDelayedCarrierPartialScanScheduled
-                || mWifiState == WIFI_STATE_CONNECTED) {
-            return;
-        }
-        Log.i(TAG, "Scheduling delayed carrier partial scan to run in "
-                + mDelayedCarrierSelectionTimeMs + " ms");
-        mWifiThreadRunner.postDelayed(() -> startDelayedCarrierPartialScan(),
-                mDelayedCarrierSelectionTimeMs,
-                "Trigger delayed carrier partial scan",
-                mDelayedCarrierPartialScanToken);
-        mDelayedCarrierPartialScanScheduled = true;
     }
 
     private void updateUserDisabledList(List<ScanDetail> scanDetails) {
@@ -1606,16 +1485,6 @@ public class WifiConnectivityManager {
         mWifiDialogManager = wifiDialogManager;
         mWifiNative = wifiNative;
         mResourceCache = mContext.getResourceCache();
-
-        mDelayedCarrierSelectionTimeMs = mContext.getResources().getInteger(
-                R.integer.config_wifiDelayedCarrierSelectionTimeMs);
-        int[] delayedSelectionCarrierIds = mContext.getResources().getIntArray(
-                R.array.config_wifiDelayedSelectionCarrierIds);
-        if (delayedSelectionCarrierIds != null && delayedSelectionCarrierIds.length != 0) {
-            for (Integer carrierId : delayedSelectionCarrierIds) {
-                mDelayedSelectionCarrierIds.add(carrierId);
-            }
-        }
 
         int[] mobilityFilterCarrierIdBlocklist = mResourceCache.getIntArray(
             R.array.config_wifiMobilityFilterCarrierIdBlocklist);
@@ -2988,10 +2857,6 @@ public class WifiConnectivityManager {
         if (mHighMvmtDelayedPartialScanTimerSet) {
             mAlarmManager.cancel(mHighMvmtDelayedPartialScanListener);
             mHighMvmtDelayedPartialScanTimerSet = false;
-        }
-        if (mDelayedCarrierPartialScanScheduled) {
-            mWifiThreadRunner.removeCallbacks(mDelayedCarrierPartialScanToken);
-            mDelayedCarrierPartialScanScheduled = false;
         }
     }
 
