@@ -8081,6 +8081,23 @@ public class WifiMetricsTest extends WifiBaseTest {
     }
 
     @Test
+    public void testUpdateWifiRole() throws Exception {
+        java.lang.reflect.Field field = WifiMetrics.class.getDeclaredField("mWifiRole");
+        field.setAccessible(true);
+        field.setInt(mWifiMetrics, 0);
+
+        mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_STA_CONNECTED, true);
+        assertEquals(1 << WifiMetrics.WIFI_ROLE_STA_CONNECTED, field.getInt(mWifiMetrics));
+
+        mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_SAP_ENABLED, true);
+        assertEquals((1 << WifiMetrics.WIFI_ROLE_STA_CONNECTED)
+                | (1 << WifiMetrics.WIFI_ROLE_SAP_ENABLED), field.getInt(mWifiMetrics));
+
+        mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_STA_CONNECTED, false);
+        assertEquals(1 << WifiMetrics.WIFI_ROLE_SAP_ENABLED, field.getInt(mWifiMetrics));
+    }
+
+    @Test
     public void testCacheAndReportWifiPowerStats() {
         int event = WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_BATTERY_DROP;
         WifiChipStats.CoreRadioStats[] cachedCoreRadioStats = new WifiChipStats.CoreRadioStats[]{
@@ -8125,6 +8142,127 @@ public class WifiMetricsTest extends WifiBaseTest {
                     eq(new int[]{1000}), // TxRateStats
                     eq(new int[]{0}), eq(new int[]{2}), eq(new int[]{80}), eq(new int[]{2}),
                     eq(new int[]{1000}), // RxRateStats
+                    eq(2000), eq(3), eq(new int[]{200, 400, 300}), // ChipPowerState
+                    anyInt(), anyInt(), eq(event)));
+        }
+    }
+
+    @Test
+    public void testCacheAndReportWifiPowerStatsOnStaConnectAndDisconnect() {
+        if (!SdkLevel.isAtLeastT()) return;
+        WifiChipStats.CoreRadioStats[] cachedCoreRadioStats = new WifiChipStats.CoreRadioStats[]{
+                new WifiChipStats.CoreRadioStats(0, 1000, 100, 200, 2, new int[]{100, 200})};
+        WifiChipStats.TxRateStats[] cachedTxRateStats = new WifiChipStats.TxRateStats[]{
+                new WifiChipStats.TxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
+        WifiChipStats.RxRateStats[] cachedRxRateStats = new WifiChipStats.RxRateStats[]{
+                new WifiChipStats.RxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
+        WifiChipStats.ChipPowerState cachedChipPowerState =
+                new WifiChipStats.ChipPowerState(2000, 3, new int[]{200, 400, 300});
+        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(1, cachedCoreRadioStats,
+                cachedTxRateStats, cachedRxRateStats, cachedChipPowerState);
+        when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(cachedWifiChipStats);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(1000L);
+
+        mWifiMetrics.startConnectionEvent(TEST_IFACE_NAME, createComplexWifiConfig(),
+                "RED", WifiMetricsProto.ConnectionEvent.ROAM_ENTERPRISE, false,
+                WifiStatsLog.WIFI_CONNECTION_RESULT_REPORTED__ROLE__ROLE_CLIENT_PRIMARY, TEST_UID);
+
+        mWifiMetrics.endConnectionEvent(TEST_IFACE_NAME,
+                WifiMetrics.ConnectionEvent.FAILURE_NONE,
+                WifiMetricsProto.ConnectionEvent.HLF_NONE,
+                WifiMetricsProto.ConnectionEvent.AUTH_FAILURE_NONE, TEST_CANDIDATE_FREQ,
+                TEST_CONNECTION_FAILURE_STATUS_CODE);
+
+        WifiMetrics.WifiPowerStatsData data = mWifiMetrics.mPreviousPowerDataPerEvent.get(
+                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_STA_CONNECTED);
+        assertNotNull(data);
+
+        WifiChipStats.CoreRadioStats[] currentCoreRadioStats = new WifiChipStats.CoreRadioStats[]{
+                new WifiChipStats.CoreRadioStats(0, 2000, 200, 400, 3, new int[]{200, 400, 300})};
+        WifiChipStats.TxRateStats[] currentTxRateStats = new WifiChipStats.TxRateStats[]{
+                new WifiChipStats.TxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 2000)))};
+        WifiChipStats.RxRateStats[] currentRxRateStats = new WifiChipStats.RxRateStats[]{
+                new WifiChipStats.RxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 2000)))};
+        WifiChipStats.ChipPowerState currentChipPowerState =
+                new WifiChipStats.ChipPowerState(4000, 3, new int[]{400, 800, 600});
+        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(1,
+                currentCoreRadioStats, currentTxRateStats, currentRxRateStats,
+                currentChipPowerState);
+        when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(currentWifiChipStats);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(2000L);
+
+        mWifiMetrics.reportNetworkDisconnect(TEST_IFACE_NAME, 0, 0, 0, 0);
+
+        ExtendedMockito.verify(() -> WifiStatsLog.write(
+                eq(WifiStatsLog.WIFI_POWER_STATS_REPORTED),
+                eq(0), eq(1000), eq(100), eq(200), anyInt(), eq(3),
+                eq(new int[]{100, 200, 300}), // CoreRadioStats
+                eq(new int[]{0}), eq(new int[]{2}), eq(new int[]{80}), eq(new int[]{2}),
+                eq(new int[]{1000}), // TxRateStats
+                eq(new int[]{0}), eq(new int[]{2}), eq(new int[]{80}), eq(new int[]{2}),
+                eq(new int[]{1000}), // RxRateStats
+                eq(2000), eq(3), eq(new int[]{200, 400, 300}), // ChipPowerState
+                anyInt(), anyInt(),
+                eq(WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_STA_DISCONNECTED)));
+    }
+
+    @Test
+    public void testReportWifiPowerStatsWithZeroRateCountStats() {
+        if (!SdkLevel.isAtLeastT()) return;
+        int event = WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_BATTERY_DROP;
+        WifiChipStats.CoreRadioStats[] cachedCoreRadioStats = new WifiChipStats.CoreRadioStats[]{
+                new WifiChipStats.CoreRadioStats(0, 1000, 100, 200, 2, new int[]{100, 200})};
+        WifiChipStats.TxRateStats[] cachedTxRateStats = new WifiChipStats.TxRateStats[]{
+                new WifiChipStats.TxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
+        WifiChipStats.RxRateStats[] cachedRxRateStats = new WifiChipStats.RxRateStats[]{
+                new WifiChipStats.RxRateStats(0,
+                    Arrays.asList(
+                            new WifiChipStats.RateInfo(0, 2, 80, 2, 1000),
+                            new WifiChipStats.RateInfo(1, 2, 80, 2, 1000)
+                    ))};
+        WifiChipStats.ChipPowerState cachedChipPowerState =
+                new WifiChipStats.ChipPowerState(2000, 3, new int[]{200, 400, 300});
+        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(1, cachedCoreRadioStats,
+                cachedTxRateStats, cachedRxRateStats, cachedChipPowerState);
+        when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(cachedWifiChipStats);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(1000L);
+        mWifiMetrics.cacheWifiPowerStats(event);
+
+        WifiChipStats.CoreRadioStats[] currentCoreRadioStats = new WifiChipStats.CoreRadioStats[]{
+                new WifiChipStats.CoreRadioStats(0, 2000, 200, 400, 3, new int[]{200, 400, 300})};
+        WifiChipStats.TxRateStats[] currentTxRateStats = new WifiChipStats.TxRateStats[]{
+                new WifiChipStats.TxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 2000),
+                            new WifiChipStats.RateInfo(1, 2, 80, 2, 0)))};
+        WifiChipStats.RxRateStats[] currentRxRateStats = new WifiChipStats.RxRateStats[]{
+                new WifiChipStats.RxRateStats(0,
+                    Arrays.asList(
+                            new WifiChipStats.RateInfo(0, 2, 80, 2, 2000),
+                            new WifiChipStats.RateInfo(1, 2, 80, 2, 1000)
+                    ))};
+        WifiChipStats.ChipPowerState currentChipPowerState =
+                new WifiChipStats.ChipPowerState(4000, 3, new int[]{400, 800, 600});
+        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(1,
+                currentCoreRadioStats, currentTxRateStats, currentRxRateStats,
+                currentChipPowerState);
+        when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(currentWifiChipStats);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(2000L);
+
+        mWifiMetrics.reportWifiPowerStats(event);
+        if (SdkLevel.isAtLeastT()) {
+            ExtendedMockito.verify(() -> WifiStatsLog.write(
+                    eq(WifiStatsLog.WIFI_POWER_STATS_REPORTED),
+                    eq(0), eq(1000), eq(100), eq(200), anyInt(), eq(3),
+                    eq(new int[]{100, 200, 300}), // CoreRadioStats
+                    eq(new int[]{0}), eq(new int[]{2}), eq(new int[]{80}), eq(new int[]{2}),
+                    eq(new int[]{1000}), // TxRateStats (second one is filtered out)
+                    eq(new int[]{0}), eq(new int[]{2}), eq(new int[]{80}), eq(new int[]{2}),
+                    eq(new int[]{1000}), // RxRateStats (second one is filtered out)
                     eq(2000), eq(3), eq(new int[]{200, 400, 300}), // ChipPowerState
                     anyInt(), anyInt(), eq(event)));
         }

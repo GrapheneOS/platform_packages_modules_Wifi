@@ -686,14 +686,12 @@ public class WifiMetrics {
     long mLastIgnoredPollTimeMillis = 0;
 
     // Wifi power metrics data
-    enum WifiRole {
-        WIFI_ROLE_STA_CONNECTED,
-        WIFI_ROLE_SAP_ENABLED,
-        WIFI_ROLE_P2P_ENABLED,
-        WIFI_ROLE_AWARE_ENABLED,
-        WIFI_ROLE_P2P_GC_CREATED,
-        WIFI_ROLE_P2P_GO_CREATED,
-    }
+    public static final int WIFI_ROLE_STA_CONNECTED = 0;
+    public static final int WIFI_ROLE_SAP_ENABLED = 1;
+    public static final int WIFI_ROLE_P2P_ENABLED = 2;
+    public static final int WIFI_ROLE_AWARE_ENABLED = 3;
+    public static final int WIFI_ROLE_P2P_GC_CREATED = 4;
+    public static final int WIFI_ROLE_P2P_GO_CREATED = 5;
 
     private int mWifiRole = 0;
     @VisibleForTesting
@@ -1955,6 +1953,14 @@ public class WifiMetrics {
         }
     }
 
+    public void updateWifiRole(int wifiRole, boolean enabled) {
+        if (enabled) {
+            mWifiRole = mWifiRole | (1 << wifiRole);
+        } else {
+            mWifiRole = mWifiRole & ~(1 << wifiRole);
+        }
+    }
+
     /**
      * Cache the Wifi chip power stats for the given event.
      * @param event The event for which to cache the Wi-Fi chip power stats.
@@ -2032,10 +2038,18 @@ public class WifiMetrics {
             List<WifiChipStats.RateInfo> currentRateInfoList,
             List<WifiChipStats.RateInfo> previousRateInfoList) {
         if (currentRateInfoList == null) return null;
-        if (previousRateInfoList == null) return currentRateInfoList;
+        List<WifiChipStats.RateInfo> deltaRateInfoList = new ArrayList<>();
+        if (previousRateInfoList == null) {
+            for (WifiChipStats.RateInfo currentRateInfo : currentRateInfoList) {
+                if (currentRateInfo.count > 0) {
+                    deltaRateInfoList.add(currentRateInfo);
+                }
+            }
+            return deltaRateInfoList;
+        }
 
         // Rate info delta
-        List<WifiChipStats.RateInfo> deltaRateInfoList = new ArrayList<>();
+
         for (WifiChipStats.RateInfo currentRateInfo : currentRateInfoList) {
             boolean found = false;
             for (WifiChipStats.RateInfo previousRateInfo : previousRateInfoList) {
@@ -2044,17 +2058,20 @@ public class WifiMetrics {
                         previousRateInfo.band == currentRateInfo.band &&
                         previousRateInfo.bw == currentRateInfo.bw &&
                         previousRateInfo.nss == currentRateInfo.nss) {
-                    deltaRateInfoList.add(new WifiChipStats.RateInfo(
-                            currentRateInfo.rateIndex,
-                            currentRateInfo.band,
-                            currentRateInfo.bw,
-                            currentRateInfo.nss,
-                            currentRateInfo.count - previousRateInfo.count));
+                        // Only add the rate info delta if the count is increased.
+                        if (previousRateInfo.count < currentRateInfo.count) {
+                            deltaRateInfoList.add(new WifiChipStats.RateInfo(
+                                currentRateInfo.rateIndex,
+                                currentRateInfo.band,
+                                currentRateInfo.bw,
+                                currentRateInfo.nss,
+                                currentRateInfo.count - previousRateInfo.count));
+                        }
                     found = true;
                     break;
                 }
             }
-            if (!found) {
+            if (!found && currentRateInfo.count > 0) {
                 deltaRateInfoList.add(currentRateInfo);
             }
         }
@@ -2119,11 +2136,13 @@ public class WifiMetrics {
                         coreIndex < previousWifiChipStats.coreStats.length ?
                                 previousWifiChipStats.coreStats[coreIndex] : null);
                 List<WifiChipStats.RateInfo> txRateStatsDelta = getRateInfoListDelta(
-                        currentWifiChipStats.txRateStats[coreIndex].rates,
+                        coreIndex < currentWifiChipStats.txRateStats.length ?
+                                currentWifiChipStats.txRateStats[coreIndex].rates : null,
                         coreIndex < previousWifiChipStats.txRateStats.length ?
                                 previousWifiChipStats.txRateStats[coreIndex].rates : null);
                 List<WifiChipStats.RateInfo> rxRateStatsDelta = getRateInfoListDelta(
-                        currentWifiChipStats.rxRateStats[coreIndex].rates,
+                        coreIndex < currentWifiChipStats.rxRateStats.length ?
+                                currentWifiChipStats.rxRateStats[coreIndex].rates : null,
                         coreIndex < previousWifiChipStats.rxRateStats.length ?
                                 previousWifiChipStats.rxRateStats[coreIndex].rates : null);
                 if (coreRadioStatsDelta == null || txRateStatsDelta == null
@@ -2722,6 +2741,10 @@ public class WifiMetrics {
                     if (currentConnectionEvent.mRole == WifiStatsLog.WIFI_CONNECTION_RESULT_REPORTED__ROLE__ROLE_CLIENT_PRIMARY) {
                         WifiStatsLog.write(WifiStatsLog.WIFI_CONNECTION_STATE_CHANGED,
                                 true, band, currentConnectionEvent.mAuthType);
+                        // Cache power stats for STA connected event.
+                        updateWifiRole(WIFI_ROLE_STA_CONNECTED, true);
+                        cacheWifiPowerStats(
+                                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_STA_CONNECTED);
                     }
                 }
 
@@ -3230,6 +3253,9 @@ public class WifiMetrics {
                             false,
                             currentSession.mBand,
                             currentSession.mAuthType);
+                    reportWifiPowerStats(
+                            WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_STA_DISCONNECTED);
+                    updateWifiRole(WIFI_ROLE_STA_CONNECTED, false);
                 }
                 currentSession.mSessionEndTimeMillis = mClock.getElapsedSinceBootMillis();
                 int durationSeconds = (int) (currentSession.mSessionEndTimeMillis
