@@ -284,6 +284,7 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
         resources.setInteger(R.integer.config_wifiPnoScanIterations, EXPECTED_PNO_ITERATIONS);
         resources.setInteger(R.integer.config_wifiPnoScanIntervalMultiplier,
                 EXPECTED_PNO_MULTIPLIER);
+        resources.setBoolean(R.bool.config_wifiEnableCarrierMobilityFilterByDefault, true);
     }
 
     /**
@@ -2409,11 +2410,23 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
 
     /**
      * Test that carrier network candidates are filtered from the list of connection candidates
-     * when the device is in the High or Low Mobility states. Since no carrier ID blocklist is
-     * provided, the mobility filter will apply to all carrier networks.
+     * when the device is in the High or Low Mobility states. Since the mobility filter is
+     * enabled by default and no carrier ID blocklist is provided, the mobility filter will
+     * apply to all carrier networks.
      */
     @Test
     public void testCarrierCandidatesFilteredWhileDeviceInMotion() {
+        // Set the mobility filter to be enabled by default with no exceptions.
+        when(mResourceCache.getBoolean(R.bool.config_wifiEnableCarrierMobilityFilterByDefault))
+                .thenReturn(true);
+        when(mResourceCache.getIntArray(R.array.config_wifiMobilityFilterCarrierIdBlocklist))
+                .thenReturn(new int[]{});
+
+        // Reinitialize the test instance since the overlay values are retrieved during construction
+        mWifiConnectivityManager = createConnectivityManager();
+        mWifiConnectivityManager.setTrustedConnectionAllowed(true);
+        setWifiEnabled(true);
+
         ScanData[] scanDatas = new ScanData[]{mScanData};
         setAllScanCandidatesToCarrierCandidates();
 
@@ -2443,7 +2456,9 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
      */
     @Test
     public void testMobilityFilterCarrierIdBlocklist() {
-        // Add the default carrier ID to the mobility blocklist.
+        // Enable the mobility filter by default and add the carrier ID to the mobility blocklist.
+        when(mResourceCache.getBoolean(R.bool.config_wifiEnableCarrierMobilityFilterByDefault))
+                .thenReturn(true);
         when(mResourceCache.getIntArray(R.array.config_wifiMobilityFilterCarrierIdBlocklist))
                 .thenReturn(new int[]{TEST_CARRIER_ID});
 
@@ -2457,6 +2472,65 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
 
         // Expect the carrier network to connect at high mobility,
         // since it is excluded from the mobility filter.
+        mWifiConnectivityManager.setDeviceMobilityState(
+                WifiManager.DEVICE_MOBILITY_STATE_HIGH_MVMT);
+        mAllSingleScanListenerCaptor.getValue().getWifiScannerListener().onResults(scanDatas);
+        verify(mPrimaryClientModeManager).startConnectToNetwork(
+                CANDIDATE_NETWORK_ID, Process.WIFI_UID, CANDIDATE_BSSID);
+    }
+
+    /**
+     * Test the carrier mobility filter when it is disabled by default and the carrier ID is in the
+     * affected list. This means that the carrier network should be filtered when the device is in
+     * the high mobility state.
+     */
+    @Test
+    public void testMobilityFilterCarrierIdAffectedListWithValue() {
+        // Disable the mobility filter by default and add the carrier ID to the affected list.
+        when(mResourceCache.getBoolean(R.bool.config_wifiEnableCarrierMobilityFilterByDefault))
+                .thenReturn(false);
+        when(mResourceCache.getIntArray(R.array.config_wifiCarrierIdsAffectedByMobilityFilter))
+                .thenReturn(new int[]{TEST_CARRIER_ID});
+
+        // Reinitialize the test instance since the overlay values are retrieved during construction
+        mWifiConnectivityManager = createConnectivityManager();
+        mWifiConnectivityManager.setTrustedConnectionAllowed(true);
+        setWifiEnabled(true);
+
+        ScanData[] scanDatas = new ScanData[]{mScanData};
+        setAllScanCandidatesToCarrierCandidates();
+
+        // Expect the carrier network to be filtered out at high mobility,
+        // since the mobility filter is enabled for the carrier ID.
+        mWifiConnectivityManager.setDeviceMobilityState(
+                WifiManager.DEVICE_MOBILITY_STATE_HIGH_MVMT);
+        mAllSingleScanListenerCaptor.getValue().getWifiScannerListener().onResults(scanDatas);
+        verify(mPrimaryClientModeManager, never()).startConnectToNetwork(
+                CANDIDATE_NETWORK_ID, Process.WIFI_UID, CANDIDATE_BSSID);
+    }
+
+    /**
+     * Test the carrier mobility filter when it is disabled by default the affected list is empty.
+     * This means that no carrier networks should be filtered at high mobility.
+     */
+    @Test
+    public void testMobilityFilterCarrierIdAffectedListEmpty() {
+        // Disable the mobility filter by default and set the affected list to empty.
+        when(mResourceCache.getBoolean(R.bool.config_wifiEnableCarrierMobilityFilterByDefault))
+                .thenReturn(false);
+        when(mResourceCache.getIntArray(R.array.config_wifiCarrierIdsAffectedByMobilityFilter))
+                .thenReturn(new int[]{});
+
+        // Reinitialize the test instance since the overlay values are retrieved during construction
+        mWifiConnectivityManager = createConnectivityManager();
+        mWifiConnectivityManager.setTrustedConnectionAllowed(true);
+        setWifiEnabled(true);
+
+        ScanData[] scanDatas = new ScanData[]{mScanData};
+        setAllScanCandidatesToCarrierCandidates();
+
+        // Expect the carrier network to connect at high mobility,
+        // since the mobility filter is not enabled for any carrier IDs.
         mWifiConnectivityManager.setDeviceMobilityState(
                 WifiManager.DEVICE_MOBILITY_STATE_HIGH_MVMT);
         mAllSingleScanListenerCaptor.getValue().getWifiScannerListener().onResults(scanDatas);

@@ -367,6 +367,8 @@
           <item type="bool" name="config_wifiMainlineSupplicantEnabled" />
           <item type="bool" name="config_wificondMigrationEnabled" />
           <item type="array" name="config_wifiMobilityFilterCarrierIdBlocklist" />
+          <item type="array" name="config_wifiCarrierIdsAffectedByMobilityFilter" />
+          <item type="bool" name="config_wifiEnableCarrierMobilityFilterByDefault" />
           <item type="integer" name="config_wifiAwareSessionIdleTimeoutMs" />
           <item type="bool" name="config_wifiDropConnectionWhenMacConfigurationFails" />
 
