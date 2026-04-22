@@ -4498,6 +4498,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                 mNetworkAgent.unregister();
             }
         }
+        mLinkProperties.clear();
         mNetworkAgent = mWifiInjector.makeWifiNetworkAgent(nc, mLinkProperties, naConfig,
                 mNetworkFactory.getProvider(), new WifiNetworkAgentCallback());
         mWifiScoreReport.setNetworkAgent(mNetworkAgent);
