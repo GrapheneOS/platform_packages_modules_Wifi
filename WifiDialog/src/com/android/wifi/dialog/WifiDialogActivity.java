@@ -25,6 +25,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.icu.text.MessageFormat;
 import android.media.AudioManager;
 import android.media.Ringtone;
@@ -44,7 +45,6 @@ import android.text.method.LinkMovementMethod;
 import android.text.style.URLSpan;
 import android.util.ArrayMap;
 import android.util.ArraySet;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.SparseArray;
 import android.view.ContextThemeWrapper;
@@ -57,7 +57,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.SimpleAdapter;
 import android.widget.TextView;
@@ -533,26 +532,76 @@ public class WifiDialogActivity extends Activity  {
 
         AlertDialog dialog = dialogBuilder.create();
 
-        // Trim the list view to 45% of the screen height so that it doesn't push the button bar out
-        // of view.
         dialog.setOnShowListener(dlg -> {
             if (listView == null) return;
-            trimCustomView((AlertDialog) dlg, getWifiViewId("wifi_dialog_list_data"), 0.45f);
+
+            AlertDialog alertDialog = (AlertDialog) dlg;
+            Window window = alertDialog.getWindow();
+            if (window == null) return;
+
+            // Trim the list view so that it doesn't push the button bar out of view.
+            window.getDecorView().post(() -> trimCustomView(alertDialog, listView));
         });
+
         return dialog;
     }
 
-    private void trimCustomView(AlertDialog dialog, int viewId, float percentageOfScreen) {
-        DisplayMetrics displayMetrics = getResources().getDisplayMetrics();
-        int maxHeightPx = (int) (displayMetrics.heightPixels * percentageOfScreen);
+    /**
+     * Trims the height of a custom view within an AlertDialog to ensure that action buttons
+     * remain visible on the screen.
+     *
+     * This method uses a "shadow measurement" strategy: it measures the dialog's height as if the
+     * custom view were hidden to determine the exact space required by the title, message, and
+     * button bar. It then caps the custom view's height to the remaining available screen space.
+     *
+     * @param dialog The AlertDialog containing the custom view.
+     * @param customView The custom view (or its container) to be trimmed.
+     */
+    private void trimCustomView(AlertDialog dialog, View customView) {
+        Window window = dialog.getWindow();
+        if (window == null || customView == null) return;
+        View decorView = window.getDecorView();
 
-        View customView = dialog.findViewById(viewId);
-        LinearLayout.LayoutParams params =
-                (LinearLayout.LayoutParams) customView.getLayoutParams();
-        if (params.height < maxHeightPx) {
-            params.height = maxHeightPx;
+        // Get the absolute boundary of the visible display frame for this window.
+        Rect displayFrame = new Rect();
+        decorView.getWindowVisibleDisplayFrame(displayFrame);
+        int availableHeight = displayFrame.height();
+        if (availableHeight <= 0) return;
+
+        // Perform a shadow measurement to determine the space required by non-custom
+        // components (title, message, buttons, etc.) and theme-specific decorations.
+        int originalVisibility = customView.getVisibility();
+        customView.setVisibility(View.GONE);
+
+        // Measure the decorView (the whole window) in its "empty" state.
+        decorView.measure(
+                View.MeasureSpec.makeMeasureSpec(decorView.getWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int emptyDialogHeight = decorView.getMeasuredHeight();
+
+        // Restore original visibility.
+        customView.setVisibility(originalVisibility);
+
+        // Calculate the perfect maximum height for the custom view based on remaining space.
+        int maxCustomViewHeight = availableHeight - emptyDialogHeight;
+        int currentHeight = customView.getHeight();
+
+        if (mIsVerboseLoggingEnabled) {
+            Log.v(TAG, "trimCustomView:"
+                    + " availableHeight=" + availableHeight
+                    + " emptyDialogHeight=" + emptyDialogHeight
+                    + " maxCustomViewHeight=" + maxCustomViewHeight
+                    + " currentHeight=" + currentHeight);
         }
-        customView.setLayoutParams(params);
+
+        if (maxCustomViewHeight > 0 && currentHeight > maxCustomViewHeight) {
+            if (mIsVerboseLoggingEnabled) {
+                Log.v(TAG, "Trimming custom view to " + maxCustomViewHeight);
+            }
+            ViewGroup.LayoutParams params = customView.getLayoutParams();
+            params.height = maxCustomViewHeight;
+            customView.setLayoutParams(params);
+        }
     }
 
     private static class UnclickableSimpleAdapter extends SimpleAdapter {
