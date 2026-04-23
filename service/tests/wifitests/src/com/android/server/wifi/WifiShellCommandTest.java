@@ -49,6 +49,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import android.content.pm.PackageManager;
 import android.net.ConnectivityDiagnosticsManager;
 import android.net.ConnectivityManager;
 import android.net.MacAddress;
@@ -137,6 +138,7 @@ public class WifiShellCommandTest extends WifiBaseTest {
     @Mock WifiScanner mWifiScanner;
     @Mock Nl80211Native mNl80211Native;
     @Mock WifiResourceCache mWifiResourceCache;
+    @Mock PackageManager mPackageManager;
     WifiShellCommand mWifiShellCommand;
     TestLooper mLooper;
 
@@ -182,6 +184,8 @@ public class WifiShellCommandTest extends WifiBaseTest {
         when(mDialogBuilder.setCallback(any(), any())).thenReturn(mDialogBuilder);
         when(mContext.getSystemService(WifiScanner.class)).thenReturn(mWifiScanner);
         when(mContext.getResourceCache()).thenReturn(mWifiResourceCache);
+        when(mContext.getPackageManager()).thenReturn(mPackageManager);
+        when(mPackageManager.hasSystemFeature(anyString())).thenReturn(true);
         when(mScanRequestProxy.getScanResults()).thenReturn(new ArrayList<>());
 
         mWifiShellCommand = new WifiShellCommand(mWifiInjector, mWifiService, mContext,

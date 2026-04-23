@@ -53,6 +53,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.hardware.display.DisplayManager;
 import android.location.Location;
 import android.location.LocationManager;
@@ -579,7 +580,10 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         mDeviceConfig = wifiInjector.getDeviceConfigFacade();
         mAfcManager = wifiInjector.getAfcManager();
         mNl80211Native = wifiInjector.getNl80211Native();
-        mWifiAwareManager = context.getSystemService(WifiAwareManager.class);
+        mWifiAwareManager = context.getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_WIFI_AWARE)
+                ? context.getSystemService(WifiAwareManager.class)
+                : null;
     }
 
     private String getOpModeName(@WifiAvailableChannel.OpMode int mode) {
