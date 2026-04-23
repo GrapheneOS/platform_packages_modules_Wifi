@@ -3567,7 +3567,7 @@ public class WifiConfigManager {
                     || !config.enterpriseConfig.isAuthenticationSimBased()) {
                 continue;
             }
-            if (config.ephemeral || config.isPasspoint()) {
+            if (config.ephemeral) {
                 removeNetwork(config.networkId, config.creatorUid, config.creatorName);
                 continue;
             }
