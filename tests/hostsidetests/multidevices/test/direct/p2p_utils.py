@@ -29,6 +29,7 @@ from direct import constants
 
 _DEFAULT_TIMEOUT = datetime.timedelta(seconds=45)
 _GROUP_OWNER_DISCOVERY_TIMEOUT = datetime.timedelta(seconds=60)
+_DEFAULT_DISCOVERY_TIMEOUT_SEC = 15
 
 @dataclasses.dataclass
 class DeviceState:
@@ -293,6 +294,7 @@ def discover_p2p_peer(
 def discover_group_owner(
     client: DeviceState,
     group_owner_address: str,
+    frequency: int | None = None,
 ) -> constants.WifiP2pDevice:
     """Initiates p2p peer discovery for the client to find expected group owner.
 
@@ -302,6 +304,7 @@ def discover_group_owner(
     Args:
         client: The device acts as p2p client.
         group_owner_address: The expected MAC address of the group owner.
+        frequency: The expected operating frequency of the group owner.
 
     Returns:
         The peer p2p device discovered on the client.
@@ -311,8 +314,6 @@ def discover_group_owner(
     )
     # Clear events in broadcast receiver before initiating peer discovery.
     _clear_events(client, constants.WIFI_P2P_PEERS_CHANGED_ACTION)
-
-    client.ad.wifi.wifiP2pDiscoverPeers()
 
     # Wait until found the p2p peer device with expected MAC address. It must
     # be a group owner.
@@ -328,17 +329,40 @@ def discover_group_owner(
         ]
         return filtered_peers
 
-    try:
-        event = client.broadcast_receiver.waitForEvent(
-            event_name=constants.WIFI_P2P_PEERS_CHANGED_ACTION,
-            predicate=lambda event: len(_filter_target_group_owner(event)) > 0,
-            timeout=_GROUP_OWNER_DISCOVERY_TIMEOUT.total_seconds(),
-        )
-    except errors.CallbackHandlerTimeoutError as e:
-        asserts.fail(
-            f'{client.ad} did not find the group owner device. Expected group '
-            f'owner MAC: {group_owner_address}.'
-        )
+    max_retries = 3 if frequency is None else 1  # Scanning a single frequency is likely faster and less prone to missing the target on a full sweep
+    timeout = _DEFAULT_DISCOVERY_TIMEOUT_SEC if frequency is None else _GROUP_OWNER_DISCOVERY_TIMEOUT.total_seconds()
+
+    event = None
+    for attempt in range(max_retries):
+        if frequency:
+            client.ad.wifi.wifiP2pDiscoverPeersOnSpecificFrequency(frequency)
+        else:
+            client.ad.wifi.wifiP2pDiscoverPeers()
+
+        try:
+            event = client.broadcast_receiver.waitForEvent(
+                event_name=constants.WIFI_P2P_PEERS_CHANGED_ACTION,
+                predicate=lambda event: len(_filter_target_group_owner(event)) > 0,
+                timeout=timeout,
+            )
+            break
+        except errors.CallbackHandlerTimeoutError as e:
+            if attempt < max_retries - 1:
+                client.ad.log.debug(
+                    'Discovery timed out. Stopping peer discovery and retrying '
+                    f'({attempt + 1}/{max_retries}).'
+                )
+                try:
+                    client.ad.wifi.wifiP2pStopPeerDiscovery()
+                except errors.ApiError as ex:
+                    client.ad.log.warning(f'Failed to stop peer discovery: {ex}')
+                time.sleep(1)
+                _clear_events(client, constants.WIFI_P2P_PEERS_CHANGED_ACTION)
+            else:
+                asserts.fail(
+                    f'{client.ad} did not find the group owner device. Expected group '
+                    f'owner MAC: {group_owner_address}.'
+                )
 
     # There should be only one expected p2p peer.
     peers = _filter_target_group_owner(event)
@@ -357,15 +381,26 @@ def discover_group_owner(
 
 def create_group(
     device: DeviceState, config: constants.WifiP2pConfig | None = None
-):
-    """Creates a Wi-Fi p2p group on the given device."""
+) -> int | None:
+    """Creates a Wi-Fi p2p group on the given device.
+
+    Returns:
+        The frequency of the created group.
+    """
     _clear_events(device, constants.WIFI_P2P_CONNECTION_CHANGED_ACTION)
 
     config = config.to_dict() if config else None
     device.ad.wifi.wifiP2pCreateGroup(config)
 
     # Wait until groupFormed=True
-    _wait_connection_notice(device.broadcast_receiver)
+    event = _wait_connection_notice(device.broadcast_receiver)
+    try:
+        p2p_group = constants.WifiP2pGroup.from_dict(
+            event.data[constants.EVENT_KEY_P2P_GROUP]
+        )
+        return p2p_group.frequency
+    except KeyError:
+        return None
 
 
 def p2p_connect(
@@ -555,6 +590,7 @@ def _wait_connection_notice(
         predicate=_is_group_formed,
         timeout=_DEFAULT_TIMEOUT.total_seconds(),
     )
+    return event
 
 
 def remove_group_and_verify_disconnected(

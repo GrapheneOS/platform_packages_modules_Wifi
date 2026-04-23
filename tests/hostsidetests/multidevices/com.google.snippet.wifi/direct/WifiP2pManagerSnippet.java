@@ -258,6 +258,16 @@ public class WifiP2pManagerSnippet implements Snippet {
         verifyActionListenerSucceed(callbackId);
     }
 
+    @Rpc(description = "Initiate peer discovery on a specific frequency.")
+    public void wifiP2pDiscoverPeersOnSpecificFrequency(int frequencyMhz,
+            @RpcDefault(value = "0") Integer channelId) throws Throwable {
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        String callbackId = UUID.randomUUID().toString();
+        mP2pManager.discoverPeersOnSpecificFrequency(channel, frequencyMhz,
+                new ActionListener(callbackId));
+        verifyActionListenerSucceed(callbackId);
+    }
+
     /**
      * Request peers that are discovered for wifi p2p.
      *
