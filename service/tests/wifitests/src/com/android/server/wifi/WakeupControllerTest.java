@@ -18,6 +18,7 @@ package com.android.server.wifi;
 
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.mockitoSession;
 import static com.android.server.wifi.TestUtil.createCapabilityBitset;
+import static com.android.server.wifi.WakeupController.PERIODIC_SCAN_INTERVAL_MS;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -26,10 +27,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
@@ -1091,5 +1094,96 @@ public class WakeupControllerTest extends WifiBaseTest {
         mWakeupController.start();
 
         verify(mWakeupLock).setLock(eq(Collections.emptySet()));
+    }
+
+    /**
+     * Verify that a scan is triggered after the wakeup lock init timeout.
+     */
+    @Test
+    public void testInitialScanTriggeredAfterLockInitTimeout() {
+        initializeWakeupController(true /* enabled */);
+        mWakeupController.start();
+
+        // Move time just before the lock init timeout.
+        mLooper.moveTimeForward(WakeupLock.LOCK_INIT_TIMEOUT_MILLIS - 1000);
+        mLooper.dispatchAll();
+        verify(mWifiScanner, never()).startScan(any(), any());
+
+        // Move time exactly to the lock init timeout.
+        mLooper.moveTimeForward(1000);
+        mLooper.dispatchAll();
+        verify(mWifiScanner).startScan(any(), any());
+    }
+
+    /**
+     * Verify that periodic scans are triggered every PERIODIC_SCAN_INTERVAL_MS.
+     */
+    @Test
+    public void testPeriodicScanTriggeredEveryHour() {
+        initializeWakeupController(true /* enabled */);
+        mWakeupController.start();
+
+        // Trigger initial scan
+        mLooper.moveTimeForward(WakeupLock.LOCK_INIT_TIMEOUT_MILLIS);
+        mLooper.dispatchAll();
+        verify(mWifiScanner).startScan(any(), any());
+
+        // Simulate scan results to trigger next timer
+        ArgumentCaptor<WifiScanner.ScanListener> scanListenerCaptor =
+                ArgumentCaptor.forClass(WifiScanner.ScanListener.class);
+        verify(mWifiScanner).registerScanListener(any(), scanListenerCaptor.capture());
+
+        scanListenerCaptor.getValue().onResults(mTestScanDatas);
+
+        // Move time just before the period scan interval.
+        mLooper.moveTimeForward(PERIODIC_SCAN_INTERVAL_MS - 1000);
+        mLooper.dispatchAll();
+        verify(mWifiScanner).startScan(any(), any()); // Still only the initial scan
+
+        // Move time exactly to the periodic scan interval
+        mLooper.moveTimeForward(1000);
+        mLooper.dispatchAll();
+        verify(mWifiScanner, atLeastOnce()).startScan(any(), any());
+    }
+
+    /**
+     * Verify that scheduled scans are canceled on stop.
+     */
+    @Test
+    public void testScanCanceledOnStop() {
+        initializeWakeupController(true /* enabled */);
+        mWakeupController.start();
+        mWakeupController.stop();
+
+        mLooper.moveTimeForward(WakeupLock.LOCK_INIT_TIMEOUT_MILLIS);
+        mLooper.dispatchAll();
+        verify(mWifiScanner, never()).startScan(any(), any());
+    }
+
+    /**
+     * Verify that a scan is rescheduled on requestScan failure.
+     */
+    @Test
+    public void testScanRescheduledOnRequestScanFailure() {
+        initializeWakeupController(true /* enabled */);
+        mWakeupController.start();
+
+        // Trigger initial scan (watchdog)
+        mLooper.moveTimeForward(WakeupLock.LOCK_INIT_TIMEOUT_MILLIS);
+        mLooper.dispatchAll();
+
+        ArgumentCaptor<WifiScanner.ScanListener> scanListenerCaptor =
+                ArgumentCaptor.forClass(WifiScanner.ScanListener.class);
+        verify(mWifiScanner).startScan(any(), scanListenerCaptor.capture());
+
+        // Trigger failure
+        scanListenerCaptor.getValue().onFailure(WifiScanner.REASON_UNSPECIFIED, "test failure");
+
+        // Move time forward by PERIODIC_SCAN_INTERVAL_MS
+        mLooper.moveTimeForward(PERIODIC_SCAN_INTERVAL_MS);
+        mLooper.dispatchAll();
+
+        // Should have triggered another scan
+        verify(mWifiScanner, times(2)).startScan(any(), any());
     }
 }

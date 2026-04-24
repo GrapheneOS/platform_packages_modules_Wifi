@@ -122,13 +122,13 @@ public class WakeupLockTest extends WifiBaseTest {
     }
 
     /**
-     * Verify that calling update after {@link WakeupLock#MAX_LOCK_TIME_MILLIS} milliseconds sets
-     * the lock to be initialized and does not add the scans to the lock.
+     * Verify that calling update after {@link WakeupLock#LOCK_INIT_TIMEOUT_MILLIS} milliseconds
+     * sets the lock to be initialized and does not add the scans to the lock.
      */
     @Test
     public void verifyInitializingLockByTimeout() {
         when(mClock.getElapsedSinceBootMillis())
-                .thenReturn(0L, WakeupLock.MAX_LOCK_TIME_MILLIS + 1);
+                .thenReturn(0L, WakeupLock.LOCK_INIT_TIMEOUT_MILLIS + 1);
         mWakeupLock.setLock(Collections.emptyList());
         assertFalse(mWakeupLock.isInitialized());
 
@@ -285,7 +285,7 @@ public class WakeupLockTest extends WifiBaseTest {
     @Test
     public void unlockingShouldRecordEventInMetrics() {
         when(mClock.getElapsedSinceBootMillis())
-                .thenReturn(0L, WakeupLock.MAX_LOCK_TIME_MILLIS + 1);
+                .thenReturn(0L, WakeupLock.LOCK_INIT_TIMEOUT_MILLIS + 1);
         List<ScanResultMatchInfo> networks = Collections.singletonList(mNetwork1);
         mWakeupLock.setLock(networks);
         for (int i = 0; i < WakeupLock.CONSECUTIVE_MISSED_SCANS_REQUIRED_TO_EVICT; i++) {
@@ -297,7 +297,7 @@ public class WakeupLockTest extends WifiBaseTest {
 
     private void setLockAndInitializeByTimeout(Collection<ScanResultMatchInfo> networks) {
         when(mClock.getElapsedSinceBootMillis())
-                .thenReturn(0L, WakeupLock.MAX_LOCK_TIME_MILLIS + 1);
+                .thenReturn(0L, WakeupLock.LOCK_INIT_TIMEOUT_MILLIS + 1);
         mWakeupLock.setLock(networks);
         mWakeupLock.update(networks);
         assertTrue(mWakeupLock.isInitialized());

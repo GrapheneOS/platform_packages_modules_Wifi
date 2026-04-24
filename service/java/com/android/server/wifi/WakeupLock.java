@@ -41,7 +41,8 @@ public class WakeupLock {
     @VisibleForTesting
     static final int CONSECUTIVE_MISSED_SCANS_REQUIRED_TO_EVICT = 5;
     @VisibleForTesting
-    static final long MAX_LOCK_TIME_MILLIS = 10 * DateUtils.MINUTE_IN_MILLIS;
+    static final int NUM_SCANS_TO_INITIALIZE_WAKEUP_LOCK = 5;
+    public static final long LOCK_INIT_TIMEOUT_MILLIS = 10 * DateUtils.MINUTE_IN_MILLIS;
 
     private final WifiConfigManager mWifiConfigManager;
     private final Map<ScanResultMatchInfo, Integer> mLockedNetworks = new ArrayMap<>();
@@ -91,7 +92,7 @@ public class WakeupLock {
         if (mIsInitialized) {
             return;
         }
-        boolean shouldBeInitialized = numScans >= CONSECUTIVE_MISSED_SCANS_REQUIRED_TO_EVICT;
+        boolean shouldBeInitialized = numScans >= NUM_SCANS_TO_INITIALIZE_WAKEUP_LOCK;
         if (shouldBeInitialized) {
             mIsInitialized = true;
 
@@ -115,7 +116,7 @@ public class WakeupLock {
             return;
         }
         long elapsedTime = timestampMillis - mLockTimestamp;
-        boolean shouldBeInitialized = elapsedTime > MAX_LOCK_TIME_MILLIS;
+        boolean shouldBeInitialized = elapsedTime > LOCK_INIT_TIMEOUT_MILLIS;
 
         if (shouldBeInitialized) {
             mIsInitialized = true;
@@ -221,8 +222,8 @@ public class WakeupLock {
      * <p>Based on the current initialization state of the lock, either adds or removes networks
      * from the lock.
      *
-     * <p>The lock is initialized after {@link #CONSECUTIVE_MISSED_SCANS_REQUIRED_TO_EVICT}
-     * scans have been handled, or after {@link #MAX_LOCK_TIME_MILLIS} milliseconds have elapsed
+     * <p>The lock is initialized after {@link #NUM_SCANS_TO_INITIALIZE_WAKEUP_LOCK}
+     * scans have been handled, or after {@link #LOCK_INIT_TIMEOUT_MILLIS} milliseconds have elapsed
      * since {@link #setLock(Collection)}.
      *
      * @param networkList list of present ScanResultMatchInfos to update the lock with
