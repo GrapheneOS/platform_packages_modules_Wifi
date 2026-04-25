@@ -2981,6 +2981,9 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     } else {
                         mDataPathMgr.onDataPathEnd(ndpId);
                     }
+                    // Reconfigure after the data path is terminated to update power saving mode
+                    // if needed.
+                    reconfigure();
                     sendAwareResourcesChangedBroadcast();
                     break;
                 case NOTIFICATION_TYPE_ON_DATA_PATH_SCHED_UPDATE:
@@ -4316,10 +4319,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             enableInstantMode = true;
             instantModeChannel = getAwareInstantCommunicationChannel(instantMode);
         }
+        boolean hasActiveNdp = mDataPathMgr.getNumOfNdps() > 0;
 
         return mWifiAwareNativeApi.enableAndConfigure(transactionId, mergeConfigRequests(null),
-                false, mPowerManager.isInteractive(),
-                mPowerManager.isDeviceIdleMode(), rangingEnabled,
+                false, hasActiveNdp || mPowerManager.isInteractive(),
+                !hasActiveNdp && mPowerManager.isDeviceIdleMode(), rangingEnabled,
                 enableInstantMode, instantModeChannel, mClusterIdInt);
     }
 
@@ -6150,6 +6154,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
     private boolean onDataPathConfirmLocal(int ndpId, byte[] mac, boolean accept,
             int reason, byte[] message, List<WifiAwareChannelInfo> channelInfos) {
+        if (accept) {
+            // Reconfigure after the data path is confirmed to update power saving mode
+            // if needed.
+            reconfigure();
+        }
         WifiAwareDiscoverySessionState session = mActiveNdps.get(ndpId);
         if (session != null) {
             if (!accept) {

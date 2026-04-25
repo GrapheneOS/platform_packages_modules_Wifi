@@ -636,6 +636,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             assertEquals(transportProtocol, netInfo.getTransportProtocol());
             assertEquals(i + 1, mDut.mDataPathMgr.getNumOfNdps());
             assertEquals(AWARE_CHANNEL_INFO, netInfo.getChannelInfoList().get(0));
+            mMockLooper.dispatchAll();
+            inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                    any(), eq(false), eq(true),
+                    eq(false), eq(false), eq(false), anyInt(), anyInt());
+            mDut.onConfigSuccessResponse(transactionId.getValue());
+            mMockLooper.dispatchAll();
         }
 
         // (3) end data-path (unless didn't get confirmation)
@@ -667,6 +673,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             }
             inOrderM.verify(mAwareMetricsMock).recordNdpSessionDuration(anyLong());
             inOrder.verify(mWifiLockManager).updateAwareConnected(isAnyDataPathEstablished);
+            mMockLooper.dispatchAll();
+            inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                    any(), eq(false), eq(true),
+                    eq(false), eq(false), eq(false), anyInt(), anyInt());
+            mDut.onConfigSuccessResponse(transactionId.getValue());
+            mMockLooper.dispatchAll();
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper,
@@ -777,6 +789,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         assertEquals(port, netInfo.getPort());
         assertEquals(transportProtocol, netInfo.getTransportProtocol());
         assertEquals(1, mDut.mDataPathMgr.getNumOfNdps());
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                any(), eq(false), eq(true),
+                eq(false), eq(false), eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
 
         // (8) execute 'post' requests
         for (int i = numRequestsPre; i < numRequestsPre + numRequestsPost; ++i) {
@@ -829,6 +847,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         inOrder.verify(mMockNetdWrapper).setInterfaceDown(anyString());
         inOrderM.verify(mAwareMetricsMock).recordNdpSessionDuration(anyLong());
         inOrder.verify(mWifiLockManager).updateAwareConnected(eq(false));
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                any(), eq(false), eq(true),
+                eq(false), eq(false), eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
         verifyNoMoreInteractions(mMockNative, mMockCallback, mMockSessionCallback,
                 mAwareMetricsMock, mMockNetdWrapper, mWifiLockManager);
@@ -914,6 +938,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                 assertEquals(0, netInfo.getPort()); // uninitialized -> 0
                 assertEquals(-1, netInfo.getTransportProtocol()); // uninitialized -> -1
                 assertEquals(i + 1, mDut.mDataPathMgr.getNumOfNdps());
+                mMockLooper.dispatchAll();
+                inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                        any(), eq(false), eq(true),
+                        eq(false), eq(false), eq(false), anyInt(), anyInt());
+                mDut.onConfigSuccessResponse(transactionId.getValue());
+                mMockLooper.dispatchAll();
             } else {
                 verifyRequestDeclaredUnfullfillable(nr);
             }
@@ -981,8 +1011,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             interfaces.add(ifNameCaptor.getValue());
 
             mDut.onInitiateDataPathResponseSuccess(transactionId.getValue(), ndpId + i);
-            mDut.onDataPathConfirmNotification(ndpId + i, peerDataPathMac, true, 0, null, null
-            );
+            mDut.onDataPathConfirmNotification(ndpId + i, peerDataPathMac, true, 0, null, null);
             mMockLooper.dispatchAll();
             if (SdkLevel.isAtLeastT()) {
                 awareResources = validateCorrectAwareResourcesChangeBroadcast(inOrder);
@@ -1010,6 +1039,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             assertEquals(0, netInfo.getPort()); // uninitialized -> 0
             assertEquals(-1, netInfo.getTransportProtocol()); // uninitialized -> -1
             assertEquals(i + 1, mDut.mDataPathMgr.getNumOfNdps());
+            mMockLooper.dispatchAll();
+            inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                    any(), eq(false), eq(true),
+                    eq(false), eq(false), eq(false), anyInt(), anyInt());
+            mDut.onConfigSuccessResponse(transactionId.getValue());
+            mMockLooper.dispatchAll();
         }
 
         // verify that each interface name is unique
@@ -1104,6 +1139,11 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                 assertEquals(0, netInfo.getPort()); // uninitialized -> 0
                 assertEquals(-1, netInfo.getTransportProtocol()); // uninitialized -> -1
                 assertEquals(i + 1, mDut.mDataPathMgr.getNumOfNdps());
+                inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                        any(), eq(false), eq(true),
+                        eq(false), eq(false), eq(false), anyInt(), anyInt());
+                mDut.onConfigSuccessResponse(transactionId.getValue());
+                mMockLooper.dispatchAll();
             } else {
                 verifyRequestDeclaredUnfullfillable(nr);
             }
@@ -1206,6 +1246,11 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             assertEquals(0, netInfo.getPort()); // uninitialized -> 0
             assertEquals(-1, netInfo.getTransportProtocol()); // uninitialized -> -1
             assertEquals(i + 1, mDut.mDataPathMgr.getNumOfNdps());
+            inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                    any(), eq(false), eq(true),
+                    eq(false), eq(false), eq(false), anyInt(), anyInt());
+            mDut.onConfigSuccessResponse(transactionId.getValue());
+            mMockLooper.dispatchAll();
         }
 
         // verify that two request all using the same interface
@@ -1922,6 +1967,13 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                     any());
             if (numAddrValidationRetries <= 0) {
                 inOrder.verify(mMockNetworkInterface).isAddressUsable(any());
+            } else {
+                mMockLooper.dispatchAll();
+                inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                        any(), eq(false), eq(true),
+                        eq(false), eq(false), eq(false), anyInt(), anyInt());
+                mDut.onConfigSuccessResponse(transactionId.getValue());
+                mMockLooper.dispatchAll();
             }
             for (int i = 0; i < numAddrValidationRetries; ++i) {
                 if (i == numConfigureAgentPropertiesFail) {
@@ -1974,6 +2026,14 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                 assertEquals(port, netInfo.getPort());
                 assertEquals(transportProtocol, netInfo.getTransportProtocol());
                 assertEquals(1, mDut.mDataPathMgr.getNumOfNdps());
+                if (numAddrValidationRetries <= 0) {
+                    mMockLooper.dispatchAll();
+                    inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                            any(), eq(false), eq(true),
+                            eq(false), eq(false), eq(false), anyInt(), anyInt());
+                    mDut.onConfigSuccessResponse(transactionId.getValue());
+                    mMockLooper.dispatchAll();
+                }
                 mDut.onDataPathScheduleUpdateNotification(peerDiscoveryMac, new ArrayList<>(ndpId),
                         Collections.emptyList());
                 mMockLooper.dispatchAll();
@@ -2016,6 +2076,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             inOrder.verify(mMockNetdWrapper).setInterfaceDown(anyString());
             inOrderM.verify(mAwareMetricsMock).recordNdpSessionDuration(anyLong());
             inOrder.verify(mWifiLockManager).updateAwareConnected(eq(false));
+            mMockLooper.dispatchAll();
+            inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                    any(), eq(false), eq(true),
+                    eq(false), eq(false), eq(false), anyInt(), anyInt());
+            mDut.onConfigSuccessResponse(transactionId.getValue());
+            mMockLooper.dispatchAll();
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper,
@@ -2114,6 +2180,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             assertEquals(0, netInfo.getPort());
             assertEquals(-1, netInfo.getTransportProtocol());
             assertEquals(1, mDut.mDataPathMgr.getNumOfNdps());
+            mMockLooper.dispatchAll();
+            inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                    any(), eq(false), eq(true),
+                    eq(false), eq(false), eq(false), anyInt(), anyInt());
+            mDut.onConfigSuccessResponse(transactionId.getValue());
+            mMockLooper.dispatchAll();
         } else {
             assertTrue(mAlarmManager.dispatch(
                     WifiAwareStateManager.HAL_DATA_PATH_CONFIRM_TIMEOUT_TAG));
@@ -2154,6 +2226,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             inOrder.verify(mMockNetdWrapper).setInterfaceDown(anyString());
             inOrderM.verify(mAwareMetricsMock).recordNdpSessionDuration(anyLong());
             inOrder.verify(mWifiLockManager).updateAwareConnected(eq(false));
+            mMockLooper.dispatchAll();
+            inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                    any(), eq(false), eq(true),
+                    eq(false), eq(false), eq(false), anyInt(), anyInt());
+            mDut.onConfigSuccessResponse(transactionId.getValue());
+            mMockLooper.dispatchAll();
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper,
@@ -2635,6 +2713,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                 inOrderM.verify(mAwareMetricsMock).recordNdpCreation(anyInt(), any(), any());
                 inOrder.verify(mWifiLockManager).updateAwareConnected(eq(true));
                 assertEquals(successNdpIds.size(), mDut.mDataPathMgr.getNumOfNdps());
+                mMockLooper.dispatchAll();
+                inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                        any(), eq(false), eq(true),
+                        eq(false), eq(false), eq(false), anyInt(), anyInt());
+                mDut.onConfigSuccessResponse(transactionId.getValue());
+                mMockLooper.dispatchAll();
 
                 firstSuccess = false;
             } else {
@@ -2649,6 +2733,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                 mDut.onDataPathEndNotification(ndpId);
                 mDut.onEndDataPathResponse(transactionId.getValue(), true, 0);
                 verify(mMockCm, never()).declareNetworkRequestUnfulfillable(any());
+                mMockLooper.dispatchAll();
+                inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                        any(), eq(false), eq(true), eq(false), eq(false), eq(false),
+                        anyInt(), anyInt());
+                mDut.onConfigSuccessResponse(transactionId.getValue());
+                mMockLooper.dispatchAll();
             }
             ndpId++;
         }
@@ -2656,6 +2746,11 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         // (4) one of the NDP is terminated by the other side
         int endNdpId = successNdpIds.remove(0);
         mDut.onDataPathEndNotification(endNdpId);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                any(), eq(false), eq(true), eq(false), eq(false), eq(false),
+                anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
         mMockLooper.dispatchAll();
 
         inOrderM.verify(mAwareMetricsMock).recordNdpSessionDuration(anyLong());
@@ -2669,12 +2764,12 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         agentCaptor.getValue().onNetworkUnwanted();
 
         for (int successNdpId : successNdpIds) {
-            mDut.onEndDataPathResponse(transactionId.getValue(), true, 0);
             mDut.onDataPathEndNotification(successNdpId);
             mMockLooper.dispatchAll();
             inOrder.verify(mMockNative).endDataPath(transactionId.capture(), eq(successNdpId),
                     isNotNull(), any(), anyString());
             inOrderM.verify(mAwareMetricsMock).recordNdpSessionDuration(anyLong());
+            mDut.onEndDataPathResponse(transactionId.getValue(), true, 0);
         }
         inOrder.verify(mMockNetdWrapper).setInterfaceDown(anyString());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
