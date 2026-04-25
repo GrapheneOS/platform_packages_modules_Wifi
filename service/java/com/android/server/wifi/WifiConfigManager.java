@@ -3603,14 +3603,18 @@ public class WifiConfigManager {
         WifiConfiguration[] copiedConfigs =
                 mConfiguredNetworks.valuesForAllUsers().toArray(new WifiConfiguration[0]);
         for (WifiConfiguration config : copiedConfigs) {
-            if (!config.ephemeral
-                    || config.subscriptionId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
-                continue;
-            }
             if (carrierPrivilegedPackages.contains(config.creatorName)) {
+                // Skip if the network is created by a privileged app.
                 continue;
             }
-            removeNetwork(config.networkId, config.creatorUid, config.creatorName);
+            if (config.subscriptionId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                // Skip if the network is not associated with a subscription.
+                continue;
+            }
+            if (config.ephemeral || config.isPasspoint()) {
+                // Remove ephemeral carrier networks and passpoint networks.
+                removeNetwork(config.networkId, config.creatorUid, config.creatorName);
+            }
         }
     }
 
