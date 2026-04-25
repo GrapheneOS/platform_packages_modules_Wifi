@@ -6799,12 +6799,17 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         ephemeralCarrierNetwork.creatorName = TEST_CREATOR_NAME;
         WifiConfiguration ephemeralNonCarrierNetwork = WifiConfigurationTestUtil.createPskNetwork();
         ephemeralNonCarrierNetwork.ephemeral = true;
+        WifiConfiguration passpointNetwork = WifiConfigurationTestUtil.createPasspointNetwork();;
+        passpointNetwork.creatorName = "test_passpoint_creator";
+        passpointNetwork.subscriptionId = DATA_SUBID;
+
         verifyAddNetworkToWifiConfigManager(savedPskNetwork);
         verifyAddEphemeralNetworkToWifiConfigManager(ephemeralCarrierNetwork);
         verifyAddEphemeralNetworkToWifiConfigManager(ephemeralNonCarrierNetwork);
+        verifyAddPasspointNetworkToWifiConfigManager(passpointNetwork);
 
         List<WifiConfiguration> networks = Arrays.asList(savedPskNetwork,
-                ephemeralNonCarrierNetwork, ephemeralCarrierNetwork);
+                ephemeralNonCarrierNetwork, ephemeralCarrierNetwork, passpointNetwork);
         mWifiConfigManager.removeEphemeralCarrierNetworks(Set.of(TEST_CREATOR_NAME));
         List<WifiConfiguration> retrievedNetworks =
                 mWifiConfigManager.getConfiguredNetworksWithPasswords();
