@@ -582,3 +582,11 @@ flag {
     description: "Add new API for setting scan mac randomization enabled/disabled"
     bug: "508090519"
 }
+
+flag {
+    name: "disallow_suggested_network_as_package"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API to disallow current suggested network as if called by the app"
+    bug: "472430601"
+}

@@ -564,6 +564,8 @@ interface IWifiManager {
 
     void disallowCurrentSuggestedNetwork(in BlockingOption option, String packageName);
 
+    void disallowCurrentSuggestedNetworkAsPackage(in BlockingOption option, String packageName);
+
     void storeCapturedData(int triggerType, boolean isFullCapture, long triggerStartTimeMillis,
             long triggerStopTimeMillis, in IIntegerListener listener);
 

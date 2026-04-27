@@ -4760,6 +4760,17 @@ public class WifiManagerTest {
         verify(mWifiService).setScanMacRandomizationEnabled(eq(false));
     }
 
+    public void testDisallowCurrentSuggestedNetworkAsPackage() throws RemoteException {
+        assertThrows(NullPointerException.class,
+                () -> mWifiManager.disallowCurrentSuggestedNetworkAsPackage(null,
+                        mock(BlockingOption.class)));
+        assertThrows(NullPointerException.class,
+                () -> mWifiManager.disallowCurrentSuggestedNetworkAsPackage("pkg", null));
+        BlockingOption option = new BlockingOption.Builder(100).build();
+        mWifiManager.disallowCurrentSuggestedNetworkAsPackage("pkg", option);
+        verify(mWifiService).disallowCurrentSuggestedNetworkAsPackage(eq(option), eq("pkg"));
+    }
+
     @Test
     public void testAyncGetPrivilegedConfiguredNetworks() throws Exception {
         assumeTrue(SdkLevel.isAtLeastT());

@@ -13822,6 +13822,49 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 () -> mWifiServiceImpl.setScanMacRandomizationEnabled(true));
     }
 
+    public void testDisallowCurrentSuggestedNetworkAsPackage() {
+        when(mFeatureFlags.disallowSuggestedNetworkAsPackage()).thenReturn(true);
+        BlockingOption blockingOption = new BlockingOption.Builder(100).build();
+        WifiInfo info = new WifiInfo();
+        info.setRequestingPackageName(TEST_PACKAGE_NAME);
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mActiveModeWarden.getConnectionInfo()).thenReturn(info);
+
+        // Mock NETWORK_STACK permission
+        when(mContext.checkCallingOrSelfPermission(android.Manifest.permission.NETWORK_STACK))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        mWifiServiceImpl.disallowCurrentSuggestedNetworkAsPackage(blockingOption,
+                TEST_PACKAGE_NAME);
+        mLooper.dispatchAll();
+        verify(mClientModeManager).blockNetwork(eq(blockingOption));
+    }
+
+    @Test
+    public void testDisallowCurrentSuggestedNetworkAsPackageWithoutPermission() {
+        when(mFeatureFlags.disallowSuggestedNetworkAsPackage()).thenReturn(true);
+        BlockingOption blockingOption = new BlockingOption.Builder(100).build();
+        // Mock NETWORK_STACK permission NOT granted
+        when(mContext.checkCallingOrSelfPermission(android.Manifest.permission.NETWORK_STACK))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        // Mock MAINLINE_NETWORK_STACK permission NOT granted
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(NetworkStack.PERMISSION_MAINLINE_NETWORK_STACK), anyString());
+
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.disallowCurrentSuggestedNetworkAsPackage(blockingOption,
+                        TEST_PACKAGE_NAME));
+    }
+
+    @Test
+    public void testDisallowCurrentSuggestedNetworkAsPackageWithFlagDisabled() {
+        when(mFeatureFlags.disallowSuggestedNetworkAsPackage()).thenReturn(false);
+        BlockingOption blockingOption = new BlockingOption.Builder(100).build();
+        assertThrows(UnsupportedOperationException.class,
+                () -> mWifiServiceImpl.disallowCurrentSuggestedNetworkAsPackage(blockingOption,
+                        TEST_PACKAGE_NAME));
+    }
+
     /**
      * Test add and remove listener will go to ActiveModeWarden.
      */
