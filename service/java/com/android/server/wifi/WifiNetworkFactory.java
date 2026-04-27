@@ -1669,6 +1669,13 @@ public class WifiNetworkFactory extends NetworkFactory {
         }
         // Clear the hidden networks field after each request.
         mScanSettings.hiddenNetworks.clear();
+
+        if (mIsPeriodicScanEnabled && mWifiScanner != null) {
+            if (mVerboseLoggingEnabled) {
+                Log.v(TAG, "Stopping active scan before user connection");
+            }
+            mWifiScanner.stopScan(mScanListener);
+        }
     }
 
     private void scheduleNextPeriodicScan() {
