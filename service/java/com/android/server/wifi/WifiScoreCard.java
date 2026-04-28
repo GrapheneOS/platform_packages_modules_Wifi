@@ -128,6 +128,7 @@ public class WifiScoreCard {
     private final DeviceConfigFacade mDeviceConfigFacade;
     private final Context mContext;
     private final WifiGlobals mWifiGlobals;
+    private final ScoringParams mScoringParams;
     private final LocalLog mLocalLog = new LocalLog(256);
     private final long[][][] mL2ErrorAccPercent =
             new long[NUM_LINK_BAND][NUM_LINK_DIRECTION][NUM_SIGNAL_LEVEL];
@@ -274,7 +275,7 @@ public class WifiScoreCard {
      * @param l2KeySeed is for making our L2Keys usable only on this device
      */
     public WifiScoreCard(Clock clock, String l2KeySeed, DeviceConfigFacade deviceConfigFacade,
-            Context context, WifiGlobals wifiGlobals) {
+            Context context, WifiGlobals wifiGlobals, ScoringParams scoringParams) {
         mClock = clock;
         mContext = context;
         mL2KeySeed = l2KeySeed;
@@ -282,6 +283,7 @@ public class WifiScoreCard {
         mPlaceholderPerNetwork = new PerNetwork("");
         mDeviceConfigFacade = deviceConfigFacade;
         mWifiGlobals = wifiGlobals;
+        mScoringParams = scoringParams;
     }
 
     /**
@@ -1113,10 +1115,14 @@ public class WifiScoreCard {
                     break;
                 case CONNECTION_FAILURE:
                     mConnectionSessionStartTimeMs = TS_NONE;
+                    if (rssi >= mScoringParams.getEntryRssi(ScanResult.BAND_5_GHZ_START_FREQ_MHZ)) {
+                        if (failureReason != WifiBlocklistMonitor.REASON_WRONG_PASSWORD) {
+                            mRecentStats.incrementCount(CNT_CONSECUTIVE_CONNECTION_FAILURE);
+                        }
+                    }
                     if (rssi >= mDeviceConfigFacade.getHealthMonitorMinRssiThrDbm()) {
                         if (failureReason != WifiBlocklistMonitor.REASON_WRONG_PASSWORD) {
                             mRecentStats.incrementCount(CNT_CONNECTION_FAILURE);
-                            mRecentStats.incrementCount(CNT_CONSECUTIVE_CONNECTION_FAILURE);
                         }
                         switch (failureReason) {
                             case WifiBlocklistMonitor.REASON_ASSOCIATION_REJECTION:
