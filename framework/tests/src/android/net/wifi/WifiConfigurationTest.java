@@ -1607,4 +1607,66 @@ public class WifiConfigurationTest {
         WifiConfiguration copyConfig = new WifiConfiguration(config);
         assertFalse(copyConfig.isAutoJoinInAdvancedProtectionModeEnabled());
     }
+
+    /**
+     * Verifies that mIsManaged can be set and retrieved successfully.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_MANAGED_WIFI_FOR_MUM)
+    @Test
+    public void testIsManaged() {
+        WifiConfiguration config = new WifiConfiguration();
+        // Default should be false
+        assertFalse(config.isManaged());
+
+        // Test set to true
+        config.setManaged(true);
+        assertTrue(config.isManaged());
+
+        // Also test parcel
+        Parcel parcelW = Parcel.obtain();
+        config.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        WifiConfiguration reconfig = WifiConfiguration.CREATOR.createFromParcel(parcelR);
+        assertTrue(reconfig.isManaged());
+
+        // Test copy constructor
+        WifiConfiguration copyConfig = new WifiConfiguration(config);
+        assertTrue(copyConfig.isManaged());
+    }
+
+    /**
+     * Verifies that mIsLockedDown can be set and retrieved successfully.
+     */
+    @RequiresFlagsEnabled(Flags.FLAG_MANAGED_WIFI_FOR_MUM)
+    @Test
+    public void testIsLockedDown() {
+        WifiConfiguration config = new WifiConfiguration();
+        // Default should be false
+        assertFalse(config.isLockedDown());
+
+        // Test set to true
+        config.setLockedDown(true);
+        assertTrue(config.isLockedDown());
+
+        // Also test parcel
+        Parcel parcelW = Parcel.obtain();
+        config.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        WifiConfiguration reconfig = WifiConfiguration.CREATOR.createFromParcel(parcelR);
+        assertTrue(reconfig.isLockedDown());
+
+        // Test copy constructor
+        WifiConfiguration copyConfig = new WifiConfiguration(config);
+        assertTrue(copyConfig.isLockedDown());
+    }
 }

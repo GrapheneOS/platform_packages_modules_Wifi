@@ -201,10 +201,13 @@ package android.net.wifi {
     method @NonNull public android.net.MacAddress getRandomizedMacAddress();
     method @FlaggedApi("com.android.wifi.flags.multi_user_wifi_enhancement") public boolean isAllowedToUpdateByOtherUsers();
     method public boolean isDppConfigurator();
+    method @FlaggedApi("com.android.wifi.flags.managed_wifi_for_mum") public boolean isLockedDown();
+    method @FlaggedApi("com.android.wifi.flags.managed_wifi_for_mum") public boolean isManaged();
     method public boolean isPasspoint();
     method @FlaggedApi("com.android.wifi.flags.multi_user_wifi_enhancement") public void setAllowedToUpdateByOtherUsers(boolean);
     method public void setHttpProxy(android.net.ProxyInfo);
     method public void setIpConfiguration(@Nullable android.net.IpConfiguration);
+    method @FlaggedApi("com.android.wifi.flags.managed_wifi_for_mum") public void setLockedDown(boolean);
     method public void setMacRandomizationSetting(int);
     method public void setSecurityParams(int);
     method public void writeToParcel(android.os.Parcel, int);

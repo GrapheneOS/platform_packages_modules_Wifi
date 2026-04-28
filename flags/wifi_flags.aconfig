@@ -559,3 +559,11 @@ flag {
     description: "Enables a mechanism to drop the WiFi connection attempt when MAC configuration at the early phase of a connection"
     bug: "477693075"
 }
+
+flag {
+    name: "managed_wifi_for_mum"
+    is_exported: true
+    namespace: "wifi"
+    description: "Manager wifi for multiple users in managed device"
+    bug: "452928378"
+}

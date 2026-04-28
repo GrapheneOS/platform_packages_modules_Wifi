@@ -1503,6 +1503,17 @@ public class WifiConfiguration implements Parcelable {
     private boolean mAllowedAutoJoinInAdvancedProtection = true;
 
     /**
+     * True if this configuration is a managed configuration.
+     */
+    private boolean mIsManaged = false;
+
+    /**
+     * Indicate whether the network is locked down by the administrator.
+     * This field is only applicable for managed networks.
+     */
+    private boolean mIsLockedDown = false;
+
+    /**
      * Wi-Fi7 is enabled by user for this network.
      * Default true.
      */
@@ -3418,6 +3429,8 @@ public class WifiConfiguration implements Parcelable {
         mVendorData = Collections.emptyList();
         mIsAllowedToUpdateByOtherUsers = true;
         mCreatorUserId = -2; // Same as UserHandle.USER_CURRENT
+        mIsManaged = false;
+        mIsLockedDown = false;
     }
 
     /**
@@ -3762,6 +3775,8 @@ public class WifiConfiguration implements Parcelable {
                 .append(mIsAllowedToUpdateByOtherUsers).append("\n");
         sbuf.append(" mCreatorUserId=")
                 .append(mCreatorUserId).append("\n");
+        sbuf.append(" mIsManaged=").append(mIsManaged).append("\n");
+        sbuf.append(" mIsLockedDown=").append(mIsLockedDown).append("\n");
         return sbuf.toString();
     }
 
@@ -4221,6 +4236,8 @@ public class WifiConfiguration implements Parcelable {
             mWifi7Enabled = source.mWifi7Enabled;
             mIsAllowedToUpdateByOtherUsers = source.mIsAllowedToUpdateByOtherUsers;
             mCreatorUserId = source.mCreatorUserId;
+            mIsManaged = source.mIsManaged;
+            mIsLockedDown = source.mIsLockedDown;
         }
     }
 
@@ -4328,6 +4345,8 @@ public class WifiConfiguration implements Parcelable {
         dest.writeInt(persistentMacRandomizationSeed);
         dest.writeInt(mCreatorUserId);
         dest.writeBoolean(mAllowedAutoJoinInAdvancedProtection);
+        dest.writeBoolean(mIsManaged);
+        dest.writeBoolean(mIsLockedDown);
     }
 
     /**
@@ -4461,6 +4480,8 @@ public class WifiConfiguration implements Parcelable {
                     config.persistentMacRandomizationSeed = in.readInt();
                     config.mCreatorUserId = in.readInt();
                     config.mAllowedAutoJoinInAdvancedProtection = in.readBoolean();
+                    config.mIsManaged = in.readBoolean();
+                    config.mIsLockedDown = in.readBoolean();
                     return config;
                 }
 
@@ -4941,5 +4962,50 @@ public class WifiConfiguration implements Parcelable {
     @SystemApi
     public boolean isAutoJoinInAdvancedProtectionModeEnabled() {
         return mAllowedAutoJoinInAdvancedProtection;
+    }
+
+    /**
+     * Sets whether this configuration is a managed configuration.
+     *
+     * @param isManaged {@code true} if managed, {@code false} otherwise.
+     * @hide
+     */
+    public void setManaged(boolean isManaged) {
+        mIsManaged = isManaged;
+    }
+
+    /**
+     * Returns whether this configuration is a managed configuration.
+     *
+     * True if this configuration is a managed configuration.
+     *
+     * @return {@code true} if managed, {@code false} otherwise.
+     */
+    @FlaggedApi(Flags.FLAG_MANAGED_WIFI_FOR_MUM)
+    public boolean isManaged() {
+        return mIsManaged;
+    }
+
+    /**
+     * Sets whether this configuration is a locked down configuration.
+     *
+     * @param isLockedDown {@code true} if locked down, {@code false} otherwise.
+     */
+    @FlaggedApi(Flags.FLAG_MANAGED_WIFI_FOR_MUM)
+    public void setLockedDown(boolean isLockedDown) {
+        mIsLockedDown = isLockedDown;
+    }
+
+    /**
+     * Returns whether this configuration is a locked down configuration.
+     *
+     * This field is only applicable for managed networks. When a managed network is locked down,
+     * modification is only allowed by the administrator who locked it down.
+     *
+     * @return {@code true} if locked down, {@code false} otherwise.
+     */
+    @FlaggedApi(Flags.FLAG_MANAGED_WIFI_FOR_MUM)
+    public boolean isLockedDown() {
+        return mIsLockedDown;
     }
 }
