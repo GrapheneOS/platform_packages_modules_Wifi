@@ -109,6 +109,7 @@ class SupplicantStaIfaceCallbackAidlImpl extends ISupplicantStaIfaceCallback.Stu
     // Current SSID in WifiSsid.toString() format. May be translated to UTF-8 if SSID translation
     // is enabled.
     private String mCurrentSsid = null;
+    private BitSet mFrameworkKeyMgmtMask = null;
     private final Handler mEventHandler;
 
     SupplicantStaIfaceCallbackAidlImpl(@NonNull SupplicantStaIfaceHalAidlBase staIfaceHal,
@@ -137,6 +138,7 @@ class SupplicantStaIfaceCallbackAidlImpl extends ISupplicantStaIfaceCallback.Stu
             mStaIfaceHal.logCallback("onNetworkRemoved id=" + id);
             // Reset state since network has been removed.
             mStateBeforeDisconnect = StaIfaceCallbackState.INACTIVE;
+            mFrameworkKeyMgmtMask = null;
         }
     }
 
@@ -220,6 +222,9 @@ class SupplicantStaIfaceCallbackAidlImpl extends ISupplicantStaIfaceCallback.Stu
                     || newState == StaIfaceCallbackState.COMPLETED) {
                 mCurrentSsid = wifiSsid.toString();
                 mStaIfaceHal.updateOnLinkedNetworkRoaming(mIfaceName, id, false);
+            }
+            if (newState == StaIfaceCallbackState.ASSOCIATED) {
+                mFrameworkKeyMgmtMask = keyMgmtMask;
             }
 
             if (newState == StaIfaceCallbackState.COMPLETED) {
@@ -348,7 +353,8 @@ class SupplicantStaIfaceCallbackAidlImpl extends ISupplicantStaIfaceCallback.Stu
                 }
                 if (mStateBeforeDisconnect == StaIfaceCallbackState.FOURWAY_HANDSHAKE
                         && NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(
-                                curConfiguration, locallyGenerated, reasonCode)) {
+                                curConfiguration, mFrameworkKeyMgmtMask, locallyGenerated,
+                                reasonCode)) {
                     mWifiMonitor.broadcastAuthenticationFailureEvent(
                             mIfaceName, WifiManager.ERROR_AUTH_FAILURE_WRONG_PSWD, -1,
                             mCurrentSsid, MacAddress.fromBytes(bssid));
@@ -363,6 +369,7 @@ class SupplicantStaIfaceCallbackAidlImpl extends ISupplicantStaIfaceCallback.Stu
             mWifiMonitor.broadcastNetworkDisconnectionEvent(
                     mIfaceName, locallyGenerated, reasonCode,
                     mCurrentSsid, NativeUtil.macAddressFromByteArray(bssid));
+            mFrameworkKeyMgmtMask = null;
         }
     }
 

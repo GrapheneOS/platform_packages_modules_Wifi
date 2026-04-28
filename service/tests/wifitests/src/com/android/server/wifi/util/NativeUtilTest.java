@@ -453,41 +453,53 @@ public class NativeUtilTest extends WifiBaseTest {
         // IE_IN_4WAY_DIFFERS -> false
         when(networkSelectionStatus.getCandidateSecurityParams()).thenReturn(securityParams);
         when(securityParams.isSecurityType(WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(true);
-        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, true,
+        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, null, true,
                 StaIfaceReasonCode.IE_IN_4WAY_DIFFERS));
 
         // Case 2: PSK network, not locally generated, DISASSOC_AP_BUSY -> false
-        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, false,
+        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, null, false,
                 StaIfaceReasonCode.DISASSOC_AP_BUSY));
 
         // Case 3: PSK network, locally generated, some other reason -> true
-        assertTrue(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, true,
+        assertTrue(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, null, true,
                 StaIfaceReasonCode.UNSPECIFIED));
 
         // Case 4: Not PSK network -> false
         when(securityParams.isSecurityType(WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(false);
         when(securityParams.isSecurityType(WifiConfiguration.SECURITY_TYPE_WAPI_PSK))
                 .thenReturn(false);
-        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, true,
+        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, null, true,
                 StaIfaceReasonCode.UNSPECIFIED));
 
         // Case 5: WAPI_PSK network -> true
         when(securityParams.isSecurityType(WifiConfiguration.SECURITY_TYPE_WAPI_PSK))
                 .thenReturn(true);
-        assertTrue(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, true,
+        assertTrue(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, null, true,
                 StaIfaceReasonCode.UNSPECIFIED));
 
         // Case 6: candidate security params is null, fallback to config.isSecurityType
         when(networkSelectionStatus.getCandidateSecurityParams()).thenReturn(null);
         when(config.isSecurityType(WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(true);
-        assertTrue(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, true,
+        assertTrue(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, null, true,
                 StaIfaceReasonCode.UNSPECIFIED));
 
         // Case 7: candidate security params is null, fallback to config.isSecurityType,
         // not PSK -> false
         when(config.isSecurityType(WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(false);
         when(config.isSecurityType(WifiConfiguration.SECURITY_TYPE_WAPI_PSK)).thenReturn(false);
-        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, true,
+        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(config, null, true,
                 StaIfaceReasonCode.UNSPECIFIED));
+
+        // Case 8: With keyMgmtMask - valid PSK mask -> true
+        BitSet keyMgmtMask = new BitSet();
+        keyMgmtMask.set(WifiConfiguration.KeyMgmt.WPA_PSK);
+        assertTrue(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(
+                config, keyMgmtMask, true, StaIfaceReasonCode.UNSPECIFIED));
+
+        // Case 9: With keyMgmtMask - invalid PSK mask -> false
+        BitSet invalidKeyMgmtMask = new BitSet();
+        invalidKeyMgmtMask.set(WifiConfiguration.KeyMgmt.NONE);
+        assertFalse(NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(
+                config, invalidKeyMgmtMask, true, StaIfaceReasonCode.UNSPECIFIED));
     }
 }

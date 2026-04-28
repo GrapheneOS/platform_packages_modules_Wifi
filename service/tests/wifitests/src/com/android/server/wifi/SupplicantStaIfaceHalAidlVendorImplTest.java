@@ -1181,6 +1181,42 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
     }
 
     /**
+     * Tests that cached keyMgmtMask from ASSOCIATED is used on disconnect to notify wrong password.
+     */
+    @Test
+    public void testAuthFailurePasswordOnDisconnectWithCachedKeyMgmtMask() throws Exception {
+        executeAndValidateInitializationSequence();
+        assertNotNull(mISupplicantStaIfaceCallback);
+        executeAndValidateConnectSequenceWithKeyMgmt(0, false,
+                TRANSLATED_SUPPLICANT_SSID.toString(), WifiConfiguration.SECURITY_TYPE_SAE, null);
+
+        SupplicantStateChangeData stateChangeData = new SupplicantStateChangeData();
+        stateChangeData.newState = StaIfaceCallbackState.ASSOCIATED;
+        stateChangeData.id = 0;
+        stateChangeData.ssid = NativeUtil.byteArrayFromArrayList(
+                NativeUtil.decodeSsid(SUPPLICANT_SSID));
+        stateChangeData.bssid = NativeUtil.macAddressToByteArray(BSSID);
+        stateChangeData.keyMgmtMask = android.hardware.wifi.supplicant.KeyMgmtMask.WPA_PSK;
+        stateChangeData.filsHlpSent = false;
+        stateChangeData.frequencyMhz = 2412;
+        mISupplicantStaIfaceCallback.onSupplicantStateChanged(stateChangeData);
+
+        mISupplicantStaIfaceCallback.onStateChanged(
+                StaIfaceCallbackState.FOURWAY_HANDSHAKE,
+                NativeUtil.macAddressToByteArray(BSSID),
+                SUPPLICANT_NETWORK_ID,
+                NativeUtil.byteArrayFromArrayList(NativeUtil.decodeSsid(SUPPLICANT_SSID)), false);
+
+        int reasonCode = 3;
+        mISupplicantStaIfaceCallback.onDisconnected(
+                NativeUtil.macAddressToByteArray(BSSID), false, reasonCode);
+
+        verify(mWifiMonitor).broadcastAuthenticationFailureEvent(
+                eq(WLAN0_IFACE_NAME), eq(WifiManager.ERROR_AUTH_FAILURE_WRONG_PSWD), eq(-1),
+                eq(TRANSLATED_SUPPLICANT_SSID.toString()), eq(MacAddress.fromString(BSSID)));
+    }
+
+    /**
      * Tests that connection failure due to wrong password in WAPI-PSK network is notified.
      */
     @Test
