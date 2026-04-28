@@ -169,7 +169,9 @@ public class WifiAwareNativeManager {
         }
         if (mVerboseLoggingEnabled) Log.v(TAG, "Obtained a WifiNanIface");
         boolean useSupplicant = mMainlineSupplicant.isServiceAvailableMockable(mContext)
-                && MainlineSupplicantAidlManager.hasPcFeature(mContext);
+                && (MainlineSupplicantAidlManager.hasPcFeature(mContext)
+                || mContext.getResources().getBoolean(
+                        com.android.wifi.resources.R.bool.config_wifiAwareUseSupplicant));
         if (useSupplicant) {
             mMainlineSupplicant.registerDeathHandler(mSupplicantDeathHandler);
             if (!mMainlineSupplicant.isInitializationComplete()) {

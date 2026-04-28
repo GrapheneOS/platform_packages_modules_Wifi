@@ -370,6 +370,7 @@
           <item type="array" name="config_wifiCarrierIdsAffectedByMobilityFilter" />
           <item type="bool" name="config_wifiEnableCarrierMobilityFilterByDefault" />
           <item type="integer" name="config_wifiAwareSessionIdleTimeoutMs" />
+          <item type="bool" name="config_wifiAwareUseSupplicant" />
           <item type="bool" name="config_wifiDropConnectionWhenMacConfigurationFails" />
 
           <!-- Params from config.xml that can be overlayed -->
