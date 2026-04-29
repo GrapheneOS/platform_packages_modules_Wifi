@@ -32,6 +32,7 @@ import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.util.Log;
 
+import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.HandlerExecutor;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ActiveModeWarden.PrimaryClientModeManagerChangedCallback;
@@ -93,7 +94,8 @@ public class WifiDataStall {
      * If the newStats is ignored, we don't update mOldStats.
      * If the newStats is used, we update mOldStats to newStats.
      */
-    private WifiLinkLayerStats mOldStats;
+    @VisibleForTesting
+    WifiLinkLayerStats mOldStats;
 
     /** @hide */
     @IntDef(prefix = { "CELLULAR_DATA_" }, value = {
@@ -140,6 +142,7 @@ public class WifiDataStall {
                 @Nullable ConcreteClientModeManager newPrimaryClientModeManager) {
             // This is needed to reset state on an MBB switch or wifi toggle.
             if (prevPrimaryClientModeManager != null) {
+                logd("reset due to wifi off or MBB switch");
                 reset();
             }
             if (newPrimaryClientModeManager != null) {
