@@ -83,6 +83,12 @@ public class WifiDataStall {
     private int mTxTputKbps = INVALID_THROUGHPUT;
     private int mRxTputKbps = INVALID_THROUGHPUT;
     private @WifiAnnotations.ChannelWidth int mChannelBandwidth = ScanResult.UNSPECIFIED;
+    /**
+     * Maintain a private copy of the old link layer stats.
+     * If the newStats is ignored, we don't update mOldStats.
+     * If the newStats is used, we update mOldStats to newStats.
+     */
+    private WifiLinkLayerStats mOldStats;
 
     /** @hide */
     @IntDef(prefix = { "CELLULAR_DATA_" }, value = {
@@ -492,7 +498,6 @@ public class WifiDataStall {
      * Update data stall detection, check throughput sufficiency and report wifi health stat
      * with the latest link layer stats
      * @param connectionCapabilities Connection capabilities.
-     * @param oldStats second most recent WifiLinkLayerStats
      * @param newStats most recent WifiLinkLayerStats
      * @param wifiInfo WifiInfo for current connection
      * @return trigger type of WifiIsUnusableEvent
@@ -503,7 +508,6 @@ public class WifiDataStall {
     public int checkDataStallAndThroughputSufficiency(
             @NonNull String ifaceName,
             @NonNull ConnectionCapabilities connectionCapabilities,
-            @Nullable WifiLinkLayerStats oldStats,
             @Nullable WifiLinkLayerStats newStats,
             @NonNull WifiInfo wifiInfo,
             long txBytes, long rxBytes) {
@@ -511,7 +515,7 @@ public class WifiDataStall {
         int ccaLevel = mWifiDataStallHelper.getCcaLevel(mWifiChannelUtilization, newStats,
                 currFrequency);
         mWifiMetrics.incrementChannelUtilizationCount(ccaLevel, currFrequency);
-        if (oldStats == null || newStats == null) {
+        if (mOldStats == null || newStats == null) {
             // First poll after new association
             // Update throughput with prediction
             if (wifiInfo.getRssi() != WifiInfo.INVALID_RSSI && connectionCapabilities != null) {
@@ -526,12 +530,14 @@ public class WifiDataStall {
             if (newStats != null) {
                 wifiInfo.setCalculatedTxKbps(mTxTputKbps);
                 wifiInfo.setCalculatedRxKbps(mRxTputKbps);
+                mOldStats = newStats;
             }
             return WifiIsUnusableEvent.TYPE_UNKNOWN;
         }
 
         LinkLayerStatsDeltas deltas =
-                mWifiDataStallHelper.getLinkLayerStatsDeltas(oldStats, newStats);
+                mWifiDataStallHelper.getLinkLayerStatsDeltas(mOldStats, newStats);
+        mOldStats = newStats;
 
         boolean isTxTrafficHigh = deltas.isTxTrafficHigh();
         boolean isRxTrafficHigh = deltas.isRxTrafficHigh();
