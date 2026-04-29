@@ -562,7 +562,8 @@ public class WifiInjector {
             mActiveModeWarden);
         mWifiDataStall = new WifiDataStall(mWifiMetrics, mContext,
                 mDeviceConfigFacade, wifiChannelUtilizationConnected, mClock, mWifiHandler,
-                mThroughputPredictor, mActiveModeWarden, mCmiMonitor, mWifiGlobals);
+                mThroughputPredictor, mActiveModeWarden, mCmiMonitor, mWifiGlobals,
+                new WifiDataStallHelper(mDeviceConfigFacade));
         mWifiMetrics.setWifiDataStall(mWifiDataStall);
         mNetworkPreEvaluationManager = new NetworkPreEvaluationManager(mClock, mWifiDataStall,
                 mWifiGlobals, mWifiHandler);

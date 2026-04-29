@@ -52,8 +52,6 @@ public class WifiDataStall {
     public static final int MAX_MS_DELTA_FOR_DATA_STALL = 60 * 1000; // 1 minute
     // Maximum time that a data stall start time stays valid.
     public static final long VALIDITY_PERIOD_OF_DATA_STALL_START_MS = 30 * 1000; // 0.5 minutes
-    // Default Tx packet error rate when there is no Tx attempt
-    public static final int DEFAULT_TX_PACKET_ERROR_RATE = 5;
     // Default CCA level when CCA stats are not available
     public static final int DEFAULT_CCA_LEVEL_2G = CHANNEL_UTILIZATION_SCALE * 16 / 100;
     public static final int DEFAULT_CCA_LEVEL_ABOVE_2G = CHANNEL_UTILIZATION_SCALE * 6 / 100;
@@ -71,6 +69,7 @@ public class WifiDataStall {
     private final ActiveModeWarden mActiveModeWarden;
     private final ClientModeImplMonitor mClientModeImplMonitor;
     private final WifiGlobals mWifiGlobals;
+    private final WifiDataStallHelper mWifiDataStallHelper;
 
     private int mLastFrequency = -1;
     private String mLastBssid;
@@ -154,7 +153,7 @@ public class WifiDataStall {
             DeviceConfigFacade deviceConfigFacade, WifiChannelUtilization wifiChannelUtilization,
             Clock clock, Handler handler, ThroughputPredictor throughputPredictor,
             ActiveModeWarden activeModeWarden, ClientModeImplMonitor clientModeImplMonitor,
-            WifiGlobals wifiGlobals) {
+            WifiGlobals wifiGlobals, WifiDataStallHelper wifiDataStallHelper) {
         mDeviceConfigFacade = deviceConfigFacade;
         mWifiMetrics = wifiMetrics;
         mContext = context;
@@ -165,6 +164,7 @@ public class WifiDataStall {
         mActiveModeWarden = activeModeWarden;
         mClientModeImplMonitor = clientModeImplMonitor;
         mWifiGlobals = wifiGlobals;
+        mWifiDataStallHelper = wifiDataStallHelper;
         mPhoneStateListener = new PhoneStateListener(new HandlerExecutor(handler)) {
             @Override
             public void onDataConnectionStateChanged(int state, int networkType) {
@@ -263,6 +263,7 @@ public class WifiDataStall {
     public void enableVerboseLogging(boolean verbose) {
         mVerboseLoggingEnabled = verbose;
         mWifiChannelUtilization.enableVerboseLogging(verbose);
+        mWifiDataStallHelper.enableVerboseLogging(verbose);
     }
 
     /**
@@ -364,46 +365,90 @@ public class WifiDataStall {
     }
 
     /**
-     * Update data stall detection, check throughput sufficiency and report wifi health stat
-     * with the latest link layer stats
-     * @param connectionCapabilities Connection capabilities.
-     * @param oldStats second most recent WifiLinkLayerStats
-     * @param newStats most recent WifiLinkLayerStats
-     * @param wifiInfo WifiInfo for current connection
-     * @return trigger type of WifiIsUnusableEvent
-     *
-     * Note: This is only collected for primary STA currently because RSSI polling is disabled for
-     * non-primary STAs.
+     * Link layer stats deltas for data stall detection.
      */
-    private static class LinkLayerStatsDeltas {
-        long txSuccessDelta;
-        long txRetriesDelta;
-        long txBadDelta;
-        long rxSuccessDelta;
-        int timeStampDeltaMs; // The time stamp difference between the last two polled stats
-    }
+    static class LinkLayerStatsDeltas {
+        // Default Tx packet error rate when there is no Tx attempt
+        private static final int DEFAULT_TX_PACKET_ERROR_RATE = 5;
 
-    private LinkLayerStatsDeltas getLinkLayerStatsDeltas(WifiLinkLayerStats oldStats,
-            WifiLinkLayerStats newStats) {
-        LinkLayerStatsDeltas deltas = new LinkLayerStatsDeltas();
-        deltas.txSuccessDelta = (newStats.txmpdu_be + newStats.txmpdu_bk
-                + newStats.txmpdu_vi + newStats.txmpdu_vo)
-                - (oldStats.txmpdu_be + oldStats.txmpdu_bk
-                + oldStats.txmpdu_vi + oldStats.txmpdu_vo);
-        deltas.txRetriesDelta = (newStats.retries_be + newStats.retries_bk
-                + newStats.retries_vi + newStats.retries_vo)
-                - (oldStats.retries_be + oldStats.retries_bk
-                + oldStats.retries_vi + oldStats.retries_vo);
-        deltas.txBadDelta = (newStats.lostmpdu_be + newStats.lostmpdu_bk
-                + newStats.lostmpdu_vi + newStats.lostmpdu_vo)
-                - (oldStats.lostmpdu_be + oldStats.lostmpdu_bk
-                + oldStats.lostmpdu_vi + oldStats.lostmpdu_vo);
-        deltas.rxSuccessDelta = (newStats.rxmpdu_be + newStats.rxmpdu_bk
-                + newStats.rxmpdu_vi + newStats.rxmpdu_vo)
-                - (oldStats.rxmpdu_be + oldStats.rxmpdu_bk
-                + oldStats.rxmpdu_vi + oldStats.rxmpdu_vo);
-        deltas.timeStampDeltaMs = (int) (newStats.timeStampInMs - oldStats.timeStampInMs);
-        return deltas;
+        private final long mTxSuccessDelta;
+        private final long mTxRetriesDelta;
+        private final long mTxBadDelta;
+        private final long mRxSuccessDelta;
+        // The time stamp difference between the last two polled stats
+        private final int mTimeStampDeltaMs;
+        private final int mTxPktPerSecondThr;
+        private final int mRxPktPerSecondThr;
+
+        LinkLayerStatsDeltas(long txSuccessDelta, long txRetriesDelta, long txBadDelta,
+                long rxSuccessDelta, int timeStampDeltaMs, int txPktPerSecondThr,
+                int rxPktPerSecondThr) {
+            mTxSuccessDelta = txSuccessDelta;
+            mTxRetriesDelta = txRetriesDelta;
+            mTxBadDelta = txBadDelta;
+            mRxSuccessDelta = rxSuccessDelta;
+            mTimeStampDeltaMs = timeStampDeltaMs;
+            mTxPktPerSecondThr = txPktPerSecondThr;
+            mRxPktPerSecondThr = rxPktPerSecondThr;
+        }
+
+        public long getTxSuccessDelta() {
+            return mTxSuccessDelta;
+        }
+
+        public long getTxRetriesDelta() {
+            return mTxRetriesDelta;
+        }
+
+        public long getTxBadDelta() {
+            return mTxBadDelta;
+        }
+
+        public long getRxSuccessDelta() {
+            return mRxSuccessDelta;
+        }
+
+        public int getTimeStampDeltaMs() {
+            return mTimeStampDeltaMs;
+        }
+
+        public long getTotalTxDelta() {
+            return mTxSuccessDelta + mTxRetriesDelta;
+        }
+
+        public boolean isTxTrafficHigh() {
+            return (getTotalTxDelta() * 1000)
+                    > (mTxPktPerSecondThr * ((long) mTimeStampDeltaMs));
+        }
+
+        public boolean isRxTrafficHigh() {
+            return (mRxSuccessDelta * 1000)
+                    > (mRxPktPerSecondThr * ((long) mTimeStampDeltaMs));
+        }
+
+        public boolean isInvalid() {
+            return mTimeStampDeltaMs < 0
+                    || mTxSuccessDelta < 0
+                    || mTxRetriesDelta < 0
+                    || mTxBadDelta < 0
+                    || mRxSuccessDelta < 0;
+        }
+
+        /**
+         * Get the Tx packet error rate from the link layer stats deltas.
+         * @param isSameBssidAndFreq true if the bssid and frequency are the same
+         * @return the Tx packet error rate
+         */
+        int getTxPer(boolean isSameBssidAndFreq) {
+            if (!isSameBssidAndFreq) {
+                return DEFAULT_TX_PACKET_ERROR_RATE;
+            }
+            long txAttempts = mTxSuccessDelta + mTxRetriesDelta;
+            if (txAttempts <= 0 || !isTxTrafficHigh()) {
+                return DEFAULT_TX_PACKET_ERROR_RATE;
+            }
+            return (int) (mTxRetriesDelta * 100 / txAttempts);
+        }
     }
 
     private static class Throughputs {
@@ -446,6 +491,18 @@ public class WifiDataStall {
         }
     }
 
+    /**
+     * Update data stall detection, check throughput sufficiency and report wifi health stat
+     * with the latest link layer stats
+     * @param connectionCapabilities Connection capabilities.
+     * @param oldStats second most recent WifiLinkLayerStats
+     * @param newStats most recent WifiLinkLayerStats
+     * @param wifiInfo WifiInfo for current connection
+     * @return trigger type of WifiIsUnusableEvent
+     *
+     * Note: This is only collected for primary STA currently because RSSI polling is disabled for
+     * non-primary STAs.
+     */
     public int checkDataStallAndThroughputSufficiency(
             @NonNull String ifaceName,
             @NonNull ConnectionCapabilities connectionCapabilities,
@@ -476,27 +533,21 @@ public class WifiDataStall {
             return WifiIsUnusableEvent.TYPE_UNKNOWN;
         }
 
-        LinkLayerStatsDeltas deltas = getLinkLayerStatsDeltas(oldStats, newStats);
+        LinkLayerStatsDeltas deltas =
+                mWifiDataStallHelper.getLinkLayerStatsDeltas(oldStats, newStats);
 
-        long totalTxDelta = deltas.txSuccessDelta + deltas.txRetriesDelta;
-        boolean isTxTrafficHigh = (totalTxDelta * 1000)
-                > (mDeviceConfigFacade.getTxPktPerSecondThr() * ((long) deltas.timeStampDeltaMs));
-        boolean isRxTrafficHigh = (deltas.rxSuccessDelta * 1000)
-                > (mDeviceConfigFacade.getRxPktPerSecondThr() * ((long) deltas.timeStampDeltaMs));
-        if (deltas.timeStampDeltaMs < 0
-                || deltas.txSuccessDelta < 0
-                || deltas.txRetriesDelta < 0
-                || deltas.txBadDelta < 0
-                || deltas.rxSuccessDelta < 0) {
+        boolean isTxTrafficHigh = deltas.isTxTrafficHigh();
+        boolean isRxTrafficHigh = deltas.isRxTrafficHigh();
+        if (deltas.isInvalid()) {
             mIsThroughputSufficient = true;
             // There was a reset in WifiLinkLayerStats
             mWifiMetrics.resetWifiIsUnusableLinkLayerStats();
             return WifiIsUnusableEvent.TYPE_UNKNOWN;
         }
 
-        mWifiMetrics.updateWifiIsUnusableLinkLayerStats(deltas.txSuccessDelta,
-                deltas.txRetriesDelta,
-                deltas.txBadDelta, deltas.rxSuccessDelta, deltas.timeStampDeltaMs);
+        mWifiMetrics.updateWifiIsUnusableLinkLayerStats(deltas.getTxSuccessDelta(),
+                deltas.getTxRetriesDelta(),
+                deltas.getTxBadDelta(), deltas.getRxSuccessDelta(), deltas.getTimeStampDeltaMs());
 
         int txLinkSpeedMbps = wifiInfo.getLinkSpeed();
         int rxLinkSpeedMbps = wifiInfo.getRxLinkSpeedMbps();
@@ -512,8 +563,7 @@ public class WifiDataStall {
         }
         logd(" ccaLevel = " + ccaLevel);
 
-        int txPer = updateTxPer(deltas.txSuccessDelta, deltas.txRetriesDelta, isSameBssidAndFreq,
-                isTxTrafficHigh);
+        int txPer = deltas.getTxPer(isSameBssidAndFreq);
 
         Throughputs throughputs = new Throughputs();
         throughputs.txTputKbps = mTxTputKbps;
@@ -526,8 +576,9 @@ public class WifiDataStall {
         wifiInfo.setCalculatedTxKbps(mTxTputKbps);
         wifiInfo.setCalculatedRxKbps(mRxTputKbps);
 
+        int timeStampDeltaMs = deltas.getTimeStampDeltaMs();
         mIsThroughputSufficient = isThroughputSufficientInternal(mTxTputKbps, mRxTputKbps,
-                isTxTrafficHigh, isRxTrafficHigh, deltas.timeStampDeltaMs, txBytes, rxBytes);
+                isTxTrafficHigh, isRxTrafficHigh, timeStampDeltaMs, txBytes, rxBytes);
 
         mChannelBandwidth = connectionCapabilities != null
                 ? mChannelBandwidth = connectionCapabilities.channelBandwidth
@@ -535,9 +586,9 @@ public class WifiDataStall {
 
         int maxTimeDeltaMs = mWifiGlobals.getPollRssiIntervalMillis()
                 + MAX_TIME_MARGIN_LAST_TWO_POLLS_MS;
-        if (deltas.timeStampDeltaMs > 0 && deltas.timeStampDeltaMs <= maxTimeDeltaMs)
+        if (timeStampDeltaMs > 0 && timeStampDeltaMs <= maxTimeDeltaMs)
         {
-            mWifiMetrics.incrementConnectionDuration(ifaceName, deltas.timeStampDeltaMs,
+            mWifiMetrics.incrementConnectionDuration(ifaceName, timeStampDeltaMs,
                     mIsThroughputSufficient, mIsCellularDataAvailable, wifiInfo.getRssi(),
                     mTxTputKbps, mRxTputKbps, txLinkSpeedMbps, rxLinkSpeedMbps, mChannelBandwidth);
         }
@@ -551,7 +602,7 @@ public class WifiDataStall {
         boolean dataStallTx = isTxTrafficHigh ? possibleDataStallTx : false;
         boolean dataStallRx = isRxTrafficHigh ? possibleDataStallRx : false;
         if (isTxTrafficHigh || isRxTrafficHigh) {
-            return detectConsecutiveTwoDataStalls(ifaceName, deltas.timeStampDeltaMs, dataStallTx,
+            return detectConsecutiveTwoDataStalls(ifaceName, timeStampDeltaMs, dataStallTx,
                     dataStallRx);
         } // otherwise, just ignore this poll.
         return WifiIsUnusableEvent.TYPE_UNKNOWN;
@@ -587,17 +638,6 @@ public class WifiDataStall {
         return result;
     }
 
-    private int updateTxPer(long txSuccessDelta, long txRetriesDelta, boolean isSameBssidAndFreq,
-            boolean isTxTrafficHigh) {
-        if (!isSameBssidAndFreq) {
-            return DEFAULT_TX_PACKET_ERROR_RATE;
-        }
-        long txAttempts = txSuccessDelta + txRetriesDelta;
-        if (txAttempts <= 0 || !isTxTrafficHigh) {
-            return DEFAULT_TX_PACKET_ERROR_RATE;
-        }
-        return (int) (txRetriesDelta * 100 / txAttempts);
-    }
     private int calculateUsabilityEventType(String ifaceName, boolean dataStallTx,
             boolean dataStallRx) {
         int result = WifiIsUnusableEvent.TYPE_UNKNOWN;
