@@ -147,7 +147,6 @@ import android.text.TextUtils;
 import android.util.ArraySet;
 import android.util.LocalLog;
 import android.util.Range;
-import android.view.Display;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -1588,9 +1587,9 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         when(mWifiInjector.getWifiP2pConnection()).thenReturn(mWifiP2pConnection);
 
         when(mWifiDialogManager.createP2pInvitationReceivedDialog(any(), anyBoolean(),
-                anyBoolean(), any(), any(), anyInt(), anyInt(), any(), any()))
+                anyBoolean(), any(), any(), anyInt(), any(), any()))
                 .thenReturn(mDialogHandle);
-        when(mWifiDialogManager.createP2pInvitationSentDialog(any(), any(), any(), anyInt()))
+        when(mWifiDialogManager.createP2pInvitationSentDialog(any(), any(), any()))
                 .thenReturn(mDialogHandle);
         when(mWifiInjector.getClock()).thenReturn(mClock);
         when(mWifiInjector.getInterfaceConflictManager()).thenReturn(mInterfaceConflictManager);
@@ -6592,8 +6591,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
             verify(mAlertDialog).show();
         } else {
             verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                    pdEvent.device.deviceName, pdEvent.wpsPin, null,
-                    Display.DEFAULT_DISPLAY);
+                    pdEvent.device.deviceName, pdEvent.wpsPin, null);
             verify(mDialogHandle).launchDialog();
         }
     }
@@ -6623,7 +6621,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         } else {
             verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                     eq(pdEvent.device.deviceName), eq(false), eq(false), eq(pdEvent.wpsPin),
-                    any(), anyInt(), anyInt(), any(), any());
+                    any(), anyInt(), any(), any());
             verify(mDialogHandle).launchDialog();
         }
     }
@@ -7148,7 +7146,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         } else {
             verify(mWifiDialogManager).createP2pInvitationReceivedDialog(anyString(), anyBoolean(),
                     anyBoolean(), any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS),
-                    eq(Display.DEFAULT_DISPLAY), any(), any());
+                    any(), any());
             verify(mDialogHandle).launchDialog();
         }
     }
@@ -7177,7 +7175,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         sendNegotiationRequestEvent(config);
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(anyString(),
                 anyBoolean(), anyBoolean(), any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS),
-                eq(someNonDefaultDisplayId), any(), any());
+                any(), any());
         verify(mDialogHandle).launchDialog();
     }
 
@@ -7206,7 +7204,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         sendNegotiationRequestEvent(config);
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(anyString(), anyBoolean(),
                 anyBoolean(), any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS),
-                eq(Display.DEFAULT_DISPLAY), any(), any());
+                any(), any());
         verify(mDialogHandle).launchDialog();
     }
 
@@ -8235,7 +8233,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(mTestWifiP2pDevice.deviceAddress), anyBoolean(), anyBoolean(),
-                any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS), anyInt(), any(), any());
+                any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS), any(), any());
         verify(mDialogHandle).launchDialog();
 
         // Handle it programmatically.
@@ -8249,12 +8247,12 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         reset(mWifiDialogManager);
         reset(mDialogHandle);
         verify(mWifiDialogManager, never()).createP2pInvitationReceivedDialog(
-                any(), anyBoolean(), anyBoolean(), any(), any(), anyInt(), anyInt(), any(), any());
+                any(), anyBoolean(), anyBoolean(), any(), any(), anyInt(), any(), any());
 
         when(mWifiDialogManager.createP2pInvitationReceivedDialog(any(), anyBoolean(),
-                anyBoolean(), any(), any(), anyInt(), anyInt(), any(), any()))
+                anyBoolean(), any(), any(), anyInt(), any(), any()))
                 .thenReturn(mDialogHandle);
-        when(mWifiDialogManager.createP2pInvitationSentDialog(any(), any(), any(), anyInt()))
+        when(mWifiDialogManager.createP2pInvitationSentDialog(any(), any(), any()))
                 .thenReturn(mDialogHandle);
         when(mClock.getElapsedSinceBootMillis()).thenReturn(P2P_PEER_AUTH_TIMEOUT_MS + 1L);
 
@@ -8265,7 +8263,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // Another dialog should be triggered.
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(mTestWifiP2pDevice.deviceAddress), anyBoolean(), anyBoolean(),
-                any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS), anyInt(), any(), any());
+                any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS), any(), any());
         verify(mDialogHandle).launchDialog();
     }
 
@@ -8938,8 +8936,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // Framework doesn't send connect to supplicant if comeback is set to true
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                eq(mTestWifiP2pV2Device.deviceName), pincodeCaptor.capture(), eq(null),
-                eq(Display.DEFAULT_DISPLAY));
+                eq(mTestWifiP2pV2Device.deviceName), pincodeCaptor.capture(), eq(null));
         String pincode = pincodeCaptor.getValue();
         assertTrue(pincode.matches("\\d{8}"));
         verify(mDialogHandle).launchDialog();
@@ -8995,8 +8992,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // Framework doesn't send connect to supplicant if comeback is set to true
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                eq(mTestWifiP2pV2Device.deviceName), eq(null), passphraseCaptor.capture(),
-                eq(Display.DEFAULT_DISPLAY));
+                eq(mTestWifiP2pV2Device.deviceName), eq(null), passphraseCaptor.capture());
         String passphrase = passphraseCaptor.getValue();
         assertTrue(passphrase.matches(".*[\\x00-\\x7F]{8}.*"));
 
@@ -9053,7 +9049,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(true), eq(false),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -9101,7 +9097,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(true),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -9139,7 +9135,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false), any(), any(),
-                anyInt(), anyInt(), any(), any());
+                anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
 
@@ -9180,7 +9176,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(true), eq(false),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -9223,7 +9219,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(true),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -9268,7 +9264,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false),
-                pincodeCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                pincodeCaptor.capture(), any(), anyInt(), any(), any());
         String pincode = pincodeCaptor.getValue();
         assertTrue(pincode.matches("\\d{8}"));
         verify(mDialogHandle).launchDialog();
@@ -9314,7 +9310,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false),
-                any(), passphraseCaptor.capture(), anyInt(), anyInt(), any(), any());
+                any(), passphraseCaptor.capture(), anyInt(), any(), any());
         String passphrase = passphraseCaptor.getValue();
         assertTrue(passphrase.matches(".*[\\x00-\\x7F]{8}.*"));
         verify(mDialogHandle).launchDialog();
@@ -9359,7 +9355,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false), any(), any(),
-                anyInt(), anyInt(), any(), any());
+                anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         verify(mWifiNative, never()).authorizeConnectRequestOnGroupOwner(any(), anyString());
 
@@ -9399,7 +9395,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(true), eq(false),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -9440,7 +9436,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(true),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -9481,7 +9477,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false), pincodeCaptor.capture(),
-                any(), anyInt(), anyInt(), any(), any());
+                any(), anyInt(), any(), any());
         String pincode = pincodeCaptor.getValue();
         assertTrue(pincode.matches("\\d{8}"));
         verify(mDialogHandle).launchDialog();
@@ -9526,7 +9522,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false),
-                any(), passphraseCaptor.capture(), anyInt(), anyInt(), any(), any());
+                any(), passphraseCaptor.capture(), anyInt(), any(), any());
         String passphrase = passphraseCaptor.getValue();
         assertTrue(passphrase.matches(".*[\\x00-\\x7F]{8}.*"));
         verify(mDialogHandle).launchDialog();
@@ -9819,7 +9815,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PIN_TO_SERVICE);
         // Expect isPinRequested to false for displaying the pincode
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
-                any(), eq(false), eq(false), any(), any(), anyInt(), anyInt(), any(), any());
+                any(), eq(false), eq(false), any(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
     }
@@ -9838,7 +9834,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_TO_SERVICE);
         // Expect isPinRequested to true for entering the pincode
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
-                any(), eq(true), eq(false), any(), any(), anyInt(), anyInt(), any(), any());
+                any(), eq(true), eq(false), any(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
     }
@@ -9871,8 +9867,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PIN_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                any(), any(), eq(null),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), eq(null));
     }
 
     /**
@@ -9904,24 +9899,21 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_ACCEPT, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager, never()).createP2pInvitationSentDialog(
-                any(), any(), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), any());
 
         sendSetConnectionRequestResultMsg(mClientMessenger,
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WifiP2pManager.CONNECTION_REQUEST_REJECT, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager, never()).createP2pInvitationSentDialog(
-                any(), any(), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), any());
 
         sendSetConnectionRequestResultMsg(mClientMessenger,
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager, never()).createP2pInvitationSentDialog(
-                any(), any(), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), any());
     }
 
     /**
@@ -9945,8 +9937,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PIN_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager, never()).createP2pInvitationSentDialog(
-                any(), any(), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), any());
     }
 
     /**
@@ -9976,8 +9967,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PIN_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                any(), eq(null), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), eq(null), any());
     }
 
     /**
@@ -10116,8 +10106,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PASSWORD_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                any(), eq(null), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), eq(null), any());
     }
 
     /**
