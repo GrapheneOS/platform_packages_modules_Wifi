@@ -33,10 +33,12 @@ import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import com.android.modules.utils.HandlerExecutor;
+import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ActiveModeWarden.PrimaryClientModeManagerChangedCallback;
 import com.android.server.wifi.WifiNative.ConnectionCapabilities;
 import com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent;
 import com.android.server.wifi.util.InformationElementUtil.BssLoad;
+import com.android.wifi.flags.FeatureFlags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -68,6 +70,8 @@ public class WifiDataStall {
     private final ClientModeImplMonitor mClientModeImplMonitor;
     private final WifiGlobals mWifiGlobals;
     private final WifiDataStallHelper mWifiDataStallHelper;
+    private final WifiVoipDetector mWifiVoipDetector;
+    private final FeatureFlags mFeatureFlags;
 
     private int mLastFrequency = -1;
     private String mLastBssid;
@@ -157,7 +161,8 @@ public class WifiDataStall {
             DeviceConfigFacade deviceConfigFacade, WifiChannelUtilization wifiChannelUtilization,
             Clock clock, Handler handler, ThroughputPredictor throughputPredictor,
             ActiveModeWarden activeModeWarden, ClientModeImplMonitor clientModeImplMonitor,
-            WifiGlobals wifiGlobals, WifiDataStallHelper wifiDataStallHelper) {
+            WifiGlobals wifiGlobals, WifiDataStallHelper wifiDataStallHelper,
+            WifiVoipDetector wifiVoipDetector, FeatureFlags featureFlags) {
         mDeviceConfigFacade = deviceConfigFacade;
         mWifiMetrics = wifiMetrics;
         mContext = context;
@@ -168,7 +173,9 @@ public class WifiDataStall {
         mActiveModeWarden = activeModeWarden;
         mClientModeImplMonitor = clientModeImplMonitor;
         mWifiGlobals = wifiGlobals;
+        mWifiVoipDetector = wifiVoipDetector;
         mWifiDataStallHelper = wifiDataStallHelper;
+        mFeatureFlags = featureFlags;
         mPhoneStateListener = new PhoneStateListener(new HandlerExecutor(handler)) {
             @Override
             public void onDataConnectionStateChanged(int state, int networkType) {
@@ -485,12 +492,19 @@ public class WifiDataStall {
             return mTputKbps;
         }
 
-        boolean getDataStall() {
-            if (mPer == INVALID_PER) { // Rx data stall detection
-                return mTputKbps < mDeviceConfigFacade.getDataStallRxTputThrKbps()
+        boolean getDataStall(boolean isWifiVoipOn) {
+            final int tputThrKbps;
+            if (mPer == INVALID_PER) { // Rx data stall detection.
+                tputThrKbps = isWifiVoipOn ? mDeviceConfigFacade.getDataStallRxTputThrVoipKbps()
+                        : mDeviceConfigFacade.getDataStallRxTputThrKbps();
+                return mTputKbps < tputThrKbps
                         || mCcaLevel >= mDeviceConfigFacade.getDataStallCcaLevelThr();
             }
-            return mTputKbps < mDeviceConfigFacade.getDataStallTxTputThrKbps()
+            // Tx data stall detection.
+            tputThrKbps = isWifiVoipOn
+                    ? mDeviceConfigFacade.getDataStallTxTputThrVoipKbps()
+                    : mDeviceConfigFacade.getDataStallTxTputThrKbps();
+            return mTputKbps < tputThrKbps
                     || mCcaLevel >= mDeviceConfigFacade.getDataStallCcaLevelThr()
                     || mPer >= mDeviceConfigFacade.getDataStallTxPerThr();
         }
@@ -588,14 +602,20 @@ public class WifiDataStall {
                     mWifiDataStallHelper.getThroughput(txLinkSpeedMbps, ccaLevel, txPer);
             mTxTputKbps = txThroughput.getTputKbps();
             wifiInfo.setCalculatedTxKbps(mTxTputKbps);
-            dataStallTx = txThroughput.getDataStall();
+            dataStallTx = txThroughput.getDataStall(SdkLevel.isAtLeastV()
+                     && mWifiVoipDetector != null
+                     && mFeatureFlags.handleL2DataStallInMlScorer()
+                     && mWifiVoipDetector.isWifiVoipOn());
         }
         if (isRxTrafficHigh) {
             Throughput rxThroughput =
                     mWifiDataStallHelper.getThroughput(rxLinkSpeedMbps, ccaLevel);
             mRxTputKbps = rxThroughput.getTputKbps();
             wifiInfo.setCalculatedRxKbps(mRxTputKbps);
-            dataStallRx = rxThroughput.getDataStall();
+            dataStallRx = rxThroughput.getDataStall(SdkLevel.isAtLeastV()
+                     && mWifiVoipDetector != null
+                     && mFeatureFlags.handleL2DataStallInMlScorer()
+                     && mWifiVoipDetector.isWifiVoipOn());
         }
         mWifiMetrics.incrementThroughputKbpsCount(mTxTputKbps, mRxTputKbps, currFrequency);
 

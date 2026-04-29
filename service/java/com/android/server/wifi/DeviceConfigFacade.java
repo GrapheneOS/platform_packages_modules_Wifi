@@ -52,8 +52,18 @@ public class DeviceConfigFacade {
     public static final int DEFAULT_DATA_STALL_DURATION_MS = 1500;
     // Default threshold of Tx throughput below which to trigger a data stall measured in Kbps
     public static final int DEFAULT_DATA_STALL_TX_TPUT_THR_KBPS = 2000;
+    /**
+     * Default threshold of Tx throughput below which to trigger a data stall during VoIP measured
+     * in Kbps.
+     */
+    public static final int DEFAULT_DATA_STALL_TX_TPUT_THR_VOIP_KBPS = 18000;
     // Default threshold of Rx throughput below which to trigger a data stall measured in Kbps
     public static final int DEFAULT_DATA_STALL_RX_TPUT_THR_KBPS = 2000;
+    /**
+     * Default threshold of Rx throughput below which to trigger a data stall during VoIP measured
+     * in Kbps.
+     */
+    public static final int DEFAULT_DATA_STALL_RX_TPUT_THR_VOIP_KBPS = 18000;
     // Default threshold of Tx packet error rate above which to trigger a data stall in percentage
     public static final int DEFAULT_DATA_STALL_TX_PER_THR = 90;
     // Default threshold of CCA level above which to trigger a data stall
@@ -152,7 +162,9 @@ public class DeviceConfigFacade {
     private int mAbnormalConnectionDurationMs;
     private int mDataStallDurationMs;
     private int mDataStallTxTputThrKbps;
+    private int mDataStallTxTputThrVoipKbps;
     private int mDataStallRxTputThrKbps;
+    private int mDataStallRxTputThrVoipKbps;
     private int mDataStallTxPerThr;
     private int mDataStallCcaLevelThr;
     private int mTxTputSufficientLowThrKbps;
@@ -244,6 +256,10 @@ public class DeviceConfigFacade {
                 "data_stall_tx_tput_thr_kbps", DEFAULT_DATA_STALL_TX_TPUT_THR_KBPS);
         mDataStallRxTputThrKbps = DeviceConfig.getInt(NAMESPACE,
                 "data_stall_rx_tput_thr_kbps", DEFAULT_DATA_STALL_RX_TPUT_THR_KBPS);
+        mDataStallTxTputThrVoipKbps = DeviceConfig.getInt(NAMESPACE,
+                "data_stall_tx_tput_thr_voip_kbps", DEFAULT_DATA_STALL_TX_TPUT_THR_VOIP_KBPS);
+        mDataStallRxTputThrVoipKbps = DeviceConfig.getInt(NAMESPACE,
+                "data_stall_rx_tput_thr_voip_kbps", DEFAULT_DATA_STALL_RX_TPUT_THR_VOIP_KBPS);
         mDataStallTxPerThr = DeviceConfig.getInt(NAMESPACE,
                 "data_stall_tx_per_thr", DEFAULT_DATA_STALL_TX_PER_THR);
         mDataStallCcaLevelThr = DeviceConfig.getInt(NAMESPACE,
@@ -472,10 +488,24 @@ public class DeviceConfigFacade {
     }
 
     /**
+     * Gets the threshold of Tx throughput below which to trigger a data stall for VoIP.
+     */
+    public int getDataStallTxTputThrVoipKbps() {
+        return mDataStallTxTputThrVoipKbps;
+    }
+
+    /**
      * Gets the threshold of Rx throughput below which to trigger a data stall.
      */
     public int getDataStallRxTputThrKbps() {
         return mDataStallRxTputThrKbps;
+    }
+
+    /**
+     * Gets the threshold of Rx throughput below which to trigger a data stall for VoIP.
+     */
+    public int getDataStallRxTputThrVoipKbps() {
+        return mDataStallRxTputThrVoipKbps;
     }
 
     /**
