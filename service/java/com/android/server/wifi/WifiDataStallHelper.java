@@ -30,8 +30,8 @@ public class WifiDataStallHelper {
     private static final String TAG = "WifiDataStallHelper";
 
     // Default CCA level when CCA stats are not available
-    private static final int DEFAULT_CCA_LEVEL_2G = CHANNEL_UTILIZATION_SCALE * 16 / 100;
-    private static final int DEFAULT_CCA_LEVEL_ABOVE_2G = CHANNEL_UTILIZATION_SCALE * 6 / 100;
+    public static final int DEFAULT_CCA_LEVEL_2G = CHANNEL_UTILIZATION_SCALE * 16 / 100;
+    public static final int DEFAULT_CCA_LEVEL_ABOVE_2G = CHANNEL_UTILIZATION_SCALE * 6 / 100;
 
     private final DeviceConfigFacade mDeviceConfigFacade;
     private boolean mVerboseLoggingEnabled = false;
