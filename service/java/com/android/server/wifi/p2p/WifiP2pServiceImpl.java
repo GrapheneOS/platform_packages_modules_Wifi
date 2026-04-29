@@ -4549,7 +4549,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
             @Override
             public void exitImpl() {
-
+                removeMessages(GROUP_CREATING_TIMED_OUT);
             }
 
             @Override
