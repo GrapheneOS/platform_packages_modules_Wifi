@@ -113,6 +113,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.SupplicantStaIfaceHal.StaIfaceReasonCode;
 import com.android.server.wifi.SupplicantStaIfaceHal.StaIfaceStatusCode;
+import com.android.server.wifi.WifiDataStall.LinkLayerStatsDeltas;
 import com.android.server.wifi.WifiNative.ConnectionCapabilities;
 import com.android.server.wifi.WifiPowerStatsManager;
 import com.android.server.wifi.aware.WifiAwareMetrics;
@@ -7384,11 +7385,7 @@ public class WifiMetrics {
 
     private LinkedList<WifiIsUnusableWithTime> mWifiIsUnusableList =
             new LinkedList<WifiIsUnusableWithTime>();
-    private long mTxScucessDelta = 0;
-    private long mTxRetriesDelta = 0;
-    private long mTxBadDelta = 0;
-    private long mRxSuccessDelta = 0;
-    private long mLlStatsUpdateTimeDelta = 0;
+    private LinkLayerStatsDeltas mLinkLayerStatsDeltas = new LinkLayerStatsDeltas();
     private long mLlStatsLastUpdateTime = 0;
     private int mLastScoreNoReset = -1;
     private long mLastDataStallTime = Long.MIN_VALUE;
@@ -7593,13 +7590,8 @@ public class WifiMetrics {
     /**
      * Update the difference between the last two WifiLinkLayerStats for WifiIsUnusableEvent
      */
-    public void updateWifiIsUnusableLinkLayerStats(long txSuccessDelta, long txRetriesDelta,
-            long txBadDelta, long rxSuccessDelta, long updateTimeDelta) {
-        mTxScucessDelta = txSuccessDelta;
-        mTxRetriesDelta = txRetriesDelta;
-        mTxBadDelta = txBadDelta;
-        mRxSuccessDelta = rxSuccessDelta;
-        mLlStatsUpdateTimeDelta = updateTimeDelta;
+    public void updateWifiIsUnusableLinkLayerStats(LinkLayerStatsDeltas deltas) {
+        mLinkLayerStatsDeltas = deltas;
         mLlStatsLastUpdateTime = mClock.getElapsedSinceBootMillis();
     }
 
@@ -7607,11 +7599,7 @@ public class WifiMetrics {
      * Clear the saved difference between the last two WifiLinkLayerStats
      */
     public void resetWifiIsUnusableLinkLayerStats() {
-        mTxScucessDelta = 0;
-        mTxRetriesDelta = 0;
-        mTxBadDelta = 0;
-        mRxSuccessDelta = 0;
-        mLlStatsUpdateTimeDelta = 0;
+        mLinkLayerStatsDeltas = new LinkLayerStatsDeltas();
         mLlStatsLastUpdateTime = 0;
         mLastDataStallTime = Long.MIN_VALUE;
     }
@@ -7667,11 +7655,11 @@ public class WifiMetrics {
         event.lastScore = mLastScoreNoReset;
         event.lastWifiUsabilityScore = mLastWifiUsabilityScoreNoReset;
         event.lastPredictionHorizonSec = mLastPredictionHorizonSecNoReset;
-        event.txSuccessDelta = mTxScucessDelta;
-        event.txRetriesDelta = mTxRetriesDelta;
-        event.txBadDelta = mTxBadDelta;
-        event.rxSuccessDelta = mRxSuccessDelta;
-        event.packetUpdateTimeDelta = mLlStatsUpdateTimeDelta;
+        event.txSuccessDelta = mLinkLayerStatsDeltas.getTxSuccessDelta();
+        event.txRetriesDelta = mLinkLayerStatsDeltas.getTxRetriesDelta();
+        event.txBadDelta = mLinkLayerStatsDeltas.getTxBadDelta();
+        event.rxSuccessDelta = mLinkLayerStatsDeltas.getRxSuccessDelta();
+        event.packetUpdateTimeDelta = mLinkLayerStatsDeltas.getTimeStampDeltaMs();
         event.lastLinkLayerStatsUpdateTime = mLlStatsLastUpdateTime;
         event.screenOn = mScreenOn;
         event.mobileTxBytes = mFacade.getMobileTxBytes();

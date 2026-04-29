@@ -3734,8 +3734,11 @@ public class WifiMetricsTest extends WifiBaseTest {
         when(mFacade.getTotalRxBytes()).thenReturn((long) trigger[12]);
         mWifiMetrics.incrementWifiScoreCount(TEST_IFACE_NAME, trigger[1]);
         mWifiMetrics.incrementWifiUsabilityScoreCount(TEST_IFACE_NAME, 1, trigger[8], 15);
-        mWifiMetrics.updateWifiIsUnusableLinkLayerStats(trigger[2], trigger[3], trigger[4],
-                trigger[5], trigger[6]);
+        mWifiMetrics.updateWifiIsUnusableLinkLayerStats(
+                new WifiDataStall.LinkLayerStatsDeltas(trigger[2], trigger[3], trigger[4],
+                        trigger[5], trigger[6],
+                        /* txPktPerSecondThr= */ 1, // not verified. Any value  works.
+                        /* rxPktPerSecondThr= */ 1)); // not verified. Any value works.
         setScreenState(true);
         switch(trigger[0]) {
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX:

@@ -405,6 +405,16 @@ public class WifiDataStall {
             mRxPktPerSecondThr = rxPktPerSecondThr;
         }
 
+        LinkLayerStatsDeltas() {
+            mTxSuccessDelta = 0;
+            mTxRetriesDelta = 0;
+            mTxBadDelta = 0;
+            mRxSuccessDelta = 0;
+            mTimeStampDeltaMs = 0;
+            mTxPktPerSecondThr = 0;
+            mRxPktPerSecondThr = 0;
+        }
+
         public long getTxSuccessDelta() {
             return mTxSuccessDelta;
         }
@@ -581,9 +591,7 @@ public class WifiDataStall {
             return WifiIsUnusableEvent.TYPE_UNKNOWN;
         }
 
-        mWifiMetrics.updateWifiIsUnusableLinkLayerStats(deltas.getTxSuccessDelta(),
-                deltas.getTxRetriesDelta(),
-                deltas.getTxBadDelta(), deltas.getRxSuccessDelta(), deltas.getTimeStampDeltaMs());
+        mWifiMetrics.updateWifiIsUnusableLinkLayerStats(deltas);
 
         boolean isSameBssidAndFreq = mLastBssid == null || mLastFrequency == -1
                 || (mLastBssid.equals(wifiInfo.getBSSID())
