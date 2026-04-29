@@ -16,11 +16,14 @@
 
 package com.android.server.wifi;
 
+import static com.android.server.wifi.WifiDataStall.INVALID_THROUGHPUT;
 import static com.android.server.wifi.util.InformationElementUtil.BssLoad.CHANNEL_UTILIZATION_SCALE;
 import static android.net.wifi.ScanResult.is24GHz;
 
+import android.annotation.NonNull;
 import android.util.Log;
 import com.android.server.wifi.WifiDataStall.LinkLayerStatsDeltas;
+import com.android.server.wifi.WifiDataStall.Throughput;
 import com.android.server.wifi.util.InformationElementUtil.BssLoad;
 
 public class WifiDataStallHelper {
@@ -51,8 +54,8 @@ public class WifiDataStallHelper {
      * @param newStats the new WifiLinkLayerStats object
      * @return the link layer stats deltas
      */
-    LinkLayerStatsDeltas getLinkLayerStatsDeltas(WifiLinkLayerStats oldStats,
-            WifiLinkLayerStats newStats) {
+    LinkLayerStatsDeltas getLinkLayerStatsDeltas(@NonNull WifiLinkLayerStats oldStats,
+            @NonNull WifiLinkLayerStats newStats) {
         long txSuccessDelta = (newStats.txmpdu_be + newStats.txmpdu_bk
                 + newStats.txmpdu_vi + newStats.txmpdu_vo)
                 - (oldStats.txmpdu_be + oldStats.txmpdu_bk
@@ -83,7 +86,8 @@ public class WifiDataStallHelper {
      * @param currFrequency the current frequency
      * @return the cca level
      */
-    int getCcaLevel(WifiChannelUtilization wifiChannelUtilization, WifiLinkLayerStats newStats,
+    int getCcaLevel(@NonNull WifiChannelUtilization wifiChannelUtilization,
+            @NonNull WifiLinkLayerStats newStats,
             int currFrequency) {
         wifiChannelUtilization.refreshChannelStatsAndChannelUtilization(newStats, currFrequency);
         int ccaLevel = wifiChannelUtilization.getUtilizationRatio(currFrequency);
@@ -96,5 +100,34 @@ public class WifiDataStallHelper {
             Log.d(TAG, " ccaLevel = " + ccaLevel);
         }
         return ccaLevel;
+    }
+
+    /**
+     * Get the throughput from the link speed, traffic high flag, cca level and packet error rate.
+     * level.
+     * @param linkSpeedMbps the tx link speed in Mbps
+     * @param ccaLevel the cca level
+     * @param per the packet error rate(TX only)
+     * @return the throughput
+     */
+    Throughput getThroughput(int linkSpeedMbps, int ccaLevel, int per) {
+        long tput = (long) linkSpeedMbps * 1000 * (100 - per) / 100;
+        tput = tput * (CHANNEL_UTILIZATION_SCALE - ccaLevel)
+                / CHANNEL_UTILIZATION_SCALE;
+        return new Throughput(mDeviceConfigFacade, (int) tput, ccaLevel, per);
+    }
+
+    /**
+     * Get the throughput from the link speed, traffic high flag and cca level.
+     * This is used for Rx throughput calculation without PER.
+     * @param linkSpeedMbps the tx link speed in Mbps
+     * @param ccaLevel the cca level
+     * @return the throughput
+     */
+    Throughput getThroughput(int linkSpeedMbps, int ccaLevel) {
+        long tput = (long) linkSpeedMbps * 1000;
+        tput = tput * (CHANNEL_UTILIZATION_SCALE - ccaLevel)
+                / CHANNEL_UTILIZATION_SCALE;
+        return new Throughput(mDeviceConfigFacade, (int) tput, ccaLevel);
     }
 }
