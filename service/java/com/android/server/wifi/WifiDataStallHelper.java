@@ -16,12 +16,21 @@
 
 package com.android.server.wifi;
 
+import static com.android.server.wifi.util.InformationElementUtil.BssLoad.CHANNEL_UTILIZATION_SCALE;
+import static android.net.wifi.ScanResult.is24GHz;
+
+import android.util.Log;
 import com.android.server.wifi.WifiDataStall.LinkLayerStatsDeltas;
+import com.android.server.wifi.util.InformationElementUtil.BssLoad;
 
 public class WifiDataStallHelper {
     private static final String TAG = "WifiDataStallHelper";
-    private final DeviceConfigFacade mDeviceConfigFacade;
 
+    // Default CCA level when CCA stats are not available
+    private static final int DEFAULT_CCA_LEVEL_2G = CHANNEL_UTILIZATION_SCALE * 16 / 100;
+    private static final int DEFAULT_CCA_LEVEL_ABOVE_2G = CHANNEL_UTILIZATION_SCALE * 6 / 100;
+
+    private final DeviceConfigFacade mDeviceConfigFacade;
     private boolean mVerboseLoggingEnabled = false;
 
     WifiDataStallHelper(DeviceConfigFacade deviceConfigFacade) {
@@ -64,5 +73,28 @@ public class WifiDataStallHelper {
         return new LinkLayerStatsDeltas(txSuccessDelta, txRetriesDelta, txBadDelta, rxSuccessDelta,
                 timeStampDeltaMs, mDeviceConfigFacade.getTxPktPerSecondThr(),
                 mDeviceConfigFacade.getRxPktPerSecondThr());
+    }
+
+    /**
+     * Refresh the channel stats and channel utilization and get the CCA level from the link layer
+     * stats.
+     * @param wifiChannelUtilization the wifi channel utilization object
+     * @param newStats the new WifiLinkLayerStats object
+     * @param currFrequency the current frequency
+     * @return the cca level
+     */
+    int getCcaLevel(WifiChannelUtilization wifiChannelUtilization, WifiLinkLayerStats newStats,
+            int currFrequency) {
+        wifiChannelUtilization.refreshChannelStatsAndChannelUtilization(newStats, currFrequency);
+        int ccaLevel = wifiChannelUtilization.getUtilizationRatio(currFrequency);
+        if (ccaLevel == BssLoad.INVALID) {
+            ccaLevel = is24GHz(currFrequency) ? DEFAULT_CCA_LEVEL_2G : DEFAULT_CCA_LEVEL_ABOVE_2G;
+            if (mVerboseLoggingEnabled) {
+                Log.d(TAG, " use default CCA Level = " + ccaLevel);
+            }
+        } else if (mVerboseLoggingEnabled) {
+            Log.d(TAG, " ccaLevel = " + ccaLevel);
+        }
+        return ccaLevel;
     }
 }

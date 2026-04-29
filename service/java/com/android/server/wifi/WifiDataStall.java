@@ -52,9 +52,6 @@ public class WifiDataStall {
     public static final int MAX_MS_DELTA_FOR_DATA_STALL = 60 * 1000; // 1 minute
     // Maximum time that a data stall start time stays valid.
     public static final long VALIDITY_PERIOD_OF_DATA_STALL_START_MS = 30 * 1000; // 0.5 minutes
-    // Default CCA level when CCA stats are not available
-    public static final int DEFAULT_CCA_LEVEL_2G = CHANNEL_UTILIZATION_SCALE * 16 / 100;
-    public static final int DEFAULT_CCA_LEVEL_ABOVE_2G = CHANNEL_UTILIZATION_SCALE * 6 / 100;
     // Minimum time interval in ms between two link layer stats cache updates
     private static final int LLSTATS_CACHE_UPDATE_INTERVAL_MIN_MS = 30_000;
     // Maximum time margin between two link layer stats for connection duration update
@@ -511,8 +508,8 @@ public class WifiDataStall {
             @NonNull WifiInfo wifiInfo,
             long txBytes, long rxBytes) {
         int currFrequency = wifiInfo.getFrequency();
-        mWifiChannelUtilization.refreshChannelStatsAndChannelUtilization(newStats, currFrequency);
-        int ccaLevel = mWifiChannelUtilization.getUtilizationRatio(currFrequency);
+        int ccaLevel = mWifiDataStallHelper.getCcaLevel(mWifiChannelUtilization, newStats,
+                currFrequency);
         mWifiMetrics.incrementChannelUtilizationCount(ccaLevel, currFrequency);
         if (oldStats == null || newStats == null) {
             // First poll after new association
@@ -556,12 +553,6 @@ public class WifiDataStall {
                 && mLastFrequency == currFrequency);
         mLastFrequency = currFrequency;
         mLastBssid = wifiInfo.getBSSID();
-
-        if (ccaLevel == BssLoad.INVALID) {
-            ccaLevel = wifiInfo.is24GHz() ? DEFAULT_CCA_LEVEL_2G : DEFAULT_CCA_LEVEL_ABOVE_2G;
-            logd(" use default cca Level");
-        }
-        logd(" ccaLevel = " + ccaLevel);
 
         int txPer = deltas.getTxPer(isSameBssidAndFreq);
 
