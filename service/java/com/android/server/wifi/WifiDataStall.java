@@ -212,6 +212,8 @@ public class WifiDataStall {
         mTxTputKbps = INVALID_THROUGHPUT;
         mRxTputKbps = INVALID_THROUGHPUT;
         mChannelBandwidth = ScanResult.UNSPECIFIED;
+        mOldStats = null;
+        mWifiMetrics.resetWifiIsUnusableLinkLayerStats();
     }
 
     private void createTelephonyManagerForDefaultDataSubIfNeeded() {
