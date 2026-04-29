@@ -548,11 +548,13 @@ public class WifiDataStall {
         boolean possibleDataStallRx = throughputs.isRxTputLow
                 || ccaLevel >= mDeviceConfigFacade.getDataStallCcaLevelThr();
 
-        boolean dataStallTx = isTxTrafficHigh ? possibleDataStallTx : mDataStallTx;
-        boolean dataStallRx = isRxTrafficHigh ? possibleDataStallRx : mDataStallRx;
-
-        return detectConsecutiveTwoDataStalls(ifaceName, deltas.timeStampDeltaMs,
-                dataStallTx, dataStallRx);
+        boolean dataStallTx = isTxTrafficHigh ? possibleDataStallTx : false;
+        boolean dataStallRx = isRxTrafficHigh ? possibleDataStallRx : false;
+        if (isTxTrafficHigh || isRxTrafficHigh) {
+            return detectConsecutiveTwoDataStalls(ifaceName, deltas.timeStampDeltaMs, dataStallTx,
+                    dataStallRx);
+        } // otherwise, just ignore this poll.
+        return WifiIsUnusableEvent.TYPE_UNKNOWN;
     }
 
     // Data stall event is triggered if there are consecutive Tx and/or Rx data stalls
@@ -560,47 +562,29 @@ public class WifiDataStall {
     // Reset mDataStallStartTimeMs to -1 if currently there is no Tx or Rx data stall
     private int detectConsecutiveTwoDataStalls(String ifaceName, int timeStampDeltaMs,
             boolean dataStallTx, boolean dataStallRx) {
-        if (timeStampDeltaMs >= MAX_MS_DELTA_FOR_DATA_STALL) {
-            return WifiIsUnusableEvent.TYPE_UNKNOWN;
-        }
+        int result = WifiIsUnusableEvent.TYPE_UNKNOWN;
 
-        if (dataStallTx || dataStallRx) {
+        if ((timeStampDeltaMs <= MAX_MS_DELTA_FOR_DATA_STALL) && (dataStallTx || dataStallRx)) {
             mDataStallTx = mDataStallTx || dataStallTx;
             mDataStallRx = mDataStallRx || dataStallRx;
             if (mDataStallStartTimeMs == -1) {
                 mDataStallStartTimeMs = mClock.getElapsedSinceBootMillis();
-                if (mDeviceConfigFacade.getDataStallDurationMs() == 0) {
-                    mDataStallStartTimeMs = -1;
-                    int result = calculateUsabilityEventType(ifaceName, mDataStallTx,
-                            mDataStallRx);
-                    mDataStallRx = false;
-                    mDataStallTx = false;
-                    return result;
-                }
-            } else {
-                long elapsedTime = mClock.getElapsedSinceBootMillis() - mDataStallStartTimeMs;
-                if (elapsedTime >= mDeviceConfigFacade.getDataStallDurationMs()) {
-                    mDataStallStartTimeMs = -1;
-                    if (elapsedTime <= VALIDITY_PERIOD_OF_DATA_STALL_START_MS) {
-                        int result = calculateUsabilityEventType(ifaceName, mDataStallTx,
-                                mDataStallRx);
-                        mDataStallRx = false;
-                        mDataStallTx = false;
-                        return result;
-                    } else {
-                        mDataStallTx = false;
-                        mDataStallRx = false;
-                    }
-                } else {
-                    // No need to do anything.
-                }
             }
-        } else {
+            long elapsedTimeMs = mClock.getElapsedSinceBootMillis() - mDataStallStartTimeMs;
+            if (elapsedTimeMs >= mDeviceConfigFacade.getDataStallDurationMs()) {
+                if (elapsedTimeMs <= VALIDITY_PERIOD_OF_DATA_STALL_START_MS) {
+                    result = calculateUsabilityEventType(ifaceName, mDataStallTx, mDataStallRx);
+                } // otherwise, just reset the data stall state.
+                mDataStallStartTimeMs = -1;
+                mDataStallRx = false;
+                mDataStallTx = false;
+            } // otherwise, just wait for the next poll.
+        } else { // reset the data stall state.
             mDataStallStartTimeMs = -1;
-            mDataStallTx = false;
             mDataStallRx = false;
+            mDataStallTx = false;
         }
-        return WifiIsUnusableEvent.TYPE_UNKNOWN;
+        return result;
     }
 
     private int updateTxPer(long txSuccessDelta, long txRetriesDelta, boolean isSameBssidAndFreq,
