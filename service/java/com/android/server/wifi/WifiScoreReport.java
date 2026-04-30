@@ -645,6 +645,9 @@ public class WifiScoreReport {
         }
         mLastLowScoreScanTimestampMs = INVALID_TIMESTAMP_MS;
         mLastNudCheckTimeMs = INVALID_TIMESTAMP_MS;
+        if (mNetworkPreEvaluationManager != null) {
+            mNetworkPreEvaluationManager.clearPendingPreEvaluation();
+        }
         if (mVerboseLoggingEnabled) Log.d(TAG, "reset");
     }
 

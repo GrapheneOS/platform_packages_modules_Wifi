@@ -20,6 +20,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.MockitoAnnotations.initMocks;
 import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -34,7 +35,6 @@ import androidx.test.filters.SmallTest;
 import org.mockito.Mock;
 import org.junit.Before;
 import org.junit.Test;
-import org.mockito.Mock;
 
 import java.time.Duration;
 
@@ -261,5 +261,43 @@ public class NetworkPreEvaluationManagerTest extends WifiBaseTest {
 
         // Verify that nothing was called on the callback
         verifyNoMoreInteractions(mMockCallback);
+    }
+
+    @Test
+    public void clearPendingPreEvaluation_removesTimeoutRunnable() {
+        // Start pre-evaluation
+        mNetworkPreEvaluationManager.startPreEvaluation(TEST_PROFILE_KEY, mMockCallback);
+
+        // Cancel pending events
+        mNetworkPreEvaluationManager.clearPendingPreEvaluation();
+
+        // Move the time forward and verify tasks
+        mTestLooper.moveTimeForward(NetworkPreEvaluationManager.PRE_EVALUATION_TIMEOUT_MS);
+        mTestLooper.dispatchAll();
+
+        verify(mMockCallback, never()).onFail(anyString());
+        verify(mMockCallback, never()).onPass(anyString());
+    }
+
+    @Test
+    public void startPreEvaluation_cancelsPreviousTimer() {
+        // Start first pre-evaluation
+        mNetworkPreEvaluationManager.startPreEvaluation(TEST_PROFILE_KEY, mMockCallback);
+
+        // Start second pre-evaluation (should cancel first timer)
+        NetworkPreEvaluationManager.PreEvaluationResultCallback mockCallback2 =
+                mock(NetworkPreEvaluationManager.PreEvaluationResultCallback.class);
+        mNetworkPreEvaluationManager.startPreEvaluation(TEST_PROFILE_KEY, mockCallback2);
+
+        mTestLooper.moveTimeForward(NetworkPreEvaluationManager.PRE_EVALUATION_TIMEOUT_MS - 100);
+        mTestLooper.dispatchAll();
+
+        verify(mMockCallback, never()).onFail(anyString());
+
+        mTestLooper.moveTimeForward(200);
+        mTestLooper.dispatchAll();
+
+        verify(mMockCallback, never()).onFail(anyString());
+        verify(mockCallback2).onFail(TEST_PROFILE_KEY);
     }
 }

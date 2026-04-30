@@ -104,6 +104,8 @@ public class NetworkPreEvaluationManager {
                 && getPreEvaluationEnabled(profileKey);
     }
 
+    private Runnable mTimeoutRunnable = null;
+
     /**
      * Starts the pre-evaluation for the given network.
      *
@@ -115,9 +117,14 @@ public class NetworkPreEvaluationManager {
             return;
         }
         mCallBack = callback;
+        cancelTimeout();
         // Start a timer to call onFail if pre-evaluation is not complete within the specified time.
-        mHandler.postDelayed(() -> stopPreEvaluation(profileKey, false),
-                PRE_EVALUATION_TIMEOUT_MS);
+        mTimeoutRunnable = () -> {
+            vlogd("Timeout for profileKey=" + profileKey + ", calling onFail");
+            mTimeoutRunnable = null;
+            stopPreEvaluation(profileKey, false);
+        };
+        mHandler.postDelayed(mTimeoutRunnable, PRE_EVALUATION_TIMEOUT_MS);
     }
 
     /**
@@ -127,6 +134,7 @@ public class NetworkPreEvaluationManager {
      * @param isUsable Whether the network is usable.
      */
     public void stopPreEvaluation(String profileKey, boolean isUsable) {
+        cancelTimeout();
         if (mCallBack == null || profileKey == null) {
             return;
         }
@@ -135,6 +143,21 @@ public class NetworkPreEvaluationManager {
         } else {
             mCallBack.onFail(profileKey);
         }
+        mCallBack = null;
+    }
+
+    private void cancelTimeout() {
+        if (mTimeoutRunnable != null) {
+            mHandler.removeCallbacks(mTimeoutRunnable);
+            mTimeoutRunnable = null;
+        }
+    }
+
+    /**
+     * Cleans up ongoing evaluation callbacks related to session tear-downs.
+     */
+    public void clearPendingPreEvaluation() {
+        cancelTimeout();
         mCallBack = null;
     }
 
