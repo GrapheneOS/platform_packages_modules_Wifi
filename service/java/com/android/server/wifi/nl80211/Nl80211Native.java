@@ -107,6 +107,7 @@ import java.util.concurrent.Executor;
 public class Nl80211Native {
     private static final String TAG = "Nl80211Native";
     private volatile boolean mVerboseLoggingEnabled;
+    private volatile boolean mScanMacRandomizationEnabled = true;
 
     private static final int MAX_SSID_LENGTH = 32;
     @VisibleForTesting
@@ -906,6 +907,13 @@ public class Nl80211Native {
     }
 
     /**
+     * Set whether scan MAC randomization is enabled.
+     */
+    public void setScanMacRandomizationEnabled(boolean enabled) {
+        mScanMacRandomizationEnabled = enabled;
+    }
+
+    /**
      * This method serves as a pass-through to get the Wi-Fi chip stats.
      *
      * @param interfaceName The name of the interface to get the power stats for.
@@ -1342,7 +1350,7 @@ public class Nl80211Native {
 
             boolean requestRandomMac =
                     ifaceInfo.wiphyInfo.wiphyFeatures.supportsRandomMacOneShotScan
-                            && !ifaceInfo.associated;
+                            && !ifaceInfo.associated && mScanMacRandomizationEnabled;
 
             boolean enable6GhzRnr = false;
             byte[] vendorIes = null;
@@ -1641,7 +1649,7 @@ public class Nl80211Native {
 
             Nl80211Utils.WiphyFeatures wiphyFeatures = ifaceInfo.wiphyInfo.wiphyFeatures;
             boolean requestRandomMac = wiphyFeatures.supportsRandomMacSchedScan
-                    && !ifaceInfo.associated;
+                    && !ifaceInfo.associated && mScanMacRandomizationEnabled;
             boolean requestLowPower = wiphyFeatures.supportsLowPowerOneShotScan;
             boolean requestSchedScanRelativeRssi = wiphyFeatures.supportsExtSchedScanRelativeRssi;
 
