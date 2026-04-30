@@ -472,7 +472,9 @@ public class WifiPowerStatsManager {
             // Band Derivation
             int currentBand = 0;
             if (legacyStats.links != null && legacyStats.links.length > 0) {
-                currentBand = getBandFromFrequency(legacyStats.links[0].frequencyMhz);
+                if (legacyStats.links[0] != null) {
+                    currentBand = getBandFromFrequency(legacyStats.links[0].frequencyMhz);
+                }
             }
 
             // Core Radio Stats Mapping
@@ -481,7 +483,9 @@ public class WifiPowerStatsManager {
             if (legacyStats.radioStats != null) {
                 int numRadios = legacyStats.radioStats.length;
                 for (int i = 0; i < numRadios; i++) {
-                    coreStatsList.add(deriveCoreStats(legacyStats.radioStats[i]));
+                    if (legacyStats.radioStats[i] != null) {
+                        coreStatsList.add(deriveCoreStats(legacyStats.radioStats[i]));
+                    }
                 }
             } else {
                 coreStatsList.add(deriveCoreStatsFromTopLevel(legacyStats));
@@ -496,7 +500,7 @@ public class WifiPowerStatsManager {
 
             if (legacyStats.peerInfo != null) {
                 for (WifiLinkLayerStats.PeerInfo peer : legacyStats.peerInfo) {
-                    if (peer.rateStats != null) {
+                    if (peer != null && peer.rateStats != null) {
                         txRateInfos.addAll(mapRateInfos(peer.rateStats, true, currentBand));
                         rxRateInfos.addAll(mapRateInfos(peer.rateStats, false, currentBand));
                     }
@@ -548,6 +552,7 @@ public class WifiPowerStatsManager {
             if (legacyRates == null) return convertedList;
 
             for (WifiLinkLayerStats.RateStat rateStat : legacyRates) {
+                if (rateStat == null) continue;
                 long count = isTx ? rateStat.txMpdu : rateStat.rxMpdu;
 
                 if (count > 0) {
