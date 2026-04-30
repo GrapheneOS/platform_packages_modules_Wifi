@@ -27,6 +27,8 @@ import android.util.ArraySet;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.wifi.flags.FeatureFlags;
 
+import java.io.FileDescriptor;
+import java.io.PrintWriter;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;
@@ -37,6 +39,7 @@ import java.util.function.Consumer;
  * This class allows getting all configurable flags from DeviceConfig.
  */
 public class DeviceConfigFacade {
+    public static final String DUMP_ARG = "DeviceConfigFacade";
     private final Context mContext;
     private final WifiMetrics mWifiMetrics;
 
@@ -950,5 +953,98 @@ public class DeviceConfigFacade {
 
     public FeatureFlags getFeatureFlags() {
         return mFeatureFlags;
+    }
+
+    /**
+     * Dump output for debugging.
+     */
+    public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
+        pw.println("Dump of DeviceConfigFacade");
+        pw.println("mIsAbnormalConnectionBugreportEnabled = "
+                + mIsAbnormalConnectionBugreportEnabled);
+        pw.println("mAbnormalConnectionDurationMs = " + mAbnormalConnectionDurationMs);
+        pw.println("mDataStallDurationMs = " + mDataStallDurationMs);
+        pw.println("mDataStallTxTputThrKbps = " + mDataStallTxTputThrKbps);
+        pw.println("mDataStallTxTputThrVoipKbps = " + mDataStallTxTputThrVoipKbps);
+        pw.println("mDataStallRxTputThrKbps = " + mDataStallRxTputThrKbps);
+        pw.println("mDataStallRxTputThrVoipKbps = " + mDataStallRxTputThrVoipKbps);
+        pw.println("mDataStallTxPerThr = " + mDataStallTxPerThr);
+        pw.println("mDataStallCcaLevelThr = " + mDataStallCcaLevelThr);
+        pw.println("mTxTputSufficientLowThrKbps = " + mTxTputSufficientLowThrKbps);
+        pw.println("mTxTputSufficientHighThrKbps = " + mTxTputSufficientHighThrKbps);
+        pw.println("mRxTputSufficientLowThrKbps = " + mRxTputSufficientLowThrKbps);
+        pw.println("mRxTputSufficientHighThrKbps = " + mRxTputSufficientHighThrKbps);
+        pw.println("mTputSufficientRatioThrNum = " + mTputSufficientRatioThrNum);
+        pw.println("mTputSufficientRatioThrDen = " + mTputSufficientRatioThrDen);
+        pw.println("mTxPktPerSecondThr = " + mTxPktPerSecondThr);
+        pw.println("mRxPktPerSecondThr = " + mRxPktPerSecondThr);
+        pw.println("mConnectionFailureHighThrPercent = " + mConnectionFailureHighThrPercent);
+        pw.println("mConnectionFailureCountMin = " + mConnectionFailureCountMin);
+        pw.println("mConnectionFailureDisconnectionHighThrPercent = "
+                + mConnectionFailureDisconnectionHighThrPercent);
+        pw.println("mConnectionFailureDisconnectionCountMin = "
+                + mConnectionFailureDisconnectionCountMin);
+        pw.println("mAssocRejectionHighThrPercent = " + mAssocRejectionHighThrPercent);
+        pw.println("mAssocRejectionCountMin = " + mAssocRejectionCountMin);
+        pw.println("mAssocTimeoutHighThrPercent = " + mAssocTimeoutHighThrPercent);
+        pw.println("mAssocTimeoutCountMin = " + mAssocTimeoutCountMin);
+        pw.println("mAuthFailureHighThrPercent = " + mAuthFailureHighThrPercent);
+        pw.println("mAuthFailureCountMin = " + mAuthFailureCountMin);
+        pw.println("mShortConnectionNonlocalHighThrPercent = "
+                + mShortConnectionNonlocalHighThrPercent);
+        pw.println("mShortConnectionNonlocalCountMin = " + mShortConnectionNonlocalCountMin);
+        pw.println("mDisconnectionNonlocalHighThrPercent = "
+                + mDisconnectionNonlocalHighThrPercent);
+        pw.println("mDisconnectionNonlocalCountMin = " + mDisconnectionNonlocalCountMin);
+        pw.println("mHealthMonitorRatioThrNumerator = " + mHealthMonitorRatioThrNumerator);
+        pw.println("mHealthMonitorMinRssiThrDbm = " + mHealthMonitorMinRssiThrDbm);
+        pw.println("mRandomizationFlakySsidHotlist = " + mRandomizationFlakySsidHotlist);
+        pw.println("mNonPersistentMacRandomizationSsidAllowlist = "
+                + mNonPersistentMacRandomizationSsidAllowlist);
+        pw.println("mNonPersistentMacRandomizationSsidBlocklist = "
+                + mNonPersistentMacRandomizationSsidBlocklist);
+        pw.println("mIsAbnormalConnectionFailureBugreportEnabled = "
+                + mIsAbnormalConnectionFailureBugreportEnabled);
+        pw.println("mIsAbnormalDisconnectionBugreportEnabled = "
+                + mIsAbnormalDisconnectionBugreportEnabled);
+        pw.println("mHealthMonitorMinNumConnectionAttempt = "
+                + mHealthMonitorMinNumConnectionAttempt);
+        pw.println("mBugReportMinWindowMs = " + mBugReportMinWindowMs);
+        pw.println("mBugReportThresholdExtraRatio = " + mBugReportThresholdExtraRatio);
+        pw.println("mWifiBatterySaverEnabled = " + mWifiBatterySaverEnabled);
+        pw.println("mIsOverlappingConnectionBugreportEnabled = "
+                + mIsOverlappingConnectionBugreportEnabled);
+        pw.println("mOverlappingConnectionDurationThresholdMs = "
+                + mOverlappingConnectionDurationThresholdMs);
+        pw.println("mTxLinkSpeedLowThresholdMbps = " + mTxLinkSpeedLowThresholdMbps);
+        pw.println("mRxLinkSpeedLowThresholdMbps = " + mRxLinkSpeedLowThresholdMbps);
+        pw.println("mHealthMonitorShortConnectionDurationThrMs = "
+                + mHealthMonitorShortConnectionDurationThrMs);
+        pw.println("mAbnormalDisconnectionReasonCodeMask = "
+                + mAbnormalDisconnectionReasonCodeMask);
+        pw.println("mHealthMonitorRssiPollValidTimeMs = " + mHealthMonitorRssiPollValidTimeMs);
+        pw.println("mNonstationaryScanRssiValidTimeMs = " + mNonstationaryScanRssiValidTimeMs);
+        pw.println("mStationaryScanRssiValidTimeMs = " + mStationaryScanRssiValidTimeMs);
+        pw.println("mHealthMonitorFwAlertValidTimeMs = " + mHealthMonitorFwAlertValidTimeMs);
+        pw.println("mMinConfirmationDurationSendLowScoreMs = "
+                + mMinConfirmationDurationSendLowScoreMs);
+        pw.println("mRssiThresholdNotSendLowScoreToCsDbm = "
+                + mRssiThresholdNotSendLowScoreToCsDbm);
+        pw.println("mTrafficStatsThresholdMaxKbyte = " + mTrafficStatsThresholdMaxKbyte);
+        pw.println("mBandwidthEstimatorLargeTimeConstantSec = "
+                + mBandwidthEstimatorLargeTimeConstantSec);
+        pw.println("mInterfaceFailureBugreportEnabled = " + mInterfaceFailureBugreportEnabled);
+        pw.println("mP2pFailureBugreportEnabled = " + mP2pFailureBugreportEnabled);
+        pw.println("mApmEnhancementEnabled = " + mApmEnhancementEnabled);
+        pw.println("mHighPerfLockDeprecated = " + mHighPerfLockDeprecated);
+        pw.println("mOobPseudonymEnabled = "
+                + (mOobPseudonymEnabled.isPresent() ? mOobPseudonymEnabled.get() : "empty"));
+        pw.println("mApplicationQosPolicyApiEnabled = " + mApplicationQosPolicyApiEnabled);
+        pw.println("mAdjustPollRssiIntervalEnabled = " + mAdjustPollRssiIntervalEnabled);
+        pw.println("mSoftwarePnoEnabled = " + mSoftwarePnoEnabled);
+        pw.println("mIncludePasspointSsidsInPnoScans = " + mIncludePasspointSsidsInPnoScans);
+        pw.println("mHandleRssiOrganicKernelFailuresEnabled = "
+                + mHandleRssiOrganicKernelFailuresEnabled);
+        pw.println("mDisabledAutoBugreports = " + mDisabledAutoBugreports);
     }
 }

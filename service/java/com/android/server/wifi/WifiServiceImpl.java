@@ -6314,6 +6314,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 mWifiCarrierInfoManager.dump(fd, pw, args);
             } else if (PasspointManager.DUMP_ARG.equals(arg0)) {
                 mPasspointManager.dump(pw, true);
+            } else if (DeviceConfigFacade.DUMP_ARG.equals(arg0)) {
+                mDeviceConfigFacade.dump(fd, pw, args);
             } else {
                 pw.println("Verbose logging is " + (mVerboseLoggingEnabled ? "on" : "off"));
                 pw.println("mVerboseLoggingLevel " + mVerboseLoggingLevel);
@@ -6404,6 +6406,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 if (mWifiPowerStatsManager != null) {
                     mWifiPowerStatsManager.dump(fd, pw, args);
                 }
+                pw.println();
+                mDeviceConfigFacade.dump(fd, pw, args);
             }
         }, TAG + "#dump");
     }
