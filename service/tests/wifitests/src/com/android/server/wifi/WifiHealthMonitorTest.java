@@ -115,6 +115,8 @@ public class WifiHealthMonitorTest extends WifiBaseTest {
     WifiGlobals mWifiGlobals;
     @Mock
     WifiMetrics mWifiMetrics;
+    @Mock
+    ScoringParams mScoringParams;
 
     private final ArrayList<String> mKeys = new ArrayList<>();
     private final ArrayList<WifiScoreCard.BlobListener> mBlobListeners = new ArrayList<>();
@@ -181,7 +183,7 @@ public class WifiHealthMonitorTest extends WifiBaseTest {
         mWifiConfigManager = mockConfigManager();
 
         mWifiScoreCard = new WifiScoreCard(mClock, "some seed", mDeviceConfigFacade,
-                mContext, mWifiGlobals);
+                mContext, mWifiGlobals, mScoringParams);
         mAlarmManager = new TestAlarmManager();
         when(mContext.getSystemService(Context.ALARM_SERVICE))
                 .thenReturn(mAlarmManager.getAlarmManager());
