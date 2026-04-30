@@ -6078,34 +6078,34 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             Pair<WifiAwareClientState, WifiAwareDiscoverySessionState> data =
                     getClientSessionForPubSubId(pubSubId);
             if (data == null) {
-                Log.e(TAG, "onBootStrappingConfirmReceivedLocal: no session "
-			+ "found for pubSubId=" + pubSubId);
+                Log.e(TAG, "onBootStrappingConfirmReceivedLocal: no session found for pubSubId="
+                        + pubSubId);
                 return false;
             }
             PeerHandle peerHandle = data.second.getPeerHandleFromPeerMac(peerDiscMacAddr);
+            int peerId = 0;
             if (peerHandle == null) {
                 /* bootstrappingId is used as requestor instance id to identify peer */
-                data.second.getPeerIdOrAddIfNew(bootstrappingId, peerDiscMacAddr, 0,
+                peerId = data.second.getPeerIdOrAddIfNew(bootstrappingId, peerDiscMacAddr, 0,
                     mWifiManager.getConnectionInfo());
+            } else {
+                peerId = peerHandle.peerId;
             }
-            data.second.onBootStrappingConfirmReceived(bootstrappingId, accept,
-		    bootstrappingMethod);
-        }
-        else
-        {
+            data.second.onBootStrappingConfirmReceived(peerId, accept, bootstrappingMethod);
+        } else {
             if (responseCode == NAN_BOOTSTRAPPING_COMEBACK && comeBackDelay > 0) {
                 if (!info.mIsComeBackFollowUp) {
                     initiateBootStrappingSetupRequest(info.mClientId, info.mSessionId,
-			info.mPeerId, info.mMethod, comeBackDelay * 1024 / 1000,
-			cookie, info.mSsi);
+                            info.mPeerId, info.mMethod, comeBackDelay * 1024 / 1000, cookie,
+                            info.mSsi);
                     return true;
                 }
-                Log.e(TAG, "onBootStrappingConfirmReceivedLocal come back event on a"
-                        + "comback followup request, handle it as reject!");
+                Log.e(TAG, "onBootStrappingConfirmReceivedLocal come back event on a "
+                        + "comeback followup request, handle it as reject!");
             }
             String methodString = "onBootStrappingConfirmReceivedLocal";
             WifiAwareDiscoverySessionState session = getClientSession(info.mClientId,
-		info.mSessionId, methodString);
+                    info.mSessionId, methodString);
             if (session == null) {
                 return false;
             }
