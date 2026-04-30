@@ -121,7 +121,7 @@ public class WifiVoipDetector {
             }
             mIsOTTCallOn = isOTTCallOn;
             String log = "Audio mode (" + (mIsOTTCallOn ? "Enter" : "Leave")
-                    + " OTT) onModeChanged to " + audioMode;
+                    + " OTT) onModeChanged to " + audioModeToString(audioMode);
             mLocalLog.log(log);
             if (mVerboseLoggingEnabled) {
                 Log.d(TAG, log);
@@ -176,9 +176,10 @@ public class WifiVoipDetector {
         final boolean wifiVipOn = isWifiVoipOn();
         int newMode = wifiVipOn ? WifiChip.WIFI_VOIP_MODE_VOICE : WifiChip.WIFI_VOIP_MODE_OFF;
         if (mCurrentMode != newMode) {
-            String log = "Update voip over wifi to new mode: " + newMode;
+            String log = "Update voip over wifi to new mode: " + voipModeToString(newMode);
             if (!mWifiInjector.getWifiNative().setVoipMode(newMode)) {
-                log = "Failed to set Voip Mode to " + newMode + " (maybe not supported?)";
+                log = "Failed to set Voip Mode to " + voipModeToString(newMode)
+                        + " (maybe not supported?)";
             } else {
                 mCurrentMode = newMode;
                 mWifiInjector.getWifiMetrics().setVoipMode(mCurrentMode);
@@ -239,6 +240,32 @@ public class WifiVoipDetector {
         executeWifiVoIPOptimization();
     }
 
+    private String voipModeToString(int mode) {
+        return mode == WifiChip.WIFI_VOIP_MODE_VOICE ? "WIFI_VOIP_MODE_VOICE"
+                : "WIFI_VOIP_MODE_OFF";
+    }
+
+    private String audioModeToString(int mode) {
+        return switch (mode) {
+            case AudioManager.MODE_NORMAL
+                -> "MODE_NORMAL";
+            case AudioManager.MODE_RINGTONE
+                -> "MODE_RINGTONE";
+            case AudioManager.MODE_IN_CALL
+                -> "MODE_IN_CALL";
+            case AudioManager.MODE_IN_COMMUNICATION
+                -> "MODE_IN_COMMUNICATION";
+            case AudioManager.MODE_COMMUNICATION_REDIRECT
+                -> "MODE_COMMUNICATION_REDIRECT";
+            case AudioManager.MODE_CALL_SCREENING
+                -> "MODE_CALL_SCREENING";
+            case AudioManager.MODE_CALL_REDIRECT
+                -> "MODE_CALL_REDIRECT";
+            default
+                -> "MODE_UNKNOWN (" + mode + ")";
+        };
+    }
+
     /**
      * Dump output for debugging.
      */
@@ -249,6 +276,6 @@ public class WifiVoipDetector {
         pw.println("mIsOTTCallOn = " + mIsOTTCallOn);
         pw.println("mIsVoWifiOn = " + mIsVoWifiOn);
         pw.println("mIsWifiConnected = " + mIsWifiConnected);
-        pw.println("mCurrentMode = " + mCurrentMode);
+        pw.println("mCurrentMode = " + voipModeToString(mCurrentMode));
     }
 }
