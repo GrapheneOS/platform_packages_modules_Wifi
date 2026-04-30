@@ -295,7 +295,7 @@ abstract class SupplicantStaIfaceCallbackHidlImpl extends ISupplicantStaIfaceCal
                 }
                 if (mStateBeforeDisconnect == State.FOURWAY_HANDSHAKE
                         && NativeUtil.isEapol4WayHandshakeFailureDueToWrongPassword(
-                                curConfiguration, locallyGenerated, reasonCode)) {
+                                curConfiguration, null, locallyGenerated, reasonCode)) {
                     mWifiMonitor.broadcastAuthenticationFailureEvent(
                             mIfaceName, WifiManager.ERROR_AUTH_FAILURE_WRONG_PSWD, -1,
                             mCurrentSsid, MacAddress.fromBytes(bssid));

@@ -461,16 +461,24 @@ public class NativeUtil {
      *
      */
     public static boolean isEapol4WayHandshakeFailureDueToWrongPassword(WifiConfiguration config,
-            boolean locallyGenerated, int reasonCode) {
-        SecurityParams params = config.getNetworkSelectionStatus().getCandidateSecurityParams();
-        boolean isPsk;
-        if (params != null) {
-            isPsk = params.isSecurityType(WifiConfiguration.SECURITY_TYPE_PSK)
-                    || params.isSecurityType(WifiConfiguration.SECURITY_TYPE_WAPI_PSK);
+            BitSet keyMgmtMask, boolean locallyGenerated, int reasonCode) {
+        boolean isPsk = false;
+        if (keyMgmtMask != null) {
+            isPsk = keyMgmtMask.get(WifiConfiguration.KeyMgmt.WAPI_PSK)
+                    || keyMgmtMask.get(WifiConfiguration.KeyMgmt.WPA2_PSK)
+                    || keyMgmtMask.get(WifiConfiguration.KeyMgmt.WPA_PSK_SHA256)
+                    || keyMgmtMask.get(WifiConfiguration.KeyMgmt.FT_PSK)
+                    || keyMgmtMask.get(WifiConfiguration.KeyMgmt.WPA_PSK);
         } else {
-            Log.e(TAG, "Candidate security params is null");
-            isPsk = WifiConfigurationUtil.isConfigForPskNetwork(config)
-                    || WifiConfigurationUtil.isConfigForWapiPskNetwork(config);
+            SecurityParams params = config.getNetworkSelectionStatus().getCandidateSecurityParams();
+            if (params != null) {
+                isPsk = params.isSecurityType(WifiConfiguration.SECURITY_TYPE_PSK)
+                        || params.isSecurityType(WifiConfiguration.SECURITY_TYPE_WAPI_PSK);
+            } else {
+                Log.e(TAG, "Candidate security params is null");
+                isPsk = WifiConfigurationUtil.isConfigForPskNetwork(config)
+                        || WifiConfigurationUtil.isConfigForWapiPskNetwork(config);
+            }
         }
         if (!isPsk) {
             return false;
