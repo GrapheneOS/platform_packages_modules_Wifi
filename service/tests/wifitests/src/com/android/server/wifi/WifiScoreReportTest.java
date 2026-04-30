@@ -404,6 +404,12 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 : ConnectedScorer.WIFI_SECONDARY_MAX_SCORE;
     }
 
+    @Test
+    public void testResetInvokesClearPendingEvaluation() {
+        mWifiScoreReport.reset();
+        verify(mMockNetworkPreEvaluationManager).clearPendingPreEvaluation();
+    }
+
     /**
      * Test for score reporting
      *
