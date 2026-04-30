@@ -329,4 +329,59 @@ public class WifiPowerStatsManagerTest {
         verify(softApManager).getInterfaceName();
         verify(mNl80211Native).getWifiChipStats(softApInterfaceName);
     }
+
+    private WifiLinkLayerStats createLegacyStatsWithNullElements() {
+        WifiLinkLayerStats legacyStats = new WifiLinkLayerStats();
+        legacyStats.on_time = 1000;
+        legacyStats.tx_time = 200;
+        legacyStats.rx_time = 300;
+
+        // 1. Null link at index 0
+        legacyStats.links = new WifiLinkLayerStats.LinkSpecificStats[1];
+        legacyStats.links[0] = null;
+
+        // 2. Null radio stat among valid ones
+        legacyStats.radioStats = new WifiLinkLayerStats.RadioStat[2];
+        legacyStats.radioStats[0] = null;
+        legacyStats.radioStats[1] = new WifiLinkLayerStats.RadioStat();
+        legacyStats.radioStats[1].radio_id = 1;
+        legacyStats.radioStats[1].on_time = 500;
+        legacyStats.radioStats[1].tx_time = 100;
+        legacyStats.radioStats[1].rx_time = 100;
+
+        // 3. Null peer info and 4. null rate stat among valid ones
+        legacyStats.peerInfo = new WifiLinkLayerStats.PeerInfo[2];
+        legacyStats.peerInfo[0] = null;
+        legacyStats.peerInfo[1] = new WifiLinkLayerStats.PeerInfo();
+        legacyStats.peerInfo[1].rateStats = new WifiLinkLayerStats.RateStat[2];
+        legacyStats.peerInfo[1].rateStats[0] = null;
+        legacyStats.peerInfo[1].rateStats[1] = new WifiLinkLayerStats.RateStat();
+        legacyStats.peerInfo[1].rateStats[1].rateMcsIdx = 5;
+        legacyStats.peerInfo[1].rateStats[1].txMpdu = 10;
+
+        return legacyStats;
+    }
+
+    @Test
+    public void testGetPowerStatsForMetrics_FallbackToLegacy_WithNullElements() {
+        when(Flags.powerStatsApi()).thenReturn(false);
+
+        WifiLinkLayerStats legacyStats = createLegacyStatsWithNullElements();
+
+        mWifiPowerStatsManager.updateLatestLinkLayerStats(legacyStats);
+
+        WifiChipStats stats = mWifiPowerStatsManager.getPowerStatsForMetrics();
+
+        assertNotNull(stats);
+
+        // Verify that only the 1 valid radio stat was processed
+        assertEquals(1, stats.numWifiCore);
+        assertEquals(1, stats.coreStats[0].coreIndex);
+        assertEquals(500, stats.coreStats[0].radioOnTimeMs);
+
+        // Verify that only the 1 valid rate stat was processed
+        assertEquals(1, stats.txRateStats[0].rates.size());
+        assertEquals(5, stats.txRateStats[0].rates.get(0).rateIndex);
+        assertEquals(10, stats.txRateStats[0].rates.get(0).count);
+    }
 }
