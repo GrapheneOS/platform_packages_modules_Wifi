@@ -7425,7 +7425,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             // checkDataStallAndThroughputSufficiency() should be called before
             // mWifiScoreReport.calculateAndReportScore() which needs the latest throughput
             int statusDataStall = mWifiDataStall.checkDataStallAndThroughputSufficiency(
-                    mInterfaceName, mLastConnectionCapabilities, mLastLinkLayerStats, stats,
+                    mInterfaceName, mLastConnectionCapabilities, stats,
                     mWifiInfo, txBytes, rxBytes);
             // This function will update stats that are used for WifiUsabilityStatsEntry and
             // logScorerPredictionResult, so it should be called before

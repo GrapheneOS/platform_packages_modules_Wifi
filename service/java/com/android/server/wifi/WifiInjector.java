@@ -560,9 +560,17 @@ public class WifiInjector {
         mWifiHealthMonitor = new WifiHealthMonitor(mContext, this, mClock, mWifiConfigManager,
             mWifiScoreCard, mWifiHandler, mWifiNative, l2KeySeed, mDeviceConfigFacade,
             mActiveModeWarden);
+        if (SdkLevel.isAtLeastV() && Flags.passCopiedCallStateList()
+                && mContext.getResources().getBoolean(R.bool.config_wifiVoipDetectionEnabled)) {
+            mWifiVoipDetector = new WifiVoipDetector(mContext, mWifiHandler, this,
+                    mWifiCarrierInfoManager);
+        } else {
+            mWifiVoipDetector = null;
+        }
         mWifiDataStall = new WifiDataStall(mWifiMetrics, mContext,
                 mDeviceConfigFacade, wifiChannelUtilizationConnected, mClock, mWifiHandler,
-                mThroughputPredictor, mActiveModeWarden, mCmiMonitor, mWifiGlobals);
+                mThroughputPredictor, mActiveModeWarden, mCmiMonitor, mWifiGlobals,
+                new WifiDataStallHelper(mDeviceConfigFacade), mWifiVoipDetector, mFeatureFlags);
         mWifiMetrics.setWifiDataStall(mWifiDataStall);
         mNetworkPreEvaluationManager = new NetworkPreEvaluationManager(mClock, mWifiDataStall,
                 mWifiGlobals, mWifiHandler);
@@ -684,13 +692,6 @@ public class WifiInjector {
                 WifiTwtSession.MAX_TWT_SESSIONS, 1);
         mBackupRestoreController =
                 new BackupRestoreController(mWifiSettingsBackupRestore, mClock);
-        if (SdkLevel.isAtLeastV() && Flags.passCopiedCallStateList()
-                && mContext.getResources().getBoolean(R.bool.config_wifiVoipDetectionEnabled)) {
-            mWifiVoipDetector = new WifiVoipDetector(mContext, mWifiHandler, this,
-                    mWifiCarrierInfoManager);
-        } else {
-            mWifiVoipDetector = null;
-        }
         mDeviceMobilityDetectionNotifier = new DeviceMobilityDetectionNotifier(mContext,
                 mFrameworkFacade, mWifiNotificationManager);
         mHasActiveModem = makeTelephonyManager().getActiveModemCount() > 0;
