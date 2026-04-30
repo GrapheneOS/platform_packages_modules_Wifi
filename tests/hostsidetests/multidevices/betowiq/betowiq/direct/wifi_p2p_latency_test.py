@@ -18,12 +18,12 @@ from collections.abc import Sequence
 import logging
 from queue import Empty
 
+from betowiq import base_test
 from betowiq import wifi_p2p_lib as wp2putils
 from betowiq import wifi_test_utils
 from betowiq.direct import constants
 from betowiq.direct import p2p_utils
 from mobly import asserts
-from mobly import base_test
 from mobly import records
 from mobly import signals
 from mobly import test_runner
@@ -50,7 +50,8 @@ class WifiP2pLatencyTest(base_test.BaseTestClass):
     client_ad: android_device.AndroidDevice
 
     def setup_class(self) -> None:
-        self.ads = self.register_controller(android_device, min_number=2)
+        # Register two Android devices to self.ads
+        self.register_ads(min_number=2)
         utils.concurrent_exec(
             self._setup_device,
             param_list=[[ad] for ad in self.ads],
@@ -90,11 +91,6 @@ class WifiP2pLatencyTest(base_test.BaseTestClass):
             wifi_test_utils.restore_wifi_auto_join,
             param_list=[[ad] for ad in self.ads],
             raise_on_exception=True,
-        )
-
-    def on_fail(self, record: records.TestResult) -> None:
-        wifi_test_utils.take_bug_reports(
-            self.ads, destination=self.current_test_info.output_path
         )
 
     def _is_group_formed(self, event):

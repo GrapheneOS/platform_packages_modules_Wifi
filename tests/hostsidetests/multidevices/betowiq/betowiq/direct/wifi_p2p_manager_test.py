@@ -19,10 +19,10 @@ import datetime
 import logging
 import time
 
+from betowiq import base_test
 from betowiq import wifi_p2p_lib as wp2putils
 from betowiq.direct import constants
 from betowiq.direct import p2p_utils
-from mobly import base_test
 from mobly import records
 from mobly import test_runner
 from mobly import utils
@@ -55,7 +55,8 @@ class WifiP2pManagerTest(base_test.BaseTestClass):
 
     def setup_class(self) -> None:
         super().setup_class()
-        self.ads = self.register_controller(android_device, min_number=2)
+        # Register two Android devices to self.ads
+        self.register_ads(min_number=2)
         utils.concurrent_exec(
             self._setup_device,
             param_list=[[ad] for ad in self.ads],
@@ -63,9 +64,9 @@ class WifiP2pManagerTest(base_test.BaseTestClass):
         )
         self.group_owner_ad, self.client_ad, *_ = self.ads
         self.group_owner_ad.debug_tag = (
-            f'{self.group_owner_ad.serial}(Group Owner)'
+            f'{self.group_owner_ad.serial}-GroupOwner'
         )
-        self.client_ad.debug_tag = f'{self.client_ad.serial}(Client)'
+        self.client_ad.debug_tag = f'{self.client_ad.serial}-Client'
 
     def _setup_device(self, ad: android_device.AndroidDevice) -> None:
         ad.load_snippet('wifi', constants.WIFI_SNIPPET_PACKAGE_NAME)
@@ -85,12 +86,6 @@ class WifiP2pManagerTest(base_test.BaseTestClass):
             self._teardown_wifi_p2p,
             param_list=[[ad] for ad in self.ads],
             raise_on_exception=True,
-        )
-
-    def on_fail(self, record: records.TestResult) -> None:
-        logging.info('Collecting bugreports...')
-        android_device.take_bug_reports(
-            self.ads, destination=self.current_test_info.output_path
         )
 
     def test_p2p_discovery(self):

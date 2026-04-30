@@ -11,7 +11,7 @@ function build_snippets_and_wheel() {
     local arch=$1
 
     # Build the snippets.
-    mkdir -p betowiq/snippets || true
+    mkdir -p packages/modules/Wifi/tests/hostsidetests/multidevices/betowiq/betowiq/snippets/ || true
     make wifi_mobly_snippet
     cp $OUT/testcases/wifi_mobly_snippet/${arch}/wifi_mobly_snippet.apk packages/modules/Wifi/tests/hostsidetests/multidevices/betowiq/betowiq/snippets/
 
