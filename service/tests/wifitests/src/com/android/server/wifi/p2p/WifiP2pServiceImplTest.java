@@ -7421,7 +7421,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
     private void verifyExternalApproverConnectionRequestMessageOnResponder(MacAddress addr,
             int wpsType, int pdEventId,  @WifiP2pPairingBootstrappingConfig
-                    .PairingBootstrappingMethod int expectedBootstrappingMethod)
+                    .PairingBootstrappingMethod int expectedBootstrappingMethod,
+            boolean mockPeers)
             throws Exception {
         Binder binder = new Binder();
 
@@ -7431,7 +7432,9 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 .thenReturn(true);
 
         forceP2pEnabled(mClient1);
-        mockPeersList();
+        if (mockPeers) {
+            mockPeersList();
+        }
 
         verifyAddExternalApprover(binder, true, true, addr);
 
@@ -7559,6 +7562,40 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiNative).p2pConnect(any(), anyBoolean());
         verify(mWifiNative, never()).p2pStopFind();
+    }
+
+    /**
+     * Test connection request message to external approver for legacy P2P (R1) when peer is not in
+     * scan list.
+     * Expected behavior: a dummy device is created with the peer address.
+     */
+    @Test
+    public void testExtApproverConnReqMsgShowPinR1_PeerNotFound() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastS());
+        forceP2pEnabled(mClient1);
+        Binder binder = new Binder();
+        verifyAddExternalApprover(binder, true, true,
+                MacAddress.fromString(mTestWifiP2pDevice.deviceAddress));
+
+        // Do NOT call mockPeersList() so peer is not in mPeers.
+
+        WifiP2pProvDiscEvent pdEvent = new WifiP2pProvDiscEvent();
+        pdEvent.device = mTestWifiP2pDevice;
+        pdEvent.wpsPin = "pin";
+        sendSimpleMsg(null,
+                WifiP2pMonitor.P2P_PROV_DISC_SHOW_PIN_EVENT,
+                pdEvent);
+        mLooper.dispatchAll();
+
+        // Verify EXTERNAL_APPROVER_CONNECTION_REQUESTED message
+        ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
+        verify(mClientHandler, times(2)).sendMessage(messageCaptor.capture());
+        List<Message> messages = messageCaptor.getAllValues();
+        assertEquals(WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED, messages.get(1).what);
+        Bundle bundle = (Bundle) messages.get(1).obj;
+        WifiP2pDevice device = bundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE);
+        assertNotNull(device);
+        assertEquals(mTestWifiP2pDevice.deviceAddress, device.deviceAddress);
     }
 
     /**
@@ -9966,7 +10003,25 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WpsInfo.INVALID,
                 WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_SHOW_PIN,
-                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PINCODE);
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PINCODE,
+                true);
+    }
+
+    /**
+     * Test connection request message to external approver for pairing when peer is not in scan
+     * list.
+     * Pairing bootstrapping method: Display pin code on responder device.
+     */
+    @Test
+    public void testExtApproverConnReqMsgShowPinV2ConnOnResponder_PeerNotFound()
+            throws Exception {
+        assumeTrue(Environment.isSdkAtLeastB());
+        verifyExternalApproverConnectionRequestMessageOnResponder(
+                MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
+                WpsInfo.INVALID,
+                WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_SHOW_PIN,
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PINCODE,
+                false);
     }
 
     /**
@@ -9981,7 +10036,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WpsInfo.INVALID,
                 WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_SHOW_PASSPHRASE,
-                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PASSPHRASE);
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PASSPHRASE,
+                true);
     }
 
     /**
@@ -9996,7 +10052,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WpsInfo.INVALID,
                 WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_ENTER_PIN,
-                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_KEYPAD_PINCODE);
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_KEYPAD_PINCODE,
+                true);
     }
 
     /**
@@ -10011,7 +10068,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WpsInfo.INVALID,
                 WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_ENTER_PASSPHRASE,
-                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_KEYPAD_PASSPHRASE);
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_KEYPAD_PASSPHRASE,
+                true);
     }
 
     /**
