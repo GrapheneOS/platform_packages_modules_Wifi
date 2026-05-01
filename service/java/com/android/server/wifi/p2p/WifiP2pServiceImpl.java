@@ -6663,8 +6663,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 logd("Received provision discovery request - Send request from "
                         + mSavedPeerConfig.deviceAddress + " to the approver " + entry);
                 Bundle extras = new Bundle();
-                extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE,
-                        mPeers.get(mSavedPeerConfig.deviceAddress));
+                WifiP2pDevice device = mPeers.get(mSavedPeerConfig.deviceAddress);
+                if (device == null) {
+                    device = new WifiP2pDevice();
+                    device.deviceAddress = mSavedPeerConfig.deviceAddress;
+                }
+                extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE, device);
                 extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG, mSavedPeerConfig);
                 replyToMessage(entry.getMessage(),
                         WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED,
@@ -6856,8 +6860,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 logd("Received Invitation request - Send request " + requestType + " from "
                         + mSavedPeerConfig.deviceAddress + " to the approver " + entry);
                 Bundle extras = new Bundle();
-                extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE,
-                        mPeers.get(mSavedPeerConfig.deviceAddress));
+                WifiP2pDevice device = mPeers.get(mSavedPeerConfig.deviceAddress);
+                if (device == null) {
+                    device = new WifiP2pDevice();
+                    device.deviceAddress = mSavedPeerConfig.deviceAddress;
+                }
+                extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE, device);
                 extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG, mSavedPeerConfig);
                 replyToMessage(entry.getMessage(),
                         WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED,
