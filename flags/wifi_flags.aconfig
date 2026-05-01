@@ -567,3 +567,10 @@ flag {
     description: "Manager wifi for multiple users in managed device"
     bug: "452928378"
 }
+
+flag {
+    name: "enable_wifi_voip_detection_by_default"
+    namespace: "wifi"
+    description: "Enable wifi voip detection by default"
+    bug: "502611314"
+}

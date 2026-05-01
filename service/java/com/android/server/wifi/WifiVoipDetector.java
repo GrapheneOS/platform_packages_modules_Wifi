@@ -68,6 +68,7 @@ public class WifiVoipDetector {
     private boolean mIsOTTCallOn = false;
     private boolean mIsVoWifiOn = false;
     private boolean mVerboseLoggingEnabled = false;
+    private final boolean mIsWifiVoipDetectionEnabled;
 
     private Map<String, Boolean> mConnectedWifiIfaceMap = new HashMap<>();
 
@@ -80,6 +81,8 @@ public class WifiVoipDetector {
         mWifiInjector = wifiInjector;
         mWifiCarrierInfoManager = wifiCarrierInfoManager;
         mLocalLog = new LocalLog(32);
+        mIsWifiVoipDetectionEnabled = mContext.getResources().getBoolean(
+                com.android.wifi.resources.R.bool.config_wifiVoipDetectionEnabled);
     }
 
     /**
@@ -106,7 +109,9 @@ public class WifiVoipDetector {
             if (mVerboseLoggingEnabled) {
                 Log.d(TAG, log);
             }
-            executeWifiVoIPOptimization();
+            if (mIsWifiVoipDetectionEnabled) {
+                executeWifiVoIPOptimization();
+            }
         }
     }
 
@@ -126,7 +131,9 @@ public class WifiVoipDetector {
             if (mVerboseLoggingEnabled) {
                 Log.d(TAG, log);
             }
-            executeWifiVoIPOptimization();
+            if (mIsWifiVoipDetectionEnabled) {
+                executeWifiVoIPOptimization();
+            }
         }
     }
 
@@ -218,7 +225,9 @@ public class WifiVoipDetector {
                     || audioMode == MODE_COMMUNICATION_REDIRECT;
             mAudioManager.addOnModeChangedListener(mHandlerExecutor, mAudioModeListener);
         }
-        executeWifiVoIPOptimization();
+        if (mIsWifiVoipDetectionEnabled) {
+            executeWifiVoIPOptimization();
+        }
     }
 
     private void stopMonitoring() {
@@ -236,7 +245,9 @@ public class WifiVoipDetector {
         mIsOTTCallOn = false;
         mIsVoWifiOn = false;
         mIsWifiConnected = false;
-        executeWifiVoIPOptimization();
+        if (mIsWifiVoipDetectionEnabled) {
+            executeWifiVoIPOptimization();
+        }
     }
 
     /**
