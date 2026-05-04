@@ -237,12 +237,14 @@ public class WifiScanner {
      * band is explicitly requested to be scanned and the current country code supports scanning
      * of at least one 6Ghz channel. The 6Ghz band is explicitly requested if the
      * ScanSetting.band parameter is set to one of:
+     * <ul>
      * <li> {@link #WIFI_BAND_6_GHZ} </li>
      * <li> {@link #WIFI_BAND_24_5_6_GHZ} </li>
      * <li> {@link #WIFI_BAND_24_5_WITH_DFS_6_GHZ} </li>
      * <li> {@link #WIFI_BAND_24_5_6_60_GHZ} </li>
      * <li> {@link #WIFI_BAND_24_5_WITH_DFS_6_60_GHZ} </li>
      * <li> {@link #WIFI_BAND_ALL} </li>
+     * </ul>
      **/
     public static final int WIFI_RNR_ENABLED_IF_WIFI_BAND_6_GHZ_SCANNED = 0;
     /**
@@ -972,13 +974,14 @@ public class WifiScanner {
          * any of the bands.
          * <p>
          * For ex:
+         * <ul>
          * <li> Scenario 1:  Fully scanned 2.4Ghz band, partially scanned 5Ghz band
          *      - Returns {@link #WIFI_BAND_24_GHZ}
          * </li>
          * <li> Scenario 2:  Partially scanned 2.4Ghz band and 5Ghz band
          *      - Returns {@link #WIFI_BAND_UNSPECIFIED}
          * </li>
-         * </p>
+         * </ul>
          */
         public @WifiBand int getScannedBands() {
             return getScannedBandsInternal();

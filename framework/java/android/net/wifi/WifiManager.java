@@ -4015,6 +4015,7 @@ public class WifiManager {
      * <b>Compatibility Note:</b> For applications targeting
      * {@link android.os.Build.VERSION_CODES#Q} or above, this API will always fail and return
      * {@code false}.
+     * <p>
      * Deprecation Exemptions:
      * <ul>
      * <li>Device Owner (DO), Profile Owner (PO) and system apps.
