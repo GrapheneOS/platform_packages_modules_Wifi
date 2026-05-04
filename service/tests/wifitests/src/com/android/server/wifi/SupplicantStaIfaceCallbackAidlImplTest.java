@@ -31,6 +31,10 @@ import android.os.test.TestLooper;
 
 import androidx.test.filters.SmallTest;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import android.hardware.wifi.supplicant.PmkSaCacheData;
+import android.net.wifi.SecurityParams;
+import android.net.wifi.WifiConfiguration;
+import android.net.wifi.WifiEnterpriseConfig;
 import com.android.server.wifi.usd.UsdRequestManager;
 import com.android.wifi.flags.Flags;
 
@@ -229,5 +233,61 @@ public class SupplicantStaIfaceCallbackAidlImplTest extends WifiBaseTest {
         assertFalse(result.isFsdEnabled);
         assertNull(result.proximityRangingProtocolInfo);
         assertNull(result.deviceIdentityKey);
+    }
+
+    @Test
+    public void testOnPmkSaCacheAdded_Version4AndAbove() throws Exception {
+        doReturn(4).when(mCallback).getInterfaceVersion();
+
+        PmkSaCacheData pmkSaData = new PmkSaCacheData();
+        pmkSaData.bssid = TEST_MAC_ADDR_BYTES_1;
+        pmkSaData.expirationTimeInSec = 1000;
+        pmkSaData.serializedEntry = new byte[]{1, 2, 3};
+        pmkSaData.pmkid = new byte[]{4, 5, 6};
+
+        WifiConfiguration curConfig = new WifiConfiguration();
+        curConfig.networkId = 5;
+        curConfig.setSecurityParams(WifiConfiguration.SECURITY_TYPE_EAP);
+        curConfig.getNetworkSelectionStatus().setCandidateSecurityParams(
+                SecurityParams.createSecurityParamsBySecurityType(
+                        WifiConfiguration.SECURITY_TYPE_EAP));
+        curConfig.enterpriseConfig = mock(WifiEnterpriseConfig.class);
+        when(curConfig.enterpriseConfig.isAuthenticationSimBased()).thenReturn(true);
+
+        when(mStaIfaceHal.getCurrentNetworkLocalConfig(IFACE_NAME)).thenReturn(curConfig);
+
+        mCallback.onPmkSaCacheAdded(pmkSaData);
+        mLooper.dispatchAll();
+
+        verify(mStaIfaceHal).addPmkCacheEntry(eq(IFACE_NAME), eq(5), eq(TEST_MAC_ADDR_BYTES_1),
+                eq(1000L), any(), eq(pmkSaData.pmkid));
+    }
+
+    @Test
+    public void testOnPmkSaCacheAdded_VersionBelow4() throws Exception {
+        doReturn(3).when(mCallback).getInterfaceVersion();
+
+        PmkSaCacheData pmkSaData = new PmkSaCacheData();
+        pmkSaData.bssid = TEST_MAC_ADDR_BYTES_1;
+        pmkSaData.expirationTimeInSec = 1000;
+        pmkSaData.serializedEntry = new byte[]{1, 2, 3};
+        pmkSaData.pmkid = new byte[]{4, 5, 6};
+
+        WifiConfiguration curConfig = new WifiConfiguration();
+        curConfig.networkId = 5;
+        curConfig.setSecurityParams(WifiConfiguration.SECURITY_TYPE_EAP);
+        curConfig.getNetworkSelectionStatus().setCandidateSecurityParams(
+                SecurityParams.createSecurityParamsBySecurityType(
+                        WifiConfiguration.SECURITY_TYPE_EAP));
+        curConfig.enterpriseConfig = mock(WifiEnterpriseConfig.class);
+        when(curConfig.enterpriseConfig.isAuthenticationSimBased()).thenReturn(true);
+
+        when(mStaIfaceHal.getCurrentNetworkLocalConfig(IFACE_NAME)).thenReturn(curConfig);
+
+        mCallback.onPmkSaCacheAdded(pmkSaData);
+        mLooper.dispatchAll();
+
+        verify(mStaIfaceHal).addPmkCacheEntry(eq(IFACE_NAME), eq(5), eq(TEST_MAC_ADDR_BYTES_1),
+                eq(1000L), any(), eq(null));
     }
 }

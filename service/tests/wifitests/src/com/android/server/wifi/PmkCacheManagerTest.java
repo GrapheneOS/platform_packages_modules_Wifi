@@ -73,40 +73,40 @@ public class PmkCacheManagerTest extends WifiBaseTest {
 
     private void preparePmkCache() throws Exception {
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 0, null, 1500,
-                generatePmkDataFromString("Cache"));
+                generatePmkDataFromString("Cache"), null);
 
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, null, 1000,
-                generatePmkDataFromString("HelloWorld"));
+                generatePmkDataFromString("HelloWorld"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, null, 1500,
-                generatePmkDataFromString("HelloWorld2"));
+                generatePmkDataFromString("HelloWorld2"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, null, 3000,
-                generatePmkDataFromString("HelloWorld3"));
+                generatePmkDataFromString("HelloWorld3"), null);
 
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 2, null, 1000,
-                generatePmkDataFromString("HelloWorld"));
+                generatePmkDataFromString("HelloWorld"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 2, null, 1500,
-                generatePmkDataFromString("HelloWorld2"));
+                generatePmkDataFromString("HelloWorld2"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS_2, 2, null, 3000,
-                generatePmkDataFromString("HelloWorld3"));
+                generatePmkDataFromString("HelloWorld3"), null);
     }
 
     private void preparePmkCacheWithBssid() throws Exception {
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 0, TEST_BSSID, 1500,
-                generatePmkDataFromString("Cache"));
+                generatePmkDataFromString("Cache"), null);
 
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, TEST_BSSID, 1000,
-                generatePmkDataFromString("HelloWorld"));
+                generatePmkDataFromString("HelloWorld"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, TEST_BSSID, 1500,
-                generatePmkDataFromString("HelloWorld2"));
+                generatePmkDataFromString("HelloWorld2"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, TEST_BSSID, 3000,
-                generatePmkDataFromString("HelloWorld3"));
+                generatePmkDataFromString("HelloWorld3"), null);
 
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 2, TEST_BSSID, 1000,
-                generatePmkDataFromString("HelloWorld"));
+                generatePmkDataFromString("HelloWorld"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 2, TEST_BSSID, 1500,
-                generatePmkDataFromString("HelloWorld2"));
+                generatePmkDataFromString("HelloWorld2"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS_2, 2, TEST_BSSID, 3000,
-                generatePmkDataFromString("HelloWorld3"));
+                generatePmkDataFromString("HelloWorld3"), null);
     }
 
     @After
@@ -230,7 +230,7 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         when(mClock.getElapsedSinceBootMillis()).thenReturn(testStartSeconds * 1000L);
         // Add the first entry, the next updating time is the expiration of the first entry.
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 0, null, 1500,
-                generatePmkDataFromString("Cache"));
+                generatePmkDataFromString("Cache"), null);
         verify(mHandler).postDelayed(
                 /* private listener */ any(),
                 eq(PmkCacheManager.PMK_CACHE_EXPIRATION_ALARM_TAG),
@@ -239,7 +239,7 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         // The expiration of the second one is smaller, and the next updating time is changed.
         reset(mHandler);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, null, 1000,
-                generatePmkDataFromString("HelloWorld"));
+                generatePmkDataFromString("HelloWorld"), null);
         verify(mHandler).postDelayed(
                 /* private listener */ any(),
                 eq(PmkCacheManager.PMK_CACHE_EXPIRATION_ALARM_TAG),
@@ -248,7 +248,7 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         // The expiration of the third one is greater, and the next updating time is not changed.
         reset(mHandler);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 2, null, 3000,
-                generatePmkDataFromString("HelloWorld3"));
+                generatePmkDataFromString("HelloWorld3"), null);
         verify(mHandler).postDelayed(
                 /* private listener */ any(),
                 eq(PmkCacheManager.PMK_CACHE_EXPIRATION_ALARM_TAG),
@@ -262,7 +262,7 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         when(mClock.getElapsedSinceBootMillis()).thenReturn(testStartSeconds * 1000L);
         // Add the first entry, the next updating time is the expiration of the first entry.
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 0, TEST_BSSID, 1500,
-                generatePmkDataFromString("Cache"));
+                generatePmkDataFromString("Cache"), null);
         verify(mHandler).postDelayed(
                 /* private listener */ any(),
                 eq(PmkCacheManager.PMK_CACHE_EXPIRATION_ALARM_TAG),
@@ -271,7 +271,7 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         // The expiration of the second one is smaller, and the next updating time is changed.
         reset(mHandler);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, TEST_BSSID, 1000,
-                generatePmkDataFromString("HelloWorld"));
+                generatePmkDataFromString("HelloWorld"), null);
         verify(mHandler).postDelayed(
                 /* private listener */ any(),
                 eq(PmkCacheManager.PMK_CACHE_EXPIRATION_ALARM_TAG),
@@ -280,7 +280,7 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         // The expiration of the third one is greater, and the next updating time is not changed.
         reset(mHandler);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 2, TEST_BSSID, 3000,
-                generatePmkDataFromString("HelloWorld3"));
+                generatePmkDataFromString("HelloWorld3"), null);
         verify(mHandler).postDelayed(
                 /* private listener */ any(),
                 eq(PmkCacheManager.PMK_CACHE_EXPIRATION_ALARM_TAG),
@@ -293,14 +293,14 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         List<ArrayList<Byte>> pmkDataList;
 
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 0, null, 1500,
-                generatePmkDataFromString("Cache"));
+                generatePmkDataFromString("Cache"), null);
 
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, null, 1000,
-                generatePmkDataFromString("HelloWorld"));
+                generatePmkDataFromString("HelloWorld"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, null, 1500,
-                generatePmkDataFromString("HelloWorld2"));
+                generatePmkDataFromString("HelloWorld2"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, null, 3000,
-                generatePmkDataFromString("HelloWorld3"));
+                generatePmkDataFromString("HelloWorld3"), null);
         pmkDataList = mPmkCacheManager.get(0);
         assertEquals(1, pmkDataList.size());
         pmkDataList = mPmkCacheManager.get(1);
@@ -331,15 +331,15 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         List<ArrayList<Byte>> pmkDataList;
 
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 0, TEST_BSSID, 1500,
-                generatePmkDataFromString("Cache"));
+                generatePmkDataFromString("Cache"), null);
 
         //With new PMKCache changes i.e. with BSSID, PMKCache should be always the latest one
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, TEST_BSSID, 1000,
-                generatePmkDataFromString("HelloWorld"));
+                generatePmkDataFromString("HelloWorld"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, TEST_BSSID, 1500,
-                generatePmkDataFromString("HelloWorld2"));
+                generatePmkDataFromString("HelloWorld2"), null);
         mPmkCacheManager.add(TEST_MAC_ADDRESS, 1, TEST_BSSID, 3000,
-                generatePmkDataFromString("HelloWorld3"));
+                generatePmkDataFromString("HelloWorld3"), null);
         pmkDataList = mPmkCacheManager.get(0);
         assertEquals(1, pmkDataList.size());
         pmkDataList = mPmkCacheManager.get(1);
@@ -360,6 +360,23 @@ public class PmkCacheManagerTest extends WifiBaseTest {
         assertNull(pmkDataList);
         pmkDataList = mPmkCacheManager.get(1);
         assertNull(pmkDataList);
+    }
+
+    @Test
+    public void testAddAndGetPmkid() throws Exception {
+        byte[] pmkid = new byte[]{0x01, 0x02, 0x03, 0x04};
+        mPmkCacheManager.add(TEST_MAC_ADDRESS, 0, TEST_BSSID, 1500,
+                generatePmkDataFromString("Cache"), pmkid);
+
+        // Verify PMKID can be retrieved for the BSSID
+        assertEquals(pmkid, mPmkCacheManager.getPmkid(TEST_BSSID));
+
+        // Verify PMKID is null for null BSSID query
+        assertNull(mPmkCacheManager.getPmkid(null));
+
+        // Advance time past expiration
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(1500 * 1000L);
+        assertNull(mPmkCacheManager.getPmkid(TEST_BSSID));
     }
 
     private ArrayList<Byte> generatePmkDataFromString(String dataStr) {

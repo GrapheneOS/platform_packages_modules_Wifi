@@ -20,6 +20,7 @@ import static android.net.wifi.WifiManager.WIFI_FEATURE_OWE;
 
 import static com.android.server.wifi.TestUtil.createCapabilityBitset;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -1337,6 +1338,19 @@ public class SupplicantStaIfaceHalTest extends WifiBaseTest {
     @Test
     public void testSetEapAnonymousIdentityWithNotUpdateToNativeService() {
         verifySetEapAnonymousIdentity(false);
+    }
+
+    /**
+     * Test that we can call getPmkid
+     */
+    @Test
+    public void testGetPmkid() {
+        initializeWithAidlVendorImpl(true);
+        MacAddress bssid = MacAddress.fromString(BSSID);
+        byte[] pmkid = new byte[]{0x01, 0x02, 0x03, 0x04};
+        when(mStaIfaceHalAidlMock.getPmkid(any())).thenReturn(pmkid);
+        assertArrayEquals(pmkid, mDut.getPmkid(bssid));
+        verify(mStaIfaceHalAidlMock).getPmkid(eq(bssid));
     }
 
     /**

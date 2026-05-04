@@ -2526,7 +2526,7 @@ public class SupplicantStaIfaceHalHidlImplTest extends WifiBaseTest {
         executeAndValidateInitializationSequenceV1_3();
         assertTrue(mDut.connectToNetwork(WLAN0_IFACE_NAME, config));
 
-        verify(mPmkCacheManager, never()).add(any(), anyInt(), any(), anyLong(), any());
+        verify(mPmkCacheManager, never()).add(any(), anyInt(), any(), anyLong(), any(), any());
         verify(mSupplicantStaNetworkMock, never()).setPmkCache(any(ArrayList.class));
         verify(mISupplicantStaIfaceCallbackV13, never()).onPmkCacheAdded(
                 anyLong(), any(ArrayList.class));
@@ -4027,5 +4027,16 @@ public class SupplicantStaIfaceHalHidlImplTest extends WifiBaseTest {
         PrintWriter pw = mock(PrintWriter.class);
         mDut.dump(pw);
         verify(pw, atLeastOnce()).println(anyString());
+    }
+
+    @Test
+    public void testGetPmkid() throws Exception {
+        mDut.mPmkCacheManager = mPmkCacheManager;
+        MacAddress bssid = MacAddress.fromString(BSSID);
+        byte[] pmkid = new byte[]{0x01, 0x02, 0x03, 0x04};
+        when(mPmkCacheManager.getPmkid(bssid)).thenReturn(pmkid);
+
+        assertArrayEquals(pmkid, mDut.getPmkid(bssid));
+        verify(mPmkCacheManager).getPmkid(bssid);
     }
 }
