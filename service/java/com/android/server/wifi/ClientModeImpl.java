@@ -5754,6 +5754,12 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             builder.removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED);
             logd("NET_CAPABILITY_NOT_RESTRICTED is removed");
         }
+        if (mPreEvaluationActive) {
+            if (mVerboseLoggingEnabled) {
+                logd("Pre-evaluation is active, removing NET_CAPABILITY_NOT_RESTRICTED");
+            }
+            builder.removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED);
+        }
         final NetworkCapabilities networkCapabilities = builder.build();
         if (mVcnManager == null || !currentWifiConfiguration.carrierMerged
                 || !SdkLevel.isAtLeastS()) {
@@ -5777,9 +5783,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             if (mVerboseLoggingEnabled) {
                 logd("NET_CAPABILITY_NOT_RESTRICTED is removed");
             }
-            builder.removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED);
-        }
-        if (mPreEvaluationActive) {
             builder.removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED);
         }
         return builder.build();
