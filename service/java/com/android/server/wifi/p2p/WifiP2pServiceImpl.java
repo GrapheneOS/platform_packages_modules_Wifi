@@ -734,8 +734,10 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     }
 
     private static class DeathHandlerData {
-        DeathHandlerData(int uid, DeathRecipient dr, Messenger m, WorkSource ws, int displayId) {
+        DeathHandlerData(int uid, String packageName, DeathRecipient dr, Messenger m,
+                WorkSource ws, int displayId) {
             mUid = uid;
+            mPackageName = packageName;
             mDeathRecipient = dr;
             mMessenger = m;
             mWorkSource = ws;
@@ -744,11 +746,13 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         @Override
         public String toString() {
-            return "mUid=" + mUid + ", deathRecipient=" + mDeathRecipient + ", messenger="
+            return "mUid=" + mUid + ", mPackageName=" + mPackageName
+                    + ", deathRecipient=" + mDeathRecipient + ", messenger="
                     + mMessenger + ", worksource=" + mWorkSource + ", displayId=" + mDisplayId;
         }
 
         final int mUid;
+        final String mPackageName;
         final DeathRecipient mDeathRecipient;
         final Messenger mMessenger;
         final WorkSource mWorkSource;
@@ -757,6 +761,35 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     private final Object mLock = new Object();
     private final Map<IBinder, DeathHandlerData> mDeathDataByBinder = new ConcurrentHashMap<>();
     private final Map<Integer, WorkSource> mActiveClients = new ConcurrentHashMap<>();
+
+    private static final int REGISTRATION_THRESHOLD_PER_UID = 100;
+
+
+
+    /**
+     * Get the client count for a given package.
+     *
+     * Note on null package names:
+     * - packageName (parameter): Can be null if the caller didn't provide one, or if
+     *   checkPackage failed resulting in a fallback to null.
+     * - dhd.mPackageName: Can be null if the client was registered with a null package name
+     *   (due to the reasons above).
+     *
+     * If either is null, it is treated as a match to be conservative and avoid undercounting.
+     */
+    private int getClientCountForPackage(int uid, @Nullable String packageName) {
+        int count = 0;
+        for (DeathHandlerData dhd : mDeathDataByBinder.values()) {
+            if (dhd.mUid == uid) {
+                if (packageName == null || dhd.mPackageName == null) {
+                    count++;
+                } else if (packageName.equals(dhd.mPackageName)) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
 
     private final Clock mClock;
     private int mCurrentUserId = UserHandle.SYSTEM.getIdentifier();
@@ -1110,6 +1143,24 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         }
 
         synchronized (mLock) {
+            // If the caller is not the system server, validate that the package name belongs
+            // to the calling UID.
+            if (packageNameToUse != null && UserHandle.getAppId(callerUid) != Process.SYSTEM_UID) {
+                try {
+                    mWifiPermissionsUtil.checkPackage(callerUid, packageNameToUse);
+                } catch (SecurityException se) {
+                    packageNameToUse = null;
+                }
+            }
+            // TODO: Reject any request with null package name.
+            int clientCount = getClientCountForPackage(callerUid, packageNameToUse);
+            if (clientCount > 0 && clientCount % REGISTRATION_THRESHOLD_PER_UID == 0) {
+                Log.wtf(TAG, "Client " + callerUid + "/"
+                        + (packageNameToUse != null ? packageNameToUse : "")
+                        + " exceeded registration threshold: " + clientCount
+                        + " (threshold: " + REGISTRATION_THRESHOLD_PER_UID + ")");
+            }
+            // TODO: Limit requests per uid for app built with new target SDK.
             final Messenger messenger = new Messenger(mClientHandler);
             if (mVerboseLoggingEnabled) {
                 Log.d(TAG, "getMessenger: uid=" + getCallingUid() + ", binder=" + binder
@@ -1127,7 +1178,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             try {
                 binder.linkToDeath(dr, 0);
                 mDeathDataByBinder.put(binder,
-                        new DeathHandlerData(callerUid, dr, messenger, ws, displayId));
+                        new DeathHandlerData(callerUid, packageNameToUse, dr, messenger, ws,
+                                displayId));
             } catch (RemoteException e) {
                 Log.e(TAG, "Error on linkToDeath: e=" + e);
                 // fall-through here - won't clean up
