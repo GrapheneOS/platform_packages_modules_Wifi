@@ -103,7 +103,7 @@ public class WifiNotificationManager {
                 NOTIFICATION_APM_ALERTS,
                 mContext.getResources().getString(
                         R.string.notification_channel_apm_alerts),
-                NotificationManager.IMPORTANCE_HIGH);
+                NotificationManager.IMPORTANCE_LOW);
         apmAlertsChannel.setBlockable(true);
         channelsList.add(apmAlertsChannel);
 
