@@ -23,6 +23,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.net.MacAddress;
 import android.net.NetworkInfo;
 import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pDevice;
@@ -932,6 +933,66 @@ public class WifiP2pManagerSnippet implements Snippet {
     }
 
     /**
+     * Add an external approver for a specific peer.
+     *
+     * @param callbackId The callback ID assigned by Mobly.
+     * @param deviceAddress The peer MAC address which is bound to the external approver.
+     * @param channelId The ID of the channel for Wi-Fi P2P to operate on.
+     * @throws WifiP2pManagerException If got invalid channel ID.
+     */
+    @AsyncRpc(description = "Add an external approver for a specific peer.")
+    public void wifiP2pAddExternalApprover(String callbackId, String deviceAddress,
+            @RpcDefault(value = "0") Integer channelId) throws WifiP2pManagerException {
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        MacAddress peerAddress = MacAddress.fromString(deviceAddress);
+        mP2pManager.addExternalApprover(channel, peerAddress,
+                new ExternalApproverRequestListener(callbackId));
+    }
+
+    /**
+     * Remove the external approver for a specific peer.
+     *
+     * @param deviceAddress The peer MAC address which is bound to the external approver.
+     * @param channelId The ID of the channel for Wi-Fi P2P to operate on.
+     * @throws Throwable If the P2P operation failed or timed out, or got invalid channel ID.
+     */
+    @Rpc(description = "Remove the external approver for a specific peer.")
+    public void wifiP2pRemoveExternalApprover(String deviceAddress,
+            @RpcDefault(value = "0") Integer channelId) throws Throwable {
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        MacAddress peerAddress = MacAddress.fromString(deviceAddress);
+        String callbackId = UUID.randomUUID().toString();
+        mP2pManager.removeExternalApprover(channel, peerAddress, new ActionListener(callbackId));
+        verifyActionListenerSucceed(callbackId);
+    }
+
+    /**
+     * Set the connection request result for a peer.
+     *
+     * @param deviceAddress The peer MAC address which is bound to the external approver.
+     * @param result The response for the incoming request.
+     * @param pinOrPassword The WPS PIN or Wi-Fi Direct R2 pairing bootstrapping PIN/Password.
+     * @param channelId The ID of the channel for Wi-Fi P2P to operate on.
+     * @throws Throwable If the P2P operation failed or timed out, or got invalid channel ID.
+     */
+    @Rpc(description = "Set the connection request result for a peer.")
+    public void wifiP2pSetConnectionRequestResult(String deviceAddress, int result,
+            @RpcOptional String pinOrPassword, @RpcDefault(value = "0") Integer channelId)
+            throws Throwable {
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        MacAddress peerAddress = MacAddress.fromString(deviceAddress);
+        String callbackId = UUID.randomUUID().toString();
+        if (pinOrPassword == null) {
+            mP2pManager.setConnectionRequestResult(channel, peerAddress, result,
+                    new ActionListener(callbackId));
+        } else {
+            mP2pManager.setConnectionRequestResult(channel, peerAddress, result, pinOrPassword,
+                    new ActionListener(callbackId));
+        }
+        verifyActionListenerSucceed(callbackId);
+    }
+
+    /**
      * Close the current P2P connection and indicate to the P2P service that connections created by
      * the app can be removed.
      */
@@ -1312,5 +1373,52 @@ public class WifiP2pManagerSnippet implements Snippet {
                     "Timed out waiting(" + timeout + " millis) for SnippetEvent: " + callbackId);
         }
         return result;
+    }
+
+    private static class ExternalApproverRequestListener
+            implements WifiP2pManager.ExternalApproverRequestListener {
+        private final String mCallbackId;
+
+        ExternalApproverRequestListener(String callbackId) {
+            this.mCallbackId = callbackId;
+        }
+
+        @Override
+        public void onAttached(MacAddress deviceAddress) {
+            Log.d(TAG + ": onAttached: " + deviceAddress.toString());
+            SnippetEvent event = new SnippetEvent(mCallbackId, "onAttached");
+            event.getData().putString("deviceAddress", deviceAddress.toString());
+            EventCache.getInstance().postEvent(event);
+        }
+
+        @Override
+        public void onDetached(MacAddress deviceAddress, int reason) {
+            Log.d(TAG + ": onDetached: " + deviceAddress.toString() + ", reason: " + reason);
+            SnippetEvent event = new SnippetEvent(mCallbackId, "onDetached");
+            event.getData().putString("deviceAddress", deviceAddress.toString());
+            event.getData().putInt("reason", reason);
+            EventCache.getInstance().postEvent(event);
+        }
+
+        @Override
+        public void onConnectionRequested(int requestType, WifiP2pConfig config,
+                WifiP2pDevice device) {
+            Log.d(TAG + ": onConnectionRequested: " + device.toString() + ", requestType: "
+                    + requestType);
+            SnippetEvent event = new SnippetEvent(mCallbackId, "onConnectionRequested");
+            event.getData().putInt("requestType", requestType);
+            event.getData().putBundle("config", BundleUtils.fromWifiP2pConfig(config));
+            event.getData().putBundle("device", BundleUtils.fromWifiP2pDevice(device));
+            EventCache.getInstance().postEvent(event);
+        }
+
+        @Override
+        public void onPinGenerated(MacAddress deviceAddress, String pin) {
+            Log.d(TAG + ": onPinGenerated: " + deviceAddress.toString() + ", pin: " + pin);
+            SnippetEvent event = new SnippetEvent(mCallbackId, "onPinGenerated");
+            event.getData().putString("deviceAddress", deviceAddress.toString());
+            event.getData().putString("pin", pin);
+            EventCache.getInstance().postEvent(event);
+        }
     }
 }

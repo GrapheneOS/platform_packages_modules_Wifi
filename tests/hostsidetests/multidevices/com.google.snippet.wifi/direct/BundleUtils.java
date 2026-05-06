@@ -15,6 +15,7 @@
  */
 package com.google.snippet.wifi.direct;
 
+import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pConnectionInfo;
 import android.net.wifi.p2p.WifiP2pDevice;
 import android.net.wifi.p2p.WifiP2pDeviceList;
@@ -151,5 +152,23 @@ public class BundleUtils {
             bundles.add(BundleUtils.fromWifiP2pGroup(i.next()));
         }
         return bundles;
+    }
+
+    /**
+     * Convert a WifiP2pConfig object to a bundle.
+     * @param config The object to be converted.
+     * @return The bundle.
+     */
+    public static Bundle fromWifiP2pConfig(WifiP2pConfig config) {
+        if (config == null) {
+            return null;
+        }
+        Bundle bundle = new Bundle();
+        bundle.putString("deviceAddress", config.deviceAddress);
+        if (config.wps != null) {
+            bundle.putInt("wpsSetup", config.wps.setup);
+            bundle.putString("wpsPin", config.wps.pin);
+        }
+        return bundle;
     }
 }
