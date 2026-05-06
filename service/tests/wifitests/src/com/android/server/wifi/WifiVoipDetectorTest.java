@@ -72,6 +72,7 @@ public class WifiVoipDetectorTest extends WifiBaseTest {
     @Mock private WifiNative mWifiNative;
     @Mock private WifiCarrierInfoManager mWifiCarrierInfoManager;
     @Mock private WifiMetrics mWifiMetrics;
+    @Mock private android.content.res.Resources mResources;
 
     private WifiVoipDetector mWifiVoipDetector;
     private TestLooper mLooper;
@@ -92,6 +93,10 @@ public class WifiVoipDetectorTest extends WifiBaseTest {
         when(mWifiInjector.getWifiNative()).thenReturn(mWifiNative);
         when(mWifiInjector.getWifiMetrics()).thenReturn(mWifiMetrics);
         when(mWifiNative.setVoipMode(anyInt())).thenReturn(true);
+        when(mContext.getResources()).thenReturn(mResources);
+        when(mResources.getBoolean(
+                com.android.wifi.resources.R.bool.config_wifiVoipDetectionEnabled))
+                .thenReturn(true);
         mWifiVoipDetector = new WifiVoipDetector(mContext,
                 new Handler(mLooper.getLooper()), mWifiInjector, mWifiCarrierInfoManager);
     }
@@ -207,6 +212,26 @@ public class WifiVoipDetectorTest extends WifiBaseTest {
         // Verify unregister
         verify(mTelephonyManager).unregisterTelephonyCallback(any());
         verify(mAudioManager).removeOnModeChangedListener(any());
+    }
+
+    @Test
+    public void testWifiVoipOptimizationWhenOverlayIsFalse() {
+        assumeTrue(SdkLevel.isAtLeastV());
+        // Mock overlay to false
+        when(mResources.getBoolean(
+                com.android.wifi.resources.R.bool.config_wifiVoipDetectionEnabled))
+                .thenReturn(false);
+        mWifiVoipDetector = new WifiVoipDetector(mContext,
+                new Handler(mLooper.getLooper()), mWifiInjector, mWifiCarrierInfoManager);
+        mWifiVoipDetector.notifyWifiConnected(true, true, TEST_PRIMARY_INTERFACE_NAME);
+        verify(mTelephonyManager).registerTelephonyCallback(any(),
+                mTelephonyCallbackCaptor.capture());
+        verify(mAudioManager).addOnModeChangedListener(any(),
+                mAudioModeChangedListeneCaptor.capture());
+
+        // VoWifi Call happens but shouldn't trigger VoIP optimization
+        mTelephonyCallbackCaptor.getValue().onCallAttributesChanged(TEST_VOWIFI_CALL_ATT);
+        verify(mWifiNative, never()).setVoipMode(anyInt());
     }
 
     @Test

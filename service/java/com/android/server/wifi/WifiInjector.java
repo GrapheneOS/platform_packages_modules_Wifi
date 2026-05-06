@@ -561,7 +561,9 @@ public class WifiInjector {
             mWifiScoreCard, mWifiHandler, mWifiNative, l2KeySeed, mDeviceConfigFacade,
             mActiveModeWarden);
         if (SdkLevel.isAtLeastV() && Flags.passCopiedCallStateList()
-                && mContext.getResources().getBoolean(R.bool.config_wifiVoipDetectionEnabled)) {
+                && (mContext.getResources().getBoolean(R.bool.config_wifiVoipDetectionEnabled)
+                        || (Environment.isSdkAtLeastC()
+                                && mFeatureFlags.enableWifiVoipDetectionByDefault()))) {
             mWifiVoipDetector = new WifiVoipDetector(mContext, mWifiHandler, this,
                     mWifiCarrierInfoManager);
         } else {
