@@ -7477,31 +7477,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         sendMessage(CMD_ONESHOT_RSSI_POLL);
     }
 
-    private int convertToUsabilityStatsTriggerType(int unusableEventTriggerType) {
-        int triggerType;
-        switch (unusableEventTriggerType) {
-            case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX:
-                triggerType = WifiUsabilityStats.TYPE_DATA_STALL_BAD_TX;
-                break;
-            case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX:
-                triggerType = WifiUsabilityStats.TYPE_DATA_STALL_TX_WITHOUT_RX;
-                break;
-            case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH:
-                triggerType = WifiUsabilityStats.TYPE_DATA_STALL_BOTH;
-                break;
-            case WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT:
-                triggerType = WifiUsabilityStats.TYPE_FIRMWARE_ALERT;
-                break;
-            case WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST:
-                triggerType = WifiUsabilityStats.TYPE_IP_REACHABILITY_LOST;
-                break;
-            default:
-                triggerType = WifiUsabilityStats.TYPE_UNKNOWN;
-                Log.e(getTag(), "Unknown WifiIsUnusableEvent: " + unusableEventTriggerType);
-        }
-        return triggerType;
-    }
-
     // Before transition to L3ProvisioningState, always shut down the current IpClient
     // instance and recreate a new IpClient and IpClientCallbacks instance, defer received
     // messages in this state except CMD_IPCLIENT_CREATED, recreation of a new IpClient
