@@ -51,6 +51,16 @@ public class WifiPowerStatsManager {
 
     private final Nl80211Native mNl80211Native;
     private final ActiveModeWarden mActiveModeWarden;
+    private boolean mVerboseLoggingEnabled = false;
+
+    /**
+     * Enables or disables verbose logging for the WifiPowerStatsManager.
+     *
+     * @param verbose Whether to enable verbose logging.
+     */
+    public void enableVerboseLogging(boolean verbose) {
+        mVerboseLoggingEnabled = verbose;
+    }
 
     // Cache to store the most recent legacy statistics
     private volatile WifiLinkLayerStats mLatestLinkLayerStats;
@@ -193,6 +203,15 @@ public class WifiPowerStatsManager {
 
             rawDataBuffer.order(java.nio.ByteOrder.LITTLE_ENDIAN);
             rawDataBuffer.rewind();
+            if (mVerboseLoggingEnabled) {
+                Log.d(TAG, "transformBufferToStats: limit=" + rawDataBuffer.limit());
+                byte[] bytesForDump = new byte[rawDataBuffer.limit()];
+                rawDataBuffer.mark();
+                rawDataBuffer.get(bytesForDump);
+                rawDataBuffer.reset();
+                Log.d(TAG, "Raw Data Buffer: "
+                        + android.net.wifi.util.HexEncoding.encodeToString(bytesForDump));
+            }
 
             int numWifiCore = 0;
 
@@ -205,6 +224,10 @@ public class WifiPowerStatsManager {
 
                 int length = rawDataBuffer.getShort() & 0xFFFF;
                 int attributeType = rawDataBuffer.getShort() & 0xFFFF;
+
+                if (mVerboseLoggingEnabled) {
+                    Log.d(TAG, "Found Attribute type=" + attributeType + ", length=" + length);
+                }
 
                 int valueLength = length - TLV_HEADER_SIZE;
 
@@ -300,6 +323,21 @@ public class WifiPowerStatsManager {
         try {
             rateInfoBuffer.order(java.nio.ByteOrder.LITTLE_ENDIAN);
             rateInfoBuffer.rewind();
+            if (mVerboseLoggingEnabled) {
+                Log.d(TAG, "parseRateStatsList: numCores=" + numCores
+                        + ", limit=" + rateInfoBuffer.limit());
+                if (rateInfoBuffer.hasArray()) {
+                    byte[] array = rateInfoBuffer.array();
+                    int offset = rateInfoBuffer.arrayOffset();
+                    int length = rateInfoBuffer.limit();
+                    byte[] relevantData = java.util.Arrays.copyOfRange(array, offset,
+                            offset + length);
+                    Log.d(TAG, "Raw RateInfo Buffer: "
+                            + android.net.wifi.util.HexEncoding.encodeToString(relevantData));
+                } else {
+                    Log.d(TAG, "Buffer is not backed by an array.");
+                }
+            }
 
             List<List<WifiChipStats.RateInfo>> allCoreRateStats = new java.util.ArrayList<>();
 
@@ -312,6 +350,9 @@ public class WifiPowerStatsManager {
                 }
 
                 int numRates = rateInfoBuffer.getInt();
+                if (mVerboseLoggingEnabled) {
+                    Log.d(TAG, "Core " + coreIndex + " has " + numRates + " rates");
+                }
 
                 List<WifiChipStats.RateInfo> rateInfoList = new java.util.ArrayList<>(numRates);
                 for (int j = 0; j < numRates; j++) {
