@@ -281,6 +281,7 @@ public class WifiInjector {
     private final AfcLocationUtil mAfcLocationUtil;
     private final AfcClient mAfcClient;
     @NonNull private final WifiDialogManager mWifiDialogManager;
+    @NonNull private final FocusedDisplayRepository mFocusedDisplayRepository;
     @NonNull private final SsidTranslator mSsidTranslator;
     @NonNull private final ApplicationQosPolicyRequestHandler mApplicationQosPolicyRequestHandler;
     private final WifiRoamingModeManager mWifiRoamingModeManager;
@@ -357,6 +358,8 @@ public class WifiInjector {
         mWifiBackupRestore = new WifiBackupRestore(mWifiPermissionsUtil);
         mSoftApBackupRestore = new SoftApBackupRestore(mContext, mSettingsMigrationDataHolder);
         mWifiStateTracker = new WifiStateTracker(mBatteryStats);
+        mFocusedDisplayRepository = new FocusedDisplayRepository(
+                mContext.getSystemService(ActivityManager.class));
         mWifiDialogManager = new WifiDialogManager(mContext, mWifiThreadRunner, mFrameworkFacade,
                 this);
         mSsidTranslator = new SsidTranslator(mContext, mWifiHandler);
@@ -1301,6 +1304,13 @@ public class WifiInjector {
     @NonNull
     public WifiDialogManager getWifiDialogManager() {
         return mWifiDialogManager;
+    }
+
+    /**
+     * Returns the FocusedDisplayRepository.
+     */
+    public FocusedDisplayRepository getFocusedDisplayRepository() {
+        return mFocusedDisplayRepository;
     }
 
     @NonNull

@@ -54,7 +54,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.hardware.display.DisplayManager;
 import android.location.Location;
 import android.location.LocationManager;
 import android.net.ConnectivityDiagnosticsManager;
@@ -128,7 +127,6 @@ import android.util.Log;
 import android.util.Pair;
 import android.util.SparseArray;
 import android.util.SparseIntArray;
-import android.view.Display;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -1902,7 +1900,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     }
                     return 0;
                 case "launch-dialog-p2p-invitation-sent": {
-                    int displayId = Display.DEFAULT_DISPLAY;
                     String deviceName = getNextArgRequired();
                     String cmdOption = getNextOption();
                     String displayPin = null;
@@ -1912,30 +1909,13 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                             displayPin = getNextArgRequired();
                         } else if (cmdOption.equals("-m")) {
                             displayPassword = getNextArgRequired();
-                        } else if (cmdOption.equals("-i")) {
-                            String displayIdStr = getNextArgRequired();
-                            try {
-                                displayId = Integer.parseInt(displayIdStr);
-                            } catch (NumberFormatException e) {
-                                pw.println("Invalid <display-id> argument to "
-                                        + "'launch-dialog-p2p-invitation-sent' "
-                                        + "- must be an integer: "
-                                        + displayIdStr);
-                                return -1;
-                            }
-                            DisplayManager dm = mContext.getSystemService(DisplayManager.class);
-                            Display[] displays = dm.getDisplays();
-                            for (Display display : displays) {
-                                pw.println("Display: id=" + display.getDisplayId() + ", info="
-                                        + display.getDeviceProductInfo());
-                            }
                         } else {
                             pw.println("Ignoring unknown option " + cmdOption);
                         }
                         cmdOption = getNextOption();
                     }
                     mWifiDialogManager.createP2pInvitationSentDialog(deviceName, displayPin,
-                            displayPassword, displayId).launchDialog();
+                            displayPassword).launchDialog();
                     pw.println("Launched dialog.");
                     return 0;
                 }
@@ -1946,7 +1926,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     String displayPin = null;
                     String displayPassword = null;
                     String pinOption = getNextOption();
-                    int displayId = Display.DEFAULT_DISPLAY;
                     boolean p2pInvRecTimeoutSpecified = false;
                     int p2pInvRecTimeout = 0;
                     while (pinOption != null) {
@@ -1958,23 +1937,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                             displayPin = getNextArgRequired();
                         } else if (pinOption.equals("-m")) {
                             displayPassword = getNextArgRequired();
-                        } else if (pinOption.equals("-i")) {
-                            String displayIdStr = getNextArgRequired();
-                            try {
-                                displayId = Integer.parseInt(displayIdStr);
-                            } catch (NumberFormatException e) {
-                                pw.println("Invalid <display-id> argument to "
-                                        + "'launch-dialog-p2p-invitation-received' "
-                                        + "- must be an integer: "
-                                        + displayIdStr);
-                                return -1;
-                            }
-                            DisplayManager dm = mContext.getSystemService(DisplayManager.class);
-                            Display[] displays = dm.getDisplays();
-                            for (Display display : displays) {
-                                pw.println("Display: id=" + display.getDisplayId() + ", info="
-                                        + display.getDeviceProductInfo());
-                            }
                         } else if (pinOption.equals("-c")) {
                             p2pInvRecTimeout = Integer.parseInt(getNextArgRequired());
                             p2pInvRecTimeoutSpecified = true;
@@ -2005,7 +1967,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                                     displayPin,
                                     displayPassword,
                                     p2pInvRecTimeout,
-                                    displayId,
                                     callback,
                                     mWifiThreadRunner);
                     p2pInvitationReceivedDialogHandle.launchDialog();
@@ -4333,14 +4294,13 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    -n - Negative Button Text");
         pw.println("    -x - Neutral Button Text");
         pw.println("    -c - Optional timeout in milliseconds");
-        pw.println("  launch-dialog-p2p-invitation-sent <device_name> [-d <pin>] [-m <password>]"
-                + " [-i <display_id>]");
+        pw.println("  launch-dialog-p2p-invitation-sent <device_name> [-d <pin>] [-m <password>]");
         pw.println("    Launches a P2P Invitation Sent dialog.");
         pw.println("    <device_name> - Name of the device the invitation was sent to");
         pw.println("    <pin> - PIN for the invited device to input");
         pw.println("    <password> - Password for the invited device to input");
         pw.println("  launch-dialog-p2p-invitation-received <device_name> [-p] [-k] [-d <pin>] "
-                + "[-m <password>] [-i <display_id>] [-c <timeout_millis>]");
+                + "[-m <password>] [-c <timeout_millis>]");
         pw.println("    Launches a P2P Invitation Received dialog and waits up to 15 seconds to"
                 + " print the response.");
         pw.println("    <device_name> - Name of the device sending the invitation");
@@ -4348,7 +4308,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    -k - Show Password input");
         pw.println("    -d - Display PIN <pin>");
         pw.println("    -m - Display Password <password>");
-        pw.println("    -i - Display ID");
         pw.println("    -c - Optional timeout in milliseconds");
         pw.println("  query-interface <uid> <package_name> STA|AP|AWARE|DIRECT [-new]");
         pw.println(

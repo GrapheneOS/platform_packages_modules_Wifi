@@ -6486,13 +6486,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         private void showInvitationSentDialog(@NonNull String deviceName, @Nullable String pin,
                 @Nullable String password) {
-            int displayId = mDeathDataByBinder.values().stream()
-                    .filter(d -> d.mDisplayId != Display.DEFAULT_DISPLAY)
-                    .findAny()
-                    .map((dhd) -> dhd.mDisplayId)
-                    .orElse(Display.DEFAULT_DISPLAY);
             WifiDialogManager.DialogHandle dialogHandle = mWifiInjector.getWifiDialogManager()
-                    .createP2pInvitationSentDialog(deviceName, pin, password, displayId);
+                    .createP2pInvitationSentDialog(deviceName, pin, password);
             if (dialogHandle == null) {
                 loge("Could not create invitation sent dialog!");
                 return;
@@ -6591,11 +6586,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         private void showP2pProvDiscShowPinRequestDialog(String deviceName, String pin,
                 String password) {
-            int displayId = mDeathDataByBinder.values().stream()
-                    .filter(d -> d.mDisplayId != Display.DEFAULT_DISPLAY)
-                    .findAny()
-                    .map((dhd) -> dhd.mDisplayId)
-                    .orElse(Display.DEFAULT_DISPLAY);
             // TODO(b/222115086): This dialog only makes sense for the prov disc receiver.
             //                    Use WifiDialogManager.createP2pInvitationSentDialog(...) for
             //                    the initiator.
@@ -6606,7 +6596,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                     pin,
                     password,
                     0,
-                    displayId,
                     new WifiDialogManager.P2pInvitationReceivedDialogCallback() {
                         @Override
                         public void onAccepted(@Nullable String optionalPin) {
@@ -6762,11 +6751,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             String displayPin = null;
             String displayPassword = null;
 
-            int displayId = mDeathDataByBinder.values().stream()
-                    .filter(d -> d.mDisplayId != Display.DEFAULT_DISPLAY)
-                    .findAny()
-                    .map((dhd) -> dhd.mDisplayId)
-                    .orElse(Display.DEFAULT_DISPLAY);
             final WpsInfo wps = mSavedPeerConfig.wps;
             switch (wps.setup) {
                 case WpsInfo.KEYPAD:
@@ -6841,7 +6825,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             displayPassword,
                             mContext.getResources().getInteger(
                                     R.integer.config_p2pInvitationReceivedDialogTimeoutMs),
-                            displayId,
                             callback,
                             new WifiThreadRunner(getHandler()));
             mInvitationDialogHandle.launchDialog();
