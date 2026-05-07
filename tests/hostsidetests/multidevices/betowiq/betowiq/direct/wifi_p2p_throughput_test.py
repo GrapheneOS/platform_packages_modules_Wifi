@@ -19,13 +19,13 @@ import time
 import logging
 import json
 
+from betowiq import base_test
 from betowiq import wifi_p2p_lib as wp2putils
 from betowiq import wifi_test_utils
 from betowiq.aware import aware_lib_utils as autils
 from betowiq.direct import constants
 from betowiq.direct import p2p_utils
 from mobly import asserts
-from mobly import base_test
 from mobly import test_runner
 from mobly import utils
 from mobly.controllers import android_device
@@ -48,7 +48,8 @@ class WifiP2pThroughputTest(base_test.BaseTestClass):
 
     def setup_class(self) -> None:
         super().setup_class()
-        self.ads = self.register_controller(android_device, min_number=2)
+        # Register two Android devices to self.ads
+        self.register_ads(min_number=2)
         utils.concurrent_exec(
             self._setup_device,
             param_list=[[ad] for ad in self.ads],
@@ -56,9 +57,9 @@ class WifiP2pThroughputTest(base_test.BaseTestClass):
         )
         self.group_owner_ad, self.client_ad, *_ = self.ads
         self.group_owner_ad.debug_tag = (
-            f'{self.group_owner_ad.serial}(Group Owner)'
+            f'{self.group_owner_ad.serial}-GroupOwner'
         )
-        self.client_ad.debug_tag = f'{self.client_ad.serial}(Client)'
+        self.client_ad.debug_tag = f'{self.client_ad.serial}-Client'
 
     def _setup_device(self, ad: android_device.AndroidDevice) -> None:
         ad.load_snippet('wifi', constants.WIFI_SNIPPET_PACKAGE_NAME)

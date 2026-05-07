@@ -21,10 +21,10 @@ import json
 import queue
 import os
 
+from betowiq import base_test
 from betowiq.aware import aware_lib_utils as autils
 from betowiq.aware import constants
 from mobly import asserts
-from mobly import base_test
 from mobly import records
 from mobly import test_runner
 from mobly import utils
@@ -106,8 +106,8 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
     subscriber: android_device.AndroidDevice
 
     def setup_class(self):
-        # Register two Android devices.
-        self.ads = self.register_controller(android_device, min_number=2)
+        # Register two Android devices to self.ads
+        self.register_ads(min_number=2)
         self.publisher = self.ads[0]
         self.subscriber = self.ads[1]
 
@@ -163,11 +163,6 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
         if ad.is_adb_root:
           autils.reset_device_parameters(ad)
           autils.reset_device_statistics(ad)
-
-    def on_fail(self, record: records.TestResult) -> None:
-        android_device.take_bug_reports(self.ads,
-                                        destination =
-                                        self.current_test_info.output_path)
 
     def start_discovery_session(self, dut, session_id, is_publish, dtype, instant_mode = None):
         """Start a discovery session

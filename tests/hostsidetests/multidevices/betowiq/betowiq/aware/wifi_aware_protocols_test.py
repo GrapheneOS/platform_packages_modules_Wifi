@@ -18,10 +18,10 @@ import logging
 import sys
 import time
 
+from betowiq import base_test
 from betowiq.aware import aware_lib_utils as autils
 from betowiq.aware import constants
 from mobly import asserts
-from mobly import base_test
 from mobly import records
 from mobly import test_runner
 from mobly import utils
@@ -58,8 +58,8 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
   SERVICE_NAME = 'GoogleTestXYZ'
 
   def setup_class(self):
-    # Register two Android devices.
-    self.ads = self.register_controller(android_device, min_number=2)
+    # Register two Android devices to self.ads
+    self.register_ads(min_number=2)
 
     def setup_device(device: android_device.AndroidDevice):
       autils.control_wifi(device, True)
@@ -108,11 +108,6 @@ class WifiAwareProtocolsTest(base_test.BaseTestClass):
     ad.wifi.wifiAwareCloseAllWifiAwareSession()
     ad.wifi.wifiAwareMonitorStopStateChange()
     autils.control_wifi(ad, True)
-
-  def on_fail(self, record: records.TestResult) -> None:
-    android_device.take_bug_reports(
-        self.ads, destination=self.current_test_info.output_path
-    )
 
   def create_ib_ndp(
       self,
