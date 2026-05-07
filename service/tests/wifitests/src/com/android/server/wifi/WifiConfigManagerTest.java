@@ -295,6 +295,7 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         }).when(mPackageManager).getNameForUid(anyInt());
         doAnswer(new AnswerWithArguments() {
             public boolean answer(WifiConfiguration config, int reason) {
+                config.getNetworkSelectionStatus().setNetworkSelectionDisableReason(reason);
                 if (reason == TEST_NETWORK_SELECTION_ENABLE_REASON) {
                     config.getNetworkSelectionStatus().setNetworkSelectionStatus(
                             NetworkSelectionStatus.NETWORK_SELECTION_ENABLED);
@@ -302,7 +303,8 @@ public class WifiConfigManagerTest extends WifiBaseTest {
                 } else if (reason == TEST_NETWORK_SELECTION_TEMP_DISABLE_REASON) {
                     config.getNetworkSelectionStatus().setNetworkSelectionStatus(
                             NetworkSelectionStatus.NETWORK_SELECTION_TEMPORARY_DISABLED);
-                } else if (reason == TEST_NETWORK_SELECTION_PERM_DISABLE_REASON) {
+                } else if (reason == TEST_NETWORK_SELECTION_PERM_DISABLE_REASON
+                        || reason == NetworkSelectionStatus.DISABLED_NO_INTERNET_PERMANENT) {
                     config.getNetworkSelectionStatus().setNetworkSelectionStatus(
                             NetworkSelectionStatus.NETWORK_SELECTION_PERMANENTLY_DISABLED);
                     config.status = WifiConfiguration.Status.DISABLED;
@@ -1627,6 +1629,40 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         mWifiConfigManager.updateNetworkSelectionStatus(networkId,
                 TEST_NETWORK_SELECTION_ENABLE_REASON);
         verify(mWcmListener, times(2)).onNetworkEnabled(wifiConfigCaptor.capture());
+        assertEquals(openNetwork.networkId, wifiConfigCaptor.getValue().networkId);
+        verifyNetworkUpdateBroadcast();
+    }
+
+    /**
+     * Verifies that the update of network status triggers a status change update and a configured
+     * network changed broadcast when the disable reason changes, even if the overarching
+     * network selection status remains in the same category (e.g., permanently disabled).
+     */
+    @Test
+    public void testNetworkSelectionStatusBroadcastWhenDisableReasonChanges() {
+        ArgumentCaptor<WifiConfiguration> wifiConfigCaptor =
+                ArgumentCaptor.forClass(WifiConfiguration.class);
+        WifiConfiguration openNetwork = WifiConfigurationTestUtil.createOpenNetwork();
+
+        NetworkUpdateResult result = verifyAddNetworkToWifiConfigManager(openNetwork);
+        int networkId = result.getNetworkId();
+
+        // Initially set the disabled reason to no internet permanent
+        mWifiConfigManager.updateNetworkSelectionStatus(networkId,
+                NetworkSelectionStatus.DISABLED_NO_INTERNET_PERMANENT);
+        verify(mWcmListener).onNetworkPermanentlyDisabled(wifiConfigCaptor.capture(),
+                eq(NetworkSelectionStatus.DISABLED_NO_INTERNET_PERMANENT));
+        assertEquals(openNetwork.networkId, wifiConfigCaptor.getValue().networkId);
+        verifyNetworkUpdateBroadcast();
+        reset(mWcmListener);
+
+        // Now set it to disabled by wifi manager (both map to permanent disable status).
+        mWifiConfigManager.updateNetworkSelectionStatus(networkId,
+                NetworkSelectionStatus.DISABLED_BY_WIFI_MANAGER);
+
+        // Verify that listener is called for new reason, even though status remains unchanged.
+        verify(mWcmListener).onNetworkPermanentlyDisabled(wifiConfigCaptor.capture(),
+                eq(NetworkSelectionStatus.DISABLED_BY_WIFI_MANAGER));
         assertEquals(openNetwork.networkId, wifiConfigCaptor.getValue().networkId);
         verifyNetworkUpdateBroadcast();
     }

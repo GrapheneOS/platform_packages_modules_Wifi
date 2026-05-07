@@ -2381,6 +2381,8 @@ public class WifiConfigManager {
     private boolean updateNetworkSelectionStatus(@NonNull WifiConfiguration config, int reason) {
         int prevNetworkSelectionStatus = config.getNetworkSelectionStatus()
                 .getNetworkSelectionStatus();
+        int prevDisableReason = config.getNetworkSelectionStatus()
+                .getNetworkSelectionDisableReason();
         int prevAuthFailureCounter = config.getNetworkSelectionStatus().getDisableReasonCounter(
                 WifiConfiguration.NetworkSelectionStatus.DISABLED_AUTHENTICATION_FAILURE);
         if (!mWifiBlocklistMonitor.updateNetworkSelectionStatus(config, reason)) {
@@ -2388,9 +2390,12 @@ public class WifiConfigManager {
         }
         int newNetworkSelectionStatus = config.getNetworkSelectionStatus()
                 .getNetworkSelectionStatus();
+        int newDisableReason = config.getNetworkSelectionStatus()
+                .getNetworkSelectionDisableReason();
         int newAuthFailureCounter = config.getNetworkSelectionStatus().getDisableReasonCounter(
                 WifiConfiguration.NetworkSelectionStatus.DISABLED_AUTHENTICATION_FAILURE);
-        if (prevNetworkSelectionStatus != newNetworkSelectionStatus) {
+        if (prevNetworkSelectionStatus != newNetworkSelectionStatus
+                || prevDisableReason != newDisableReason) {
             sendNetworkSelectionStatusChangedUpdate(config, newNetworkSelectionStatus, reason);
             sendConfiguredNetworkChangedBroadcast(WifiManager.CHANGE_REASON_CONFIG_CHANGE, config);
         } else if (prevAuthFailureCounter != newAuthFailureCounter) {
