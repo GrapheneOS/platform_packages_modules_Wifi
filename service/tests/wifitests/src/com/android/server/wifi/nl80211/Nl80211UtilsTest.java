@@ -566,6 +566,46 @@ public class Nl80211UtilsTest {
     }
 
     @Test
+    public void testParseWiphyFeatures_bitmasksCorrectlyEvaluated() {
+        // Case 1: Standard feature flags are 0 (no features supported)
+        GenericNetlinkMsg msg = createBasicWiphyInfoMsg();
+        msg.attributes.remove(NL80211_ATTR_FEATURE_FLAGS);
+        msg.addAttribute(new StructNlAttr(NL80211_ATTR_FEATURE_FLAGS, 0));
+        msg.addAttribute(createWiphyBandsAttribute());
+
+        Nl80211Utils.WiphyInfo info = mNl80211Utils.parseWiphyInfo(List.of(msg));
+        assertNotNull(info);
+        assertFalse(info.wiphyFeatures.supportsRandomMacOneShotScan);
+        assertFalse(info.wiphyFeatures.supportsRandomMacSchedScan);
+
+        // Case 2: Bit indexes passed directly as integers (regression checks)
+        // Previously, performing `featureFlags & 29` or `featureFlags & 30` would evaluate to true.
+        // With our fix, it must evaluate to false since the masks are `1 << 29` and `1 << 30`.
+        GenericNetlinkMsg msg2 = createBasicWiphyInfoMsg();
+        msg2.attributes.remove(NL80211_ATTR_FEATURE_FLAGS);
+        msg2.addAttribute(new StructNlAttr(NL80211_ATTR_FEATURE_FLAGS, 30));
+        msg2.addAttribute(createWiphyBandsAttribute());
+
+        Nl80211Utils.WiphyInfo info2 = mNl80211Utils.parseWiphyInfo(List.of(msg2));
+        assertNotNull(info2);
+        assertFalse(info2.wiphyFeatures.supportsRandomMacOneShotScan);
+        assertFalse(info2.wiphyFeatures.supportsRandomMacSchedScan);
+
+        // Case 3: Correct shifted bitmasks set (e.g. 1 << 29 and 1 << 30)
+        GenericNetlinkMsg msg3 = createBasicWiphyInfoMsg();
+        msg3.attributes.remove(NL80211_ATTR_FEATURE_FLAGS);
+        int featuresFlag = NetlinkConstants.NL80211_FEATURE_SCAN_RANDOM_MAC_ADDR
+                | NetlinkConstants.NL80211_FEATURE_SCHED_SCAN_RANDOM_MAC_ADDR;
+        msg3.addAttribute(new StructNlAttr(NL80211_ATTR_FEATURE_FLAGS, featuresFlag));
+        msg3.addAttribute(createWiphyBandsAttribute());
+
+        Nl80211Utils.WiphyInfo info3 = mNl80211Utils.parseWiphyInfo(List.of(msg3));
+        assertNotNull(info3);
+        assertTrue(info3.wiphyFeatures.supportsRandomMacOneShotScan);
+        assertTrue(info3.wiphyFeatures.supportsRandomMacSchedScan);
+    }
+
+    @Test
     public void testParseWiphyInfo_success() {
         GenericNetlinkMsg msg = createBasicWiphyInfoMsg();
         msg.addAttribute(createWiphyBandsAttribute());
