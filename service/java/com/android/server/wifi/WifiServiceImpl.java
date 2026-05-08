@@ -10031,4 +10031,21 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             }
         }, TAG + "#setMobilityDetectionNotificationEnabled");
     }
+
+    /** See {@link WifiManager#setScanMacRandomizationEnabled(boolean)} */
+    @Override
+    public void setScanMacRandomizationEnabled(boolean enabled) {
+        int uid = Binder.getCallingUid();
+        if (!mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)) {
+            throw new SecurityException(TAG + " Uid " + uid
+                    + " Missing NETWORK_SETTINGS permission");
+        }
+        if (mVerboseLoggingEnabled) {
+            mLog.info("setScanMacRandomizationEnabled uid=% enable=%")
+                    .c(uid)
+                    .c(enabled).flush();
+        }
+        mWifiThreadRunner.post(() -> mNl80211Native.setScanMacRandomizationEnabled(enabled),
+                TAG + "#setScanMacRandomizationEnabled");
+    }
 }

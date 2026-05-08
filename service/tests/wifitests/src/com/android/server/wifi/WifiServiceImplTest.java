@@ -13769,6 +13769,27 @@ public class WifiServiceImplTest extends WifiBaseTest {
         verify(mClientModeManager).blockNetwork(eq(blockingOption));
     }
 
+    @Test
+    public void testSetScanMacRandomizationEnabled() {
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(true);
+
+        mWifiServiceImpl.setScanMacRandomizationEnabled(true);
+        mLooper.dispatchAll();
+        verify(mNl80211Native).setScanMacRandomizationEnabled(true);
+
+        mWifiServiceImpl.setScanMacRandomizationEnabled(false);
+        mLooper.dispatchAll();
+        verify(mNl80211Native).setScanMacRandomizationEnabled(false);
+    }
+
+    @Test
+    public void testSetScanMacRandomizationEnabledWithoutPermission() {
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(false);
+
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.setScanMacRandomizationEnabled(true));
+    }
+
     /**
      * Test add and remove listener will go to ActiveModeWarden.
      */

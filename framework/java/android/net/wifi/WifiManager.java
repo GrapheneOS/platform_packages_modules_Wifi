@@ -4933,6 +4933,27 @@ public class WifiManager {
     }
 
     /**
+     * Set whether scan MAC randomization is enabled.
+     * <p>
+     * MAC randomization for Wi-Fi scans helps improve user privacy by using a random MAC address
+     * when the device is scanning for new networks. Disabling this feature means the device will
+     * use its real hardware MAC address during Wi-Fi scans.
+     *
+     * @param enabled true to enable, false to disable.
+     * @hide
+     */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_SCAN_MAC_RANDOMIZATION_SETTING)
+    @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)
+    public void setScanMacRandomizationEnabled(boolean enabled) {
+        try {
+            mService.setScanMacRandomizationEnabled(enabled);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
      * Check if scanning is always available.
      *
      * If this return {@code true}, apps can issue {@link #startScan} and fetch scan results

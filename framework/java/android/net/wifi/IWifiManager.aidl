@@ -574,6 +574,8 @@ interface IWifiManager {
 
     boolean isUsdPublisherSupported();
 
+    void setScanMacRandomizationEnabled(boolean enabled);
+
     void queryPrivilegedConfiguredNetworks(
             in IPrivilegedConfiguredNetworksListener listener, in Bundle extras);
 

@@ -574,3 +574,11 @@ flag {
     description: "Enable wifi voip detection by default"
     bug: "502611314"
 }
+
+flag {
+    name: "scan_mac_randomization_setting"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API for setting scan mac randomization enabled/disabled"
+    bug: "508090519"
+}

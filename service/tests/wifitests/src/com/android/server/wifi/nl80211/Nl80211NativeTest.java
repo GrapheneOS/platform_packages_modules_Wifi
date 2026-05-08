@@ -1358,6 +1358,35 @@ public class Nl80211NativeTest {
     }
 
     @Test
+    public void testStartScan_withScanMacRandomizationDisabled_doesNotSetRandomMacFlag() {
+        mDut = initNl80211Native(false);
+        Nl80211Utils.WiphyFeatures wiphyFeatures = new Nl80211Utils.WiphyFeatures.Builder()
+                .setSupportsRandomMacOneShotScan(true)
+                .build();
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, wiphyFeatures);
+        // Ensure the interface is not associated
+        mDut.getClientInterfaceInfos().get(CLIENT_IFACE_NAME).associated = false;
+
+        // Disable scan MAC randomization
+        mDut.setScanMacRandomizationEnabled(false);
+        int expectedScanFlags = 0; // No mac randomization
+
+        when(mNl80211Utils.triggerScan(
+                eq(CLIENT_IFACE_INDEX),
+                eq(expectedScanFlags),
+                any(), any(), any()))
+                .thenReturn(WifiScanner.REASON_SUCCEEDED);
+
+        mDut.startScan(CLIENT_IFACE_NAME, WifiScanner.SCAN_TYPE_LOW_LATENCY, null,
+                Collections.emptyList(), null);
+
+        verify(mNl80211Utils).triggerScan(
+                eq(CLIENT_IFACE_INDEX),
+                eq(expectedScanFlags),
+                any(), any(), any());
+    }
+
+    @Test
     public void testStartScan_with6GhzRnr_sets6GhzRnrFlag() {
         mDut = initNl80211Native(false);
         Nl80211Utils.WiphyFeatures wiphyFeatures = mock(Nl80211Utils.WiphyFeatures.class);

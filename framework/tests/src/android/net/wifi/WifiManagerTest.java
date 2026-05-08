@@ -4752,6 +4752,15 @@ public class WifiManagerTest {
     }
 
     @Test
+    public void testSetScanMacRandomizationEnabled() throws Exception {
+        mWifiManager.setScanMacRandomizationEnabled(true);
+        verify(mWifiService).setScanMacRandomizationEnabled(eq(true));
+
+        mWifiManager.setScanMacRandomizationEnabled(false);
+        verify(mWifiService).setScanMacRandomizationEnabled(eq(false));
+    }
+
+    @Test
     public void testAyncGetPrivilegedConfiguredNetworks() throws Exception {
         assumeTrue(SdkLevel.isAtLeastT());
         OutcomeReceiver<List<WifiConfiguration>, Exception> resultsSetCallback =
