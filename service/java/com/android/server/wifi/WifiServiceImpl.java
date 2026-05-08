@@ -3960,7 +3960,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         // Should only get its own configs
         List<WifiConfiguration> creatorConfigs = new ArrayList<>();
         for (WifiConfiguration config : configs) {
-            if (config.creatorUid == callingUid) {
+            if (config.creatorUid == callingUid || config.lastUpdateUid == callingUid) {
                 creatorConfigs.add(config);
             }
         }
