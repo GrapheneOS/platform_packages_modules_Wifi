@@ -26,6 +26,7 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -124,44 +125,44 @@ public class WifiVoipDetectorTest extends WifiBaseTest {
         when(mWifiCarrierInfoManager.isWifiCallingAvailable()).thenReturn(true);
         mWifiVoipDetector.notifyWifiConnected(true, true, TEST_PRIMARY_INTERFACE_NAME);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
         // Test VoWifi call off -> switch to VoLte
         mTelephonyCallbackCaptor.getValue().onCallAttributesChanged(TEST_LTE_CALL_ATT);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
+        verify(mWifiMetrics, times(3)).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
         resetWifiNativeAndWifiMetricsAndReSetupforMock();
         // Test VoWifi Call
         mTelephonyCallbackCaptor.getValue().onCallAttributesChanged(TEST_VOWIFI_CALL_ATT);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
         resetWifiNativeAndWifiMetricsAndReSetupforMock();
         // Test VoWifi call off -> switch to VoLte
         mTelephonyCallbackCaptor.getValue().onCallAttributesChanged(TEST_LTE_CALL_ATT);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
         resetWifiNativeAndWifiMetricsAndReSetupforMock();
         // Test MODE_IN_COMMUNICATION to trigger voice mode
         mAudioModeChangedListeneCaptor.getValue().onModeChanged(AudioManager.MODE_IN_COMMUNICATION);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
         resetWifiNativeAndWifiMetricsAndReSetupforMock();
         // Test MODE_NORMAL off WifiChip.WIFI_VOIP_MODE_OFF
         mAudioModeChangedListeneCaptor.getValue().onModeChanged(AudioManager.MODE_NORMAL);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
         resetWifiNativeAndWifiMetricsAndReSetupforMock();
         // Test MODE_COMMUNICATION_REDIRECT  to trigger voice mode
         mAudioModeChangedListeneCaptor.getValue().onModeChanged(
                 AudioManager.MODE_COMMUNICATION_REDIRECT);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
         resetWifiNativeAndWifiMetricsAndReSetupforMock();
         // Do nothing when mode change between two OTT modes.
         mAudioModeChangedListeneCaptor.getValue().onModeChanged(AudioManager.MODE_IN_COMMUNICATION);
         verify(mWifiNative, never()).setVoipMode(anyInt());
         mWifiVoipDetector.notifyWifiConnected(false, true, TEST_PRIMARY_INTERFACE_NAME);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_OFF);
         // Test OTT on when wifi is disconnected, should do nothing since it doesn't relate to wifi.
         resetWifiNativeAndWifiMetricsAndReSetupforMock();
         mAudioModeChangedListeneCaptor.getValue().onModeChanged(
@@ -171,7 +172,7 @@ public class WifiVoipDetectorTest extends WifiBaseTest {
         when(mAudioManager.getMode()).thenReturn(AudioManager.MODE_COMMUNICATION_REDIRECT);
         mWifiVoipDetector.notifyWifiConnected(true, true, TEST_PRIMARY_INTERFACE_NAME);
         verify(mWifiNative).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
-        verify(mWifiInjector.getWifiMetrics()).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
     }
 
     @Test
@@ -232,6 +233,8 @@ public class WifiVoipDetectorTest extends WifiBaseTest {
         // VoWifi Call happens but shouldn't trigger VoIP optimization
         mTelephonyCallbackCaptor.getValue().onCallAttributesChanged(TEST_VOWIFI_CALL_ATT);
         verify(mWifiNative, never()).setVoipMode(anyInt());
+        // Metrics should still be updated to VOICE mode regardless of the overlay being false
+        verify(mWifiMetrics).setVoipMode(WifiChip.WIFI_VOIP_MODE_VOICE);
     }
 
     @Test
