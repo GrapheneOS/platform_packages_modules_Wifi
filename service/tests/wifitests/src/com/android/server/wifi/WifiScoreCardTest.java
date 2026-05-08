@@ -2018,6 +2018,40 @@ public class WifiScoreCardTest extends WifiBaseTest {
     }
 
     @Test
+    public void testUpdateBandwidthWithFilterAppliedExercisedUntilEnd() {
+        mWifiInfo.setRssi(-70);
+        mWifiInfo.setFrequency(2437);
+        mWifiScoreCard.noteConnectionAttempt(mWifiInfo, -53, mWifiInfo.getSSID());
+        PerNetwork perNetwork = mWifiScoreCard.lookupNetwork(mWifiInfo.getSSID());
+        mWifiScoreCard.noteIpConfiguration(mWifiInfo);
+        mOldLlStats.timeStampInMs = 7_000;
+        mNewLlStats.timeStampInMs = 10_000;
+
+        long txBytes = 2_000_000L;
+        long rxBytes = 4_000_000L;
+
+        // First update to set the initial filter value
+        mNewLlStats.on_time = 1000;
+        addTotalBytes(txBytes, rxBytes);
+        millisecondsPass(3_000);
+        perNetwork.updateLinkBandwidth(
+                mOldLlStats, mNewLlStats, mWifiInfo, mTotalTxBytes, mTotalRxBytes);
+
+        // Second update with DIFFERENT traffic stats to ensure filterInKbps != mFilterKbps
+        mOldLlStats.timeStampInMs = 10_000;
+        mNewLlStats.timeStampInMs = 13_000;
+        mNewLlStats.on_time = 2000;
+        txBytes = 3_000_000L;
+        rxBytes = 6_000_000L;
+        addTotalBytes(txBytes, rxBytes);
+        millisecondsPass(3_000);
+        perNetwork.updateLinkBandwidth(
+                mOldLlStats, mNewLlStats, mWifiInfo, mTotalTxBytes, mTotalRxBytes);
+
+        assertTrue(perNetwork.getRxLinkBandwidthKbps() > 0);
+    }
+
+    @Test
     public void testGetLinkBandwidthWithoutUpdateReturnLevel0Band0Value() {
         PerNetwork perNetwork = mWifiScoreCard.lookupNetwork(mWifiInfo.getSSID());
 
