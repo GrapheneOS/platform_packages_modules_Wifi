@@ -149,10 +149,7 @@ java_library {
         // The profile is updated monthly with the bootclasspath/system_server
         // profiles based on the data from Dogfooders, and before mainline
         // releases. go/boot-image-profiles.
-        profile: select(release_flag("RELEASE_SERVICE_WIFI_SPEED_PROFILE_ART_COMPILATION"), {
-            true: "art-profile",
-            false: "",
-        }),
+        profile: "art-profile",
     },
 
     // need to include `libs` so that Soong doesn't complain about missing classes after jarjaring
