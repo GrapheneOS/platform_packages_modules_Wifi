@@ -3465,6 +3465,38 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 Arrays.asList(callerNetwork0, callerNetwork1), configs.getList());
     }
 
+    @Test
+    public void testGetCallerConfiguredNetworks_ReturnsCallerNetworksWhenLastUpdated() {
+        final int callerUid = Binder.getCallingUid();
+        WifiConfiguration callerNetwork0 = WifiConfigurationTestUtil.generateWifiConfig(
+                0, callerUid, "\"red\"", true, true, null, null, SECURITY_NONE);
+        WifiConfiguration updatedNetwork = WifiConfigurationTestUtil.generateWifiConfig(
+                1, 1200000, "\"blue\"", true, true, null, null, SECURITY_NONE);
+        updatedNetwork.lastUpdateUid = callerUid; // updated by caller, created by other
+        WifiConfiguration nonCallerNetwork = WifiConfigurationTestUtil.generateWifiConfig(
+                2, 1100000, "\"cyan\"", true, true, null, null, SECURITY_NONE);
+        nonCallerNetwork.lastUpdateUid = 99999; // not updated by caller
+
+        when(mWifiConfigManager.getSavedNetworks(anyInt())).thenReturn(Arrays.asList(
+                callerNetwork0, updatedNetwork, nonCallerNetwork));
+
+        // Caller does NOT need to have location permission to be able to retrieve its own networks.
+        doThrow(new SecurityException()).when(mWifiPermissionsUtil).enforceCanAccessScanResults(
+                anyString(), nullable(String.class), anyInt(), nullable(String.class));
+        when(mWifiPermissionsUtil.isProfileOwner(Binder.getCallingUid(), TEST_PACKAGE_NAME))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.isAdmin(Binder.getCallingUid(), TEST_PACKAGE_NAME))
+                .thenReturn(true);
+
+        mLooper.startAutoDispatch();
+        ParceledListSlice<WifiConfiguration> configs =
+                mWifiServiceImpl.getConfiguredNetworks(TEST_PACKAGE_NAME, TEST_FEATURE_ID, true);
+        mLooper.stopAutoDispatchAndIgnoreExceptions();
+
+        WifiConfigurationTestUtil.assertConfigurationsEqualForBackup(
+                Arrays.asList(callerNetwork0, updatedNetwork), configs.getList());
+    }
+
     /**
      * Test that admin may retrieve all networks but mac address is set to default for networks
      * they do not own.
