@@ -25,7 +25,6 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
-import android.graphics.Rect;
 import android.icu.text.MessageFormat;
 import android.media.AudioManager;
 import android.media.Ringtone;
@@ -550,9 +549,8 @@ public class WifiDialogActivity extends Activity  {
      * Trims the height of a custom view within an AlertDialog to ensure that action buttons
      * remain visible on the screen.
      *
-     * This method uses a "shadow measurement" strategy: it measures the dialog's height as if the
-     * custom view were hidden to determine the exact space required by the title, message, and
-     * button bar. It then caps the custom view's height to the remaining available screen space.
+     * This method calculates the maximum space the system allowed the dialog window to occupy,
+     * and trims the custom view if it causes the total content to exceed that window size.
      *
      * @param dialog The AlertDialog containing the custom view.
      * @param customView The custom view (or its container) to be trimmed.
@@ -561,12 +559,6 @@ public class WifiDialogActivity extends Activity  {
         Window window = dialog.getWindow();
         if (window == null || customView == null) return;
         View decorView = window.getDecorView();
-
-        // Get the absolute boundary of the visible display frame for this window.
-        Rect displayFrame = new Rect();
-        decorView.getWindowVisibleDisplayFrame(displayFrame);
-        int availableHeight = displayFrame.height();
-        if (availableHeight <= 0) return;
 
         // Perform a shadow measurement to determine the space required by non-custom
         // components (title, message, buttons, etc.) and theme-specific decorations.
@@ -582,13 +574,17 @@ public class WifiDialogActivity extends Activity  {
         // Restore original visibility.
         customView.setVisibility(originalVisibility);
 
-        // Calculate the perfect maximum height for the custom view based on remaining space.
-        int maxCustomViewHeight = availableHeight - emptyDialogHeight;
+        // Get the actual height the WindowManager allocated for this dialog window during layout.
+        // If the system constrained the window, this reflects that cap.
+        int actualWindowHeight = decorView.getHeight();
+
+        // Calculate the maximum height for the custom view based on the window's real capacity.
+        int maxCustomViewHeight = actualWindowHeight - emptyDialogHeight;
         int currentHeight = customView.getHeight();
 
         if (mIsVerboseLoggingEnabled) {
-            Log.v(TAG, "trimCustomView:"
-                    + " availableHeight=" + availableHeight
+            Log.v(TAG, "trimCustomView Result Debug:"
+                    + " actualWindowHeight=" + actualWindowHeight
                     + " emptyDialogHeight=" + emptyDialogHeight
                     + " maxCustomViewHeight=" + maxCustomViewHeight
                     + " currentHeight=" + currentHeight);
