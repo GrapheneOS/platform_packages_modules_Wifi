@@ -202,6 +202,8 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
     private static final String HS20_URL = "http://blahblah";
     private static final String SERVICE_NAME = "TestService";
     private static final long PMK_CACHE_EXPIRATION_IN_SEC = 1024;
+    private static final byte[] PMKID = {0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18,
+                0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20};
     private static final byte[] CONNECTED_MAC_ADDRESS_BYTES = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05};
     private static final long TIME_START_MS = 0L;
     private static final int USD_CMD_ID = 12;
@@ -1964,7 +1966,7 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
             ArgumentCaptor<PmkSaCacheData> pmkSaCacheCaptor =
                     ArgumentCaptor.forClass(PmkSaCacheData.class);
             verify(mISupplicantStaIfaceCallback).onPmkSaCacheAdded(pmkSaCacheCaptor.capture());
-            verifyOnPmkSaCacheAddedCallbackData(pmkCacheData, pmkSaCacheCaptor.getValue());
+            verifyOnPmkSaCacheAddedCallbackData(pmkCacheData, pmkSaCacheCaptor.getValue(), PMKID);
         } else {
             verify(mISupplicantStaIfaceCallback)
                     .onPmkCacheAdded(eq(PMK_CACHE_EXPIRATION_IN_SEC), eq(
@@ -1999,7 +2001,7 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
             ArgumentCaptor<PmkSaCacheData> pmkSaCacheCaptor =
                     ArgumentCaptor.forClass(PmkSaCacheData.class);
             verify(mISupplicantStaIfaceCallback).onPmkSaCacheAdded(pmkSaCacheCaptor.capture());
-            verifyOnPmkSaCacheAddedCallbackData(pmkCacheData, pmkSaCacheCaptor.getValue());
+            verifyOnPmkSaCacheAddedCallbackData(pmkCacheData, pmkSaCacheCaptor.getValue(), PMKID);
         } else {
             verify(mISupplicantStaIfaceCallback)
                     .onPmkCacheAdded(eq(PMK_CACHE_EXPIRATION_IN_SEC), eq(cacheDataArr));
@@ -2124,7 +2126,7 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
         executeAndValidateInitializationSequence();
         assertTrue(mDut.connectToNetwork(WLAN0_IFACE_NAME, config));
 
-        verify(mPmkCacheManager, never()).add(any(), anyInt(), any(), anyLong(), any());
+        verify(mPmkCacheManager, never()).add(any(), anyInt(), any(), anyLong(), any(), any());
         verify(mSupplicantStaNetworkMock, never()).setPmkCache(any(byte[].class));
         verify(mISupplicantStaIfaceCallback, never()).onPmkCacheAdded(
                 anyLong(), any(byte[].class));
@@ -2147,7 +2149,7 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
         executeAndValidateInitializationSequence();
         assertTrue(mDut.connectToNetwork(WLAN0_IFACE_NAME, config));
 
-        verify(mPmkCacheManager, never()).add(any(), anyInt(), any(), anyLong(), any());
+        verify(mPmkCacheManager, never()).add(any(), anyInt(), any(), anyLong(), any(), any());
         verify(mSupplicantStaNetworkMock, never()).setPmkCache(any(byte[].class));
         verify(mISupplicantStaIfaceCallback, never()).onPmkCacheAdded(
                 anyLong(), any(byte[].class));
@@ -2800,6 +2802,17 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
         verifySetEapAnonymousIdentity(false);
     }
 
+    @Test
+    public void testGetPmkid() {
+        mDut.mPmkCacheManager = mPmkCacheManager;
+        MacAddress bssid = MacAddress.fromString(BSSID);
+        byte[] pmkid = new byte[]{0x01, 0x02, 0x03, 0x04};
+        when(mPmkCacheManager.getPmkid(bssid)).thenReturn(pmkid);
+
+        assertArrayEquals(pmkid, mDut.getPmkid(bssid));
+        verify(mPmkCacheManager).getPmkid(bssid);
+    }
+
     private WifiConfiguration createTestWifiConfiguration() {
         WifiConfiguration config = new WifiConfiguration();
         config.networkId = SUPPLICANT_NETWORK_ID;
@@ -3276,7 +3289,7 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
             doAnswer(new MockAnswerUtil.AnswerWithArguments() {
                 public boolean answer(byte[] serializedData) throws Exception {
                     mISupplicantStaIfaceCallback.onPmkSaCacheAdded(createPmkSaCacheData(
-                            BSSID, PMK_CACHE_EXPIRATION_IN_SEC, serializedData));
+                            BSSID, PMK_CACHE_EXPIRATION_IN_SEC, serializedData, PMKID));
                     return true;
                 }
             }).when(mSupplicantStaNetworkMock)
@@ -3294,21 +3307,28 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
     }
 
     private PmkSaCacheData createPmkSaCacheData(String bssid,
-            long expirationTimeInSec, byte[] serializedEntry) {
+            long expirationTimeInSec, byte[] serializedEntry, byte[] pmkid) {
         PmkSaCacheData pmkSaData = new PmkSaCacheData();
         pmkSaData.bssid = NativeUtil.macAddressToByteArray(bssid);
         pmkSaData.expirationTimeInSec = expirationTimeInSec;
         pmkSaData.serializedEntry = serializedEntry;
+        pmkSaData.pmkid = pmkid;
         return pmkSaData;
     }
 
     private void verifyOnPmkSaCacheAddedCallbackData(ArrayList<Byte> pmkCacheData,
             PmkSaCacheData pmkSaCache) {
+        verifyOnPmkSaCacheAddedCallbackData(pmkCacheData, pmkSaCache, null);
+    }
+
+    private void verifyOnPmkSaCacheAddedCallbackData(List<Byte> pmkCacheData,
+            PmkSaCacheData pmkSaCache, byte[] pmkid) {
         assertNotNull(pmkSaCache);
         assertEquals(MacAddress.fromString(BSSID), MacAddress.fromBytes(pmkSaCache.bssid));
         assertEquals(PMK_CACHE_EXPIRATION_IN_SEC, pmkSaCache.expirationTimeInSec);
-        assertTrue(Arrays.equals(NativeUtil.byteArrayFromArrayList(pmkCacheData),
+        assertTrue(Arrays.equals(NativeUtil.byteArrayFromArrayList(new ArrayList<>(pmkCacheData)),
                 pmkSaCache.serializedEntry));
+        assertTrue(Arrays.equals(pmkid, pmkSaCache.pmkid));
     }
 
     /**

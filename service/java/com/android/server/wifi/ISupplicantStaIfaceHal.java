@@ -879,6 +879,16 @@ interface ISupplicantStaIfaceHal {
     }
 
     /**
+     * Get the PMKID for the BSSID.
+     *
+     * @param bssid the BSSID to be queried.
+     * @return the PMKID associated with the BSSID; otherwise, null.
+     */
+    default byte[] getPmkid(@NonNull MacAddress bssid) {
+        return null;
+    }
+
+    /**
      * Returns USD capabilities for the interface.
      *
      * @param ifaceName Name of the interface.

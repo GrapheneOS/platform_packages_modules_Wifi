@@ -1748,7 +1748,20 @@ public class SupplicantStaIfaceHal {
     }
 
     /**
-     * Set country code.
+     * Get the PMKID for the BSSID.
+     *
+     * @param bssid the BSSID to be queried.
+     * @return the PMKID associated with the BSSID; otherwise, null.
+     */
+    public byte[] getPmkid(@NonNull MacAddress bssid) {
+        synchronized (mLock) {
+            if (mStaIfaceHal == null) return null;
+            return mStaIfaceHal.getPmkid(bssid);
+        }
+    }
+
+    /**
+     * Set the country code.
      *
      * @param ifaceName Name of the interface.
      * @param codeStr 2 byte ASCII string. For ex: US, CA.

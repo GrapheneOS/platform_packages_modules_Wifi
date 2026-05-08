@@ -29,6 +29,7 @@ import static com.android.server.wifi.hotspot2.anqp.Constants.ANQPElementType.HS
 import static com.android.server.wifi.hotspot2.anqp.Constants.ANQPElementType.HSWANMetrics;
 
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.hardware.wifi.supplicant.AnqpData;
@@ -655,17 +656,22 @@ class SupplicantStaIfaceCallbackAidlImpl extends ISupplicantStaIfaceCallback.Stu
 
     @Override
     public void onPmkCacheAdded(long expirationTimeInSec, byte[] serializedEntry) {
-        handlePmkSaCacheAddedEvent(null, expirationTimeInSec, serializedEntry);
+        handlePmkSaCacheAddedEvent(null, expirationTimeInSec, serializedEntry, null);
     }
 
     @Override
     public void onPmkSaCacheAdded(PmkSaCacheData pmkSaData) {
-        handlePmkSaCacheAddedEvent(pmkSaData.bssid, pmkSaData.expirationTimeInSec,
-                pmkSaData.serializedEntry);
+        if (getInterfaceVersion() >= 4) {
+            handlePmkSaCacheAddedEvent(pmkSaData.bssid, pmkSaData.expirationTimeInSec,
+                    pmkSaData.serializedEntry, pmkSaData.pmkid);
+        } else {
+            handlePmkSaCacheAddedEvent(pmkSaData.bssid, pmkSaData.expirationTimeInSec,
+                    pmkSaData.serializedEntry, null);
+        }
     }
 
     private void handlePmkSaCacheAddedEvent(byte[/* 6 */] bssid, long expirationTimeInSec,
-            byte[] serializedEntry) {
+            byte[] serializedEntry, @Nullable byte[] pmkid) {
         WifiConfiguration curConfig = mStaIfaceHal.getCurrentNetworkLocalConfig(mIfaceName);
         if (curConfig == null) {
             return;
@@ -678,7 +684,7 @@ class SupplicantStaIfaceCallbackAidlImpl extends ISupplicantStaIfaceCallback.Stu
         }
 
         mStaIfaceHal.addPmkCacheEntry(mIfaceName, curConfig.networkId, bssid, expirationTimeInSec,
-                NativeUtil.byteArrayToArrayList(serializedEntry));
+                NativeUtil.byteArrayToArrayList(serializedEntry), pmkid);
         mStaIfaceHal.logCallback(
                 "handlePmkSaCacheAddedEvent: update pmk cache for config id "
                         + curConfig.networkId + " on " + mIfaceName);

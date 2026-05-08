@@ -2495,18 +2495,26 @@ public abstract class SupplicantStaIfaceHalAidlBase implements ISupplicantStaIfa
     }
 
     protected void addPmkCacheEntry(String ifaceName, int networkId, byte[/* 6 */] bssid,
-            long expirationTimeInSec, ArrayList<Byte> serializedEntry) {
+            long expirationTimeInSec, List<Byte> serializedEntry, @Nullable byte[] pmkid) {
         synchronized (mLock) {
             String macAddressStr = getMacAddress(ifaceName);
             try {
                 MacAddress bssAddr = bssid != null ? MacAddress.fromBytes(bssid) : null;
                 if (!mPmkCacheManager.add(MacAddress.fromString(macAddressStr), networkId,
-                        bssAddr, expirationTimeInSec, serializedEntry)) {
+                        bssAddr, expirationTimeInSec, serializedEntry, pmkid)) {
                     Log.w(TAG, "Cannot add PMK cache for " + ifaceName);
                 }
             } catch (IllegalArgumentException ex) {
                 Log.w(TAG, "Cannot add PMK cache: " + ex);
             }
+        }
+    }
+
+    @Override
+    public byte[] getPmkid(@NonNull MacAddress bssid) {
+        synchronized (mLock) {
+            if (mPmkCacheManager == null) return null;
+            return mPmkCacheManager.getPmkid(bssid);
         }
     }
 
