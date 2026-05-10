@@ -32,8 +32,6 @@ import java.util.function.Consumer;
 
 /**
  * Defines a target wake time (TWT) session.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

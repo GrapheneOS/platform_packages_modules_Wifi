@@ -38,8 +38,6 @@ import java.util.Objects;
 /**
  * USD configuration for publish and subscribe operation. This is the base class and not intended
  * to be created directly.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_USD)

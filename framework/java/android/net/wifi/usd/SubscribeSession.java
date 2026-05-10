@@ -36,8 +36,6 @@ import java.util.function.Consumer;
 
 /**
  * A class to represent the USD Subscribe session.
- *
- * @hide
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @SystemApi

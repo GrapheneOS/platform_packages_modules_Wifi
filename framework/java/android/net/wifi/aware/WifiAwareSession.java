@@ -250,7 +250,6 @@ public class WifiAwareSession implements AutoCloseable {
      * default) to 255 with 1 and 255 excluded (reserved).
      *
      * @param masterPreference The requested master preference
-     * @hide
      */
     @SystemApi
     @RequiresPermission(OVERRIDE_WIFI_CONFIG)
@@ -273,7 +272,6 @@ public class WifiAwareSession implements AutoCloseable {
      *
      * @param executor The executor on which callback will be invoked.
      * @param resultsCallback An asynchronous callback that will return boolean
-     * @hide
      */
     @SystemApi
     @RequiresPermission(OVERRIDE_WIFI_CONFIG)
@@ -423,8 +421,6 @@ public class WifiAwareSession implements AutoCloseable {
      * {@link android.net.ConnectivityManager#requestNetwork(android.net.NetworkRequest,
      * android.net.ConnectivityManager.NetworkCallback)}
      * [or other varieties of that API].
-     *
-     * @hide
      */
     @Deprecated
     @SystemApi

@@ -180,8 +180,6 @@ public final class RangingRequest implements Parcelable {
      * Returns the list of RTT capable responding peers.
      *
      * @return the list of RTT capable responding peers in a common system representation
-     *
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -213,7 +211,6 @@ public final class RangingRequest implements Parcelable {
      * Builder#setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -230,7 +227,6 @@ public final class RangingRequest implements Parcelable {
      * Returns the list of USD peers in this ranging request.
      *
      * @return A list of {@link ResponderConfig} objects representing USD peers.
-     * @hide
      */
     @SystemApi
     @RequiresApi(37)
@@ -623,7 +619,6 @@ public final class RangingRequest implements Parcelable {
          * @param secureRangingConfig The {@link SecureRangingConfig} for the ranging session.
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @SystemApi
         @RequiresApi(37)
@@ -654,7 +649,6 @@ public final class RangingRequest implements Parcelable {
          * @param vendorData List of {@link OuiKeyedData} containing the vendor-provided
          *     configuration data. Note that multiple elements with the same OUI are allowed.
          * @return Builder for chaining.
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

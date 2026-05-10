@@ -42,8 +42,6 @@ import java.util.NoSuchElementException;
 /**
  * This class makes a subset of
  * com.android.server.wifi.nano.WifiMetricsProto.WifiUsabilityStatsEntry parcelable.
- *
- * @hide
  */
 @SystemApi
 public final class WifiUsabilityStatsEntry implements Parcelable {

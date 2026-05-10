@@ -31,8 +31,6 @@ import java.lang.annotation.RetentionPolicy;
 /**
  * Base class for USD session events callbacks. Should be extended by applications wanting
  * notifications. The callbacks are set when a publish or subscribe session is created.
- *
- * @hide
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @SystemApi

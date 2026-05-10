@@ -36,8 +36,6 @@ import java.util.Objects;
 /**
  * Data structure class representing a Wi-Fi channel that would cause interference to/receive
  * interference from the active cellular channels and should be avoided.
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(Build.VERSION_CODES.S)

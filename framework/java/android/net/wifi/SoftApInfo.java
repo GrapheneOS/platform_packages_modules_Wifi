@@ -41,8 +41,6 @@ import java.util.Objects;
  * single band AP or a bridged AP (across multiple bands). To get the state of the AP interface
  * itself, use {@link android.net.wifi.WifiManager.SoftApCallback#onStateChanged(SoftApState)}.
  * @see WifiManager
- *
- * @hide
  */
 @SystemApi
 public final class SoftApInfo implements Parcelable {
@@ -326,7 +324,6 @@ public final class SoftApInfo implements Parcelable {
      * @param vendorData List of {@link android.net.wifi.OuiKeyedData} containing the
      *                   vendor-provided configuration data. Note that multiple elements with
      *                   the same OUI are allowed.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -345,7 +342,6 @@ public final class SoftApInfo implements Parcelable {
      * Get the vendor-provided configuration data, if it exists.
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

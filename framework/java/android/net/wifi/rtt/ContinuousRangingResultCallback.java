@@ -37,7 +37,6 @@ import java.util.List;
  * requested peers then the {@link #onRangingResults(List)} will be called with the set of
  * results ({@link RangingResult}, each of which has its own success/failure code
  * {@link RangingResult#getStatus()}.
- * @hide
  */
 @SystemApi
 @RequiresApi(37)

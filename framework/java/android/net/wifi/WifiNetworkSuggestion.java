@@ -528,8 +528,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
          * EAP-AKA', and EAP-PEAP with SIM-based phase 2 authentication.
          * @param carrierId see {@link TelephonyManager#getSimCarrierId()}.
          * @return Instance of {@link Builder} to enable chaining of the builder method.
-         *
-         * @hide
          */
         @SystemApi
         @RequiresPermission(android.Manifest.permission.NETWORK_CARRIER_PROVISIONING)
@@ -881,6 +879,7 @@ public final class WifiNetworkSuggestion implements Parcelable {
             mIsWifi7Enabled = enabled;
             return this;
         }
+
         /**
          * Specifies whether the system will bring up the network (if selected) as OEM paid. An
          * OEM paid network has {@link NetworkCapabilities#NET_CAPABILITY_OEM_PAID} capability
@@ -912,7 +911,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
          * @param isOemPaid Boolean indicating whether the network should be brought up as OEM paid
          *                  (if true) or not OEM paid (if false).
          * @return Instance of {@link Builder} to enable chaining of the builder method.
-         * @hide
          */
         @SystemApi
         @RequiresApi(Build.VERSION_CODES.S)
@@ -955,7 +953,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
          * @param isOemPrivate Boolean indicating whether the network should be brought up as OEM
          *                     private (if true) or not OEM private (if false).
          * @return Instance of {@link Builder} to enable chaining of the builder method.
-         * @hide
          */
         @SystemApi
         @RequiresApi(Build.VERSION_CODES.S)
@@ -1487,7 +1484,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * Get the {@link WifiConfiguration} associated with this Suggestion.
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -1616,7 +1612,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * @see Builder#setOemPaid(boolean)
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.S)
@@ -1629,7 +1624,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * @see Builder#setOemPrivate(boolean)
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.S)
@@ -1700,7 +1694,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * @see Builder#setCarrierId(int)
-     * @hide
      */
     @SystemApi
     public int getCarrierId() {

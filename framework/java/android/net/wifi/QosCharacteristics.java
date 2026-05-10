@@ -35,7 +35,6 @@ import java.util.Objects;
 /**
  * Additional QoS parameters as defined in Section 9.4.2.316
  * of the IEEE P802.11be/D4.0 Standard.
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

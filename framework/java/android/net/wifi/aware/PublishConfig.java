@@ -373,7 +373,6 @@ public final class PublishConfig implements Parcelable {
      * Check if suspension is supported for this publish session.
      * @see Builder#setSuspendable(boolean)
      * @return true for supported, false otherwise.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @SystemApi
@@ -389,7 +388,6 @@ public final class PublishConfig implements Parcelable {
      * Builder#setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -406,7 +404,6 @@ public final class PublishConfig implements Parcelable {
      * Check if periodic ranging reporting is enabled for publish session
      * @see Builder#setPeriodicRangingResultsEnabled(boolean)
      * @return true for enabled, false otherwise.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -600,7 +597,6 @@ public final class PublishConfig implements Parcelable {
          *
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
         @SystemApi
@@ -706,7 +702,6 @@ public final class PublishConfig implements Parcelable {
          *
          * @see DiscoverySession#suspend()
          * @see DiscoverySession#resume()
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         @RequiresPermission(value = MANAGE_WIFI_NETWORK_SELECTION)
@@ -726,7 +721,6 @@ public final class PublishConfig implements Parcelable {
          * @param vendorData List of {@link OuiKeyedData} containing the vendor-provided
          *     configuration data. Note that multiple elements with the same OUI are allowed.
          * @return Builder for chaining.
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

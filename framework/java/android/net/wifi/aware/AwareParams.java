@@ -28,7 +28,6 @@ import com.android.wifi.flags.Flags;
 /**
  * An object to use with {@link WifiAwareManager#setAwareParams(AwareParams)} specifying
  * configuration of the Wi-Fi Aware protocol implementation.
- * @hide
  */
 @SystemApi
 public final class AwareParams implements Parcelable {

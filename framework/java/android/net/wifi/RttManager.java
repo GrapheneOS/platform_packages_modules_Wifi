@@ -22,7 +22,6 @@ import com.android.internal.util.Protocol;
 
 import java.util.List;
 
-/** @hide */
 @SystemApi
 @Deprecated
 @SystemService(Context.WIFI_RTT_SERVICE)

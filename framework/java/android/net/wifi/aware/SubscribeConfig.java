@@ -103,8 +103,6 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Ranging is not repeated
-     *
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -112,8 +110,6 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Ranging interval is 128TU [= (128 * 1024) / 1000 = 131.072 ms]
-     *
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -121,8 +117,6 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Ranging interval is 256TU [= (256 * 1024) / 1000 = 262.144 ms]
-     *
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -130,8 +124,6 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Ranging interval is 512TU [= (512 * 1024) / 1000 = 524.288 ms]
-     *
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -139,8 +131,6 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Ranging interval is 1024TU [= (1024 * 1024) / 1000 = 1048.576 ms]
-     *
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -148,8 +138,6 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Ranging interval is 2048TU [= (2048 * 1024) / 1000 = 2097.152 ms]
-     *
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -157,8 +145,6 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Ranging interval is 4096TU [= (4096 * 1024) / 1000 = 4194.304 ms]
-     *
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -166,8 +152,6 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Ranging interval is 8192TU [= (8192 * 1024) / 1000 = 8388.608 ms]
-     *
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -577,7 +561,6 @@ public final class SubscribeConfig implements Parcelable {
      * Check if suspension is supported for this subscribe session.
      * @see Builder#setSuspendable(boolean)
      * @return true for supported, false otherwise.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @SystemApi
@@ -593,7 +576,6 @@ public final class SubscribeConfig implements Parcelable {
      * Builder#setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -640,7 +622,6 @@ public final class SubscribeConfig implements Parcelable {
      * Check if periodic range reporting is enabled for subscribe session
      * @see Builder#setPeriodicRangingEnabled(boolean)
      * @return true for enabled, false otherwise.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -652,7 +633,6 @@ public final class SubscribeConfig implements Parcelable {
      * Get periodic range reporting interval for subscribe session
      * @see Builder#setPeriodicRangingInterval(int)
      * @return interval of reporting.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -664,7 +644,6 @@ public final class SubscribeConfig implements Parcelable {
      * Get the RTT burst size used to determine the average range.
      * @see Builder#setRttBurstSize(int)
      * @return the RTT burst size.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -676,7 +655,6 @@ public final class SubscribeConfig implements Parcelable {
      * Get the frequency in MHz of the Wi-Fi channel
      * @see Builder#setFrequencyMhz(int)
      * @return frequency in MHz.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -689,7 +667,6 @@ public final class SubscribeConfig implements Parcelable {
      * Get the center frequency in MHz of the first channel segment
      * @see Builder#setCenterFreq0Mhz(int)
      * @return the center frequency in MHz of the first channel segment.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -702,7 +679,6 @@ public final class SubscribeConfig implements Parcelable {
      * Get the center frequency in MHz of the second channel segment (if used)
      * @see Builder#setCenterFreq1Mhz(int)
      * @return the center frequency in MHz of the second channel segment
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -715,7 +691,6 @@ public final class SubscribeConfig implements Parcelable {
      * Get the preamble type of the channel.
      * @see Builder#setPreamble(int)
      * @return the preamble used for this channel.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -730,7 +705,6 @@ public final class SubscribeConfig implements Parcelable {
      * {@link ScanResult #CHANNEL_WIDTH_80MHZ_PLUS_MHZ} or {@link ScanResult#CHANNEL_WIDTH_320MHZ}.
      * @see Builder#setChannelWidth(int)
      * @return the bandwidth repsentation of the Wi-Fi channel
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -1120,7 +1094,6 @@ public final class SubscribeConfig implements Parcelable {
          *
          * @see DiscoverySession#suspend()
          * @see DiscoverySession#resume()
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         @RequiresPermission(value = MANAGE_WIFI_NETWORK_SELECTION)
@@ -1140,7 +1113,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param vendorData List of {@link OuiKeyedData} containing the vendor-provided
          *     configuration data. Note that multiple elements with the same OUI are allowed.
          * @return Builder for chaining.
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -1169,7 +1141,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param interval Ranging interval as described in {@link PeriodicRangingInterval}
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @NonNull
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
@@ -1204,7 +1175,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param enable Enable or disable periodic ranging report
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @NonNull
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
@@ -1227,7 +1197,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param burstSize The number of FTM packets used to estimate a range
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @NonNull
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
@@ -1251,7 +1220,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param frequency the frequency of the channel in MHz
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @NonNull
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
@@ -1272,7 +1240,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param centerFreq0 the center frequency in MHz of first channel segment
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @NonNull
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
@@ -1293,7 +1260,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param centerFreq1 the center frequency in MHz of second channel segment
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @NonNull
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
@@ -1313,7 +1279,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param preamble the preamble encoding
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @NonNull
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
@@ -1334,7 +1299,6 @@ public final class SubscribeConfig implements Parcelable {
          * @param channelWidth the bandwidth of the channel in MHz
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @NonNull
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)

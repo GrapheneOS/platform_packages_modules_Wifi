@@ -38,8 +38,6 @@ import java.util.Objects;
 
 /**
  * Defines the configuration of USD subscribe session.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_USD)

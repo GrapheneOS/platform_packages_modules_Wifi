@@ -32,8 +32,6 @@ import java.util.Objects;
 /**
  * A class representing the current state of SoftAp.
  * @see WifiManager.SoftApCallback#onStateChanged(SoftApState)
- *
- * @hide
  */
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
 @SystemApi

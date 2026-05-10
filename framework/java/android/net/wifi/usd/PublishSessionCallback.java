@@ -26,8 +26,6 @@ import android.os.Build;
 
 /**
  * USD publish session callbacks. Should be extended by applications wanting notifications.
- *
- * @hide
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @SystemApi

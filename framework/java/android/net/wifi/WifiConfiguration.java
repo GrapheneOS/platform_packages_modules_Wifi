@@ -108,10 +108,9 @@ public class WifiConfiguration implements Parcelable {
     public static final String pmfVarName = "ieee80211w";
     /** @hide */
     public static final String updateIdentiferVarName = "update_identifier";
+
     /**
      * The network ID for an invalid network.
-     *
-     * @hide
      */
     @SystemApi
     public static final int INVALID_NETWORK_ID = -1;
@@ -1103,7 +1102,6 @@ public class WifiConfiguration implements Parcelable {
      * </ul>
      * @param bssidAllowlist A list of {@link MacAddress} representing the BSSID of APs,
      * {@code null} to allow all BSSIDs (no restriction).
-     * @hide
      */
     @SystemApi
     public void setBssidAllowlist(@Nullable List<MacAddress> bssidAllowlist) {
@@ -1119,7 +1117,6 @@ public class WifiConfiguration implements Parcelable {
      * {@link #setBssidAllowlist(List)}.
      * @return A list of {@link MacAddress} representing BSSID to allow associate, {@code null} for
      * allowing all BSSIDs (no restriction).
-     * @hide
      */
     @SuppressLint("NullableCollection")
     @SystemApi
@@ -1248,7 +1245,6 @@ public class WifiConfiguration implements Parcelable {
      * pruned before networks with a higher value.
      *
      * @param priority non-negative deletion priority
-     * @hide
      */
     @SystemApi
     public void setDeletionPriority(int priority) throws IllegalArgumentException {
@@ -1264,8 +1260,6 @@ public class WifiConfiguration implements Parcelable {
      * Deletion priority is a non-negative value (default 0) indicating the priority for deletion
      * when auto-pruning the amount of saved configurations. Networks with a lower value will be
      * pruned before networks with a higher value.
-     *
-     * @hide
      */
     @SystemApi
     public int getDeletionPriority() {
@@ -1280,7 +1274,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * True if the network requires Protected Management Frames (PMF), false otherwise.
-     * @hide
      */
     @SystemApi
     public boolean requirePmf;
@@ -1432,23 +1425,21 @@ public class WifiConfiguration implements Parcelable {
      * @hide
      */
     public boolean isLegacyPasspointConfig = false;
+
     /**
      * Uid of app creating the configuration
-     * @hide
      */
     @SystemApi
     public int creatorUid;
 
     /**
      * Uid of last app issuing a connection related command
-     * @hide
      */
     @SystemApi
     public int lastConnectUid;
 
     /**
      * Uid of last app modifying the configuration
-     * @hide
      */
     @SystemApi
     public int lastUpdateUid;
@@ -1456,7 +1447,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Universal name for app creating the configuration
      *    see {@link PackageManager#getNameForUid(int)}
-     * @hide
      */
     @SystemApi
     public String creatorName;
@@ -1464,7 +1454,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Universal name for app updating the configuration
      *    see {@link PackageManager#getNameForUid(int)}
-     * @hide
      */
     @SystemApi
     public String lastUpdateName;
@@ -1472,7 +1461,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * The carrier ID identifies the operator who provides this network configuration.
      *    see {@link TelephonyManager#getSimCarrierId()}
-     * @hide
      */
     @SystemApi
     public int carrierId = TelephonyManager.UNKNOWN_CARRIER_ID;
@@ -1480,7 +1468,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * The subscription ID identifies the SIM card for which this network configuration is valid.
      * See {@link SubscriptionInfo#getSubscriptionId()}
-     * @hide
      */
     @SystemApi
     public int subscriptionId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
@@ -1546,7 +1533,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * The WiFi configuration had no internet access the last time we connected to it.
-     * @hide
      */
     @SystemApi
     public boolean hasNoInternetAccess() {
@@ -1566,7 +1552,6 @@ public class WifiConfiguration implements Parcelable {
      * The WiFi configuration is expected not to have Internet access (e.g., a wireless printer, a
      * Chromecast hotspot, etc.). This will be set if the user explicitly confirms a connection to
      * this configuration and selects "don't ask again".
-     * @hide
      */
     @SystemApi
     public boolean isNoInternetAccessExpected() {
@@ -1585,7 +1570,6 @@ public class WifiConfiguration implements Parcelable {
      * <P>
      * Note that this information is only in memory will be cleared (reset to 0) for all
      * WifiConfiguration(s) after a reboot.
-     * @hide
      */
     @SuppressLint("MutableBareField")
     @SystemApi
@@ -1607,7 +1591,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Number of reboots since this config was last used (either connected or updated).
-     * @hide
      */
     @SuppressLint("MutableBareField")
     @SystemApi
@@ -1640,7 +1623,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Indicate that a WifiConfiguration is temporary and should not be saved
      * nor considered by AutoJoin.
-     * @hide
      */
     @SystemApi
     public boolean isEphemeral() {
@@ -1681,7 +1663,6 @@ public class WifiConfiguration implements Parcelable {
      * Indicate whether or not the network is a carrier merged network.
      * This bit can only be used by suggestion network, see
      * {@link WifiNetworkSuggestion.Builder#setCarrierMerged(boolean)}
-     * @hide
      */
     @SystemApi
     public boolean carrierMerged;
@@ -1689,8 +1670,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * True if this Wifi configuration is created from a {@link WifiNetworkSuggestion},
      * false otherwise.
-     *
-     * @hide
      */
     @SystemApi
     public boolean fromWifiNetworkSuggestion;
@@ -1698,8 +1677,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * True if this Wifi configuration is created from a {@link WifiNetworkSpecifier},
      * false otherwise.
-     *
-     * @hide
      */
     @SystemApi
     public boolean fromWifiNetworkSpecifier;
@@ -1709,8 +1686,6 @@ public class WifiConfiguration implements Parcelable {
      * should be considered metered, false otherwise.
      *
      * @see #isMetered(WifiConfiguration, WifiInfo)
-     *
-     * @hide
      */
     @SystemApi
     public boolean meteredHint;
@@ -1733,8 +1708,6 @@ public class WifiConfiguration implements Parcelable {
      *
      * This request is only accepted if the caller is holding
      * {@link android.Manifest.permission#NETWORK_SETTINGS}.
-     *
-     * @hide
      */
     @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)
     @SystemApi
@@ -1746,8 +1719,6 @@ public class WifiConfiguration implements Parcelable {
      * Returns if this configuration is intended to be repeater enabled for expanded coverage.
      *
      * @return true if this network is intended to be repeater enabled, false otherwise.
-     *
-     * @hide
      */
     @SystemApi
     public boolean isRepeaterEnabled() {
@@ -1773,19 +1744,18 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * No metered override.
-     * @hide
      */
     @SystemApi
     public static final int METERED_OVERRIDE_NONE = 0;
+
     /**
      * Override network to be metered.
-     * @hide
      */
     @SystemApi
     public static final int METERED_OVERRIDE_METERED = 1;
+
     /**
      * Override network to be unmetered.
-     * @hide
      */
     @SystemApi
     public static final int METERED_OVERRIDE_NOT_METERED = 2;
@@ -1802,7 +1772,6 @@ public class WifiConfiguration implements Parcelable {
      * By default this field is set to {@link #METERED_OVERRIDE_NONE}.
      *
      * @see #isMetered(WifiConfiguration, WifiInfo)
-     * @hide
      */
     @SystemApi
     @MeteredOverride
@@ -1811,8 +1780,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Blend together all the various opinions to decide if the given network
      * should be considered metered or not.
-     *
-     * @hide
      */
     @SystemApi
     public static boolean isMetered(@Nullable WifiConfiguration config, @Nullable WifiInfo info) {
@@ -1866,7 +1833,6 @@ public class WifiConfiguration implements Parcelable {
      * be included in the bucket of networks that are externally scored.
      * If not set, associated scan results will be treated as legacy saved networks and
      * will take precedence over networks in the scored category.
-     * @hide
      */
     @SystemApi
     public boolean useExternalScores;
@@ -1876,7 +1842,6 @@ public class WifiConfiguration implements Parcelable {
      * WifiConfigurations, note that since comparing WifiConfiguration happens very often
      * potentially at every scan, this number might become very large, even on an idle
      * system.
-     * @hide
      */
     @SystemApi
     public int numScorerOverride;
@@ -1884,14 +1849,12 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Number of time the scorer overrode a the priority based choice, and the comparison
      * triggered a network switch
-     * @hide
      */
     @SystemApi
     public int numScorerOverrideAndSwitchedNetwork;
 
     /**
      * Number of times we associated to this configuration.
-     * @hide
      */
     @SystemApi
     public int numAssociation;
@@ -1931,7 +1894,6 @@ public class WifiConfiguration implements Parcelable {
      * One of {@link #RANDOMIZATION_NONE}, {@link #RANDOMIZATION_AUTO},
      * {@link #RANDOMIZATION_PERSISTENT} or {@link #RANDOMIZATION_NON_PERSISTENT}.
      * By default this field is set to {@link #RANDOMIZATION_AUTO}.
-     * @hide
      */
     @SystemApi
     @MacRandomizationSetting
@@ -2031,7 +1993,6 @@ public class WifiConfiguration implements Parcelable {
      *
      * @param enabled {@code true} to send the hostname during DHCP,
      *             {@code false} to not send the hostname during DHCP.
-     * @hide
      */
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_SETTINGS,
@@ -2044,7 +2005,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Whether to send the hostname of the device to this network's DHCP server.
-     * @hide
      */
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     @SystemApi
@@ -2124,7 +2084,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Get private elliptic curve key used by DPP Configurator to generate other DPP Keys
      * for DPP-AKM based network configuration.
-     * @hide
      */
     @SystemApi
     @NonNull public byte[] getDppPrivateEcKey() {
@@ -2134,7 +2093,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Get DPP signed connector. The connector is used by a pair of Enrollee devices to establish
      * a security association using the DPP Introduction Protocol.
-     * @hide
      */
     @SystemApi
     @NonNull public byte[] getDppConnector() {
@@ -2145,8 +2103,6 @@ public class WifiConfiguration implements Parcelable {
      * Get public signing key of the DPP configurator. This key is used by provisioned devices
      * to verify Connectors of other devices are signed by the same Configurator. The configurator
      * derives and sets the C-sign-key in each DPP Configuration object.
-     *
-     * @hide
      */
     @SystemApi
     @NonNull public byte[] getDppCSignKey() {
@@ -2155,7 +2111,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Get DPP network access key. Own private key used to generate common secret, PMK.
-     * @hide
      */
     @SystemApi
     @NonNull public byte[] getDppNetAccessKey() {
@@ -2173,7 +2128,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * This class is used to contain all the information and API used for quality network selection.
-     * @hide
      */
     @SystemApi
     public static class NetworkSelectionStatus {
@@ -3220,14 +3174,13 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * No recent failure, or no specific reason given for the recent connection failure
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_NONE = 0;
+
     /**
      * Connection to this network recently failed due to Association Rejection Status 17
      * (AP is full)
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_AP_UNABLE_TO_HANDLE_NEW_STA = 17;
@@ -3235,7 +3188,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Failed to connect because the association is rejected by the AP.
      * IEEE 802.11 association status code 30.
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_REFUSED_TEMPORARILY = 1002;
@@ -3243,7 +3195,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Failed to connect because of excess frame loss and/or poor channel conditions.
      * IEEE 802.11 association status code 34.
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_POOR_CHANNEL_CONDITIONS = 1003;
@@ -3251,7 +3202,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Disconnected by the AP because the AP can't handle all the associated stations.
      * IEEE 802.11 disconnection reason code 5.
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_DISCONNECTION_AP_BUSY = 1004;
@@ -3260,7 +3210,6 @@ public class WifiConfiguration implements Parcelable {
      * Failed to connect because the association is rejected by the AP with
      * MBO association disallowed Reason code: 1 - Unspecified or 0/6-255 - Reserved.
      * Details in MBO spec v1.2, 4.2.4 Table 13: MBO Association Disallowed attribute
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_MBO_ASSOC_DISALLOWED_UNSPECIFIED = 1005;
@@ -3269,7 +3218,6 @@ public class WifiConfiguration implements Parcelable {
      * Failed to connect because the association is rejected by the AP with
      * MBO association disallowed Reason code: 2 - Maximum number of associated stations reached.
      * Details in MBO spec v1.2, 4.2.4 Table 13: MBO Association Disallowed attribute
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_MBO_ASSOC_DISALLOWED_MAX_NUM_STA_ASSOCIATED = 1006;
@@ -3278,7 +3226,6 @@ public class WifiConfiguration implements Parcelable {
      * Failed to connect because the association is rejected by the AP with
      * MBO association disallowed Reason code: 3 - Air interface is overloaded.
      * Details in MBO spec v1.2, 4.2.4 Table 13: MBO Association Disallowed attribute
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_MBO_ASSOC_DISALLOWED_AIR_INTERFACE_OVERLOADED = 1007;
@@ -3287,7 +3234,6 @@ public class WifiConfiguration implements Parcelable {
      * Failed to connect because the association is rejected by the AP with
      * MBO association disallowed Reason code: 4 - Authentication server overloaded.
      * Details in MBO spec v1.2, 4.2.4 Table 13: MBO Association Disallowed attribute
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_MBO_ASSOC_DISALLOWED_AUTH_SERVER_OVERLOADED = 1008;
@@ -3296,7 +3242,6 @@ public class WifiConfiguration implements Parcelable {
      * Failed to connect because the association is rejected by the AP with
      * MBO association disallowed Reason code: 5 - Insufficient RSSI.
      * Details in MBO spec v1.2, 4.2.4 Table 13: MBO Association Disallowed attribute
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_MBO_ASSOC_DISALLOWED_INSUFFICIENT_RSSI = 1009;
@@ -3305,7 +3250,6 @@ public class WifiConfiguration implements Parcelable {
      * Failed to connect because the association is rejected by the AP with
      * OCE rssi based association rejection attribute.
      * Details in OCE spec v1.0, 3.14 Presence of OCE rssi based association rejection attribute.
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_OCE_RSSI_BASED_ASSOCIATION_REJECTION = 1010;
@@ -3313,7 +3257,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Failed to connect because supplicant failed to find a network in scan result which
      * matches the network requested by framework for connection (including network capabilities).
-     * @hide
      */
     @SystemApi
     public static final int RECENT_FAILURE_NETWORK_NOT_FOUND = 1011;
@@ -3334,7 +3277,6 @@ public class WifiConfiguration implements Parcelable {
      * {@link #RECENT_FAILURE_MBO_ASSOC_DISALLOWED_INSUFFICIENT_RSSI}
      * {@link #RECENT_FAILURE_OCE_RSSI_BASED_ASSOCIATION_REJECTION}
      * {@link #RECENT_FAILURE_NETWORK_NOT_FOUND}
-     * @hide
      */
     @RecentFailureReason
     @SystemApi
@@ -3344,7 +3286,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Get the network selection status.
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -3354,7 +3295,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Set the network selection status.
-     * @hide
      */
     @SystemApi
     public void setNetworkSelectionStatus(@NonNull NetworkSelectionStatus status) {
@@ -3783,7 +3723,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Get the SSID in a human-readable format, with all additional formatting removed
      * e.g. quotation marks around the SSID, "P" prefix
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -3875,7 +3814,6 @@ public class WifiConfiguration implements Parcelable {
      * Get the authentication type of the network.
      * @return One of the {@link KeyMgmt} constants. e.g. {@link KeyMgmt#WPA2_PSK}.
      * @throws IllegalStateException if config is invalid for authentication type.
-     * @hide
      */
     @SystemApi
     @KeyMgmt.KeyMgmtScheme
@@ -3969,7 +3907,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Get the IpConfiguration object associated with this WifiConfiguration.
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -4351,7 +4288,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
     @SystemApi
     public static final @android.annotation.NonNull Creator<WifiConfiguration> CREATOR =
@@ -4639,7 +4575,6 @@ public class WifiConfiguration implements Parcelable {
      * the same Wi-Fi network, but from different providers (apps, carriers, or data subscriptions),
      * they would have different keys.
      * @return a unique key which represent this profile.
-     * @hide
      */
     @SystemApi
     @NonNull public String getProfileKey() {
@@ -4766,8 +4701,6 @@ public class WifiConfiguration implements Parcelable {
      * be obtained from {@link WifiInfo#getNetworkKey()}.
      * An example of usage of such persistable network keys is to query the Wi-Fi data usage
      * corresponding to this configuration. See {@code NetworkTemplate} to know the detail.
-     *
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -4800,7 +4733,6 @@ public class WifiConfiguration implements Parcelable {
      * #setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -4821,7 +4753,6 @@ public class WifiConfiguration implements Parcelable {
      *
      * @param vendorData List of {@link OuiKeyedData} containing the vendor-provided
      *     configuration data. Note that multiple elements with the same OUI are allowed.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -4838,7 +4769,6 @@ public class WifiConfiguration implements Parcelable {
      * Whether Wi-Fi 7 is enabled for this network.
      *
      * @return true if enabled; false otherwise
-     * @hide
      */
     @SystemApi
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -4850,7 +4780,6 @@ public class WifiConfiguration implements Parcelable {
      * Sets whether Wi-Fi 7 is enabled for this network.
      *
      * @param enabled true if enabled; false otherwise
-     * @hide
      */
     @SystemApi
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -4927,7 +4856,6 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Returns user id of the user creating the configuration
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
@@ -4943,8 +4871,6 @@ public class WifiConfiguration implements Parcelable {
      * Sets whether auto-join is allowed for this network when advanced protection is enabled.
      *
      * @param enabled {@code true} to allow, {@code false} to disallow.
-     *
-     * @hide
      */
     @FlaggedApi(android.security.Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN)
     @SystemApi
@@ -4956,7 +4882,6 @@ public class WifiConfiguration implements Parcelable {
      * Returns whether auto-join is allowed for this network when advanced protection is enabled.
      *
      * @return {@code true} if allowed, {@code false} otherwise.
-     * @hide
      */
     @FlaggedApi(android.security.Flags.FLAG_AAPM_FEATURE_DISABLE_INSECURE_WIFI_AUTOJOIN)
     @SystemApi

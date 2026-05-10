@@ -29,8 +29,6 @@ import java.util.Objects;
 
 /**
  * Contains information extracted from URI
- *
- * @hide
  */
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
 @SystemApi

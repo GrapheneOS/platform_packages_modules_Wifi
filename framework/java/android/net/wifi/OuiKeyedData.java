@@ -31,8 +31,6 @@ import java.util.Objects;
 
 /**
  * Vendor-provided data for HAL configuration.
- *
- * @hide
  */
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
 @SystemApi

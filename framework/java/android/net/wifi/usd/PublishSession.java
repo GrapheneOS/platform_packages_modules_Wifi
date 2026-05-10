@@ -37,8 +37,6 @@ import java.util.function.Consumer;
 
 /**
  * A class to represent the USD publish session
- *
- * @hide
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @SystemApi

@@ -27,8 +27,6 @@ import java.lang.annotation.RetentionPolicy;
 /**
  * Base class for provisioning callbacks. Should be extended by applications and set when calling
  * {@link WifiManager#startSubscriptionProvisioning(OsuProvider, ProvisioningCallback, Handler)}.
- *
- * @hide
  */
 @SystemApi
 public abstract class ProvisioningCallback {

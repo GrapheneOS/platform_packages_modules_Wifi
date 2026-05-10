@@ -510,7 +510,6 @@ public class WifiP2pGroup implements Parcelable {
      * #setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -528,7 +527,6 @@ public class WifiP2pGroup implements Parcelable {
      *
      * @param vendorData List of {@link OuiKeyedData} containing the vendor-provided
      *     configuration data. Note that multiple elements with the same OUI are allowed.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

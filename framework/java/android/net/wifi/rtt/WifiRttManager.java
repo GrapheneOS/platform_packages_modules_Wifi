@@ -235,8 +235,6 @@ public class WifiRttManager {
      *                 requested.
      * @param executor The Executor on which to run the callback.
      * @param callback A callback for the result of the ranging request.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(allOf = {LOCATION_HARDWARE, ACCESS_FINE_LOCATION, CHANGE_WIFI_STATE,
@@ -294,8 +292,6 @@ public class WifiRttManager {
      * using {@link #startRanging(WorkSource, RangingRequest, Executor, RangingResultCallback)}.
      *
      * @param workSource The work-sources of the requesters.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(allOf = {LOCATION_HARDWARE})
@@ -349,7 +345,6 @@ public class WifiRttManager {
      *         or {@code null} if the feature is not supported or currently unavailable.
      *
      * @throws UnsupportedOperationException if the API is not supported on this SDK version.
-     * @hide
      */
     @SystemApi
     @RequiresApi(37)
@@ -386,8 +381,6 @@ public class WifiRttManager {
      * @throws UnsupportedOperationException if the API is not supported on this SDK version.
      * @throws IllegalArgumentException if the {@code deviceName} is null, empty, or longer than
      *                                  32 characters.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresApi(37)
@@ -432,8 +425,6 @@ public class WifiRttManager {
      * or if an error occurs.
      *
      * @throws UnsupportedOperationException if the API is not supported on this SDK version.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresApi(37)
@@ -478,7 +469,6 @@ public class WifiRttManager {
      *
      * @throws UnsupportedOperationException if the API is not supported on this SDK version.
      * @throws IllegalArgumentException if the callback or executor is null.
-     * @hide
      */
     @RequiresApi(37)
     @SystemApi
@@ -532,7 +522,6 @@ public class WifiRttManager {
      *
      * @throws UnsupportedOperationException if the API is not supported on this SDK version.
      * @throws IllegalArgumentException if the callback is null.
-     * @hide
      */
     @RequiresApi(37)
     @SystemApi
@@ -583,8 +572,6 @@ public class WifiRttManager {
      *                 requested.
      * @param executor The Executor on which to run the callback.
      * @param callback A callback for the result of the ranging request.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresApi(37)
@@ -646,8 +633,6 @@ public class WifiRttManager {
      * <p> Calling this when no continuous session is active has no effect.
      *
      * @param workSource The work-sources of the requesters.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresApi(37)

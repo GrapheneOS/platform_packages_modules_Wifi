@@ -32,7 +32,6 @@ import java.util.Map;
  * A class representing a Wi-Fi P2p group list
  *
  * @see WifiP2pManager
- * @hide
  */
 @SystemApi
 public final class WifiP2pGroupList implements Parcelable {

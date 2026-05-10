@@ -26,7 +26,6 @@ import com.android.wifi.flags.Flags;
  *
  * <p>These reason codes provide information about why a client was disconnected from a Soft AP.
  * Refer to Section 9.4.1.7 and Table 9-45 of the IEEE 802.11-2016 standard for more information.
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_SOFTAP_DISCONNECT_REASON)

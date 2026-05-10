@@ -36,8 +36,6 @@ import java.util.Objects;
 
 /**
  * Contained information for a Hotspot 2.0 OSU (Online Sign-Up provider).
- *
- * @hide
  */
 @SystemApi
 public final class OsuProvider implements Parcelable {
