@@ -92,6 +92,15 @@ import android.net.wifi.WifiNetworkSpecifier;
 import android.net.wifi.WifiNetworkSuggestion;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiSsid;
+import android.net.wifi.rtt.ContinuousRangingResultCallback;
+import android.net.wifi.rtt.ProximityDetectionCharacteristics;
+import android.net.wifi.rtt.ProximityDetectionConfig;
+import android.net.wifi.rtt.RangingRequest;
+import android.net.wifi.rtt.RangingResult;
+import android.net.wifi.rtt.ResponderConfig;
+import android.net.wifi.rtt.WifiRttManager;
+import android.net.wifi.rtt.PasnConfig;
+import android.net.wifi.rtt.SecureRangingConfig;
 import android.net.wifi.aware.AttachCallback;
 import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.DiscoverySession;
@@ -233,6 +242,12 @@ public class WifiShellCommand extends BasicShellCommandHandler {
             "get-carrier-network-offload",
             "list-interface-names",
             "get-power-stats",
+            "get-pd-status",
+            "get-pd-capabilities",
+            "get-pd-device-name",
+            "get-pd-mac-address",
+            "pd-range-request",
+            "pd-range-cancel",
     };
 
     private static final Map<String, Pair<NetworkRequest, ConnectivityManager.NetworkCallback>>
@@ -282,6 +297,26 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                             + "hasConnectivity=" + hasConnectivity);
                 }
             };
+    @RequiresApi(37)
+    private static class ContinuousRangingResultCallbackHelper {
+        static final ContinuousRangingResultCallback sContinuousRangingResultCallback =
+                new ContinuousRangingResultCallback() {
+                    @Override
+                    public void onRangingResults(@NonNull List<RangingResult> results) {
+                        Log.i(TAG, "PD ranging results: " + results);
+                    }
+
+                    @Override
+                    public void onRangingFailure(int code) {
+                        Log.i(TAG, "PD ranging failed: " + code);
+                    }
+
+                    @Override
+                    public void onRangingStopped(int reason) {
+                        Log.i(TAG, "PD ranging stopped: " + reason);
+                    }
+                };
+    }
     private final ActiveModeWarden mActiveModeWarden;
     private final WifiGlobals mWifiGlobals;
     private final WifiLockManager mWifiLockManager;
@@ -3509,6 +3544,201 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     mWifiService.setMobilityDetectionNotificationEnabled(
                             getNextArgRequiredTrueOrFalse("enabled", "disabled"));
                     return 0;
+                case "get-pd-status": {
+                    WifiRttManager rttManager = mContext.getSystemService(WifiRttManager.class);
+                    if (rttManager != null) {
+                        pw.println("WifiRttManager availability: " + rttManager.isAvailable());
+                    } else {
+                        pw.println("WifiRttManager is not available.");
+                        return -1;
+                    }
+                    return 0;
+                }
+                case "get-pd-capabilities": {
+                    if (!SdkLevel.isAtLeastC()) {
+                        pw.println("This command requires API level 37.");
+                        return -1;
+                    }
+                    WifiRttManager rttManager = mContext.getSystemService(WifiRttManager.class);
+                    if (rttManager != null) {
+                        ProximityDetectionCharacteristics chars =
+                                rttManager.getProximityDetectionCharacteristics();
+                        pw.println("pd capabilities: " + chars);
+                    } else {
+                        pw.println("WifiRttManager is not available.");
+                        return -1;
+                    }
+                    return 0;
+                }
+                case "get-pd-device-name": {
+                    if (!SdkLevel.isAtLeastC()) {
+                        pw.println("This command requires API level 37.");
+                        return -1;
+                    }
+                    WifiRttManager rttManager = mContext.getSystemService(WifiRttManager.class);
+                    if (rttManager != null) {
+                        ProximityDetectionCharacteristics chars =
+                                rttManager.getProximityDetectionCharacteristics();
+                        if (chars != null) {
+                            pw.println("pd device name: " +
+                                   chars.getProximityDetectionDeviceName());
+                        } else {
+                            pw.println("ProximityDetectionCharacteristics is null.");
+                        }
+                    } else {
+                        pw.println("WifiRttManager is not available.");
+                        return -1;
+                    }
+                    return 0;
+                }
+                case "get-pd-mac-address": {
+                    if (!SdkLevel.isAtLeastC()) {
+                        pw.println("This command requires API level 37.");
+                        return -1;
+                    }
+                    WifiRttManager rttManager = mContext.getSystemService(WifiRttManager.class);
+                    if (rttManager != null) {
+                        pw.println("pd mac address: " +
+                                   rttManager.getProximityDetectionRandomizedMacAddress());
+                    } else {
+                        pw.println("WifiRttManager is not available.");
+                        return -1;
+                    }
+                    return 0;
+                }
+                case "pd-range-request": {
+                    if (!SdkLevel.isAtLeastC()) {
+                        pw.println("This command requires API level 37.");
+                        return -1;
+                    }
+                    WifiRttManager rttManager = mContext.getSystemService(WifiRttManager.class);
+                    if (rttManager == null) {
+                        pw.println("WifiRttManager is not available.");
+                        return -1;
+                    }
+                    MacAddress macAddress = null;
+                    int role = ProximityDetectionConfig.RANGING_SERVICE_ROLE_SEEKER;
+                    byte[] devIk = null;
+                    String password = null;
+                    byte[] pmk = null;
+                    int discoveryFreq = 5745;
+                    int interval = 1000;
+                    int burstSize = 2;
+                    int minTimeMicros = 40000;
+                    int maxTimeMicros = 15000000;
+
+                    String option = getNextOption();
+                    while (option != null) {
+                        switch (option) {
+                            case "-m" -> macAddress = MacAddress.fromString(getNextArgRequired());
+                            case "-r" -> {
+                                String roleStr = getNextArgRequired();
+                                if (roleStr.equals("seeker")) {
+                                    role = ProximityDetectionConfig.RANGING_SERVICE_ROLE_SEEKER;
+                                } else if (roleStr.equals("advertiser")) {
+                                    role = ProximityDetectionConfig.RANGING_SERVICE_ROLE_ADVERTISER;
+                                } else {
+                                    pw.println("Invalid role: " + roleStr);
+                                    return -1;
+                                }
+                            }
+                            case "-k" -> {
+                                try {
+                                    devIk = libcore.util.HexEncoding.decode(getNextArgRequired());
+                                } catch (IllegalArgumentException e) {
+                                    pw.println("Invalid hex string for devik.");
+                                    return -1;
+                                }
+                            }
+                            case "-p" -> password = getNextArgRequired();
+                            case "-K" -> {
+                                try {
+                                    pmk = libcore.util.HexEncoding.decode(getNextArgRequired());
+                                } catch (IllegalArgumentException e) {
+                                    pw.println("Invalid hex string for pmk.");
+                                    return -1;
+                                }
+                            }
+                            case "-f" -> discoveryFreq = Integer.parseInt(getNextArgRequired());
+                            case "-i" -> interval = Integer.parseInt(getNextArgRequired());
+                            case "-b" -> burstSize = Integer.parseInt(getNextArgRequired());
+                            case "-n" -> minTimeMicros = Integer.parseInt(getNextArgRequired());
+                            case "-x" -> maxTimeMicros = Integer.parseInt(getNextArgRequired());
+                            default -> pw.println("Ignoring unknown option " + option);
+                        }
+                        option = getNextOption();
+                    }
+
+                    if (macAddress == null) {
+                        pw.println("Error: Peer MAC address is required. Use -m <mac_address>");
+                        return -1;
+                    }
+
+                    PasnConfig.Builder pasnConfigBuilder;
+                    if (devIk != null) {
+                        if (password == null && pmk == null) {
+                            pw.println("Error: Either password or pmk must be "
+                                    + "provided when devik is specified.");
+                            return -1;
+                        }
+                        pasnConfigBuilder = new PasnConfig.Builder(PasnConfig.AKM_SAE,
+                                PasnConfig.CIPHER_GCMP_256)
+                                .setProximityDetectionSeekerDeviceIdentityKey(devIk);
+                        if (password != null) {
+                            pasnConfigBuilder.setPassword(password);
+                        } else {
+                            pasnConfigBuilder.setPmk(pmk);
+                        }
+                    } else {
+                        pasnConfigBuilder = new PasnConfig.Builder(PasnConfig.AKM_PASN,
+                                PasnConfig.CIPHER_GCMP_256);
+                    }
+
+                    PasnConfig pasnConfig = pasnConfigBuilder.build();
+                    SecureRangingConfig secureRangingConfig =
+                            new SecureRangingConfig.Builder(pasnConfig)
+                            .build();
+                    ProximityDetectionConfig pdConfig =
+                            new ProximityDetectionConfig.Builder(role)
+                            .setDiscoveryChannelFrequencyMhz(discoveryFreq)
+                            .setContinuousRangingIntervalMillis(interval)
+                            .build();
+                    ResponderConfig responderConfig = new ResponderConfig.Builder()
+                            .setMacAddress(macAddress)
+                            .setResponderType(ResponderConfig.RESPONDER_STA)
+                            .set80211azNtbSupported(true)
+                            .setPreamble(ScanResult.PREAMBLE_HE)
+                            .setSecureRangingConfig(secureRangingConfig)
+                            .setProximityDetectionConfig(pdConfig)
+                            .setNtbMinTimeBetweenMeasurementsMicros(minTimeMicros)
+                            .setNtbMaxTimeBetweenMeasurementsMicros(maxTimeMicros)
+                            .build();
+
+                    RangingRequest request = new RangingRequest.Builder()
+                            .addResponder(responderConfig)
+                            .setRttBurstSize(burstSize)
+                            .build();
+
+                    rttManager.startContinuousRanging(null,
+                            request, mContext.getMainExecutor(),
+                            ContinuousRangingResultCallbackHelper.sContinuousRangingResultCallback);
+                    pw.println("Started continuous ranging request with " + macAddress);
+                    return 0;
+                }
+                case "pd-range-cancel": {
+                    if (!SdkLevel.isAtLeastC()) {
+                        pw.println("This command requires API level 37.");
+                        return -1;
+                    }
+                    WifiRttManager rttManager = mContext.getSystemService(WifiRttManager.class);
+                    if (rttManager == null) {
+                        pw.println("WifiRttManager is not available.");
+                        return -1;
+                    }
+                    rttManager.stopContinuousRanging(null);
+                    pw.println("Stopped continuous ranging request.");
+                    return 0;
+                }
                 default:
                     return handleDefaultCommands(cmd);
             }
@@ -4376,6 +4606,30 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    Gets whether the carrier network offload is enabled or not for this subId");
         pw.println("  list-interface-names");
         pw.println("    Lists all available wifi interfaces names.");
+        pw.println("  get-pd-status");
+        pw.println("    Gets whether the Proximity Detection (WifiRttManager) is available.");
+        pw.println("  get-pd-capabilities");
+        pw.println("    Gets the Proximity Detection capabilities.");
+        pw.println("  get-pd-device-name");
+        pw.println("    Gets the Proximity Detection device name.");
+        pw.println("  get-pd-mac-address");
+        pw.println("    Gets the Proximity Detection MAC address.");
+        pw.println("  pd-range-request -m <mac_address> [-r seeker|advertiser] [-k <hex>]"
+                + " [-p <string>] [-K <hex>] [-f <freq>] [-i <interval>] [-b <burst_size>]"
+                + " [-n <min_time>] [-x <max_time>]");
+        pw.println("    Starts continuous Proximity Detection ranging.");
+        pw.println("    -m <mac_address> - Peer MAC address (Required).");
+        pw.println("    -r seeker|advertiser - Ranging service role (Default: seeker).");
+        pw.println("    -k <hex> - Seeker device identity key in hex.");
+        pw.println("    -p <string> - Password for SAE.");
+        pw.println("    -K <hex> - PMK in hex.");
+        pw.println("    -f <freq> - Discovery channel frequency in MHz (Default: 5745).");
+        pw.println("    -i <interval> - Continuous ranging interval in ms (Default: 1000).");
+        pw.println("    -b <burst_size> - RTT burst size (Default: 2).");
+        pw.println("    -n <min_time> - Min time between measurements in microseconds.");
+        pw.println("    -x <max_time> - Max time between measurements in microseconds.");
+        pw.println("  pd-range-cancel");
+        pw.println("    Stops continuous Proximity Detection ranging.");
     }
 
     private void onHelpPrivileged(PrintWriter pw) {

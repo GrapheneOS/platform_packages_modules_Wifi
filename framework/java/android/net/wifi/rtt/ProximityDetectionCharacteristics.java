@@ -343,4 +343,8 @@ public final class ProximityDetectionCharacteristics implements Parcelable {
         dest.writeBundle(mCharacteristics);
     }
 
+    @Override
+    public String toString() {
+        return "ProximityDetectionCharacteristics " + mCharacteristics;
+    }
 }
