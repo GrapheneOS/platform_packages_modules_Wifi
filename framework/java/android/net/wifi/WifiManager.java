@@ -13966,6 +13966,29 @@ public class WifiManager {
     }
 
     /**
+     * When the device is connected to a network suggested by the app specified by
+     * {@code pkgName}, this API provides a way to avoid the current connection as if it was
+     * requested by that app.
+     *
+     * @param pkgName Package name of the app which suggested the current network.
+     * @param blockingOption Option to change for the network blocking {@link BlockingOption}
+     * @hide
+     */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_DISALLOW_SUGGESTED_NETWORK_AS_PACKAGE)
+    @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
+    public void disallowCurrentSuggestedNetworkAsPackage(@NonNull String pkgName,
+            @NonNull BlockingOption blockingOption) {
+        Objects.requireNonNull(pkgName, "pkgName cannot be null");
+        Objects.requireNonNull(blockingOption, "blockingOption cannot be null");
+        try {
+            mService.disallowCurrentSuggestedNetworkAsPackage(blockingOption, pkgName);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
      * Return whether Unsynchronized Service Discovery (USD) subscriber is supported or not.
      * @hide
      */

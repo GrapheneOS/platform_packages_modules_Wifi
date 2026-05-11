@@ -9831,9 +9831,30 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             throw new SecurityException("Caller does not hold CHANGE_WIFI_STATE permission");
         }
         if (mVerboseLoggingEnabled) {
-            mLog.info("disallowCurrentSuggestedNetwork:  Uid=% Package Name=%").c(
-                    callingUid).c(option.toString()).flush();
+            mLog.info("disallowCurrentSuggestedNetwork:  Uid=% Package Name=% Option=%").c(
+                    callingUid).c(packageName).c(option.toString()).flush();
         }
+        disallowCurrentSuggestedNetworkInternal(option, packageName);
+    }
+
+    @Override
+    public void disallowCurrentSuggestedNetworkAsPackage(@NonNull BlockingOption option,
+            @NonNull String packageName) {
+        if (!mFeatureFlags.disallowSuggestedNetworkAsPackage()) {
+            throw new UnsupportedOperationException();
+        }
+        Objects.requireNonNull(option, "blockingOption cannot be null");
+        Objects.requireNonNull(packageName, "packageName cannot be null");
+        enforceNetworkStackPermission();
+        if (mVerboseLoggingEnabled) {
+            mLog.info("disallowCurrentSuggestedNetworkAsPackage: Package Name=% Option=%").c(
+                    packageName).c(option.toString()).flush();
+        }
+        disallowCurrentSuggestedNetworkInternal(option, packageName);
+    }
+
+    private void disallowCurrentSuggestedNetworkInternal(@NonNull BlockingOption option,
+            @NonNull String packageName) {
         if (mActiveModeWarden.getWifiState() != WIFI_STATE_ENABLED) {
             return;
         }
