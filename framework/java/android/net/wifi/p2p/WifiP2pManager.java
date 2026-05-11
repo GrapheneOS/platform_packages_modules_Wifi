@@ -539,8 +539,6 @@ public class WifiP2pManager {
      * in manifests, only by explicitly registering for it with
      * {@link android.content.Context#registerReceiver(android.content.BroadcastReceiver,
      * android.content.IntentFilter) Context.registerReceiver()}.
-     *
-     * @hide
      */
     @SystemApi
     public static final String ACTION_WIFI_P2P_PERSISTENT_GROUPS_CHANGED =
@@ -1161,8 +1159,6 @@ public class WifiP2pManager {
 
     /**
      * Interface for callback invocation when stored group info list is available
-     *
-     * @hide
      */
     @SystemApi
     public interface PersistentGroupInfoListener {
@@ -1465,8 +1461,6 @@ public class WifiP2pManager {
          * @see #requestPersistentGroupInfo(Channel, PersistentGroupInfoListener)
          *
          * @param p2pGroupList provides the full list of p2p group.
-         *
-         * @hide
          */
         @SystemApi
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -2685,7 +2679,6 @@ public class WifiP2pManager {
      * @param channel is the channel created at @link #initialize(Context, Looper, ChannelListener)}
      * @param params are the parameters for this listen request.
      * @param listener for callbacks on success or failure.
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
@@ -2734,8 +2727,6 @@ public class WifiP2pManager {
      * @param listeningChannel the listening channel's Wifi channel number. e.g. 1, 6, 11.
      * @param operatingChannel the operating channel's Wifi channel number. e.g. 1, 6, 11.
      * @param listener for callbacks on success or failure. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(anyOf = {
@@ -3211,8 +3202,6 @@ public class WifiP2pManager {
      *
      * @param channel is the channel created at {@link #initialize}
      * @param listener for callback when group info is available. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(anyOf = {
@@ -3301,8 +3290,6 @@ public class WifiP2pManager {
      * @param channel is the channel created at {@link #initialize}
      * @param netId the network id of the p2p group.
      * @param listener for callbacks on success or failure. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(anyOf = {
@@ -3332,8 +3319,6 @@ public class WifiP2pManager {
      *
      * @param channel is the channel created at {@link #initialize}
      * @param listener for callback when persistent group info list is available. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(allOf = {
@@ -3360,19 +3345,18 @@ public class WifiP2pManager {
 
     /**
      * Miracast is disabled.
-     * @hide
      */
     @SystemApi
     public static final int MIRACAST_DISABLED = 0;
+
     /**
      * Device acts as a Miracast source.
-     * @hide
      */
     @SystemApi
     public static final int MIRACAST_SOURCE   = 1;
+
     /**
      * Device acts as a Miracast sink.
-     * @hide
      */
     @SystemApi
     public static final int MIRACAST_SINK     = 2;
@@ -3433,8 +3417,6 @@ public class WifiP2pManager {
      *
      * @param mode mode of operation. One of {@link #MIRACAST_DISABLED}, {@link #MIRACAST_SOURCE},
      * or {@link #MIRACAST_SINK}
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(android.Manifest.permission.CONFIGURE_WIFI_DISPLAY)
@@ -3619,8 +3601,6 @@ public class WifiP2pManager {
      *
      * @param c is the channel created at {@link #initialize}.
      * @param listener for callback on success or failure. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)

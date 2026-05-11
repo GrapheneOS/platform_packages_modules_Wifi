@@ -243,7 +243,6 @@ public class WifiAwareManager {
     /**
      * Reason code provided in {@link DiscoverySessionCallback#onSessionSuspendFailed(int)} when the
      * session is already suspended.
-     * @hide
      */
     @SystemApi
     public static final int WIFI_AWARE_SUSPEND_REDUNDANT_REQUEST = 0;
@@ -251,7 +250,6 @@ public class WifiAwareManager {
     /**
      * Reason code provided in {@link DiscoverySessionCallback#onSessionSuspendFailed(int)} when the
      * specified session does not support suspension.
-      @hide
      */
     @SystemApi
     public static final int WIFI_AWARE_SUSPEND_INVALID_SESSION = 1;
@@ -259,7 +257,6 @@ public class WifiAwareManager {
     /**
      * Reason code provided in {@link DiscoverySessionCallback#onSessionSuspendFailed(int)} when the
      * session could not be suspended due to more than one app using it.
-      @hide
      */
     @SystemApi
     public static final int WIFI_AWARE_SUSPEND_CANNOT_SUSPEND = 2;
@@ -267,7 +264,6 @@ public class WifiAwareManager {
     /**
      * Reason code provided in {@link DiscoverySessionCallback#onSessionSuspendFailed(int)} when an
      * error is encountered with the request.
-      @hide
      */
     @SystemApi
     public static final int WIFI_AWARE_SUSPEND_INTERNAL_ERROR = 3;
@@ -283,7 +279,6 @@ public class WifiAwareManager {
     /**
      * Reason code provided in {@link DiscoverySessionCallback#onSessionResumeFailed(int)} when the
      * session is not suspended.
-     * @hide
      */
     @SystemApi
     public static final int WIFI_AWARE_RESUME_REDUNDANT_REQUEST = 0;
@@ -291,7 +286,6 @@ public class WifiAwareManager {
     /**
      * Reason code provided in {@link DiscoverySessionCallback#onSessionResumeFailed(int)} when the
      * specified session does not support suspension.
-      @hide
      */
     @SystemApi
     public static final int WIFI_AWARE_RESUME_INVALID_SESSION = 1;
@@ -299,7 +293,6 @@ public class WifiAwareManager {
     /**
      * Reason code provided in {@link DiscoverySessionCallback#onSessionResumeFailed(int)} when an
      * error is encountered with the request.
-      @hide
      */
     @SystemApi
     public static final int WIFI_AWARE_RESUME_INTERNAL_ERROR = 2;
@@ -382,7 +375,6 @@ public class WifiAwareManager {
      *
      * @see Characteristics#isInstantCommunicationModeSupported()
      * @param enable true for enable, false otherwise.
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.S)
@@ -545,7 +537,6 @@ public class WifiAwareManager {
      * @param attachCallback A callback for attach events, extended from {@link AttachCallback}.
      * @param identityChangedListener A callback for changed identity or cluster ID, extended from
      * {@link IdentityChangedListener}.
-     * @hide
      */
     @RequiresPermission(allOf = {
             ACCESS_WIFI_STATE,
@@ -1321,7 +1312,6 @@ public class WifiAwareManager {
 
     /**
      * Set Wi-Fi Aware protocol parameters.
-     * @hide
      * @param params An object contain specified parameters. Use {@code null} to remove previously
      *               set configuration and restore default behavior.
      */
@@ -1493,6 +1483,7 @@ public class WifiAwareManager {
         }
 
     }
+
     /**
      * Attach to the Wi-Fi Aware service as an offload session. All discovery sessions and
      * connections will be handled via out-of-band connections.
@@ -1503,7 +1494,6 @@ public class WifiAwareManager {
      *                       object.
      * @param attachCallback A callback for attach events, extended from
      *                       {@link AttachCallback}.
-     * @hide
      * @see #attach(AttachCallback, Handler)
      */
     @SystemApi

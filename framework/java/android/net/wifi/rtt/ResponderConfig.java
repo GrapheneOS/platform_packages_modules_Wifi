@@ -77,21 +77,18 @@ public final class ResponderConfig implements Parcelable {
 
     /**
      * Responder is a Wi-Fi Direct Group Owner (GO).
-     * @hide
      */
     @SystemApi
     public static final int RESPONDER_P2P_GO = 2;
 
     /**
      * Responder is a Wi-Fi Direct Group Client.
-     * @hide
      */
     @SystemApi
     public static final int RESPONDER_P2P_CLIENT = 3;
 
     /**
      * Responder is a Wi-Fi Aware device.
-     * @hide
      */
     @SystemApi
     public static final int RESPONDER_AWARE = 4;
@@ -107,42 +104,36 @@ public final class ResponderConfig implements Parcelable {
 
     /**
      * Channel bandwidth is 20 MHZ
-     * @hide
      */
     @SystemApi
     public static final int CHANNEL_WIDTH_20MHZ = 0;
 
     /**
      * Channel bandwidth is 40 MHZ
-     * @hide
      */
     @SystemApi
     public static final int CHANNEL_WIDTH_40MHZ = 1;
 
     /**
      * Channel bandwidth is 80 MHZ
-     * @hide
      */
     @SystemApi
     public static final int CHANNEL_WIDTH_80MHZ = 2;
 
     /**
      * Channel bandwidth is 160 MHZ
-     * @hide
      */
     @SystemApi
     public static final int CHANNEL_WIDTH_160MHZ = 3;
 
     /**
      * Channel bandwidth is 160 MHZ, but 80MHZ + 80MHZ
-     * @hide
      */
     @SystemApi
     public static final int CHANNEL_WIDTH_80MHZ_PLUS_MHZ = 4;
 
     /**
      * Channel bandwidth is 320 MHZ
-     * @hide
      */
     @SystemApi
     public static final int CHANNEL_WIDTH_320MHZ = 5;
@@ -155,35 +146,30 @@ public final class ResponderConfig implements Parcelable {
 
     /**
      * Preamble type: Legacy.
-     * @hide
      */
     @SystemApi
     public static final int PREAMBLE_LEGACY = 0;
 
     /**
      * Preamble type: HT.
-     * @hide
      */
     @SystemApi
     public static final int PREAMBLE_HT = 1;
 
     /**
      * Preamble type: VHT.
-     * @hide
      */
     @SystemApi
     public static final int PREAMBLE_VHT = 2;
 
     /**
      * Preamble type: HE.
-     * @hide
      */
     @SystemApi
     public static final int PREAMBLE_HE = 3;
 
     /**
      * Preamble type: EHT.
-     * @hide
      */
     @SystemApi
     public static final int PREAMBLE_EHT = 4;
@@ -194,7 +180,6 @@ public final class ResponderConfig implements Parcelable {
     /**
      * The MAC address of the Responder. Will be null if a Wi-Fi Aware peer identifier (the
      * peerHandle field) ise used to identify the Responder.
-     * @hide
      */
     @SystemApi
     @Nullable public final MacAddress macAddress;
@@ -202,7 +187,6 @@ public final class ResponderConfig implements Parcelable {
     /**
      * The peer identifier of a Wi-Fi Aware Responder. Will be null if a MAC Address (the macAddress
      * field) is used to identify the Responder.
-     * @hide
      */
     @SystemApi
     @Nullable public final PeerHandle peerHandle;
@@ -212,23 +196,21 @@ public final class ResponderConfig implements Parcelable {
      * @hide
      */
     private final int mUsdPeerId;
+
     /**
      * The device type of the Responder.
-     * @hide
      */
     @SystemApi
     public final int responderType;
 
     /**
      * Indicates whether the Responder device supports IEEE 802.11mc.
-     * @hide
      */
     @SystemApi
     public final boolean supports80211mc;
 
     /**
      * Indicates whether the Responder device supports IEEE 802.11az non-trigger based ranging.
-     * @hide
      */
     @SystemApi
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -236,14 +218,12 @@ public final class ResponderConfig implements Parcelable {
 
     /**
      * Responder channel bandwidth, specified using {@link ChannelWidth}.
-     * @hide
      */
     @SystemApi
     public final int channelWidth;
 
     /**
      * The primary 20 MHz frequency (in MHz) of the channel of the Responder.
-     * @hide
      */
     @SystemApi
     public final int frequency;
@@ -252,7 +232,6 @@ public final class ResponderConfig implements Parcelable {
      * Not used if the {@link #channelWidth} is 20 MHz. If the Responder uses 40, 80, 160 or
      * 320 MHz, this is the center frequency (in MHz), if the Responder uses 80 + 80 MHz,
      * this is the center frequency of the first segment (in MHz).
-     * @hide
      */
     @SystemApi
     public final int centerFreq0;
@@ -260,14 +239,12 @@ public final class ResponderConfig implements Parcelable {
     /**
      * Only used if the {@link #channelWidth} is 80 + 80 MHz. If the Responder uses 80 + 80 MHz,
      * this is the center frequency of the second segment (in MHz).
-     * @hide
      */
     @SystemApi
     public final int centerFreq1;
 
     /**
      * The preamble used by the Responder, specified using {@link PreambleType}.
-     * @hide
      */
     @SystemApi
     public final int preamble;
@@ -328,7 +305,6 @@ public final class ResponderConfig implements Parcelable {
      * @param preamble        The preamble used by the Responder, specified using
      *                        {@link PreambleType}.
      * @deprecated            Use {@link Builder#build()} instead
-     * @hide
      */
     @Deprecated
     @SystemApi
@@ -378,7 +354,6 @@ public final class ResponderConfig implements Parcelable {
      * @param preamble        The preamble used by the Responder, specified using
      *                        {@link PreambleType}.
      * @deprecated            Use {@link Builder#build()} instead
-     * @hide
      */
     @Deprecated
     @SystemApi
@@ -558,7 +533,6 @@ public final class ResponderConfig implements Parcelable {
     /**
      * Creates a Responder configuration from a MAC address corresponding to a Wi-Fi Aware
      * Responder. The Responder parameters are set to defaults.
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -578,7 +552,6 @@ public final class ResponderConfig implements Parcelable {
     /**
      * Creates a Responder configuration from a {@link PeerHandle} corresponding to a Wi-Fi Aware
      * Responder. The Responder parameters are set to defaults.
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -608,7 +581,6 @@ public final class ResponderConfig implements Parcelable {
      * @param secureRangingConfig The {@link SecureRangingConfig} containing the security
      *                            credentials for authentication.
      * @return A new {@link ResponderConfig} instance for the proximity detection peer.
-     * @hide
      */
     @SystemApi
     @RequiresApi(37)
@@ -881,7 +853,6 @@ public final class ResponderConfig implements Parcelable {
      * Get the proximity detection configuration.
      *
      * @return Proximity detection configuration. Returns null for non-proximity detection ranging.
-     * @hide
      */
     @SystemApi
     @RequiresApi(37)
@@ -1234,7 +1205,6 @@ public final class ResponderConfig implements Parcelable {
          * @param pdConfig See {@link ProximityDetectionConfig }
 
          * @return Builder for chaining.
-         * @hide
          */
         @RequiresApi(37)
         @FlaggedApi(Flags.FLAG_PROXIMITY_RANGING)

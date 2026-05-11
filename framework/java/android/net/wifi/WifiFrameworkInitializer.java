@@ -32,8 +32,6 @@ import android.net.wifi.util.Environment;
 
 /**
  * Class for performing registration for all Wifi services.
- *
- * @hide
  */
 @SystemApi
 public class WifiFrameworkInitializer {

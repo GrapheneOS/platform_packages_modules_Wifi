@@ -225,7 +225,6 @@ public final class Characteristics implements Parcelable {
      * Periodic Ranging on Aware allows applications to get the asynchronous ranging
      * report periodically.
      * @return True if supported, false otherwise.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -249,37 +248,35 @@ public final class Characteristics implements Parcelable {
 
     /**
      * Indicates that periodic ranging is not supported.
-     * @hide
      */
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_NONE = 0;
 
-    /** @hide */
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_128TU = 1 << 0;
-    /** @hide */
+
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_256TU = 1 << 1;
-    /** @hide */
+
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_512TU = 1 << 2;
-    /** @hide */
+
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_1024TU = 1 << 3;
-    /** @hide */
+
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_2048TU = 1 << 4;
-    /** @hide */
+
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_4096TU = 1 << 5;
-    /** @hide */
+
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_8192TU = 1 << 6;
@@ -291,7 +288,6 @@ public final class Characteristics implements Parcelable {
      * @return A bitmask of the supported intervals. The value will be a combination of the
      * {@code SUPPORTED_PERIODIC_RANGING_INTERVAL_*} constants, or
      * {@link #SUPPORTED_PERIODIC_RANGING_INTERVAL_NONE} if the feature is not supported.
-     * @hide
      */
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
@@ -310,23 +306,22 @@ public final class Characteristics implements Parcelable {
     @Retention(RetentionPolicy.SOURCE)
     public @interface SupportedRxChains {}
 
-    /** @hide */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
     public static final int SUPPORTED_RX_CHAINS_1 = 1;
-    /** @hide */
+
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
     public static final int SUPPORTED_RX_CHAINS_2 = 2;
-    /** @hide */
+
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
     public static final int SUPPORTED_RX_CHAINS_3 = 3;
-    /** @hide */
+
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
     public static final int SUPPORTED_RX_CHAINS_4 = 4;
-    /** @hide */
+
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
     public static final int SUPPORTED_RX_CHAINS_UNSPECIFIED = 0;
@@ -335,7 +330,6 @@ public final class Characteristics implements Parcelable {
      * Get the supported number of receive chains.
      *
      * @return Number of supported receive chains.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -350,7 +344,6 @@ public final class Characteristics implements Parcelable {
      * {@link ScanResult#CHANNEL_WIDTH_20MHZ}, {@link ScanResult#CHANNEL_WIDTH_40MHZ},
      * {@link ScanResult#CHANNEL_WIDTH_80MHZ}, {@link ScanResult#CHANNEL_WIDTH_160MHZ},
      * or {@link ScanResult#CHANNEL_WIDTH_320MHZ}.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi

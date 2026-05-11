@@ -27,8 +27,6 @@ import com.android.wifi.flags.Flags;
 /**
  * A class representing the session information of a connected Wi-Fi network for external Wi-Fi
  * scorer to identify the Wi-Fi network.
- *
- * @hide
  */
 @SystemApi
 public final class WifiConnectedSessionInfo implements Parcelable {

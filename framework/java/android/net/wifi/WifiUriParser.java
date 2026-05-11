@@ -48,7 +48,6 @@ import java.util.regex.Pattern;
  * ignored if T is "nopass" (in which case it may be omitted). Enclose in double quotes if it is an
  * ASCII name, but could be interpreted as hex (i.e. "ABCD") H true Optional. True if the network
  * SSID is hidden.
- * @hide
  */
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
 @SystemApi

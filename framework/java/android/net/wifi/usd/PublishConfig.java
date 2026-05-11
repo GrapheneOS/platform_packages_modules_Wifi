@@ -36,8 +36,6 @@ import java.util.Objects;
 
 /**
  * Defines the configuration of USD publish session
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_USD)

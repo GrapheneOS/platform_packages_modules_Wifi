@@ -58,7 +58,6 @@ import java.util.function.Consumer;
  * carry the service specific information useful for device and service configuration.
  *
  * <p>Note: This implementation adhere with Wi-Fi Aware Specification Version 4.0.
- * @hide
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @SystemService(Context.WIFI_USD_SERVICE)

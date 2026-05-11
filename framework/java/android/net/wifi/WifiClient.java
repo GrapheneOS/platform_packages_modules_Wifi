@@ -29,7 +29,6 @@ import com.android.wifi.flags.Flags;
 
 import java.util.Objects;
 
-/** @hide */
 @SystemApi
 public final class WifiClient implements Parcelable {
 

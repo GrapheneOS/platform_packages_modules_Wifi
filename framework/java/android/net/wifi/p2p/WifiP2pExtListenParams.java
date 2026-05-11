@@ -35,7 +35,6 @@ import java.util.List;
 
 /**
  * A class representing Wi-Fi P2P extended listen parameters.
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

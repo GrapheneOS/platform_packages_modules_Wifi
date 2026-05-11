@@ -32,8 +32,6 @@ import com.android.wifi.flags.Flags;
  * The characteristics of the Proximity Detection feature implementation.
  * Refer Wi-Fi Alliance Proximity Ranging specification section 3.3
  * "P2P Proximity Ranging Attributes" for the details.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_PROXIMITY_RANGING)

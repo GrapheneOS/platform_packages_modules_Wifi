@@ -458,7 +458,6 @@ public class DiscoverySession implements AutoCloseable {
      *
      * @see PublishConfig#isSuspendable()
      * @see SubscribeConfig#isSuspendable()
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -491,7 +490,6 @@ public class DiscoverySession implements AutoCloseable {
      *
      * @see PublishConfig#isSuspendable()
      * @see SubscribeConfig#isSuspendable()
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -685,8 +683,6 @@ public class DiscoverySession implements AutoCloseable {
      * {@link android.net.ConnectivityManager#requestNetwork(android.net.NetworkRequest,
      * android.net.ConnectivityManager.NetworkCallback)}
      * [or other varieties of that API].
-     *
-     * @hide
      */
     @Deprecated
     @SystemApi

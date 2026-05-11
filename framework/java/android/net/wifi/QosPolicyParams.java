@@ -43,7 +43,6 @@ import java.util.Objects;
 
 /**
  * Parameters for QoS policies requested by system applications.
- * @hide
  */
 @SystemApi
 public final class QosPolicyParams implements Parcelable {

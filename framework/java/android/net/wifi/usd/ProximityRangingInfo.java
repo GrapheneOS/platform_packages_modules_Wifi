@@ -33,8 +33,6 @@ import java.util.Objects;
 /**
  * A class providing information about Proximity Ranging info of a
  * specific peer.
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(37)

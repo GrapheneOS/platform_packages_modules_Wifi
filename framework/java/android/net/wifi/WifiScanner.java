@@ -62,7 +62,6 @@ import java.util.function.Consumer;
 
 /**
  * This class provides a way to scan the Wifi universe around the device
- * @hide
  */
 @SystemApi
 @SystemService(Context.WIFI_SCANNING_SERVICE)
@@ -284,7 +283,6 @@ public class WifiScanner {
 
     /**
      * Generic action callback invocation interface
-     *  @hide
      */
     @SystemApi
     public static interface ActionListener {
@@ -633,20 +631,20 @@ public class WifiScanner {
         @WifiAnnotations.ScanType
         @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
         public int type = SCAN_TYPE_LOW_LATENCY;
+
         /**
          * This scan request may ignore location settings while receiving scans. This should only
          * be used in emergency situations.
-         * @hide
          */
         @SystemApi
         public boolean ignoreLocationSettings;
+
         /**
          * This scan request will be hidden from app-ops noting for location information. This
          * should only be used by FLP/NLP module on the device which is using the scan results to
          * compute results for behalf on their clients. FLP/NLP module using this flag should ensure
          * that they note in app-ops the eventual delivery of location information computed using
          * these results to their client .
-         * @hide
          */
         @SystemApi
         public boolean hideFromAppOps;
@@ -1386,7 +1384,6 @@ public class WifiScanner {
      * @param enable set to true to enable scanning, set to false to disable all types of scanning.
      *
      * @see WifiManager#ACTION_WIFI_SCAN_AVAILABILITY_CHANGED
-     * @hide
      */
     @SystemApi
     @RequiresPermission(Manifest.permission.NETWORK_STACK)
@@ -1486,7 +1483,6 @@ public class WifiScanner {
      *         false if there is currently no scanning initiated by {@link WifiScanner} or
      *         {@link WifiManager}, but it's still possible the wifi radio is scanning for
      *         another reason.
-     * @hide
      */
     @SystemApi
     @RequiresPermission(android.Manifest.permission.LOCATION_HARDWARE)
@@ -1841,7 +1837,6 @@ public class WifiScanner {
         public int frequencyHint;
     }
 
-    /** @hide */
     @SystemApi
     @Deprecated
     public static class WifiChangeSettings implements Parcelable {
@@ -1944,7 +1939,6 @@ public class WifiScanner {
         throw new UnsupportedOperationException();
     }
 
-    /** @hide */
     @SystemApi
     @Deprecated
     @SuppressLint("RequiresPermission")
@@ -1965,7 +1959,6 @@ public class WifiScanner {
         public void onLost(ScanResult[] results);
     }
 
-    /** @hide */
     @SystemApi
     @Deprecated
     public static class HotlistSettings implements Parcelable {

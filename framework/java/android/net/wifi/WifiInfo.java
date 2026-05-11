@@ -93,8 +93,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Default MAC address reported to a client that does not have the
      * android.permission.LOCAL_MAC_ADDRESS permission.
-     *
-     * @hide
      */
     @SystemApi
     public static final String DEFAULT_MAC_ADDRESS = "02:00:00:00:00:00";
@@ -149,7 +147,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Used to indicate that the RSSI is invalid, for example if no RSSI measurements are available
      * yet.
-     * @hide
      */
     @SystemApi
     public static final int INVALID_RSSI = -127;
@@ -369,8 +366,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * Average rate of lost transmitted packets, in units of packets per second. In case of Multi
      * Link Operation (MLO), returned value is the average rate of lost transmitted packets on all
      * associated links.
-     *
-     * @hide
      */
     @SystemApi
     public double getLostTxPacketsPerSecond() {
@@ -388,8 +383,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * Average rate of transmitted retry packets, in units of packets per second. In case Multi Link
      * Operation (MLO), the returned value is the average rate of transmitted retry packets on all
      * associated links.
-     *
-     * @hide
      */
     @SystemApi
     public double getRetriedTxPacketsPerSecond() {
@@ -407,8 +400,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * Average rate of successfully transmitted unicast packets, in units of packets per second. In
      * case Multi Link Operation (MLO), returned value is the average rate of successfully
      * transmitted unicast packets on all associated links.
-     *
-     * @hide
      */
     @SystemApi
     public double getSuccessfulTxPacketsPerSecond() {
@@ -426,8 +417,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * Average rate of received unicast data packets, in units of packets per second. In case of
      * Multi Link Operation (MLO), the returned value is the average rate of received unicast data
      * packets on all associated links.
-     *
-     * @hide
      */
     @SystemApi
     public double getSuccessfulRxPacketsPerSecond() {
@@ -447,7 +436,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * The current Wifi score.
      * NOTE: this value should only be used for debugging purposes. Do not rely on this value for
      * any computations. The meaning of this value can and will change at any time without warning.
-     * @hide
      */
     @SystemApi
     public int getScore() {
@@ -1305,8 +1293,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * An ephemeral network is a network that is temporary and not persisted in the system.
      * Ephemeral networks cannot be forgotten, only disabled with
      * {@link WifiManager#disableEphemeralNetwork(String)}.
-     *
-     * @hide
      */
     @SystemApi
     public boolean isEphemeral() {
@@ -1321,7 +1307,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Returns true if the current Wifi network is a trusted network, false otherwise.
      * @see WifiNetworkSuggestion.Builder#setUntrusted(boolean)
-     * @hide
      */
     @SystemApi
     public boolean isTrusted() {
@@ -1351,7 +1336,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Returns true if the current Wifi network is an oem paid network, false otherwise.
      * @see WifiNetworkSuggestion.Builder#setOemPaid(boolean)
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.S)
     @SystemApi
@@ -1370,7 +1354,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Returns true if the current Wifi network is an oem private network, false otherwise.
      * @see WifiNetworkSuggestion.Builder#setOemPrivate(boolean)
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.S)
     @SystemApi
@@ -1391,7 +1374,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Returns true if the current Wifi network is a carrier merged network, false otherwise.
      * @see WifiNetworkSuggestion.Builder#setCarrierMerged(boolean)
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.S)
@@ -1408,13 +1390,11 @@ public class WifiInfo implements TransportInfo, Parcelable {
         mOsuAp = osuAp;
     }
 
-    /** @hide */
     @SystemApi
     public boolean isOsuAp() {
         return mOsuAp;
     }
 
-    /** @hide */
     @SystemApi
     public boolean isPasspointAp() {
         return mFqdn != null && mProviderFriendlyName != null;
@@ -1464,7 +1444,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * If this network was created in response to an app request (e.g. through Network Suggestion
      * or Network Specifier), return the package name of the app that made the request.
      * Null otherwise.
-     * @hide
      */
     @SystemApi
     public @Nullable String getRequestingPackageName() {
@@ -1599,7 +1578,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Remove double quotes (") surrounding a SSID string, if present. Otherwise, return the
      * string unmodified. Return null if the input string was null.
-     * @hide
      */
     @Nullable
     @SystemApi
@@ -1909,8 +1887,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * primary Wifi connection doesn't have internet access.
      *
      * @return whether this is the primary connection or not.
-     *
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.S)
     @RequiresPermission(Manifest.permission.NETWORK_SETTINGS)
@@ -2204,8 +2180,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      *
      * The network key may be {@code null}, if there is no network currently connected
      * or if the caller has insufficient permissions to access the network key.
-     *
-     * @hide
      */
     @SystemApi
     @Nullable
@@ -2219,8 +2193,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      *
      * @return Return true if TID-to-Link mapping negotiation is supported by the AP, otherwise
      * false.
-     *
-     * @hide
      */
     @SystemApi
     public boolean isApTidToLinkMappingNegotiationSupported() {
@@ -2237,7 +2209,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * #setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -2255,7 +2226,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
      *
      * @param vendorData List of {@link OuiKeyedData} containing the vendor-provided
      *     configuration data. Note that multiple elements with the same OUI are allowed.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

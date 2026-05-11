@@ -38,8 +38,6 @@ import java.util.Objects;
 /**
  * A class representing capability of the SoftAp.
  * @see WifiManager
- *
- * @hide
  */
 @SystemApi
 public final class SoftApCapability implements Parcelable {

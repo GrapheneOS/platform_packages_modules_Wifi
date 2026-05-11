@@ -633,7 +633,6 @@ public final class PasspointConfiguration implements Parcelable {
      *
      * @return the auto-join configuration: true for auto-connection (or join) enabled, false
      * otherwise.
-     * @hide
      */
     @SystemApi
     public boolean isAutojoinEnabled() {
@@ -644,7 +643,6 @@ public final class PasspointConfiguration implements Parcelable {
      * Indicates whether the user chose this configuration to be treated as metered or not.
      *
      * @return One of the values in {@link MeteredOverride}
-     * @hide
      */
     @SystemApi
     @MeteredOverride
@@ -658,7 +656,6 @@ public final class PasspointConfiguration implements Parcelable {
      * Otherwise, the device MAC address will be used.
      *
      * @return true for MAC randomization enabled. False for disabled.
-     * @hide
      */
     @SystemApi
     public boolean isMacRandomizationEnabled() {

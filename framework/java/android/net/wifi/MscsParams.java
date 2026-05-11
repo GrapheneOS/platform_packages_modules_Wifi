@@ -34,7 +34,6 @@ import java.util.Objects;
 /**
  * Mirrored Stream Classification Service (MSCS) parameters.
  * Refer to section 3.1 of the Wi-Fi QoS Management Specification v3.0.
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

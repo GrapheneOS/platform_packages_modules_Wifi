@@ -29,8 +29,6 @@ import java.util.Objects;
 
 /**
  * A class providing information about a USD discovery session with a specific peer.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_USD)

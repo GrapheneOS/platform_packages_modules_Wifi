@@ -147,7 +147,6 @@ public final class ServiceDiscoveryInfo {
      * Get the vendor-provided configuration data, if it exists.
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

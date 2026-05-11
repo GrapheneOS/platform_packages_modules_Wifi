@@ -186,21 +186,18 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Do not use OCSP stapling (TLS certificate status extension)
-     * @hide
      */
     @SystemApi
     public static final int OCSP_NONE = 0;
 
     /**
      * Try to use OCSP stapling, but not require response
-     * @hide
      */
     @SystemApi
     public static final int OCSP_REQUEST_CERT_STATUS = 1;
 
     /**
      * Require valid OCSP stapling response
-     * @hide
      */
     @SystemApi
     public static final int OCSP_REQUIRE_CERT_STATUS = 2;
@@ -210,7 +207,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * certificate chain.
      * @apiNote This option is not supported by most SSL libraries and should not be used.
      * Specifying this option will most likely cause connection failures.
-     * @hide
      */
     @SystemApi
     public static final int OCSP_REQUIRE_ALL_NON_TRUSTED_CERTS_STATUS = 3;
@@ -999,7 +995,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * </p>
      * @param aliases identifies the certificate. Can be null to indicate the absence of a
      *                certificate.
-     * @hide
      */
     @SystemApi
     public void setCaCertificateAliases(@Nullable String[] aliases) {
@@ -1044,7 +1039,6 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get CA certificate aliases.
      * @return alias to the CA certificate, or null if unset.
-     * @hide
      */
     @Nullable
     @SystemApi
@@ -1212,7 +1206,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * secure.
      *
      * @param path The path for CA certificate files, or empty string to clear.
-     * @hide
      */
     @SystemApi
     public void setCaPath(@NonNull String path) {
@@ -1222,7 +1215,6 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get the ca_path directive from wpa_supplicant.
      * @return The path for CA certificate files, or an empty string if unset.
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -1237,7 +1229,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * a certificate
      * </p>
      * @param alias identifies the certificate, or empty string to clear.
-     * @hide
      */
     @SystemApi
     public void setClientCertificateAlias(@NonNull String alias) {
@@ -1256,7 +1247,6 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get client certificate alias.
      * @return alias to the client certificate, or an empty string if unset.
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -1802,7 +1792,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      *                   {@link #OCSP_REQUIRE_CERT_STATUS} or
      *                   {@link #OCSP_REQUIRE_ALL_NON_TRUSTED_CERTS_STATUS}
      * @throws IllegalArgumentException if the OCSP type is invalid
-     * @hide
      */
     @SystemApi
     public void setOcsp(@Ocsp int ocsp) {
@@ -1815,7 +1804,6 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Get the OCSP type.
-     * @hide
      */
     @SystemApi
     public @Ocsp int getOcsp() {
@@ -1846,7 +1834,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * as the certificate suite name automatically.
      *
      * @param wapiCertSuite The name for WAPI certificate suite, or empty string to clear.
-     * @hide
      */
     @SystemApi
     public void setWapiCertSuite(@NonNull String wapiCertSuite) {
@@ -1856,7 +1843,6 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get the WAPI certificate suite name
      * @return the certificate suite name
-     * @hide
      */
     @NonNull
     @SystemApi

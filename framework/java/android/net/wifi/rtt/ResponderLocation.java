@@ -1331,8 +1331,6 @@ public final class ResponderLocation implements Parcelable {
 
     /**
      * @return true if there is extra location info available on association.
-     *
-     * @hide
      */
     @SystemApi
     public boolean getExtraInfoOnAssociationIndication() {

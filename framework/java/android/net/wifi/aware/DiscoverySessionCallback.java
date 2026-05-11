@@ -103,7 +103,6 @@ public class DiscoverySessionCallback {
     /**
      * Called when a discovery session (publish or subscribe) has been suspended successfully.
      * Suspension is triggered by {@link DiscoverySession#suspend()}.
-     * @hide
      */
     @SystemApi
     public void onSessionSuspendSucceeded() {
@@ -119,7 +118,6 @@ public class DiscoverySessionCallback {
      *      {@link WifiAwareManager#WIFI_AWARE_SUSPEND_INVALID_SESSION},
      *      {@link WifiAwareManager#WIFI_AWARE_SUSPEND_CANNOT_SUSPEND},
      *      {@link WifiAwareManager#WIFI_AWARE_SUSPEND_INTERNAL_ERROR}
-     * @hide
      */
     @SystemApi
     public void onSessionSuspendFailed(
@@ -130,7 +128,6 @@ public class DiscoverySessionCallback {
     /**
      * Called when a discovery session (publish or subscribe) has been resumed from suspension
      * successfully. Resumption is triggered by {@link DiscoverySession#resume()}.
-     * @hide
      */
     @SystemApi
     public void onSessionResumeSucceeded() {
@@ -145,7 +142,6 @@ public class DiscoverySessionCallback {
      *      {@link WifiAwareManager#WIFI_AWARE_RESUME_REDUNDANT_REQUEST},
      *      {@link WifiAwareManager#WIFI_AWARE_RESUME_INVALID_SESSION},
      *      {@link WifiAwareManager#WIFI_AWARE_RESUME_INTERNAL_ERROR}
-     * @hide
      */
     @SystemApi
     public void onSessionResumeFailed(
@@ -417,7 +413,6 @@ public class DiscoverySessionCallback {
      * Callback indicating that ranging results have been received.
      *
      * @param rangingResults List of range measurements.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi

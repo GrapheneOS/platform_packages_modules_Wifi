@@ -33,8 +33,6 @@ import java.util.function.Consumer;
 
 /**
  * The characteristics of the USD implementation.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_USD)

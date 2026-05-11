@@ -62,8 +62,6 @@ import java.util.Objects;
  * and perform measurement exchange to measure range in a protected and secure
  * manner, based on the service requirements and security association
  * established during the previous stages
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(37)
