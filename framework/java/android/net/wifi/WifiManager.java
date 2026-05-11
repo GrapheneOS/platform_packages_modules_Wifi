@@ -13615,7 +13615,6 @@ public class WifiManager {
      *
      * @param pkgName Package name of the app which suggested the current network.
      * @param blockingOption Option to change for the network blocking {@link BlockingOption}
-     * @hide
      */
     @SystemApi
     @FlaggedApi(Flags.FLAG_DISALLOW_SUGGESTED_NETWORK_AS_PACKAGE)
