@@ -608,25 +608,23 @@ public class WifiDataStall {
         boolean dataStallRx = false;
         boolean isTxTrafficHigh = deltas.isTxTrafficHigh();
         boolean isRxTrafficHigh = deltas.isRxTrafficHigh();
+        boolean isWifiVoipOn = SdkLevel.isAtLeastV()
+                && mWifiVoipDetector != null
+                && mFeatureFlags.handleL2DataStallInMlScorer()
+                && mWifiVoipDetector.isWifiVoipOn();
         if (isTxTrafficHigh) {
             Throughput txThroughput =
                     mWifiDataStallHelper.getThroughput(txLinkSpeedMbps, ccaLevel, txPer);
             mTxTputKbps = txThroughput.getTputKbps();
             wifiInfo.setCalculatedTxKbps(mTxTputKbps);
-            dataStallTx = txThroughput.getDataStall(SdkLevel.isAtLeastV()
-                     && mWifiVoipDetector != null
-                     && mFeatureFlags.handleL2DataStallInMlScorer()
-                     && mWifiVoipDetector.isWifiVoipOn());
+            dataStallTx = txThroughput.getDataStall(isWifiVoipOn);
         }
         if (isRxTrafficHigh) {
             Throughput rxThroughput =
                     mWifiDataStallHelper.getThroughput(rxLinkSpeedMbps, ccaLevel);
             mRxTputKbps = rxThroughput.getTputKbps();
             wifiInfo.setCalculatedRxKbps(mRxTputKbps);
-            dataStallRx = rxThroughput.getDataStall(SdkLevel.isAtLeastV()
-                     && mWifiVoipDetector != null
-                     && mFeatureFlags.handleL2DataStallInMlScorer()
-                     && mWifiVoipDetector.isWifiVoipOn());
+            dataStallRx = rxThroughput.getDataStall(isWifiVoipOn);
         }
         mWifiMetrics.incrementThroughputKbpsCount(mTxTputKbps, mRxTputKbps, currFrequency);
 
@@ -652,7 +650,7 @@ public class WifiDataStall {
             resetDataStallVariables();
             return WifiIsUnusableEvent.TYPE_UNKNOWN;
         }
-        return detectConsecutiveTwoDataStalls(ifaceName, dataStallTx, dataStallRx);
+        return detectConsecutiveTwoDataStalls(ifaceName, dataStallTx, dataStallRx, isWifiVoipOn);
     }
 
     private void resetDataStallVariables() {
@@ -665,7 +663,7 @@ public class WifiDataStall {
     // 1st data stall should be preceded by no data stall
     // Reset mDataStallStartTimeMs to -1 if currently there is no Tx or Rx data stall
     private int detectConsecutiveTwoDataStalls(String ifaceName, boolean dataStallTx,
-            boolean dataStallRx) {
+            boolean dataStallRx, boolean isWifiVoipOn) {
         int result = WifiIsUnusableEvent.TYPE_UNKNOWN;
         if (!dataStallTx && !dataStallRx) {
             resetDataStallVariables();
@@ -680,7 +678,8 @@ public class WifiDataStall {
         } else {
             long elapsedTimeMs = mClock.getElapsedSinceBootMillis() - mDataStallStartTimeMs;
             if (elapsedTimeMs <= VALIDITY_PERIOD_OF_DATA_STALL_START_MS) {
-                result = calculateUsabilityEventType(ifaceName, mDataStallTx, mDataStallRx);
+                result = calculateUsabilityEventType(ifaceName, mDataStallTx, mDataStallRx,
+                        isWifiVoipOn);
             } // otherwise, just reset the data stall state.
             resetDataStallVariables();
         }
@@ -688,14 +687,17 @@ public class WifiDataStall {
     }
 
     private int calculateUsabilityEventType(String ifaceName, boolean dataStallTx,
-            boolean dataStallRx) {
+            boolean dataStallRx, boolean isWifiVoipOn) {
         int result = WifiIsUnusableEvent.TYPE_UNKNOWN;
         if (dataStallTx && dataStallRx) {
-            result = WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH;
+            result = isWifiVoipOn ? WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP
+                    : WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH;
         } else if (dataStallTx) {
-            result = WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX;
+            result = isWifiVoipOn ? WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP
+                    : WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX;
         } else if (dataStallRx) {
-            result = WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX;
+            result = isWifiVoipOn ? WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP
+                    : WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX;
         }
         mWifiMetrics.logWifiIsUnusableEvent(ifaceName, result);
         return result;
