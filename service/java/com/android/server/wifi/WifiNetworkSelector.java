@@ -28,6 +28,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.content.Context;
 import android.net.MacAddress;
@@ -147,6 +148,7 @@ public class WifiNetworkSelector {
     private boolean mScreenOn = false;
     private final WifiNative mWifiNative;
     private final DevicePolicyManager mDevicePolicyManager;
+    private final WifiPermissionsUtil mWifiPermissionsUtil;
 
     /**
      * Interface for WiFi Network Nominator
@@ -1284,6 +1286,17 @@ public class WifiNetworkSelector {
         // Update multi link candidate throughput before network selection.
         updateMultiLinkCandidatesThroughput(wifiCandidates);
 
+        int wifiNetworkSelectionPolicy = mWifiPermissionsUtil.getWifiNetworkSelectionPolicy();
+        if (wifiNetworkSelectionPolicy > PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION) {
+            List<WifiCandidates.Candidate> filteredCandidates =
+                    wifiCandidates.getManagedCandidatesOrAllCandidates(wifiNetworkSelectionPolicy);
+            localLog("WIFI_NETWORK_SELECTION policy is set to "
+                    + wifiNetworkSelectionPolicy + ". Filtered "
+                    + wifiCandidates.size() + " candidates to "
+                    + filteredCandidates.size() + " candidates.");
+            return filteredCandidates;
+        }
+
         return wifiCandidates.getCandidates();
     }
 
@@ -1878,5 +1891,6 @@ public class WifiNetworkSelector {
         mScanRequestProxy = scanRequestProxy;
         mWifiNative = wifiNative;
         mDevicePolicyManager = WifiPermissionsUtil.retrieveDevicePolicyManagerFromContext(mContext);
+        mWifiPermissionsUtil = wifiInjector.getWifiPermissionsUtil();
     }
 }

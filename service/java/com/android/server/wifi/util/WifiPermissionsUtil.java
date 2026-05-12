@@ -31,6 +31,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.content.AttributionSource;
 import android.content.ComponentName;
@@ -64,6 +65,7 @@ import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.FrameworkFacade;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.WifiLog;
+import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.util.Arrays;
@@ -1413,5 +1415,26 @@ public class WifiPermissionsUtil {
             Binder.restoreCallingIdentity(ident);
         }
         return false;
+    }
+
+    /**
+     * Returns the admin-configured Wi-Fi network selection policy.
+     */
+    public int getWifiNetworkSelectionPolicy() {
+        if (!SdkLevel.isAtLeastB()
+                || !Flags.managedWifiForMum()
+                || !android.app.admin.flags.Flags.policyStreamlining()
+                || !android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection()) {
+            return PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+        }
+        DevicePolicyManager dpm = retrieveDevicePolicyManagerFromContext(mContext);
+        if (dpm != null) {
+            Integer policy = dpm.getResolvedDeviceWidePolicy(
+                    PolicyIdentifier.WIFI_NETWORK_SELECTION);
+            if (policy != null) {
+                return policy;
+            }
+        }
+        return PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     }
 }

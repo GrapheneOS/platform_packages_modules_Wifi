@@ -54,6 +54,7 @@ public final class ConcreteCandidate implements WifiCandidates.Candidate {
     private boolean mIsPrivateConfig;
 
     private boolean mIpProvisioningTimedOut;
+    private boolean mIsManaged;
 
     private final Map<WifiScoreCardProto.Event, WifiScoreCardProto.Signal>
             mEventStatisticsMap = new ArrayMap<>();
@@ -96,6 +97,7 @@ public final class ConcreteCandidate implements WifiCandidates.Candidate {
         mApMldMacAddress = candidate.getApMldMacAddress();
         mIpProvisioningTimedOut = candidate.isIpProvisioningTimedOut();
         mIsPrivateConfig = candidate.isPrivateConfig();
+        mIsManaged = candidate.isManaged();
     }
 
     public ConcreteCandidate setKey(WifiCandidates.Key key) {
@@ -371,5 +373,21 @@ public final class ConcreteCandidate implements WifiCandidates.Candidate {
     @Override
     public boolean isPrivateConfig() {
         return mIsPrivateConfig;
+    }
+
+    @Override
+    public boolean isManaged() {
+        return mIsManaged;
+    }
+
+    /**
+     * Sets whether the candidate is managed.
+     *
+     * @param isManaged true if managed, false otherwise
+     * @return this candidate for chaining
+     */
+    public ConcreteCandidate setManaged(boolean isManaged) {
+        mIsManaged = isManaged;
+        return this;
     }
 }
