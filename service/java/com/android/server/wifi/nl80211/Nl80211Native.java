@@ -68,9 +68,11 @@ import android.annotation.AnyThread;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.MacAddress;
+import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SoftApInfo;
 import android.net.wifi.WifiAnnotations;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.nl80211.NativeWifiClient;
@@ -553,11 +555,35 @@ public class Nl80211Native {
 
     private int getAssociatedFreqMhz(@NonNull String ifaceName, @NonNull byte[] bssid) {
         for (NativeScanResult scanResult : mNl80211Utils.getScanResults(ifaceName)) {
-            if (scanResult.isAssociated() && Arrays.equals(scanResult.bssid, bssid)) {
+            if (!scanResult.isAssociated()) {
+                continue;
+            }
+            if (Arrays.equals(scanResult.bssid, bssid) || isMloLinkBssid(scanResult.bssid)) {
                 return scanResult.getFrequencyMhz();
             }
         }
         return 0;
+    }
+
+    private boolean isMloLinkBssid(@NonNull byte[] bssid) {
+        if (mWifiInjector == null || mWifiInjector.getActiveModeWarden() == null) {
+            return false;
+        }
+        WifiInfo wifiInfo = mWifiInjector.getActiveModeWarden().getConnectionInfo();
+        if (wifiInfo == null || wifiInfo.getAffiliatedMloLinks().isEmpty()) {
+            return false;
+        }
+        try {
+            MacAddress scanMac = MacAddress.fromBytes(bssid);
+            for (MloLink link : wifiInfo.getAffiliatedMloLinks()) {
+                if (scanMac.equals(link.getApMacAddress())) {
+                    return true;
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            // Ignore invalid BSSID
+        }
+        return false;
     }
 
     private void updateClientInterfaceForDisassociation(
