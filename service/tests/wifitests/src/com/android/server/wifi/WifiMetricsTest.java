@@ -3689,7 +3689,7 @@ public class WifiMetricsTest extends WifiBaseTest {
         return bitSet;
     }
 
-    private static final int NUM_UNUSABLE_EVENT = 5;
+    private static final int NUM_UNUSABLE_EVENT = 8;
     private static final int NUM_UNUSABLE_EVENT_TIME_THROTTLE = 3;
 
     /**
@@ -3709,7 +3709,13 @@ public class WifiMetricsTest extends WifiBaseTest {
         {WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT,           55,  55,  30,  15,  10,  1000,   4, 54,
                 23, 24, 25, 26},
         {WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST,     50,  56,  28,  17,  12,  1000,  -1, 45,
-                27, 28, 29, 30}
+                27, 28, 29, 30},
+        {WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP,        60,  60,  50,  40,  30,  1000,  -1, 51,
+                11, 12, 13, 14},
+        {WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP, 55,  40,  30,  0,   0,   500,   -1, 52,
+                15, 16, 17, 18},
+        {WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP,          60,  90,  30,  30,  0,   1000,  -1, 53,
+                19, 20, 21, 22}
     };
 
     /**
@@ -3744,6 +3750,9 @@ public class WifiMetricsTest extends WifiBaseTest {
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
                 mWifiMetrics.logWifiIsUnusableEvent(TEST_IFACE_NAME, trigger[0]);
                 break;
             case WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT:
@@ -7339,6 +7348,38 @@ public class WifiMetricsTest extends WifiBaseTest {
 
         assertEquals(SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_NONE,
                 mWifiMetrics.convertWifiUnusableTypeForScorer(WifiIsUnusableEvent.TYPE_UNKNOWN));
+    }
+
+    @Test
+    public void testUnusableTypeConversionsVOIP() {
+        // Test convertWifiUnusableTypeForScorer for new VOIP types
+        assertEquals(SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_DATA_STALL,
+                mWifiMetrics.convertWifiUnusableTypeForScorer(
+                        WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP));
+        assertEquals(SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_DATA_STALL,
+                mWifiMetrics.convertWifiUnusableTypeForScorer(
+                        WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP));
+        assertEquals(SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_DATA_STALL,
+                mWifiMetrics.convertWifiUnusableTypeForScorer(
+                        WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP));
+
+        // Test private convertWifiUnUsableTypeToProto via reflection
+        try {
+            java.lang.reflect.Method method = WifiMetrics.class.getDeclaredMethod(
+                    "convertWifiUnUsableTypeToProto", int.class);
+            method.setAccessible(true);
+
+            assertEquals(WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_BAD_TX_VOIP,
+                    method.invoke(mWifiMetrics, WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP));
+            assertEquals(WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP,
+                    method.invoke(mWifiMetrics, WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP));
+            assertEquals(WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_BOTH_VOIP,
+                    method.invoke(mWifiMetrics, WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP));
+            assertEquals(WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_UNKNOWN,
+                    method.invoke(mWifiMetrics, 999));
+        } catch (Exception e) {
+            fail(e.toString());
+        }
     }
 
     @Test

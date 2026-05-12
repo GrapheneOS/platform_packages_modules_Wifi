@@ -7421,6 +7421,15 @@ public class WifiMetrics {
                 case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH:
                     sb.append("DATA_STALL_BOTH");
                     break;
+                case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP:
+                    sb.append("DATA_STALL_BAD_TX_VOIP");
+                    break;
+                case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP:
+                    sb.append("DATA_STALL_TX_WITHOUT_RX_VOIP");
+                    break;
+                case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
+                    sb.append("DATA_STALL_BOTH_VOIP");
+                    break;
                 case WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT:
                     sb.append("FIRMWARE_ALERT");
                     break;
@@ -7630,6 +7639,9 @@ public class WifiMetrics {
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
                 // Have a time-based throttle for generating WifiIsUnusableEvent from data stalls
                 if (currentBootTime < mLastDataStallTime + MIN_DATA_STALL_WAIT_MS) {
                     return;
@@ -7698,6 +7710,12 @@ public class WifiMetrics {
                 return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_TX_WITHOUT_RX;
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH:
                 return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_BOTH;
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP:
+                return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_BAD_TX_VOIP;
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP:
+                return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP;
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
+                return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_BOTH_VOIP;
             case WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT:
                 return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_FIRMWARE_ALERT;
             case WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST:
@@ -10002,6 +10020,9 @@ public class WifiMetrics {
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
                 return SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_DATA_STALL;
             case WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT:
                 return SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FIRMWARE_ALERT;
