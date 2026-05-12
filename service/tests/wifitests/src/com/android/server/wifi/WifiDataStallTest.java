@@ -842,4 +842,18 @@ public class WifiDataStallTest extends WifiBaseTest {
                 mDeviceConfigFacade, 200, 10, 10);
         assertEquals(false, txNormal.getDataStall(false));
     }
+
+    @Test
+    public void testCalculateTxRxThroughputEvenWhenTrafficIsLow() throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(false);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(false);
+
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mOldLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        verify(mWifiInfo).setCalculatedTxKbps(anyInt());
+        verify(mWifiInfo).setCalculatedRxKbps(anyInt());
+    }
 }

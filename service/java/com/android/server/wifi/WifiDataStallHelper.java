@@ -16,9 +16,18 @@
 
 package com.android.server.wifi;
 
-import static com.android.server.wifi.WifiDataStall.INVALID_THROUGHPUT;
-import static com.android.server.wifi.util.InformationElementUtil.BssLoad.CHANNEL_UTILIZATION_SCALE;
 import static android.net.wifi.ScanResult.is24GHz;
+import static com.android.server.wifi.WifiDataStall.INVALID_THROUGHPUT;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_UNKNOWN;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST;
+import static com.android.server.wifi.util.InformationElementUtil.BssLoad.CHANNEL_UTILIZATION_SCALE;
 
 import android.annotation.NonNull;
 import android.util.Log;
@@ -129,5 +138,20 @@ public class WifiDataStallHelper {
         tput = tput * (CHANNEL_UTILIZATION_SCALE - ccaLevel)
                 / CHANNEL_UTILIZATION_SCALE;
         return new Throughput(mDeviceConfigFacade, (int) tput, ccaLevel);
+    }
+
+    public static String unusableEventTypeToString(int type) {
+        return switch (type) {
+            case TYPE_UNKNOWN -> "UNKNOWN";
+            case TYPE_DATA_STALL_BAD_TX -> "DATA_STALL_BAD_TX";
+            case TYPE_DATA_STALL_TX_WITHOUT_RX -> "DATA_STALL_TX_WITHOUT_RX";
+            case TYPE_DATA_STALL_BOTH -> "DATA_STALL_BOTH";
+            case TYPE_DATA_STALL_BAD_TX_VOIP -> "DATA_STALL_BAD_TX_VOIP";
+            case TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP -> "DATA_STALL_TX_WITHOUT_RX_VOIP";
+            case TYPE_DATA_STALL_BOTH_VOIP -> "DATA_STALL_BOTH_VOIP";
+            case TYPE_FIRMWARE_ALERT -> "FIRMWARE_ALERT";
+            case TYPE_IP_REACHABILITY_LOST -> "IP_REACHABILITY_LOST";
+            default -> "UNKNOWN (" + type + ")";
+        };
     }
 }

@@ -41,6 +41,7 @@ import androidx.annotation.VisibleForTesting;
 
 import com.android.server.wifi.ConnectedScoreResult;
 import com.android.server.wifi.ConnectedScorer;
+import com.android.server.wifi.WifiDataStallHelper;
 import com.android.wifi.flags.FeatureFlags;
 
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
@@ -75,6 +76,8 @@ public class MlConnectedScorer extends ConnectedScorer {
     private boolean mHasDataStall = false;
     // Whether the current data stall occurs during a VoIP call.
     private boolean mIsVoipDataStall = false;
+    // Used to ensure the BSSID is blocked only once per connection.
+    private boolean mHadBlockedBssid = false;
     private int mExitDataStallCount = 0;
 
     public MlConnectedScorer(WifiUsabilityClassifierFactory factory,
@@ -115,27 +118,42 @@ public class MlConnectedScorer extends ConnectedScorer {
                     || stats.getStatusDataStall() == TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP
                     || stats.getStatusDataStall() == TYPE_DATA_STALL_BOTH_VOIP;
             mExitDataStallCount = 0;
+            Log.i(TAG, "Enter data stall state: "
+                    + WifiDataStallHelper.unusableEventTypeToString(stats.getStatusDataStall()));
         } else if (mHasDataStall) {
             int threshold = mIsVoipDataStall ? 2 * EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS
                     : EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
+            Log.d(TAG, "Check throughput: txKbps: " + wifiInfo.getCalculatedTxKbps()
+                    + " rxKbps: " + wifiInfo.getCalculatedRxKbps() + " threshold: " + threshold);
             if (wifiInfo.getCalculatedTxKbps() >= threshold
                     && wifiInfo.getCalculatedRxKbps() >= threshold) {
                 mExitDataStallCount++;
+                Log.d(TAG, "mExitDataStallCount=" + mExitDataStallCount);
             }
             if (mExitDataStallCount >= EXIT_DATA_STALL_COUNT) {
+                Log.i(TAG, "Exit data stall state.");
                 mHasDataStall = false;
                 mIsVoipDataStall = false;
             }
         }
 
         if (mFeatureFlags.handleL2DataStallInMlScorer()) {
+            boolean shouldBlockBssid = false;
+            if (!mHadBlockedBssid) {
+                if (mHasDataStall || mBlockCurrentBssid) {
+                    Log.i(TAG, "Block BSSID: shouldBlockBssid=" + mHasDataStall
+                            + " mBlockCurrentBssid=" + mBlockCurrentBssid);
+                    shouldBlockBssid = true;
+                    mHadBlockedBssid = true;
+                }
+            }
             return ConnectedScoreResult.builder()
                     .setScore((int) score)
                     .setAdjustedScore(mHasDataStall ? 0 : (int) adjustedScore)
                     .setIsWifiUsable(mHasDataStall ? false : mRecommendDefaultNetwork)
                     .setShouldTriggerScan(mHasDataStall ? true : !mRecommendDefaultNetwork)
                     .setShouldCheckNud(shouldCheckNud)
-                    .setShouldBlockBssid(mBlockCurrentBssid)
+                    .setShouldBlockBssid(shouldBlockBssid)
                     .build();
         } else {
             return ConnectedScoreResult.builder()
@@ -301,5 +319,6 @@ public class MlConnectedScorer extends ConnectedScorer {
         mHasDataStall = false;
         mIsVoipDataStall = false;
         mExitDataStallCount = 0;
+        mHadBlockedBssid = false;
     }
 }

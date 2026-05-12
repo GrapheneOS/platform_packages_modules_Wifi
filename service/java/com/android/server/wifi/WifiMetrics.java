@@ -7411,35 +7411,7 @@ public class WifiMetrics {
             }
             sb.append(" ");
 
-            switch(event.type) {
-                case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX:
-                    sb.append("DATA_STALL_BAD_TX");
-                    break;
-                case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX:
-                    sb.append("DATA_STALL_TX_WITHOUT_RX");
-                    break;
-                case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH:
-                    sb.append("DATA_STALL_BOTH");
-                    break;
-                case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP:
-                    sb.append("DATA_STALL_BAD_TX_VOIP");
-                    break;
-                case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP:
-                    sb.append("DATA_STALL_TX_WITHOUT_RX_VOIP");
-                    break;
-                case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
-                    sb.append("DATA_STALL_BOTH_VOIP");
-                    break;
-                case WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT:
-                    sb.append("FIRMWARE_ALERT");
-                    break;
-                case WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST:
-                    sb.append("IP_REACHABILITY_LOST");
-                    break;
-                default:
-                    sb.append("UNKNOWN " + event.type);
-                    break;
-            }
+            sb.append(WifiDataStallHelper.unusableEventTypeToString(event.type));
 
             sb.append(" lastScore=").append(event.lastScore);
             sb.append(" txSuccessDelta=").append(event.txSuccessDelta);
