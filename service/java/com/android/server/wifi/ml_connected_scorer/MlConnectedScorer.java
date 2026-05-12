@@ -26,6 +26,9 @@ import static com.android.server.wifi.ml_connected_scorer.Flags.SCAN_TRIGGERING_
 import static com.android.server.wifi.ml_connected_scorer.Flags.SCORE_BREACHING_RSSI_THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer.Flags.THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer.Flags.THRESHOLD_HYSTERESIS;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_UNKNOWN;
 
 import static java.lang.Math.min;
@@ -65,7 +68,13 @@ public class MlConnectedScorer extends ConnectedScorer {
     private FeatureFlags mFeatureFlags;
     private String mLastBssid = null;
     private int mLastFrequency = -1;
+    // mHasDataStall and mIsVoipDataStall should be set at the same time. At the same time,
+    // mExitDataStallCount should be reset to 0.
+    // When mHasDataStall is true, mIsVoipDataStall indicates whether the current data stall occurs
+    // during a VoIP call.
     private boolean mHasDataStall = false;
+    // Whether the current data stall occurs during a VoIP call.
+    private boolean mIsVoipDataStall = false;
     private int mExitDataStallCount = 0;
 
     public MlConnectedScorer(WifiUsabilityClassifierFactory factory,
@@ -102,14 +111,20 @@ public class MlConnectedScorer extends ConnectedScorer {
         // Data stall handling
         if (stats.getStatusDataStall() != TYPE_UNKNOWN) {
             mHasDataStall = true;
+            mIsVoipDataStall = stats.getStatusDataStall() == TYPE_DATA_STALL_BAD_TX_VOIP
+                    || stats.getStatusDataStall() == TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP
+                    || stats.getStatusDataStall() == TYPE_DATA_STALL_BOTH_VOIP;
             mExitDataStallCount = 0;
         } else if (mHasDataStall) {
-            if (wifiInfo.getCalculatedTxKbps() >= EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS
-                    && wifiInfo.getCalculatedRxKbps() >= EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS) {
+            int threshold = mIsVoipDataStall ? 2 * EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS
+                    : EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
+            if (wifiInfo.getCalculatedTxKbps() >= threshold
+                    && wifiInfo.getCalculatedRxKbps() >= threshold) {
                 mExitDataStallCount++;
             }
             if (mExitDataStallCount >= EXIT_DATA_STALL_COUNT) {
                 mHasDataStall = false;
+                mIsVoipDataStall = false;
             }
         }
 
@@ -284,6 +299,7 @@ public class MlConnectedScorer extends ConnectedScorer {
         mLastScoreBreachTimeMillis = INVALID_TIMESTAMP_MS;
         mIsScoreTrendingDownwards = false;
         mHasDataStall = false;
+        mIsVoipDataStall = false;
         mExitDataStallCount = 0;
     }
 }

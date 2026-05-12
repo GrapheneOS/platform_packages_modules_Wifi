@@ -22,6 +22,7 @@ import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_
 import static com.android.server.wifi.ml_connected_scorer.Flags.HYSTERESIS_NETWORK_STATUS_CHANGE_MILLIS;
 import static com.android.server.wifi.ml_connected_scorer.Flags.MIN_TIME_TO_WAIT_BEFORE_BLOCK_BSSID_MILLIS;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT;
@@ -173,6 +174,47 @@ public final class MlConnectedScorerTest {
         assertNotEquals(0, result.adjustedScore());
         assertTrue(result.isWifiUsable());
         assertFalse(result.shouldTriggerScan());
+    }
+
+    @Test
+    public void generateScoreResult_dataStallVoip_wifiUnusable_thenRecoverWithDoubleThreshold() {
+        when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS,
+                TYPE_DATA_STALL_BAD_TX_VOIP);
+        ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
+                stats, TIME_STAMP_MS, true);
+        assertEquals(0, result.adjustedScore());
+        assertFalse(result.isWifiUsable());
+        assertTrue(result.shouldTriggerScan());
+
+        // Check it does not recover under the standard threshold
+        when(mMockWifiInfo.getCalculatedTxKbps())
+                .thenReturn(EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
+        when(mMockWifiInfo.getCalculatedRxKbps())
+                .thenReturn(EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
+        stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
+        result = mScorer.generateScoreResult(mMockWifiInfo,
+                stats, TIME_STAMP_MS + THREE_SECONDS_MS, true);
+        assertEquals(0, result.adjustedScore());
+        assertFalse(result.isWifiUsable());
+
+        // Recover only under the double threshold (2 * EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS)
+        when(mMockWifiInfo.getCalculatedTxKbps())
+                .thenReturn(2 * EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
+        when(mMockWifiInfo.getCalculatedRxKbps())
+                .thenReturn(2 * EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
+        for (int i = 0; i < EXIT_DATA_STALL_COUNT - 1; i++) {
+            stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
+            result = mScorer.generateScoreResult(mMockWifiInfo,
+                    stats, TIME_STAMP_MS + (i + 2) * THREE_SECONDS_MS, true);
+            assertEquals("i=" + i, 0, result.adjustedScore());
+            assertFalse(result.isWifiUsable());
+        }
+        stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
+        result = mScorer.generateScoreResult(mMockWifiInfo,
+                stats, TIME_STAMP_MS + (EXIT_DATA_STALL_COUNT + 2) * THREE_SECONDS_MS, true);
+        assertNotEquals(0, result.adjustedScore());
+        assertTrue(result.isWifiUsable());
     }
 
     @Test
