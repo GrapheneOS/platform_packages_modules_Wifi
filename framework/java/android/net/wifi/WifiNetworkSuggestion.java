@@ -1125,7 +1125,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
         private WifiConfiguration buildWifiConfigurationForPasspoint() {
             WifiConfiguration wifiConfiguration = new WifiConfiguration();
             wifiConfiguration.FQDN = mPasspointConfiguration.getHomeSp().getFqdn();
-            wifiConfiguration.setPasspointUniqueId(mPasspointConfiguration.getUniqueId());
             wifiConfiguration.priority = mPriority;
             wifiConfiguration.meteredOverride = mMeteredOverride;
             wifiConfiguration.trusted = !mIsNetworkUntrusted;
@@ -1153,6 +1152,7 @@ public final class WifiNetworkSuggestion implements Parcelable {
             mPasspointConfiguration.setMacRandomizationEnabled(true);
             mPasspointConfiguration.setNonPersistentMacRandomizationEnabled(
                     mMacRandomizationSetting == RANDOMIZATION_NON_PERSISTENT);
+            wifiConfiguration.setPasspointUniqueId(mPasspointConfiguration.getUniqueId());
             return wifiConfiguration;
         }
 
