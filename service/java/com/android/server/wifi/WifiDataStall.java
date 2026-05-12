@@ -612,18 +612,19 @@ public class WifiDataStall {
                 && mWifiVoipDetector != null
                 && mFeatureFlags.handleL2DataStallInMlScorer()
                 && mWifiVoipDetector.isWifiVoipOn();
+        Throughput txThroughput =
+                mWifiDataStallHelper.getThroughput(txLinkSpeedMbps, ccaLevel, txPer);
+        mTxTputKbps = txThroughput.getTputKbps();
+        wifiInfo.setCalculatedTxKbps(mTxTputKbps);
         if (isTxTrafficHigh) {
-            Throughput txThroughput =
-                    mWifiDataStallHelper.getThroughput(txLinkSpeedMbps, ccaLevel, txPer);
-            mTxTputKbps = txThroughput.getTputKbps();
-            wifiInfo.setCalculatedTxKbps(mTxTputKbps);
             dataStallTx = txThroughput.getDataStall(isWifiVoipOn);
         }
+
+        Throughput rxThroughput =
+                mWifiDataStallHelper.getThroughput(rxLinkSpeedMbps, ccaLevel);
+        mRxTputKbps = rxThroughput.getTputKbps();
+        wifiInfo.setCalculatedRxKbps(mRxTputKbps);
         if (isRxTrafficHigh) {
-            Throughput rxThroughput =
-                    mWifiDataStallHelper.getThroughput(rxLinkSpeedMbps, ccaLevel);
-            mRxTputKbps = rxThroughput.getTputKbps();
-            wifiInfo.setCalculatedRxKbps(mRxTputKbps);
             dataStallRx = rxThroughput.getDataStall(isWifiVoipOn);
         }
         mWifiMetrics.incrementThroughputKbpsCount(mTxTputKbps, mRxTputKbps, currFrequency);

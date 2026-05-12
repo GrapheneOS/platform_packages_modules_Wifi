@@ -597,6 +597,30 @@ public final class MlConnectedScorerTest {
         return getUsabilityStats(timeStampMs, TYPE_UNKNOWN);
     }
 
+    @Test
+    public void generateScoreResult_blockBssid_onlyOncePerConnection() {
+        when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_DATA_STALL_BAD_TX);
+
+        // First data stall evaluation: shouldBlockBssid is true
+        ConnectedScoreResult result1 = mScorer.generateScoreResult(mMockWifiInfo,
+                stats, TIME_STAMP_MS, true);
+        assertTrue(result1.shouldBlockBssid());
+
+        // Second data stall evaluation: shouldBlockBssid is false (already blocked)
+        ConnectedScoreResult result2 = mScorer.generateScoreResult(mMockWifiInfo,
+                stats, TIME_STAMP_MS + THREE_SECONDS_MS, true);
+        assertFalse(result2.shouldBlockBssid());
+
+        // Reset the connection (e.g. roaming or disconnect)
+        mScorer.reset();
+
+        // Third data stall evaluation after reset: shouldBlockBssid is true again!
+        ConnectedScoreResult result3 = mScorer.generateScoreResult(mMockWifiInfo,
+                stats, TIME_STAMP_MS + THREE_SECONDS_MS * 2, true);
+        assertTrue(result3.shouldBlockBssid());
+    }
+
     private WifiUsabilityStatsEntry getUsabilityStats(long timeStampMs, int statusDataStall) {
         return new WifiUsabilityStatsEntry(
                 timeStampMs, // long timeStampMillis
