@@ -17,7 +17,6 @@ import logging
 
 from android.platform.test.annotations import ApiTest
 from mobly import asserts
-from mobly import base_test
 from mobly import signals
 from mobly import test_runner
 from mobly import utils
@@ -27,10 +26,11 @@ from net_tests_utils.host.python import assert_utils
 from direct import constants
 from direct import p2p_utils
 import wifi_test_utils
+from direct.wifi_direct_test_base import WifiDirectTestBase
 
 _GROUP_OWNER_DISCOVER_RETRY = 3
 
-class P2pConnectionInfoTest(base_test.BaseTestClass):
+class P2pConnectionInfoTest(WifiDirectTestBase):
     """Tests for verifying Wi-Fi P2P connection information matches.
 
     This test sets up a P2P connection between a Group Owner (GO) and a Client,
@@ -38,30 +38,15 @@ class P2pConnectionInfoTest(base_test.BaseTestClass):
     reported by both devices matches.
     """
 
-    ads: Sequence[android_device.AndroidDevice]
     group_owner_ad: android_device.AndroidDevice
     client_ad: android_device.AndroidDevice
 
-    def setup_class(self) -> None:
-        super().setup_class()
-        self.ads = self.register_controller(android_device, min_number=2)
-        utils.concurrent_exec(
-            self._setup_device,
-            param_list=[[ad] for ad in self.ads],
-            raise_on_exception=True,
-        )
+    def setup_roles(self) -> None:
         self.group_owner_ad, self.client_ad, *_ = self.ads
         self.group_owner_ad.debug_tag = (
             f'{self.group_owner_ad.serial}-GroupOwner'
         )
         self.client_ad.debug_tag = f'{self.client_ad.serial}-Client'
-
-    def _setup_device(self, ad: android_device.AndroidDevice) -> None:
-        ad.load_snippet('wifi', constants.WIFI_SNIPPET_PACKAGE_NAME)
-        ad.wifi.utilityBringToForeground()
-        wifi_test_utils.enable_wifi_verbose_logging(ad)
-        wifi_test_utils.set_screen_on_and_unlock(ad)
-        wifi_test_utils.restart_wifi_and_disable_connection_scan(ad)
 
     @ApiTest([
         'android.net.wifi.p2p.WifiP2pManager#requestGroupInfo(android.net.wifi.p2p.WifiP2pManager.Channel, android.net.wifi.p2p.WifiP2pManager.GroupInfoListener)',
@@ -169,19 +154,7 @@ class P2pConnectionInfoTest(base_test.BaseTestClass):
             'Channel width should match between GO and Client',
         )
 
-    def teardown_test(self) -> None:
-        utils.concurrent_exec(
-            p2p_utils.teardown_wifi_p2p,
-            param_list=[[ad] for ad in self.ads],
-            raise_on_exception=True,
-        )
 
-    def teardown_class(self):
-        utils.concurrent_exec(
-            wifi_test_utils.restore_wifi_auto_join,
-            param_list=[[ad] for ad in self.ads],
-            raise_on_exception=True,
-        )
 
 if __name__ == '__main__':
     test_runner.main()
