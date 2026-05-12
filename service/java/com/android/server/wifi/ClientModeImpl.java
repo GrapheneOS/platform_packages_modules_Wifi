@@ -8087,7 +8087,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                     break;
                 case CMD_PRE_EVALUATION_FAILED:
                     mPreEvaluationActive = false;
-                    updateCapabilities();
                     mFrameworkDisconnectReasonOverride =
                             WIFI_DISCONNECT_REPORTED__FAILURE_CODE__DISCONNECT_PRE_EVALUATION_FAIL;
                     sendMessage(CMD_DISCONNECT, StaEvent.TYPE_DISCONNECT_PRE_EVALUATION_FAIL);
