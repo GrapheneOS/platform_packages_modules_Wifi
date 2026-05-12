@@ -29,6 +29,7 @@ import androidx.test.filters.SmallTest;
 
 import com.android.server.wifi.WifiDataStall.LinkLayerStatsDeltas;
 import com.android.server.wifi.WifiDataStall.Throughput;
+import com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent;
 import com.android.server.wifi.util.InformationElementUtil.BssLoad;
 import org.junit.Before;
 import org.junit.Rule;
@@ -216,5 +217,38 @@ public class WifiDataStallHelperTest extends WifiBaseTest {
     public void getThroughput_withoutPer_maxCca() {
         Throughput throughput = mWifiDataStallHelper.getThroughput(100, CHANNEL_UTILIZATION_SCALE);
         assertThat(throughput.getTputKbps()).isEqualTo(0);
+    }
+
+    @Test
+    public void unusableEventTypeToString_returnsCorrectStrings() {
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_UNKNOWN))
+                .isEqualTo("UNKNOWN");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP))
+                .isEqualTo("DATA_STALL_BAD_TX_VOIP");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP))
+                .isEqualTo("DATA_STALL_TX_WITHOUT_RX_VOIP");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP))
+                .isEqualTo("DATA_STALL_BOTH_VOIP");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX))
+                .isEqualTo("DATA_STALL_BAD_TX");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX))
+                .isEqualTo("DATA_STALL_TX_WITHOUT_RX");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH))
+                .isEqualTo("DATA_STALL_BOTH");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT))
+                .isEqualTo("FIRMWARE_ALERT");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(
+                WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST))
+                .isEqualTo("IP_REACHABILITY_LOST");
+        assertThat(WifiDataStallHelper.unusableEventTypeToString(999))
+                .isEqualTo("UNKNOWN (999)");
     }
 }
