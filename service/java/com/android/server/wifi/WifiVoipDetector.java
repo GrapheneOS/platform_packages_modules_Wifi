@@ -109,9 +109,7 @@ public class WifiVoipDetector {
             if (mVerboseLoggingEnabled) {
                 Log.d(TAG, log);
             }
-            if (mIsWifiVoipDetectionEnabled) {
-                executeWifiVoIPOptimization();
-            }
+            updateWifiVoipState();
         }
     }
 
@@ -131,9 +129,7 @@ public class WifiVoipDetector {
             if (mVerboseLoggingEnabled) {
                 Log.d(TAG, log);
             }
-            if (mIsWifiVoipDetectionEnabled) {
-                executeWifiVoIPOptimization();
-            }
+            updateWifiVoipState();
         }
     }
 
@@ -189,13 +185,23 @@ public class WifiVoipDetector {
                         + " (maybe not supported?)";
             } else {
                 mCurrentMode = newMode;
-                mWifiInjector.getWifiMetrics().setVoipMode(mCurrentMode);
             }
             mLocalLog.log(log);
             if (mVerboseLoggingEnabled) {
                 Log.d(TAG, log);
             }
         }
+    }
+
+    private void updateWifiVoipState() {
+        if (mVerboseLoggingEnabled) {
+            Log.d(TAG, "updateWifiVoipState: isWifiVoipOn=" + isWifiVoipOn());
+        }
+        if (mIsWifiVoipDetectionEnabled) {
+            executeWifiVoIPOptimization();
+        }
+        mWifiInjector.getWifiMetrics().setVoipMode(isWifiVoipOn()
+                ? WifiChip.WIFI_VOIP_MODE_VOICE : WifiChip.WIFI_VOIP_MODE_OFF);
     }
 
     private void startMonitoring() {
@@ -226,9 +232,7 @@ public class WifiVoipDetector {
                     || audioMode == MODE_COMMUNICATION_REDIRECT;
             mAudioManager.addOnModeChangedListener(mHandlerExecutor, mAudioModeListener);
         }
-        if (mIsWifiVoipDetectionEnabled) {
-            executeWifiVoIPOptimization();
-        }
+        updateWifiVoipState();
     }
 
     private void stopMonitoring() {
@@ -246,9 +250,7 @@ public class WifiVoipDetector {
         mIsOTTCallOn = false;
         mIsVoWifiOn = false;
         mIsWifiConnected = false;
-        if (mIsWifiVoipDetectionEnabled) {
-            executeWifiVoIPOptimization();
-        }
+        updateWifiVoipState();
     }
 
     private String voipModeToString(int mode) {
