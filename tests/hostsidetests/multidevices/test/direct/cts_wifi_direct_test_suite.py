@@ -18,6 +18,7 @@
 from mobly import base_suite
 from mobly import suite_runner
 
+from direct import external_approver_test
 from direct import group_owner_negotiation_test
 from direct import group_owner_test
 from direct import group_owner_with_config_test
@@ -33,6 +34,7 @@ class CtsWifiDirectTests(base_suite.BaseSuite):
         self.add_test_class(
             group_owner_negotiation_test.GroupOwnerNegotiationTest
         )
+        self.add_test_class(external_approver_test.ExternalApproverTest)
         self.add_test_class(group_owner_test.GroupOwnerTest)
         self.add_test_class(group_owner_with_config_test.GroupOwnerWithConfigTest)
         self.add_test_class(p2p_connection_info_test.P2pConnectionInfoTest)

@@ -149,6 +149,8 @@ python_test_host {
         "direct/group_owner_negotiation_test.py",
         "direct/group_owner_test.py",
         "direct/group_owner_with_config_test.py",
+        "direct/external_approver_test.py",
+        "direct/wifi_direct_test_base.py",
         "direct/p2p_connection_info_test.py",
         "direct/service_discovery_test.py",
         "direct/cts_wifi_direct_test_suite.py",

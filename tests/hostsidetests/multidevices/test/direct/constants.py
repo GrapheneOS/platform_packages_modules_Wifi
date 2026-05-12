@@ -183,6 +183,20 @@ class WpsInfo(enum.IntEnum):
   INVALID = 4
 
 
+@enum.unique
+class ConnectionRequestResponse(enum.IntEnum):
+  """Represents connection request response.
+
+  https://developer.android.com/reference/android/net/wifi/p2p/WifiP2pManager#CONNECTION_REQUEST_ACCEPT
+  """
+
+  ACCEPT = 0
+  REJECT = 1
+  DEFER_TO_SERVICE = 2
+  DEFER_SHOW_PIN_TO_SERVICE = 3
+  DEFER_SHOW_PASSWORD_TO_SERVICE = 4
+
+
 @dataclasses.dataclass(frozen=True)
 class WifiP2pConfig:
   """Represents a Wi-Fi P2p configuration for setting up a connection.
