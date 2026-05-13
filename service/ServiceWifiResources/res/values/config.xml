@@ -945,6 +945,11 @@
      -->
     <bool translatable="false" name="config_wifiAllowMultipleNetworksOnSameAwareNdi">false</bool>
 
+    <!-- Enable Aware NDP session creation even when the number of existing NDP sessions has reached
+     the maximum limit supported by the device.
+     -->
+    <bool translatable="false" name="config_wifiAwareAllowNdpCreationExceedMaxLimit">false</bool>
+
     <!-- Enable Aware NDP interface selection on interface that already has a network to same peer
     set up. Enable this will offload to FW to do the Aware NDP security upgrade. This may result in
     incorrect behavior when the security upgrade feature is not fully supported.
