@@ -933,6 +933,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Cancel the alarm set for the next scan.
         verify(mAlarmManager).cancel(mPeriodicScanListenerArgumentCaptor.getValue());
+        verify(mWifiScanner).stopScan(any());
     }
 
 
@@ -2604,6 +2605,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mNetworkRequestMatchCallback, atLeastOnce()).asBinder();
         verify(mWifiScanner, times(2)).getSingleScanResults();
         verify(mWifiScanner, times(2)).startScan(any(), any(), any(), any());
+        verify(mWifiScanner).stopScan(any());
         verify(mConnectivityManager).declareNetworkRequestUnfulfillable(eq(oldRequest));
 
         // Remove the stale request1 & ensure nothing happens.
@@ -2615,6 +2617,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Remove the active request2.
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
+        verify(mWifiScanner, times(2)).stopScan(any());
     }
 
     /**
@@ -2654,12 +2657,13 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // Remove the stale request1 & ensure nothing happens.
         mWifiNetworkFactory.releaseNetworkFor(oldRequest);
 
+        // Remove the active request2.
+        mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
+
+        verify(mWifiScanner, times(2)).stopScan(any());
         // verify(mWifiConnectivityManager, times(2)).isStaConcurrencyForMultiInternetEnabled();
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager, mNetworkRequestMatchCallback);
-
-        // Remove the active request2.
-        mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
     }
 
     /**
@@ -2697,6 +2701,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // Remove the active request2 & ensure auto-join is re-enabled.
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
 
+        verify(mWifiScanner, times(2)).stopScan(any());
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
         verify(mActiveModeWarden).removeClientModeManager(any());
     }
@@ -2734,6 +2739,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         mWifiNetworkFactory.releaseNetworkFor(oldRequest);
         verify(mClientModeManager).disconnect();
         verify(mClientModeManager, times(3)).getRole();
+        verify(mWifiScanner).stopScan(any());
 
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
@@ -2744,6 +2750,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mClientModeManager, times(3)).getRole();
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
         verify(mActiveModeWarden).removeClientModeManager(any());
+        verify(mWifiScanner, times(2)).stopScan(any());
 
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
@@ -2805,6 +2812,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
 
         // verify(mWifiConnectivityManager, times(4)).isStaConcurrencyForMultiInternetEnabled();
+        verify(mWifiScanner, times(1)).stopScan(any());
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
 
@@ -2814,6 +2822,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mClientModeManager, times(6)).getRole();
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
         verify(mActiveModeWarden).removeClientModeManager(any());
+        verify(mWifiScanner, times(1)).stopScan(any());
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
     }
@@ -2842,6 +2851,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         mLooper.dispatchAll();
         // cancel periodic scans.
         verify(mAlarmManager).cancel(mPeriodicScanListenerArgumentCaptor.getValue());
+        verify(mWifiScanner).stopScan(any());
 
         // we shouldn't disconnect/re-enable auto-join until the connected request is released.
         verify(mWifiConnectivityManager, never()).setSpecificNetworkRequestInProgress(false);
@@ -2854,6 +2864,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mClientModeManager, times(3)).getRole();
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
         verify(mActiveModeWarden).removeClientModeManager(any());
+        verify(mWifiScanner, times(1)).stopScan(any());
 
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
@@ -2862,6 +2873,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         mNetworkRequest.networkCapabilities.setNetworkSpecifier(specifier2);
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
 
+        verify(mWifiScanner, times(1)).stopScan(any());
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
     }
@@ -2880,6 +2892,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // 1. Cancel the scan timer.
         mInOrder.verify(mAlarmManager).cancel(
                 mPeriodicScanListenerArgumentCaptor.getValue());
+        mInOrder.verify(mWifiScanner).stopScan(any());
         // 2. Simulate the scan results from an ongoing scan, ensure no more scans are scheduled.
         mScanListenerArgumentCaptor.getValue().onResults(mTestScanDatas);
 
@@ -2905,6 +2918,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // Cancel the scan timer on release.
         mInOrder.verify(mAlarmManager).cancel(
                 mPeriodicScanListenerArgumentCaptor.getValue());
+        mInOrder.verify(mWifiScanner).stopScan(any());
 
         // Turn off screen.
         setScreenState(false);
@@ -3803,6 +3817,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Cancel the periodic scan timer.
         mInOrder.verify(mAlarmManager).cancel(mPeriodicScanListenerArgumentCaptor.getValue());
+        mInOrder.verify(mWifiScanner).stopScan(any());
         // Disable connectivity manager
         verify(mWifiConnectivityManager, atLeastOnce()).setSpecificNetworkRequestInProgress(true);
 
@@ -3860,6 +3875,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Cancel the periodic scan timer.
         mInOrder.verify(mAlarmManager).cancel(mPeriodicScanListenerArgumentCaptor.getValue());
+        mInOrder.verify(mWifiScanner).stopScan(any());
         // Disable connectivity manager
         if (mClientModeManager.getRole() == ActiveModeManager.ROLE_CLIENT_PRIMARY) {
             verify(mWifiConnectivityManager, atLeastOnce())
@@ -3987,6 +4003,12 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
             }
         }
 
+        if (stopAtLastSchedule) {
+            mInOrder.verify(mWifiScanner).stopScan(any());
+        }
+        // Verification of stopScan might be needed here if cancelPeriodicScans was called
+        // through other means (e.g. match finding in some configurations).
+        // But we'll be strict for now and only add it where we know it's needed.
         mInOrder.verifyNoMoreInteractions();
     }
 
