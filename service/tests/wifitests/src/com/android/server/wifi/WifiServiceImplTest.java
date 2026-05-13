@@ -5441,7 +5441,21 @@ public class WifiServiceImplTest extends WifiBaseTest {
         when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(true);
         WifiConfiguration configuration = new WifiConfiguration();
         List<WifiConfiguration> configurations = List.of(configuration);
-        when(mUserManager.getUserCount()).thenReturn(2);
+        UserHandle user1 = UserHandle.of(10);
+        UserHandle user2 = UserHandle.of(11);
+        when(mUserManager.getUserHandles(anyBoolean())).thenReturn(List.of(user1, user2));
+
+        Context mockContext1 = mock(Context.class);
+        UserManager mockUm1 = mock(UserManager.class);
+        when(mContext.createContextAsUser(eq(user1), anyInt())).thenReturn(mockContext1);
+        when(mockContext1.getSystemService(UserManager.class)).thenReturn(mockUm1);
+        when(mockUm1.isProfile()).thenReturn(false);
+
+        Context mockContext2 = mock(Context.class);
+        UserManager mockUm2 = mock(UserManager.class);
+        when(mContext.createContextAsUser(eq(user2), anyInt())).thenReturn(mockContext2);
+        when(mockContext2.getSystemService(UserManager.class)).thenReturn(mockUm2);
+        when(mockUm2.isProfile()).thenReturn(false);
         when(mWifiConfigManager.addOrUpdateNetwork(any(), anyInt()))
                 .thenReturn(new NetworkUpdateResult(TEST_NETWORK_ID));
         when(mWifiConfigManager.addNetwork(any(), anyInt()))
@@ -5486,7 +5500,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
 
         // 5. No-op on non-shared devices.
         configuration.shared = true;
-        when(mUserManager.getUserCount()).thenReturn(1);
+        when(mUserManager.getUserHandles(anyBoolean())).thenReturn(List.of(user1));
         mWifiServiceImpl.restoreNetworks(configurations);
         mLooper.dispatchAll();
         inorder.verify(mWifiConfigManager, never()).updateNetworkWithUidAndCurrentUserIdIfNeeded(

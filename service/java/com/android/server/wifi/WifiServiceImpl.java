@@ -6840,7 +6840,15 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             int networkId;
             boolean sharedDevice = false;
             if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
-                sharedDevice = mUserManager.getUserCount() > 1;
+                int realUserCount = 0;
+                for (UserHandle handle : mUserManager.getUserHandles(/* excludeDying= */ true)) {
+                    Context userContext = mContext.createContextAsUser(handle, 0);
+                    UserManager userManager = userContext.getSystemService(UserManager.class);
+                    if (userManager != null && !userManager.isProfile()) {
+                        realUserCount++;
+                    }
+                }
+                sharedDevice = realUserCount > 1;
             }
             for (WifiConfiguration configuration : configurations) {
                 if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()
