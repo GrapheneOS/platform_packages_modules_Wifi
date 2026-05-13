@@ -590,3 +590,13 @@ flag {
     description: "Add new API to disallow current suggested network as if called by the app"
     bug: "472430601"
 }
+
+flag {
+    name: "suppress_apm_wifi_notification_on_restricted_watches"
+    namespace: "wifi"
+    description: "Suppress Airplane Mode Wi-Fi notification on watches paired in restricted mode"
+    bug: "499196429"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

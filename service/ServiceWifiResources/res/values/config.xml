@@ -1278,6 +1278,14 @@
          disable of power save to avoid the high latency when chip is in power save mode as part of
          handling the HAL API setLatencyMode(). -->
     <bool translatable="false" name ="config_wifiLowLatencyLockDisableChipPowerSave">true</bool>
+    <!-- Name of the setting that indicates the device tethering configuration state.
+         This is typically used on Wear OS devices (e.g., "tethered_config_state"). -->
+    <string translatable="false" name="config_wifiTetheringConfigStateSettingName"></string>
+
+    <!-- Value of the tethering configuration state that indicates restricted mode.
+         Example: 3 for TETHERED_CONFIG_RESTRICTED on Wear OS. -->
+    <integer translatable="false" name="config_wifiTetheringConfigRestrictedValue">0</integer>
+
     <!-- Boolean indicating whether NIAP mode is enabled by default for Wi-Fi. -->
     <bool translatable="false" name="config_wifiNiapModeEnabled">false</bool>
     <!-- IP address configurations required for P2P GO to assign IP address in EAPOL frame.

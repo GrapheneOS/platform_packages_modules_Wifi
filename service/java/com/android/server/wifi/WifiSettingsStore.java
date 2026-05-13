@@ -26,6 +26,7 @@ import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.net.wifi.WifiContext;
 import android.provider.Settings;
+import android.util.Log;
 
 import androidx.annotation.Keep;
 
@@ -228,6 +229,11 @@ public class WifiSettingsStore {
     }
 
     private void showNotification(int titleId, int messageId) {
+        if (mDeviceConfigFacade.suppressApmWifiNotificationOnRestrictedWatches()
+                && mFrameworkFacade.isRestrictedMode(mContext)) {
+            Log.i(TAG, "Suppressing APM Wi-Fi notification in restricted mode");
+            return;
+        }
         String settingsPackage = mFrameworkFacade.getSettingsPackageName(mContext);
         if (settingsPackage == null) return;
 

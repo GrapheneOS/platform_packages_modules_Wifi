@@ -951,6 +951,13 @@ public class DeviceConfigFacade {
         return mDisabledAutoBugreports;
     }
 
+    /**
+     * Suppress APM Wi-Fi notification on watches paired in restricted mode.
+     */
+    public boolean suppressApmWifiNotificationOnRestrictedWatches() {
+        return mFeatureFlags.suppressApmWifiNotificationOnRestrictedWatches();
+    }
+
     public FeatureFlags getFeatureFlags() {
         return mFeatureFlags;
     }
