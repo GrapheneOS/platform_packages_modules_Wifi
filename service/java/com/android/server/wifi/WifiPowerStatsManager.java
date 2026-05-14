@@ -65,8 +65,6 @@ public class WifiPowerStatsManager {
     // Cache to store the most recent legacy statistics
     private volatile WifiLinkLayerStats mLatestLinkLayerStats;
 
-    private static final int STATS_SOURCE_LEGACY = 0;
-    private static final int STATS_SOURCE_NEW_POWER_STATS = 1;
 
     private static final class PwrStatAttribute {
         /* Reserved for INVALID = 0; */
@@ -138,7 +136,9 @@ public class WifiPowerStatsManager {
 
         if (!isPowerStatsApiSupported()) {
             Log.e(TAG, "Power stats API is not enabled, returning empty stats.");
-            return WifiChipStats.makeWifiChipStats(0, new WifiChipStats.CoreRadioStats[0],
+            return WifiChipStats.makeWifiChipStats(
+                    WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                    0, new WifiChipStats.CoreRadioStats[0],
                     new WifiChipStats.TxRateStats[0], new WifiChipStats.RxRateStats[0],
                     new WifiChipStats.ChipPowerState(0, 0, new int[0]));
         }
@@ -163,7 +163,6 @@ public class WifiPowerStatsManager {
             return null;
         }
 
-        addToHistory(stats.toString());
         Log.i(TAG, "Successfully retrieved power stats: " + stats);
 
         return stats;
@@ -315,6 +314,7 @@ public class WifiPowerStatsManager {
         }
 
         return WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
                 numWifiCore, coreStatsArray, txRateStats, rxRateStats, chipPowerState);
     }
 
@@ -478,11 +478,9 @@ public class WifiPowerStatsManager {
     @Nullable
     public WifiChipStats getPowerStatsForMetrics() {
         WifiChipStats stats = null;
-        int statsSource = STATS_SOURCE_LEGACY;
 
         if (isPowerStatsApiSupported()) {
             stats = getWlanPwrStats();
-            statsSource = STATS_SOURCE_NEW_POWER_STATS;
             if (stats == null) {
                 Log.e(TAG, "Failed to get power stats via new API.");
             }
@@ -491,7 +489,7 @@ public class WifiPowerStatsManager {
         }
 
         if (stats != null) {
-            addToHistory("Source: " + statsSource + ", Stats: " + stats);
+            addToHistory(stats.toString());
         }
         return stats;
     }
@@ -555,6 +553,7 @@ public class WifiPowerStatsManager {
                     0, 0, new int[0]);
 
             return WifiChipStats.makeWifiChipStats(
+                    WifiChipStats.STATS_SOURCE_LEGACY,
                     coreStatsList.size(),
                     coreStatsList.toArray(new WifiChipStats.CoreRadioStats[0]),
                     txRateStatsList.toArray(new WifiChipStats.TxRateStats[0]),
@@ -617,8 +616,9 @@ public class WifiPowerStatsManager {
         }
 
         private static WifiChipStats createEmptyStats() {
-            return WifiChipStats.makeWifiChipStats(0,
-                    new WifiChipStats.CoreRadioStats[0],
+            return WifiChipStats.makeWifiChipStats(
+                    WifiChipStats.STATS_SOURCE_LEGACY,
+                    0, new WifiChipStats.CoreRadioStats[0],
                     new WifiChipStats.TxRateStats[0],
                     new WifiChipStats.RxRateStats[0],
                     new WifiChipStats.ChipPowerState(0, 0, new int[0]));
