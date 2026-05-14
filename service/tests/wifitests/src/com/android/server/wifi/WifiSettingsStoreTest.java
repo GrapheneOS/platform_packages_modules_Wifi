@@ -278,4 +278,58 @@ public class WifiSettingsStoreTest extends WifiBaseTest {
         // Verify metrics logged correctly
         verify(mWifiMetrics).reportAirplaneModeSession(false, false, true, true, true, false);
     }
+
+    @Test
+    public void testApmEnhancementWifiToggledRestrictedMode() {
+        // APM Enhancement feature and APM is enabled
+        when(mFrameworkFacade.getIntegerSetting(mContentResolver, Settings.Global.AIRPLANE_MODE_ON,
+                APM_DISABLED)).thenReturn(APM_ENABLED);
+        assertTrue(mWifiSettingsStore.updateAirplaneModeTracker());
+        mWifiSettingsStore.setPersistWifiState(WIFI_ENABLED);
+
+        when(mDeviceConfigFacade.isApmEnhancementEnabled()).thenReturn(true);
+        when(mFrameworkFacade.getSecureIntegerSetting(mContext, APM_WIFI_ENABLED_NOTIFICATION,
+                NOTIFICATION_NOT_SHOWN)).thenReturn(NOTIFICATION_NOT_SHOWN);
+
+        // Mock restricted mode and flag enabled
+        when(mDeviceConfigFacade.suppressApmWifiNotificationOnRestrictedWatches()).thenReturn(true);
+        when(mFrameworkFacade.isRestrictedMode(mContext)).thenReturn(true);
+
+        // Toggling Wi-Fi on should NOT trigger notification
+        assertTrue(mWifiSettingsStore.handleWifiToggled(true));
+        mLooper.dispatchAll();
+
+        verify(mNotificationManager, never()).notify(eq(SystemMessage.NOTE_WIFI_APM_NOTIFICATION),
+                any(Notification.class));
+    }
+
+    @Test
+    public void testApmEnhancementAirplaneModeToggledRestrictedMode() {
+        // APM Enhancement feature and Wi-Fi is enabled
+        when(mFrameworkFacade.getIntegerSetting(mContentResolver, Settings.Global.AIRPLANE_MODE_ON,
+                APM_DISABLED)).thenReturn(APM_ENABLED);
+        when(mFrameworkFacade.getIntegerSetting(mContentResolver, Settings.Global.BLUETOOTH_ON,
+                0)).thenReturn(1);
+        when(mFrameworkFacade.getSecureIntegerSetting(mContext, APM_WIFI_NOTIFICATION,
+                NOTIFICATION_NOT_SHOWN)).thenReturn(NOTIFICATION_NOT_SHOWN);
+        when(mDeviceConfigFacade.isApmEnhancementEnabled()).thenReturn(true);
+        assertTrue(mWifiSettingsStore.updateAirplaneModeTracker());
+        mWifiSettingsStore.setPersistWifiState(WIFI_ENABLED);
+
+        // Wi-Fi remains on when Wi-Fi APM state is enabled
+        when(mFrameworkFacade.getSecureIntegerSetting(mContext, WIFI_APM_STATE,
+                WIFI_TURNS_OFF_IN_APM)).thenReturn(WIFI_REMAINS_ON_IN_APM);
+        when(mFrameworkFacade.getSecureIntegerSetting(mContext, BLUETOOTH_APM_STATE,
+                BT_TURNS_OFF_IN_APM)).thenReturn(BT_REMAINS_ON_IN_APM);
+
+        // Mock restricted mode and flag enabled
+        when(mDeviceConfigFacade.suppressApmWifiNotificationOnRestrictedWatches()).thenReturn(true);
+        when(mFrameworkFacade.isRestrictedMode(mContext)).thenReturn(true);
+
+        mWifiSettingsStore.handleAirplaneModeToggled();
+        mLooper.dispatchAll();
+
+        verify(mNotificationManager, never()).notify(eq(SystemMessage.NOTE_WIFI_APM_NOTIFICATION),
+                any(Notification.class));
+    }
 }

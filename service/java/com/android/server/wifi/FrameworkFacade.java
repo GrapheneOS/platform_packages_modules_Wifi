@@ -36,6 +36,7 @@ import android.database.ContentObserver;
 import android.net.TrafficStats;
 import android.net.Uri;
 import android.net.ip.IpClientCallbacks;
+import android.net.wifi.WifiContext;
 import android.net.ip.IpClientUtil;
 import android.os.PersistableBundle;
 import android.os.Process;
@@ -161,6 +162,21 @@ public class FrameworkFacade {
      */
     public String getSecureStringSetting(Context context, String name) {
         return Settings.Secure.getString(context.getContentResolver(), name);
+    }
+
+    /**
+     * Check if the device is in restricted mode (e.g. for managed watches).
+     */
+    public boolean isRestrictedMode(WifiContext context) {
+        String settingName = context.getResourceCache().getString(
+                R.string.config_wifiTetheringConfigStateSettingName);
+        if (settingName.isEmpty()) {
+            return false;
+        }
+        int restrictedValue = context.getResourceCache().getInteger(
+                R.integer.config_wifiTetheringConfigRestrictedValue);
+        int currentValue = getIntegerSetting(context, settingName, 0);
+        return currentValue == restrictedValue;
     }
 
     /**

@@ -372,6 +372,8 @@
           <item type="integer" name="config_wifiAwareSessionIdleTimeoutMs" />
           <item type="bool" name="config_wifiAwareUseSupplicant" />
           <item type="bool" name="config_wifiDropConnectionWhenMacConfigurationFails" />
+          <item type="string" name="config_wifiTetheringConfigStateSettingName" />
+          <item type="integer" name="config_wifiTetheringConfigRestrictedValue" />
 
           <!-- Params from config.xml that can be overlayed -->
 
