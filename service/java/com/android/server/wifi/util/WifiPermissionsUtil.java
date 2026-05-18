@@ -1437,4 +1437,56 @@ public class WifiPermissionsUtil {
         }
         return PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     }
+
+    /**
+     * Returns true if the network is disallowed by any of the specified policies.
+     *
+     * <p>Currently, this only handles Wi-Fi network selection policy.
+     *
+     * @param config WifiConfiguration to check.
+     * @param policies Set of PolicyIdentifiers to evaluate.
+     * @return true if the network is restricted by any of the policies, false otherwise.
+     */
+    public boolean isPolicyRestrictedNetwork(
+            @Nullable WifiConfiguration config, @NonNull Set<PolicyIdentifier> policies) {
+        if (!SdkLevel.isAtLeastB()
+                || !Flags.managedWifiForMum()
+                || !android.app.admin.flags.Flags.policyStreamlining()
+                || !android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection()) {
+            return false;
+        }
+        for (PolicyIdentifier policy : policies) {
+            if (PolicyIdentifier.WIFI_NETWORK_SELECTION.equals(policy)) {
+                // Managed networks are not restricted by Wi-Fi network selection
+                // policy.
+                if (config != null && config.isManaged()) {
+                    continue;
+                }
+                int wifiNetworkSelectionPolicy = getWifiNetworkSelectionPolicy();
+                if (wifiNetworkSelectionPolicy
+                                == PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE
+                        || wifiNetworkSelectionPolicy
+                                == PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY) {
+                    return true;
+                }
+            } else {
+                Log.w(TAG, "Policy " + policy + " is not supported yet");
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns true if the Wi-Fi network selection policy restricts manual connection to the
+     * network.
+     */
+    public boolean isWifiNetworkSelectionPolicyRestricted(@Nullable WifiConfiguration config) {
+        if (!SdkLevel.isAtLeastB()
+                || !Flags.managedWifiForMum()
+                || !android.app.admin.flags.Flags.policyStreamlining()
+                || !android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection()) {
+            return false;
+        }
+        return isPolicyRestrictedNetwork(config, Set.of(PolicyIdentifier.WIFI_NETWORK_SELECTION));
+    }
 }
