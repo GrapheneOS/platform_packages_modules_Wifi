@@ -946,6 +946,26 @@ public class WifiConfigManager {
     }
 
     /**
+     * Retrieves the configured network for the same network as the given configuration
+     * (i.e., has the same value for getSsidAndSecurityTypeString()), with passwords masked.
+     *
+     * @param config The {@link WifiConfiguration} to check.
+     * @return WifiConfiguration object if found, null otherwise.
+     */
+    public @Nullable WifiConfiguration isSameNetworkConfigured(@NonNull WifiConfiguration config) {
+        if (config == null) {
+            return null;
+        }
+        String targetKey = config.getSsidAndSecurityTypeString();
+        for (WifiConfiguration configured : getInternalConfiguredNetworks()) {
+            if (TextUtils.equals(targetKey, configured.getSsidAndSecurityTypeString())) {
+                return createExternalWifiConfiguration(configured, true, Process.WIFI_UID);
+            }
+        }
+        return null;
+    }
+
+    /**
      * Retrieves the configured network corresponding to the provided networkId with password
      * masked.
      *
@@ -1888,6 +1908,25 @@ public class WifiConfigManager {
             return new NetworkUpdateResult(WifiConfiguration.INVALID_NETWORK_ID);
         }
         config.convertLegacyFieldsToSecurityParamsIfNeeded();
+        boolean shouldRemovePrivateConfig = false;
+        WifiConfiguration sameConfigToRemove = null;
+        boolean forcePreferShared = mContext.getResources().getBoolean(
+                R.bool.config_wifiAlwaysPreferSharedMechanism);
+        if (forcePreferShared && !config.fromWifiNetworkSuggestion
+                && !config.fromWifiNetworkSpecifier && !config.isPasspoint()) {
+            WifiConfiguration sameConfig = isSameNetworkConfigured(config);
+            if (sameConfig != null) {
+                if (config.shared && !sameConfig.shared) {
+                    Log.i(TAG, "Removing private network as a shared equivalent is being added");
+                    shouldRemovePrivateConfig = true;
+                    sameConfigToRemove = sameConfig;
+                } else if (!config.shared && sameConfig.shared) {
+                    Log.i(TAG, "Changing private network to shared as a shared equivalent "
+                            + "already exists");
+                    config.shared = true;
+                }
+            }
+        }
         WifiConfiguration existingConfig = getInternalConfiguredNetwork(config);
         if (!config.isEphemeral()) {
             // Removes the existing ephemeral network if it exists to add this configuration.
@@ -1907,6 +1946,10 @@ public class WifiConfigManager {
         if (!result.isSuccess()) {
             Log.e(TAG, "Failed to add/update network " + config.getPrintableSsid());
             return result;
+        }
+        if (shouldRemovePrivateConfig && sameConfigToRemove != null) {
+            removeNetwork(sameConfigToRemove.networkId, sameConfigToRemove.creatorUid,
+                    config.creatorName);
         }
         WifiConfiguration newConfig = getInternalConfiguredNetwork(result.getNetworkId());
         sendConfiguredNetworkChangedBroadcast(
