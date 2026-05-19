@@ -547,6 +547,8 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 .mockStatic(SubscriptionManager.class)
                 .mockStatic(CompatChanges.class)
                 .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(android.app.admin.flags.Flags.class,
+                        withSettings().lenient())
                 .startMocking();
 
         mLog = spy(new LogcatLog(TAG));
@@ -12180,6 +12182,31 @@ public class WifiServiceImplTest extends WifiBaseTest {
 
         mWifiServiceImpl.notifyMinimumRequiredWifiSecurityLevelChanged(
                 DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).disconnect();
+    }
+
+    /**
+     * Test that notifyMinimumRequiredWifiSecurityLevelChanged disconnects the current network
+     * due to minimum security level restriction when WEP exclusion flag is enabled.
+     */
+    @Test
+    public void testNotifyMinimumRequiredWifiSecurityLevelChanged_WepExcluded() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastT());
+        when(android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly()).thenReturn(true);
+
+        WifiInfo wifiInfo = setupForGetConnectionInfo();
+        wifiInfo.setCurrentSecurityType(WifiConfiguration.SECURITY_TYPE_WEP);
+
+        when(mContext.checkPermission(eq(android.Manifest.permission.MANAGE_DEVICE_ADMINS),
+                anyInt(), anyInt())).thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mActiveModeWarden.getClientModeManagers()).thenReturn(
+                Collections.singletonList(mClientModeManager));
+        when(mClientModeManager.getConnectionInfo()).thenReturn(wifiInfo);
+
+        mWifiServiceImpl.notifyMinimumRequiredWifiSecurityLevelChanged(
+                DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA);
         mLooper.dispatchAll();
 
         verify(mClientModeManager).disconnect();

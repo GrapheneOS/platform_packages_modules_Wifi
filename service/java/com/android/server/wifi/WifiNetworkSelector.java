@@ -514,6 +514,8 @@ public class WifiNetworkSelector {
             }
         }
 
+        boolean isFlagWepExcludedFromPersonalEnabled =
+                android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly();
         for (ScanDetail scanDetail : scanDetails) {
             ScanResult scanResult = scanDetail.getScanResult();
 
@@ -585,16 +587,24 @@ public class WifiNetworkSelector {
                 boolean securityRestrictionPassed = false;
                 @WifiAnnotations.SecurityType int[] securityTypes = scanResult.getSecurityTypes();
                 for (int type : securityTypes) {
-                    int securityLevel = WifiInfo.convertSecurityTypeToDpmWifiSecurity(type);
+                    int securityLevel = WifiInfo.convertSecurityTypeToDpmWifiSecurity(type,
+                            isFlagWepExcludedFromPersonalEnabled);
 
                     // Skip unknown security type since security level cannot be determined.
                     // If all the security types are unknown when the minimum security level
                     // restriction is set, the scan result is ignored.
                     if (securityLevel == WifiInfo.DPM_SECURITY_TYPE_UNKNOWN) continue;
-
-                    if (adminMinimumSecurityLevel <= securityLevel) {
-                        securityRestrictionPassed = true;
-                        break;
+                    if (isFlagWepExcludedFromPersonalEnabled) {
+                        if (WifiInfo.getSecurityLevelRank(adminMinimumSecurityLevel)
+                                <= WifiInfo.getSecurityLevelRank(securityLevel)) {
+                            securityRestrictionPassed = true;
+                            break;
+                        }
+                    } else {
+                        if (adminMinimumSecurityLevel <= securityLevel) {
+                            securityRestrictionPassed = true;
+                            break;
+                        }
                     }
                 }
                 if (!securityRestrictionPassed) {

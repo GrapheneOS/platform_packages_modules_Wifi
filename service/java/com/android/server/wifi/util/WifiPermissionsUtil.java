@@ -1311,16 +1311,26 @@ public class WifiPermissionsUtil {
         //check minimum security level restriction
         if (adminMinimumSecurityLevel != 0) {
             boolean securityRestrictionPassed = false;
+            boolean isFlagWepExcludedFromPersonalEnabled =
+                    android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly();
             for (SecurityParams params : config.getSecurityParamsList()) {
                 int securityLevel = WifiInfo.convertSecurityTypeToDpmWifiSecurity(
-                        WifiInfo.convertWifiConfigurationSecurityType(params.getSecurityType()));
+                        WifiInfo.convertWifiConfigurationSecurityType(params.getSecurityType()),
+                        isFlagWepExcludedFromPersonalEnabled);
 
                 // Skip unknown security type since security level cannot be determined.
                 if (securityLevel == WifiInfo.DPM_SECURITY_TYPE_UNKNOWN) continue;
-
-                if (adminMinimumSecurityLevel <= securityLevel) {
-                    securityRestrictionPassed = true;
-                    break;
+                if (isFlagWepExcludedFromPersonalEnabled) {
+                    if (WifiInfo.getSecurityLevelRank(adminMinimumSecurityLevel)
+                            <= WifiInfo.getSecurityLevelRank(securityLevel)) {
+                        securityRestrictionPassed = true;
+                        break;
+                    }
+                } else {
+                    if (adminMinimumSecurityLevel <= securityLevel) {
+                        securityRestrictionPassed = true;
+                        break;
+                    }
                 }
             }
             if (!securityRestrictionPassed) {
@@ -1392,8 +1402,8 @@ public class WifiPermissionsUtil {
             if (android.multiuser.Flags.userRestrictionConfigWifiSharedPrivate()) {
                 if (isSharedConfig) {
                     return mUserManager.hasUserRestrictionForUser(
-                        UserManager.DISALLOW_CONFIG_WIFI_SHARED,
-                        UserHandle.of(getCurrentUser()));
+                            UserManager.DISALLOW_CONFIG_WIFI_SHARED,
+                            UserHandle.of(getCurrentUser()));
                 }
                 return mUserManager.hasUserRestrictionForUser(
                         UserManager.DISALLOW_CONFIG_WIFI_PRIVATE,

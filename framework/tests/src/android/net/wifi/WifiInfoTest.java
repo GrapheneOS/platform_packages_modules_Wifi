@@ -812,6 +812,73 @@ public class WifiInfoTest {
     }
 
     @Test
+    public void testConvertSecurityTypeToDpmWifiSecurity() {
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_OPEN,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_OPEN, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_OPEN,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_OWE, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_WEP, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_PSK, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_PSK, true));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_SAE, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_SAE, true));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_WAPI_PSK, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_WAPI_PSK, true));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_EAP, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_EAP_WPA3_ENTERPRISE, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_PASSPOINT_R1_R2, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_PASSPOINT_R3, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_WAPI_CERT, false));
+        assertEquals(android.app.admin.DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_192,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_EAP_WPA3_ENTERPRISE_192_BIT, false));
+        assertEquals(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN,
+                WifiInfo.convertSecurityTypeToDpmWifiSecurity(
+                        WifiInfo.SECURITY_TYPE_UNKNOWN, false));
+    }
+
+    @Test
+    public void testGetSecurityLevelRank() {
+        assertEquals(0, WifiInfo.getSecurityLevelRank(
+                android.app.admin.DevicePolicyManager.WIFI_SECURITY_OPEN));
+        assertEquals(1, WifiInfo.getSecurityLevelRank(
+                android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL));
+        assertEquals(2, WifiInfo.getSecurityLevelRank(
+                android.app.admin.DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA));
+        assertEquals(3, WifiInfo.getSecurityLevelRank(
+                android.app.admin.DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP));
+        assertEquals(4, WifiInfo.getSecurityLevelRank(
+                android.app.admin.DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_192));
+        assertEquals(-1, WifiInfo.getSecurityLevelRank(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN));
+    }
+
+    @Test
     public void testWifiInfoCurrentSecurityType() throws Exception {
         WifiInfo.Builder builder = new WifiInfo.Builder()
                 .setSsid(TEST_SSID.getBytes(StandardCharsets.UTF_8))

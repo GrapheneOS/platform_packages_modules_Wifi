@@ -1998,6 +1998,39 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
     }
 
     /**
+     * Test that isAdminRestrictedNetwork returns true due to minimum security level restriction
+     * when WEP exclusion flag is enabled.
+     */
+    @Test
+    public void testIsAdminRestrictedNetworkSecurityLevelRestriction_WepExcluded()
+            throws Exception {
+        assumeTrue(SdkLevel.isAtLeastT());
+        mSession = ExtendedMockito.mockitoSession()
+                .mockStatic(android.app.admin.flags.Flags.class,
+                        withSettings().lenient())
+                .strictness(Strictness.LENIENT)
+                .startMocking();
+        when(android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly()).thenReturn(true);
+
+        WifiConfiguration config = new WifiConfiguration();
+        config.networkId = TEST_NETWORK_ID;
+        config.SSID = TEST_SSID;
+        config.setSecurityParams(WifiConfiguration.SECURITY_TYPE_WEP);
+
+        when(mMockContext.getSystemService(DevicePolicyManager.class))
+                .thenReturn(mDevicePolicyManager);
+        when(mDevicePolicyManager.getMinimumRequiredWifiSecurityLevel()).thenReturn(
+                DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA);
+
+        setupTestCase();
+        WifiPermissionsUtil codeUnderTest = new WifiPermissionsUtil(mMockPermissionsWrapper,
+                mMockContext, mMockUserManager, mWifiInjector);
+        codeUnderTest.enableVerboseLogging(true);
+
+        assertTrue(codeUnderTest.isAdminRestrictedNetwork(config));
+    }
+
+    /**
      * Test isSignedWithPlatformKey
      */
     @Test
