@@ -7031,8 +7031,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             }
             mWifiMetrics.setWifiState(mInterfaceName, WifiMetricsProto.WifiLog.WIFI_DISCONNECTED);
             mWifiStateTracker.updateState(mInterfaceName, WifiStateTracker.DISCONNECTED);
-            // Inform WifiLockManager
-            mWifiLockManager.updateWifiClientConnected(mClientModeManager, false);
+            mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(false, 0);
             mLastConnectionCapabilities = null;
         }
 
@@ -7195,6 +7194,10 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                             updateCurrentConnectionInfo();
                             updateCapabilities();
                             updateWifiInfoLinkParamsAfterAssociation();
+                            if (isConnected()) {
+                                mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(
+                                        true, newFrequency);
+                            }
                         }
                     }
                     break;
@@ -7881,8 +7884,8 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             mTargetNetworkId = WifiConfiguration.INVALID_NETWORK_ID;
             mWifiLastResortWatchdog.connectedStateTransition(true);
             mWifiStateTracker.updateState(mInterfaceName, WifiStateTracker.CONNECTED);
-            // Inform WifiLockManager
-            mWifiLockManager.updateWifiClientConnected(mClientModeManager, true);
+            mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(
+                    true, mWifiInfo.getFrequency());
             WifiConfiguration config = getConnectedWifiConfigurationInternal();
             if (mWifiScoreReport.startConnectedNetworkScorer(
                     mNetworkAgent.getNetwork().getNetId(), isRecentlySelectedByTheUser(config))) {

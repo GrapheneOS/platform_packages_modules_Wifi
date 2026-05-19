@@ -25,6 +25,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -308,5 +309,23 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
         mWifiDeviceStateChangeManager.handleBootCompleted();
 
         assertFalse(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled());
+    }
+
+    @Test
+    public void testStaConnectionStateChanged() {
+        final InOrder inOrder = inOrder(mStateChangeCallback);
+        mWifiDeviceStateChangeManager.registerStateChangeCallback(mStateChangeCallback);
+        inOrder.verify(mStateChangeCallback, never())
+                .onStaConnectionStateChanged(anyBoolean(), anyInt());
+
+        mWifiDeviceStateChangeManager.handleBootCompleted();
+        // When boot completed, the STA is not connected.
+        inOrder.verify(mStateChangeCallback).onStaConnectionStateChanged(false, 0);
+
+        mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(true, 2437);
+        inOrder.verify(mStateChangeCallback).onStaConnectionStateChanged(true, 2437);
+
+        mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(false, 0);
+        inOrder.verify(mStateChangeCallback).onStaConnectionStateChanged(false, 0);
     }
 }

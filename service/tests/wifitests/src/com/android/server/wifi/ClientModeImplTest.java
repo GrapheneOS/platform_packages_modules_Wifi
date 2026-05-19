@@ -1394,7 +1394,7 @@ public class ClientModeImplTest extends WifiBaseTest {
         verify(mWifiStateTracker).updateState(WIFI_IFACE_NAME, WifiStateTracker.CONNECTED);
         assertEquals("L3ConnectedState", getCurrentState().getName());
         verify(mWifiMetrics).incrementNumOfCarrierWifiConnectionSuccess();
-        verify(mWifiLockManager).updateWifiClientConnected(mClientModeManager, true);
+        verify(mWifiDeviceStateChangeManager).handleStaConnectionStateChanged(true, sFreq);
         verify(mWifiNative).getConnectionCapabilities(any());
         verify(mThroughputPredictor).predictMaxTxThroughput(any());
         verify(mWifiMetrics).setConnectionMaxSupportedLinkSpeedMbps(WIFI_IFACE_NAME, 90, 80);
@@ -1720,7 +1720,7 @@ public class ClientModeImplTest extends WifiBaseTest {
         verify(mWifiStateTracker).updateState(WIFI_IFACE_NAME, WifiStateTracker.CONNECTED);
         assertEquals("L3ConnectedState", getCurrentState().getName());
         verify(mWifiMetrics).incrementNumOfCarrierWifiConnectionSuccess();
-        verify(mWifiLockManager).updateWifiClientConnected(mClientModeManager, true);
+        verify(mWifiDeviceStateChangeManager).handleStaConnectionStateChanged(true, sFreq);
         verify(mWifiNative).getConnectionCapabilities(any());
         verify(mThroughputPredictor).predictMaxTxThroughput(any());
         verify(mWifiMetrics).setConnectionMaxSupportedLinkSpeedMbps(WIFI_IFACE_NAME, 90, 80);
@@ -3357,10 +3357,10 @@ public class ClientModeImplTest extends WifiBaseTest {
     public void disconnect() throws Exception {
         when(mWifiScoreCard.detectAbnormalDisconnection(any()))
                 .thenReturn(WifiHealthMonitor.REASON_SHORT_CONNECTION_NONLOCAL);
-        InOrder inOrderWifiLockManager = inOrder(mWifiLockManager);
+        InOrder inOrderWifiDeviceStateChangeManager = inOrder(mWifiDeviceStateChangeManager);
         connect();
-        inOrderWifiLockManager.verify(mWifiLockManager)
-                .updateWifiClientConnected(mClientModeManager, true);
+        inOrderWifiDeviceStateChangeManager.verify(mWifiDeviceStateChangeManager)
+                .handleStaConnectionStateChanged(true, sFreq);
 
         DisconnectEventInfo disconnectEventInfo =
                 new DisconnectEventInfo(mConnectedNetwork.SSID, TEST_BSSID_STR, 0, false);
@@ -3374,8 +3374,8 @@ public class ClientModeImplTest extends WifiBaseTest {
         verify(mWifiStateTracker).updateState(WIFI_IFACE_NAME, WifiStateTracker.DISCONNECTED);
         assertEquals("DisconnectedState", getCurrentState().getName());
         verify(mCmiMonitor).onConnectionEnd(mClientModeManager);
-        inOrderWifiLockManager.verify(mWifiLockManager)
-                .updateWifiClientConnected(mClientModeManager, false);
+        inOrderWifiDeviceStateChangeManager.verify(mWifiDeviceStateChangeManager)
+                .handleStaConnectionStateChanged(false, 0);
         verify(mWifiScoreCard).detectAbnormalDisconnection(WIFI_IFACE_NAME);
         verify(mWifiDiagnostics).takeBugReport(anyString(), anyString());
         verify(mWifiNative).disableNetwork(WIFI_IFACE_NAME);
@@ -8314,10 +8314,10 @@ public class ClientModeImplTest extends WifiBaseTest {
     public void testNetworkCachedDataIsClearedIf4WayHandshakeFailure() throws Exception {
         when(mWifiScoreCard.detectAbnormalDisconnection(any()))
                 .thenReturn(WifiHealthMonitor.REASON_SHORT_CONNECTION_NONLOCAL);
-        InOrder inOrderWifiLockManager = inOrder(mWifiLockManager);
+        InOrder inOrderWifiDeviceStateChangeManager = inOrder(mWifiDeviceStateChangeManager);
         connect();
-        inOrderWifiLockManager.verify(mWifiLockManager)
-                .updateWifiClientConnected(mClientModeManager, true);
+        inOrderWifiDeviceStateChangeManager.verify(mWifiDeviceStateChangeManager)
+                .handleStaConnectionStateChanged(true, sFreq);
 
         // got 4WAY_HANDSHAKE_TIMEOUT
         DisconnectEventInfo disconnectEventInfo =

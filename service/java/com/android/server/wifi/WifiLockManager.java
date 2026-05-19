@@ -134,6 +134,11 @@ public class WifiLockManager {
                     public void onScreenStateChanged(boolean screenOn) {
                         handleScreenStateChanged(screenOn);
                     }
+
+                    @Override
+                    public void onStaConnectionStateChanged(boolean connected, int frequency) {
+                        updateWifiClientConnected(connected);
+                    }
                 });
 
         // Register for UID fg/bg transitions
@@ -449,23 +454,15 @@ public class WifiLockManager {
         updateOpMode();
     }
 
-    /**
-     * Handler for Wifi Client mode state changes
-     */
-    public void updateWifiClientConnected(
-            ClientModeManager clientModeManager, boolean isConnected) {
-        boolean hasAtLeastOneConnection = isConnected
-                || mActiveModeWarden.getClientModeManagers().stream().anyMatch(
-                        cmm -> cmm.isConnected());
+    private void updateWifiClientConnected(boolean isConnected) {
         if (mVerboseLoggingEnabled) {
-            Log.d(TAG, "updateWifiClientConnected hasAtLeastOneConnection="
-                    + hasAtLeastOneConnection);
+            Log.d(TAG, "updateWifiClientConnected isConnected=" + isConnected);
         }
-        if (mStaConnected == hasAtLeastOneConnection) {
+        if (mStaConnected == isConnected) {
             // No need to take action
             return;
         }
-        mStaConnected = hasAtLeastOneConnection;
+        mStaConnected = isConnected;
 
         // Adjust blaming for UIDs carrying high perf locks
         // Note that blaming is adjusted only if needed,
