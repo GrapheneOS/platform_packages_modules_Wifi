@@ -13610,21 +13610,45 @@ public class WifiManager {
 
     /**
      * When the device is connected to a network suggested by the app specified by
-     * {@code pkgName}, this API provides a way to avoid the current connection as if it was
+     * {@code packageName}, this API provides a way to avoid the current connection as if it was
      * requested by that app.
+     * <p>
+     * This is a privileged system API intended for use by system-level components (such as the
+     * Virtual Carrier Network (VCN) or NetworkStack) that monitor network connection quality
+     * and need to trigger network avoidance when a suggested network performs poorly.
+     * <p>
+     * By proxying this request on behalf of the suggesting app (using {@code packageName}), the
+     * Wi-Fi framework correctly attributes the failure to that specific suggestion. This allows
+     * the framework to apply suggestion-specific heuristics, such as temporarily downvoting
+     * suggestions from this package, avoiding auto-joining them, or notifying the suggesting
+     * app of the failure, rather than applying a brute-force global block that would affect
+     * unrelated network connections.
+     * <p>
+     * Example:
+     * <pre>{@code
+     * // VCN detects high packet loss on a carrier-suggested Wi-Fi network.
+     * // It uses this API to temporarily disallow the network on behalf of the carrier app,
+     * // allowing the device to fallback to cellular data while attributing the Wi-Fi failure
+     * // to the carrier app's suggestion.
+     * wifiManager.disallowCurrentSuggestedNetworkAsPackage(
+     *         "com.example.carrier.app",
+     *         new BlockingOption.Builder(60)
+     *                 .setBlockingBssidOnly(true)
+     *                 .build());
+     * }</pre>
      *
-     * @param pkgName Package name of the app which suggested the current network.
+     * @param packageName Package name of the app which suggested the current network.
      * @param blockingOption Option to change for the network blocking {@link BlockingOption}
      */
     @SystemApi
     @FlaggedApi(Flags.FLAG_DISALLOW_SUGGESTED_NETWORK_AS_PACKAGE)
     @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
-    public void disallowCurrentSuggestedNetworkAsPackage(@NonNull String pkgName,
+    public void disallowCurrentSuggestedNetworkAsPackage(@NonNull String packageName,
             @NonNull BlockingOption blockingOption) {
-        Objects.requireNonNull(pkgName, "pkgName cannot be null");
+        Objects.requireNonNull(packageName, "packageName cannot be null");
         Objects.requireNonNull(blockingOption, "blockingOption cannot be null");
         try {
-            mService.disallowCurrentSuggestedNetworkAsPackage(blockingOption, pkgName);
+            mService.disallowCurrentSuggestedNetworkAsPackage(blockingOption, packageName);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
