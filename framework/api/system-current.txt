@@ -570,6 +570,7 @@ package android.net.wifi {
     method public int describeContents();
     method public int getFailureReason();
     method @Nullable public String getIface();
+    method @FlaggedApi("com.android.wifi.flags.softap_traffic_monitor") public int getReason();
     method public int getState();
     method @Nullable public android.net.TetheringManager.TetheringRequest getTetheringRequest();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
@@ -1014,6 +1015,10 @@ package android.net.wifi {
     field public static final int QOS_REQUEST_STATUS_TRACKING = 0; // 0x0
     field public static final int SAP_CLIENT_BLOCK_REASON_CODE_BLOCKED_BY_USER = 0; // 0x0
     field public static final int SAP_CLIENT_BLOCK_REASON_CODE_NO_MORE_STAS = 1; // 0x1
+    field @FlaggedApi("com.android.wifi.flags.softap_traffic_monitor") public static final int SAP_DISABLE_REASON_CODE_GENERAL = 4; // 0x4
+    field @FlaggedApi("com.android.wifi.flags.softap_traffic_monitor") public static final int SAP_DISABLE_REASON_CODE_IDLE_SESSION = 6; // 0x6
+    field @FlaggedApi("com.android.wifi.flags.softap_traffic_monitor") public static final int SAP_DISABLE_REASON_CODE_INACTIVE_SESSION = 5; // 0x5
+    field @FlaggedApi("com.android.wifi.flags.softap_traffic_monitor") public static final int SAP_DISABLE_REASON_CODE_INTERFACE_ERROR = 7; // 0x7
     field public static final int SAP_START_FAILURE_GENERAL = 0; // 0x0
     field public static final int SAP_START_FAILURE_NO_CHANNEL = 1; // 0x1
     field public static final int SAP_START_FAILURE_UNSUPPORTED_CONFIGURATION = 2; // 0x2
