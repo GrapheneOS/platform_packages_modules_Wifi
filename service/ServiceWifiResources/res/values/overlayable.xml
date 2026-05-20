@@ -375,6 +375,7 @@
           <item type="bool" name="config_wifiDropConnectionWhenMacConfigurationFails" />
           <item type="string" name="config_wifiTetheringConfigStateSettingName" />
           <item type="integer" name="config_wifiTetheringConfigRestrictedValue" />
+          <item type="bool" name="config_wifiAlwaysPreferSharedMechanism" />
 
           <!-- Params from config.xml that can be overlayed -->
 

@@ -247,6 +247,7 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         when(mContext.getSystemService(AlarmManager.class))
                 .thenReturn(mAlarmManager.getAlarmManager());
         mResources = new MockResources();
+        mResources.setBoolean(R.bool.config_wifiAlwaysPreferSharedMechanism, false);
         mResources.setBoolean(
                 R.bool.config_wifi_only_link_same_credential_configurations, false);
         mResources.setBoolean(
@@ -9101,4 +9102,27 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         retrievedConfig = mWifiConfigManager.getConfiguredNetwork(result.getNetworkId());
         assertTrue(retrievedConfig.isAutoJoinInAdvancedProtectionModeEnabled());
     }
+
+    @Test
+    public void testAddPrivateNetworkUpdatesToSharedWhenSharedExistsOverlayTrue() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        mResources.setBoolean(R.bool.config_wifiAlwaysPreferSharedMechanism, true);
+
+        String ssid = "\"test_shared_private_conflict\"";
+        // Create a shared config
+        WifiConfiguration sharedConfig = WifiConfigurationTestUtil.createOpenNetwork(ssid);
+        sharedConfig.shared = true;
+        NetworkUpdateResult resultShared = addNetworkToWifiConfigManager(sharedConfig);
+        assertTrue(resultShared.isSuccess());
+
+        // Create a private config for the same network
+        WifiConfiguration privateConfig = WifiConfigurationTestUtil.createOpenNetwork(ssid);
+        privateConfig.shared = false;
+        NetworkUpdateResult resultPrivate = addNetworkToWifiConfigManager(privateConfig);
+        assertTrue(resultPrivate.isSuccess());
+        WifiConfiguration retrievedConfig =
+                mWifiConfigManager.getConfiguredNetwork(resultPrivate.getNetworkId());
+        assertTrue(retrievedConfig.shared);
+    }
 }
+

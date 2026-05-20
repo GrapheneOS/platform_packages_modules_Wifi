@@ -1501,4 +1501,10 @@
     <!-- Boolean indicating whether to enable dropping the WiFi connection attempt when MAC
          configuration at the early phase of a connection -->
     <bool translatable="false" name ="config_wifiDropConnectionWhenMacConfigurationFails">false</bool>
+
+    <!-- Boolean overriding network configuration conflict management to always prefer the shared
+         mechanism. When both a private and shared configuration exist for the same network, this
+         ensures the shared configuration is preferred (i.e. overrides the existing network with
+         the shared settings). -->
+    <bool translatable="false" name="config_wifiAlwaysPreferSharedMechanism">false</bool>
 </resources>
