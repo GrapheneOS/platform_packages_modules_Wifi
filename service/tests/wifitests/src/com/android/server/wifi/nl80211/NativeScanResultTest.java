@@ -34,9 +34,9 @@ import java.util.List;
  */
 @SmallTest
 public class NativeScanResultTest {
-    private static final byte[] SSID = new byte[] {'t', 'e', 's', 't'};
-    private static final byte[] BSSID = new byte[] {0x1, 0x2, 0x3, 0x4, 0x5, 0x6};
-    private static final byte[] IE = new byte[] {'i', 'e'};
+    private static final byte[] SSID = new byte[]{'t', 'e', 's', 't'};
+    private static final byte[] BSSID = new byte[]{0x1, 0x2, 0x3, 0x4, 0x5, 0x6};
+    private static final byte[] IE = new byte[]{'i', 'e'};
     private static final int FREQUENCY = 2412;
     private static final int SIGNAL_MBM = -4000;
     private static final long TSF = 12345;
@@ -84,5 +84,48 @@ public class NativeScanResultTest {
         assertEquals(1, nativeScanResult.getRadioChainInfos().size());
         assertEquals(RADIO_CHAIN_ID, nativeScanResult.getRadioChainInfos().get(0).getChainId());
         assertEquals(RADIO_CHAIN_LEVEL, nativeScanResult.getRadioChainInfos().get(0).level);
+    }
+
+    /**
+     * Verify that toWificondScanResult conversion works as expected.
+     */
+    @Test
+    public void testToWificondScanResult() {
+        // Create an internal NativeScanResult
+        NativeScanResult internalResult = new NativeScanResult();
+        internalResult.ssid = SSID;
+        internalResult.bssid = BSSID;
+        internalResult.infoElement = IE;
+        internalResult.frequency = FREQUENCY;
+        internalResult.signalMbm = SIGNAL_MBM;
+        internalResult.tsf = TSF;
+        internalResult.capability = CAPABILITY;
+        internalResult.associated = ASSOCIATED;
+
+        List<RadioChainInfo> internalChains = new ArrayList<>();
+        RadioChainInfo internalChain = new RadioChainInfo();
+        internalChain.chainId = RADIO_CHAIN_ID;
+        internalChain.level = RADIO_CHAIN_LEVEL;
+        internalChains.add(internalChain);
+        internalResult.radioChainInfos = internalChains;
+
+        // Convert it to the wificond NativeScanResult
+        android.net.wifi.nl80211.NativeScanResult wificondResult =
+                internalResult.toWificondScanResult();
+
+        // Verify that all fields are converted correctly
+        assertNotNull(wificondResult);
+        assertArrayEquals(SSID, wificondResult.getSsid());
+        assertEquals(MacAddress.fromBytes(BSSID), wificondResult.getBssid());
+        assertArrayEquals(IE, wificondResult.getInformationElements());
+        assertEquals(FREQUENCY, wificondResult.getFrequencyMhz());
+        assertEquals(SIGNAL_MBM, wificondResult.getSignalMbm());
+        assertEquals(TSF, wificondResult.getTsf());
+        assertEquals(CAPABILITY, wificondResult.getCapabilities());
+        assertEquals(ASSOCIATED, wificondResult.isAssociated());
+        assertNotNull(wificondResult.getRadioChainInfos());
+        assertEquals(1, wificondResult.getRadioChainInfos().size());
+        assertEquals(RADIO_CHAIN_ID, wificondResult.getRadioChainInfos().get(0).getChainId());
+        assertEquals(RADIO_CHAIN_LEVEL, wificondResult.getRadioChainInfos().get(0).getLevelDbm());
     }
 }

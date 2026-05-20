@@ -21,6 +21,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.net.MacAddress;
+import android.os.Parcel;
 import android.util.Log;
 
 import com.android.internal.annotations.VisibleForTesting;
@@ -293,6 +294,38 @@ public final class NativeScanResult {
                     wificondScanResult.getRadioChainInfos()) {
                 this.radioChainInfos.add(new RadioChainInfo(chainInfo));
             }
+        }
+    }
+
+    /**
+     * Converts this internal NativeScanResult to framework's wificond NativeScanResult.
+     */
+    @NonNull
+    public android.net.wifi.nl80211.NativeScanResult toWificondScanResult() {
+        Parcel parcel = Parcel.obtain();
+        try {
+            parcel.writeByteArray(ssid);
+            parcel.writeByteArray(bssid);
+            parcel.writeByteArray(infoElement);
+            parcel.writeInt(frequency);
+            parcel.writeInt(signalMbm);
+            parcel.writeLong(tsf);
+            parcel.writeInt(capability);
+            parcel.writeInt(associated ? 1 : 0);
+
+            List<android.net.wifi.nl80211.RadioChainInfo> wificondChains = new ArrayList<>();
+            if (radioChainInfos != null) {
+                for (RadioChainInfo chainInfo : radioChainInfos) {
+                    wificondChains.add(new android.net.wifi.nl80211.RadioChainInfo(
+                            chainInfo.chainId, chainInfo.level));
+                }
+            }
+            parcel.writeTypedList(wificondChains);
+
+            parcel.setDataPosition(0);
+            return android.net.wifi.nl80211.NativeScanResult.CREATOR.createFromParcel(parcel);
+        } finally {
+            parcel.recycle();
         }
     }
 
