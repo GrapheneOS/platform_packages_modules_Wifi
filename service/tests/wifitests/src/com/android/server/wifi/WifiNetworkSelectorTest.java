@@ -121,6 +121,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
                 .mockStatic(WifiInjector.class, withSettings().lenient())
                 .mockStatic(WifiInfo.class, withSettings().lenient())
                 .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(android.app.admin.flags.Flags.class, withSettings().lenient())
                 .startMocking();
         when(WifiInjector.getInstance()).thenReturn(mWifiInjector);
         when(mWifiInjector.getPasspointNetworkNominateHelper())
@@ -1052,8 +1053,54 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mDevicePolicyManager.getMinimumRequiredWifiSecurityLevel()).thenReturn(securityLevel);
         when(WifiInfo.convertWifiConfigurationSecurityType(
                 WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(WifiInfo.SECURITY_TYPE_PSK);
-        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(WifiInfo.SECURITY_TYPE_PSK)).thenReturn(
-                DevicePolicyManager.WIFI_SECURITY_PERSONAL);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_PSK),
+                anyBoolean())).thenReturn(DevicePolicyManager.WIFI_SECURITY_PERSONAL);
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                        freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        HashSet<String> blocklist = new HashSet<String>();
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, blocklist,
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+        WifiConfiguration candidate = mWifiNetworkSelector.selectNetwork(candidates);
+        assertEquals("Expect null configuration", null, candidate);
+    }
+
+    /**
+     * Admin security type restricted network is filtered out for network selection when
+     * wepSecurityLevelVariant flag is enabled.
+     *
+     * ClientModeImpl is disconnected.
+     * scanDetails contains a network which is admin security type restricted.
+     *
+     * Expected behavior: no network recommended by Network Selector
+     */
+    @Test
+    public void filterOutAdminSecurityTypeRestrictedSsidWhenWepExcludedFromPersonalEnabled() {
+        assumeTrue(SdkLevel.isAtLeastT());
+        when(android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly()).thenReturn(true);
+        String[] ssids = {"\"test1\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3"};
+        int[] freqs = {5180};
+        String[] caps = {"[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdQualifiedRssi5G + 8};
+        int[] securities = {SECURITY_PSK};
+        int securityLevel = DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP;
+
+        when(mDevicePolicyManager.getMinimumRequiredWifiSecurityLevel()).thenReturn(securityLevel);
+        when(WifiInfo.convertWifiConfigurationSecurityType(
+                WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(WifiInfo.SECURITY_TYPE_PSK);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_PSK),
+                anyBoolean())).thenReturn(DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA);
+        when(WifiInfo.getSecurityLevelRank(DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP))
+                .thenReturn(3);
+        when(WifiInfo.getSecurityLevelRank(DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA))
+                .thenReturn(2);
 
         ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
                 WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
@@ -1095,8 +1142,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         when(WifiInfo.convertWifiConfigurationSecurityType(
                 WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(WifiInfo.SECURITY_TYPE_UNKNOWN);
-        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(
-                WifiInfo.SECURITY_TYPE_UNKNOWN)).thenReturn(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_UNKNOWN),
+                anyBoolean())).thenReturn(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN);
 
         ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
                 WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
@@ -1138,12 +1185,12 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         when(WifiInfo.convertWifiConfigurationSecurityType(
                 WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(WifiInfo.SECURITY_TYPE_UNKNOWN);
-        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(
-                WifiInfo.SECURITY_TYPE_UNKNOWN)).thenReturn(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_UNKNOWN),
+                anyBoolean())).thenReturn(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN);
         when(WifiInfo.convertWifiConfigurationSecurityType(
                 WifiConfiguration.SECURITY_TYPE_EAP)).thenReturn(WifiInfo.SECURITY_TYPE_EAP);
-        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(WifiInfo.SECURITY_TYPE_EAP)).thenReturn(
-                DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_EAP),
+                anyBoolean())).thenReturn(DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP);
 
         ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
                 WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,

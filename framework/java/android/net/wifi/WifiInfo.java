@@ -2139,16 +2139,18 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * @hide
      */
     public static int convertSecurityTypeToDpmWifiSecurity(
-            @WifiAnnotations.SecurityType int securityType) {
+            @WifiAnnotations.SecurityType int securityType, boolean isWepExcludedFromPersonal) {
         switch (securityType) {
             case SECURITY_TYPE_OPEN:
             case SECURITY_TYPE_OWE:
                 return DevicePolicyManager.WIFI_SECURITY_OPEN;
             case SECURITY_TYPE_WEP:
+                return DevicePolicyManager.WIFI_SECURITY_PERSONAL;
             case SECURITY_TYPE_PSK:
             case SECURITY_TYPE_SAE:
             case SECURITY_TYPE_WAPI_PSK:
-                return DevicePolicyManager.WIFI_SECURITY_PERSONAL;
+                return isWepExcludedFromPersonal ? DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA
+                        : DevicePolicyManager.WIFI_SECURITY_PERSONAL;
             case SECURITY_TYPE_EAP:
             case SECURITY_TYPE_EAP_WPA3_ENTERPRISE:
             case SECURITY_TYPE_PASSPOINT_R1_R2:
@@ -2160,6 +2162,21 @@ public class WifiInfo implements TransportInfo, Parcelable {
             default:
                 return DPM_SECURITY_TYPE_UNKNOWN;
         }
+    }
+
+    /**
+     * Returns the rank of the security level. Higher rank means more secure.
+     * @hide
+     */
+    public static int getSecurityLevelRank(int level) {
+        return switch (level) {
+            case DevicePolicyManager.WIFI_SECURITY_OPEN -> 0;
+            case DevicePolicyManager.WIFI_SECURITY_PERSONAL -> 1;
+            case DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA -> 2;
+            case DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP -> 3;
+            case DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_192 -> 4;
+            default -> -1;
+        };
     }
 
     /**

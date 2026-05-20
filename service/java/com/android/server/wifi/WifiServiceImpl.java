@@ -8723,6 +8723,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         if (!Arrays.asList(DevicePolicyManager.WIFI_SECURITY_OPEN,
                 DevicePolicyManager.WIFI_SECURITY_PERSONAL,
+                DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA,
                 DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP,
                 DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_192)
                 .contains(adminMinimumSecurityLevel)) {
@@ -8732,23 +8733,32 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             throw new SecurityException("Caller does not have MANAGE_DEVICE_ADMINS permission");
         }
         mWifiThreadRunner.post(() -> {
+            boolean isFlagWepExcludedFromPersonalEnabled =
+                    android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly();
             for (ClientModeManager cmm : mActiveModeWarden.getClientModeManagers()) {
                 WifiInfo wifiInfo = cmm.getConnectionInfo();
                 if (wifiInfo == null) continue;
 
                 //check minimum security level restriction
                 int currentSecurityLevel = WifiInfo.convertSecurityTypeToDpmWifiSecurity(
-                        wifiInfo.getCurrentSecurityType());
+                        wifiInfo.getCurrentSecurityType(), isFlagWepExcludedFromPersonalEnabled);
 
                 // Unknown security type is permitted when security type restriction is not set
                 if (adminMinimumSecurityLevel == DevicePolicyManager.WIFI_SECURITY_OPEN
                         && currentSecurityLevel == WifiInfo.DPM_SECURITY_TYPE_UNKNOWN) {
                     continue;
                 }
-                if (adminMinimumSecurityLevel > currentSecurityLevel) {
-                    cmm.disconnect();
-                    mLog.info("disconnect admin restricted network").flush();
-                    continue;
+                if (isFlagWepExcludedFromPersonalEnabled) {
+                    if (WifiInfo.getSecurityLevelRank(adminMinimumSecurityLevel)
+                            > WifiInfo.getSecurityLevelRank(currentSecurityLevel)) {
+                        cmm.disconnect();
+                        mLog.info("disconnect admin restricted network").flush();
+                    }
+                } else {
+                    if (adminMinimumSecurityLevel > currentSecurityLevel) {
+                        cmm.disconnect();
+                        mLog.info("disconnect admin restricted network").flush();
+                    }
                 }
             }
         }, TAG + "#notifyMinimumRequiredWifiSecurityLevelChanged");

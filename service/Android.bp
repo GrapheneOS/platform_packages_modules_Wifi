@@ -130,6 +130,7 @@ java_library {
         "net-utils-service-wifi",
         "android.multiuser.flags-aconfig-java-export",
         "wifi_aconfig_flags_lib",
+        "device_policy_aconfig_flags_java_export",
     ],
     apex_available: ["com.android.wifi"],
 }

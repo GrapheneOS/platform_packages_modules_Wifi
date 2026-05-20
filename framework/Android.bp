@@ -112,6 +112,7 @@ java_defaults {
         "android.net.wifi.flags-aconfig-java",
         "com.android.ranging.flags.ranging-aconfig-java-export",
         "android.security.flags-aconfig-java-export",
+        "device_policy_aconfig_flags_java_export",
     ],
     libs: [
         "androidx.annotation_annotation",
