@@ -1095,9 +1095,16 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             }
         }
 
+        if (mFeatureFlags.validateCallerPackage()) {
+            mWifiPermissionsUtil.checkPackage(uidToUse, packageNameToUse);
+        }
+
         // get the DisplayId of the caller (if available)
         int displayId = Display.DEFAULT_DISPLAY;
-        if (mWifiPermissionsUtil.isSystem(packageName, callerUid)) {
+        boolean isSystem = mFeatureFlags.validateCallerPackage()
+                ? mWifiPermissionsUtil.isSystem(packageNameToUse, uidToUse)
+                : mWifiPermissionsUtil.isSystem(packageName, callerUid);
+        if (isSystem) {
             displayId = extras.getInt(WifiP2pManager.EXTRA_PARAM_KEY_DISPLAY_ID,
                     Display.DEFAULT_DISPLAY);
         }

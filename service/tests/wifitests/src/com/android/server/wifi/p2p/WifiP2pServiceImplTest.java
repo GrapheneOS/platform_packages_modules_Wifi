@@ -7128,6 +7128,35 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verify getMessenger caller package name validation under the new flag.
+     */
+    @Test
+    public void testGetMessenger_validateCallerPackage() throws Exception {
+        // Stub checkPackage to throw a SecurityException for invalid package/UID.
+        doThrow(new SecurityException("Package check failed"))
+                .when(mWifiPermissionsUtil).checkPackage(anyInt(),
+                eq(TEST_PACKAGE_NAME + ".invalid"));
+
+        // 1. Test when the flag validate_caller_package is disabled.
+        when(mFeatureFlags.validateCallerPackage()).thenReturn(false);
+
+        // Validate checkPackage is not called when the flag is disabled, and call succeeds.
+        mWifiP2pServiceImpl.getMessenger(mClient1, TEST_PACKAGE_NAME, null);
+
+        // 2. Test when the flag is enabled.
+        when(mFeatureFlags.validateCallerPackage()).thenReturn(true);
+
+        // Verify call fails with SecurityException when passing the invalid package name.
+        assertThrows(SecurityException.class, () -> {
+            mWifiP2pServiceImpl.getMessenger(mClient1, TEST_PACKAGE_NAME + ".invalid", null);
+        });
+
+        // Verify call succeeds when checkPackage finds the package match.
+        doNothing().when(mWifiPermissionsUtil).checkPackage(anyInt(), eq(TEST_PACKAGE_NAME));
+        mWifiP2pServiceImpl.getMessenger(mClient1, TEST_PACKAGE_NAME, null);
+    }
+
+    /**
      * Verify p2p connection dialog triggering without any Display ID information
      */
     @Test
