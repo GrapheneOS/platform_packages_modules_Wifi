@@ -662,6 +662,13 @@ public class WifiGlobals {
     }
 
     /**
+     * Checks if the device is configured to support supplicant-based roaming.
+     */
+    public boolean isSupplicantRoamingSupported() {
+        return mContext.getResources().getBoolean(R.bool.config_wifiSupplicantRoamingSupported);
+    }
+
+    /**
      * Set the global dhcp hostname restriction.
      */
     public void setSendDhcpHostnameRestriction(

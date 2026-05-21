@@ -6783,4 +6783,38 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
                 }),
                 any());
     }
+
+    @Test
+    public void testUseBssidAny_SupplicantRoamingSupported() {
+        // Supplicant supports roaming, but firmware does not.
+        when(mWifiGlobals.isSupplicantRoamingSupported()).thenReturn(true);
+        when(mWifiConnectivityHelper.isFirmwareRoamingSupported()).thenReturn(false);
+        mCandidateWifiConfig1.BSSID = null;
+
+        setScreenState(true);
+        mWifiConnectivityManager.handleConnectionStateChanged(
+                mPrimaryClientModeManager,
+                WifiConnectivityManager.WIFI_STATE_DISCONNECTED);
+        mLooper.dispatchAll();
+
+        verify(mPrimaryClientModeManager).startConnectToNetwork(
+                anyInt(), anyInt(), eq(ClientModeImpl.SUPPLICANT_BSSID_ANY));
+    }
+
+    @Test
+    public void testUseBssidAny_NetworkSelectionSetTargetBssidEnabled() {
+        when(mWifiGlobals.isSupplicantRoamingSupported()).thenReturn(true);
+        when(mWifiConnectivityHelper.isFirmwareRoamingSupported()).thenReturn(false);
+        when(mWifiGlobals.isNetworkSelectionSetTargetBssid()).thenReturn(true);
+        mCandidateWifiConfig1.BSSID = null;
+
+        setScreenState(true);
+        mWifiConnectivityManager.handleConnectionStateChanged(
+                mPrimaryClientModeManager,
+                WifiConnectivityManager.WIFI_STATE_DISCONNECTED);
+        mLooper.dispatchAll();
+
+        verify(mPrimaryClientModeManager).startConnectToNetwork(
+                anyInt(), anyInt(), eq(CANDIDATE_BSSID));
+    }
 }

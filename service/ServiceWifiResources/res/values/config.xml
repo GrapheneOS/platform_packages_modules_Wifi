@@ -1417,6 +1417,9 @@
     <!-- Boolean indicating whether the WiFi framework network selection should set the target BSSID. -->
     <bool translatable="false" name="config_wifiNetworkSelectionSetTargetBssid">false</bool>
 
+    <!-- Boolean indicates whether supplicant-based roaming is supported -->
+    <bool translatable="false" name="config_wifiSupplicantRoamingSupported">false</bool>
+
     <!-- Array containing carrier IDs whose networks should not be affected by the carrier mobility
          filter. For any carrier whose ID is not in this blocklist, their networks will be prevented
          from auto-connecting while the device is in motion (ex. while driving, biking, etc).

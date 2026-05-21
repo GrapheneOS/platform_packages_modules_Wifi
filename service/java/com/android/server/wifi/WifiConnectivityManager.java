@@ -3411,10 +3411,11 @@ public class WifiConnectivityManager {
     }
 
     private boolean shouldUseBssidAny(WifiConfiguration targetNetwork) {
-        return mConnectivityHelper.isFirmwareRoamingSupported()
+        return (mConnectivityHelper.isFirmwareRoamingSupported()
+                        || mWifiGlobals.isSupplicantRoamingSupported())
                 && !mWifiGlobals.isNetworkSelectionSetTargetBssid()
                 && (targetNetwork.BSSID == null
-                || targetNetwork.BSSID.equals(ClientModeImpl.SUPPLICANT_BSSID_ANY));
+                        || targetNetwork.BSSID.equals(ClientModeImpl.SUPPLICANT_BSSID_ANY));
     }
 
     /**
