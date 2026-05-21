@@ -5903,7 +5903,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         mLastCallerInfoManager.put(WifiManager.API_P2P_CANCEL_CONNECT,
                                 Process.myTid(), message.sendingUid, 0,
                                 getCallingPkgName(message.sendingUid, message.replyTo), true);
-                        mWifiNative.p2pCancelConnect();
+                        if (!mWifiNative.p2pCancelConnect()) {
+                            replyToMessage(message, WifiP2pManager.CANCEL_CONNECT_FAILED);
+                            break;
+                        }
+
                         mWifiP2pMetrics.endConnectionEvent(
                                 P2pConnectionEvent.CLF_CANCEL);
 

@@ -4647,6 +4647,38 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         assertEquals(WifiP2pManager.CANCEL_CONNECT_SUCCEEDED, message.what);
     }
 
+    private void doTestCancelConnectResultInGroupCreatedState(boolean success) throws Exception {
+        // Move to group created state
+        mockEnterGroupCreatedState();
+        reset(mClientHandler);
+
+        when(mWifiNative.p2pCancelConnect()).thenReturn(success);
+
+        sendSimpleMsg(mClientMessenger, WifiP2pManager.CANCEL_CONNECT);
+        verify(mClientHandler).sendMessage(mMessageCaptor.capture());
+        Message message = mMessageCaptor.getValue();
+        assertEquals(success ? WifiP2pManager.CANCEL_CONNECT_SUCCEEDED
+                : WifiP2pManager.CANCEL_CONNECT_FAILED, message.what);
+    }
+
+    /**
+     * Verify WifiP2pManager.CANCEL_CONNECT_SUCCEEDED is returned when
+     * p2pCancelConnect succeeds in GroupCreatedState.
+     */
+    @Test
+    public void testCancelConnectSuccessInGroupCreatedState() throws Exception {
+        doTestCancelConnectResultInGroupCreatedState(true);
+    }
+
+    /**
+     * Verify WifiP2pManager.CANCEL_CONNECT_FAILED is returned when
+     * p2pCancelConnect fails in GroupCreatedState.
+     */
+    @Test
+    public void testCancelConnectFailureInGroupCreatedState() throws Exception {
+        doTestCancelConnectResultInGroupCreatedState(false);
+    }
+
     /**
      * Verify WifiP2pManager.CANCEL_CONNECT_FAILED is returned when p2p is inactive.
      */
