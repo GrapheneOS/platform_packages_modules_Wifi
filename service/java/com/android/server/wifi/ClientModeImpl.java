@@ -4457,35 +4457,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
      * This method is invoked only upon receiving reachability failure post roaming or triggered
      * from Wi-Fi RSSI polling or organic kernel probe.
      */
-    private void processIpReachabilityFailure(int lossReason) {
-        WifiConfiguration config = getConnectedWifiConfigurationInternal();
-        if (config == null) {
-            // special case for IP reachability lost which happens right after linked network
-            // roaming. The linked network roaming reset the mLastNetworkId which results in
-            // the connected configuration to be null.
-            config = getConnectingWifiConfigurationInternal();
-            if (config == null) {
-                // config could be null if it had been removed from WifiConfigManager. In this case
-                // we should simply disconnect.
-                handleIpReachabilityLost(lossReason);
-                return;
-            }
-        }
-        final long curTime = mClock.getElapsedSinceBootMillis();
-        if (curTime - mNudFailureCounter.first <= mWifiGlobals.getRepeatedNudFailuresWindowMs()) {
-            mNudFailureCounter = new Pair<>(curTime, mNudFailureCounter.second + 1);
-        } else {
-            mNudFailureCounter = new Pair<>(curTime, 1);
-        }
-        if (mNudFailureCounter.second >= mWifiGlobals.getRepeatedNudFailuresThreshold()) {
-            // Disable and disconnect due to repeated NUD failures within limited time window.
-            mWifiConfigManager.updateNetworkSelectionStatus(config.networkId,
-                    WifiConfiguration.NetworkSelectionStatus.DISABLED_REPEATED_NUD_FAILURES);
-            handleIpReachabilityLost(lossReason);
-            mNudFailureCounter = new Pair<>(0L, 0);
-            return;
-        }
-
+    private void retriggerL3Provisioning(WifiConfiguration config) {
         final NetworkAgentConfig naConfig = getNetworkAgentConfigInternal(config);
         final NetworkCapabilities nc = getCapabilities(
                 getConnectedWifiConfigurationInternal(), getConnectedBssidInternal());
@@ -4515,6 +4487,38 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         transitionTo(mWaitBeforeL3ProvisioningState);
 
         updateCurrentConnectionInfo();
+    }
+
+    private void processIpReachabilityFailure(int lossReason) {
+        WifiConfiguration config = getConnectedWifiConfigurationInternal();
+        if (config == null) {
+            // special case for IP reachability lost which happens right after linked network
+            // roaming. The linked network roaming reset the mLastNetworkId which results in
+            // the connected configuration to be null.
+            config = getConnectingWifiConfigurationInternal();
+            if (config == null) {
+                // config could be null if it had been removed from WifiConfigManager. In this case
+                // we should simply disconnect.
+                handleIpReachabilityLost(lossReason);
+                return;
+            }
+        }
+        final long curTime = mClock.getElapsedSinceBootMillis();
+        if (curTime - mNudFailureCounter.first <= mWifiGlobals.getRepeatedNudFailuresWindowMs()) {
+            mNudFailureCounter = new Pair<>(curTime, mNudFailureCounter.second + 1);
+        } else {
+            mNudFailureCounter = new Pair<>(curTime, 1);
+        }
+        if (mNudFailureCounter.second >= mWifiGlobals.getRepeatedNudFailuresThreshold()) {
+            // Disable and disconnect due to repeated NUD failures within limited time window.
+            mWifiConfigManager.updateNetworkSelectionStatus(config.networkId,
+                    WifiConfiguration.NetworkSelectionStatus.DISABLED_REPEATED_NUD_FAILURES);
+            handleIpReachabilityLost(lossReason);
+            mNudFailureCounter = new Pair<>(0L, 0);
+            return;
+        }
+
+        retriggerL3Provisioning(config);
     }
 
     private void processLegacyIpReachabilityLost(int lossReason) {
@@ -8083,7 +8087,15 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                 }
                 case CMD_PRE_EVALUATION_PASSED:
                     mPreEvaluationActive = false;
-                    updateCapabilities();
+                    WifiConfiguration preEvalConfig = getConnectedWifiConfigurationInternal();
+                    if (preEvalConfig == null) {
+                        preEvalConfig = getConnectingWifiConfigurationInternal();
+                    }
+                    if (preEvalConfig != null) {
+                        retriggerL3Provisioning(preEvalConfig);
+                    } else {
+                        Log.e(getTag(), "CMD_PRE_EVALUATION_PASSED: but fail to get config");
+                    }
                     break;
                 case CMD_PRE_EVALUATION_FAILED:
                     mPreEvaluationActive = false;

@@ -8851,6 +8851,21 @@ public class ClientModeImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testPreEvaluationPassedRetriggersL3() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastT());
+        connect();
+        expectRegisterNetworkAgent((agentConfig) -> { }, (cap) -> { });
+        reset(mWifiNetworkAgent);
+
+        // Trigger pre-evaluation passed and ensure we do not trigger a disconnect.
+        mCmi.sendMessage(ClientModeImpl.CMD_PRE_EVALUATION_PASSED);
+        mLooper.dispatchAll();
+        verify(mWifiNetworkAgent).unregisterAfterReplacement(anyInt());
+        verify(mWifiNative, never()).disconnect(WIFI_IFACE_NAME);
+        assertEquals("L3ProvisioningState", getCurrentState().getName());
+    }
+
+    @Test
     public void testIpReachabilityFailureRoamL3ProvisioningState_recreateIpClient()
             throws Exception {
         assumeTrue(SdkLevel.isAtLeastT());
