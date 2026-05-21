@@ -651,5 +651,75 @@ public class UsdRequestManagerTest extends WifiBaseTest {
                 eq(subscribeConfig));
         verify(mSubscribeSessionCallback, times(0)).onSubscribeFailed(anyInt());
     }
+
+    @Test
+    public void testCancelPublish() throws RemoteException {
+        PublishConfig publishConfig = new PublishConfig.Builder(USD_TEST_SERVICE_NAME).build();
+        when(mPublishSessionCallback.asBinder()).thenReturn(mAppBinder);
+        when(mUsdNativeManager.publish(any(), anyInt(), any())).thenReturn(true);
+        mUsdRequestManager.publish(publishConfig, mPublishSessionCallback);
+        mUsdNativeEventsCallback.onUsdPublishStarted(USD_REQUEST_COMMAND_ID, TEST_PUBLISH_ID);
+
+        mUsdRequestManager.cancelPublish(TEST_PUBLISH_ID);
+        verify(mUsdNativeManager).cancelPublish(USD_INTERFACE_NAME, TEST_PUBLISH_ID);
+    }
+
+    @Test
+    public void testCancelSubscribe() throws RemoteException {
+        SubscribeConfig subscribeConfig =
+                new SubscribeConfig.Builder(USD_TEST_SERVICE_NAME).build();
+        when(mSubscribeSessionCallback.asBinder()).thenReturn(mAppBinder);
+        when(mUsdNativeManager.subscribe(any(), anyInt(), any())).thenReturn(true);
+        mUsdRequestManager.subscribe(subscribeConfig, mSubscribeSessionCallback);
+        mUsdNativeEventsCallback.onUsdSubscribeStarted(USD_REQUEST_COMMAND_ID, TEST_SUBSCRIBE_ID);
+
+        mUsdRequestManager.cancelSubscribe(TEST_SUBSCRIBE_ID);
+        verify(mUsdNativeManager).cancelSubscribe(USD_INTERFACE_NAME, TEST_SUBSCRIBE_ID);
+    }
+
+    @Test
+    public void testUpdatePublish() throws RemoteException {
+        PublishConfig publishConfig = new PublishConfig.Builder(USD_TEST_SERVICE_NAME).build();
+        when(mPublishSessionCallback.asBinder()).thenReturn(mAppBinder);
+        when(mUsdNativeManager.publish(any(), anyInt(), any())).thenReturn(true);
+        mUsdRequestManager.publish(publishConfig, mPublishSessionCallback);
+        mUsdNativeEventsCallback.onUsdPublishStarted(USD_REQUEST_COMMAND_ID, TEST_PUBLISH_ID);
+
+        byte[] newSsi = new byte[]{9, 9, 9};
+        mUsdRequestManager.updatePublish(TEST_PUBLISH_ID, newSsi);
+        verify(mUsdNativeManager).updatePublish(USD_INTERFACE_NAME, TEST_PUBLISH_ID, newSsi);
+    }
+
+    @Test
+    public void testSendMessage() throws RemoteException {
+        SubscribeConfig subscribeConfig =
+                new SubscribeConfig.Builder(USD_TEST_SERVICE_NAME).build();
+        when(mSubscribeSessionCallback.asBinder()).thenReturn(mAppBinder);
+        when(mUsdNativeManager.subscribe(any(), anyInt(), any())).thenReturn(true);
+        mUsdRequestManager.subscribe(subscribeConfig, mSubscribeSessionCallback);
+        mUsdNativeEventsCallback.onUsdSubscribeStarted(USD_REQUEST_COMMAND_ID, TEST_SUBSCRIBE_ID);
+
+        android.net.MacAddress peerMac = android.net.MacAddress.fromString("11:22:33:44:55:66");
+        UsdRequestManager.UsdHalDiscoveryInfo discoveryInfo =
+                new UsdRequestManager.UsdHalDiscoveryInfo(
+                        TEST_SUBSCRIBE_ID, 3003, peerMac, mSsi, 0, false, null, null, null);
+        mUsdNativeEventsCallback.onUsdServiceDiscovered(discoveryInfo);
+
+        org.mockito.ArgumentCaptor<Integer> peerIdCaptor =
+                org.mockito.ArgumentCaptor.forClass(Integer.class);
+        verify(mSubscribeSessionCallback).onSubscribeDiscovered(peerIdCaptor.capture(),
+                any(), anyInt(), anyBoolean(), any(), any());
+        int peerId = peerIdCaptor.getValue();
+
+        byte[] msg = new byte[]{5, 5, 5};
+        when(mUsdNativeManager.sendMessage(eq(USD_INTERFACE_NAME), eq(TEST_SUBSCRIBE_ID),
+                eq(3003), eq(peerMac), eq(msg))).thenReturn(true);
+
+        mUsdRequestManager.sendMessage(TEST_SUBSCRIBE_ID, peerId, msg, mPublisherListener);
+
+        verify(mUsdNativeManager).sendMessage(
+                USD_INTERFACE_NAME, TEST_SUBSCRIBE_ID, 3003, peerMac, msg);
+        verify(mPublisherListener).onResult(true);
+    }
 }
 
