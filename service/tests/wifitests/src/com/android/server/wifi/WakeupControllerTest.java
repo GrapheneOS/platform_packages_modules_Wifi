@@ -51,6 +51,7 @@ import android.os.Handler;
 import android.os.Process;
 import android.os.test.TestLooper;
 import android.provider.Settings;
+import android.util.Xml;
 
 import androidx.test.filters.SmallTest;
 
@@ -71,11 +72,14 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.MockitoSession;
 import org.mockito.quality.Strictness;
+import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -1185,5 +1189,96 @@ public class WakeupControllerTest extends WifiBaseTest {
 
         // Should have triggered another scan
         verify(mWifiScanner, times(2)).startScan(any(), any());
+    }
+
+    /**
+     * Verify that consecutive start-stop-start cycles register and unregister
+     * the scan listener correctly without leaking or failing to re-register.
+     */
+    @Test
+    public void startRegistersScanListenerAgainWhenReEnteringScanMode() {
+        initializeWakeupController(true /* enabled */);
+
+        // 1. First Start
+        mWakeupController.start();
+        verify(mWifiScanner, times(1)).registerScanListener(any(), any());
+        verify(mWifiScanner, never()).unregisterScanListener(any());
+
+        // 2. Stop
+        mWakeupController.stop();
+        verify(mWifiScanner, times(1)).unregisterScanListener(any());
+
+        // 3. Second Start
+        mWakeupController.start();
+        // It should register the listener again (total registration count = 2)
+        verify(mWifiScanner, times(2)).registerScanListener(any(), any());
+    }
+
+    /**
+     * Verify that consecutive start() calls without an intervening stop()
+     * do NOT register multiple scan listeners (preventing listener leaks).
+     */
+    @Test
+    public void consecutiveStartsDoNotRegisterMultipleListeners() {
+        initializeWakeupController(true /* enabled */);
+
+        // 1. First Start
+        mWakeupController.start();
+        verify(mWifiScanner, times(1)).registerScanListener(any(), any());
+
+        // 2. Second consecutive Start
+        mWakeupController.start();
+        // The listener registration count should remain 1 (no leak!)
+        verify(mWifiScanner, times(1)).registerScanListener(any(), any());
+    }
+
+    /**
+     * Verify that when mIsActive is restored as true from config store on boot,
+     * start() successfully registers the scan listener and does not exit early before that.
+     */
+    @Test
+    public void bootRecoveryResumesActiveSessionAndRegistersScanListener() throws Exception {
+        WakeupConfigStoreData.DataSource<Boolean> isOnboardedDataSource =
+                mock(WakeupConfigStoreData.DataSource.class);
+        WakeupConfigStoreData.DataSource<Integer> notificationsDataSource =
+                mock(WakeupConfigStoreData.DataSource.class);
+        WakeupConfigStoreData.DataSource<Set<ScanResultMatchInfo>> networkDataSource =
+                mock(WakeupConfigStoreData.DataSource.class);
+        when(mWakeupOnboarding.getIsOnboadedDataSource())
+                .thenReturn(isOnboardedDataSource);
+        when(mWakeupOnboarding.getNotificationsDataSource())
+                .thenReturn(notificationsDataSource);
+        when(mWakeupLock.getDataSource()).thenReturn(networkDataSource);
+
+        // 1. Initialize controller without reading store yet (isRead = false)
+        initializeWakeupController(true /* enabled */, false /* isRead */);
+
+        // 2. Simulate boot load with XML indicating isActive is true (session active at
+        // crash/shutdown)
+        String xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
+                + "<FeatureState>\n"
+                + "<boolean name=\"IsActive\" value=\"true\" />\n"
+                + "<boolean name=\"IsOnboarded\" value=\"false\" />\n"
+                + "<int name=\"NotificationsShown\" value=\"0\" />\n"
+                + "</FeatureState>\n";
+
+        XmlPullParser in = Xml.newPullParser();
+        byte[] xmlBytes = xml.getBytes(StandardCharsets.UTF_8);
+        ByteArrayInputStream inputStream = new ByteArrayInputStream(xmlBytes);
+        in.setInput(inputStream, StandardCharsets.UTF_8.name());
+
+        mWakeupConfigStoreData.deserializeData(in, 0,
+                WifiConfigStore.ENCRYPT_CREDENTIALS_CONFIG_STORE_DATA_VERSION,
+                mock(WifiConfigStoreEncryptionUtil.class));
+
+        // 3. Trigger start() - simulates start on boot recovery
+        mWakeupController.start();
+
+        // 4. Verify that the scan listener was successfully registered on boot!
+        verify(mWifiScanner).registerScanListener(any(), any());
+
+        // 5. Verify that it exited early after registering listener and did NOT trigger locks
+        verify(mWakeupLock, never()).setLock(any());
+        verify(mWifiWakeMetrics).recordIgnoredStart();
     }
 }
