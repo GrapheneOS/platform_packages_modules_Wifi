@@ -4754,7 +4754,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         msg.getData().putBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE, bundle);
         mP2pStateMachineMessenger.send(msg);
         mLooper.dispatchAll();
-        verify(mClientHandler).sendMessage(mMessageCaptor.capture());
+        verify(mClientHandler, atLeastOnce()).sendMessage(mMessageCaptor.capture());
         return mMessageCaptor.getValue();
     }
 
@@ -4798,6 +4798,187 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 broadcastIntent.getAction());
         assertNull(broadcastIntent.getSerializableExtra(
                 WifiP2pManager.EXTRA_GATEWAY_IPV4_ADDRESS, java.net.Inet4Address.class));
+    }
+
+    private void mockEnterGroupClientState() throws Exception {
+        when(mFeatureFlags.p2pGcNetworkAgent()).thenReturn(true);
+        when(mWifiPermissionsUtil.checkNetworkStackPermission(anyInt())).thenReturn(true);
+
+        doAnswer(invocation -> {
+            WifiNetworkAgent.Callback cb = invocation.getArgument(4);
+            when(mWifiNetworkAgent.getCallback()).thenReturn(cb);
+            return mWifiNetworkAgent;
+        }).when(mWifiInjector).makeWifiNetworkAgent(any(), any(), any(), isNull(), any());
+        when(mWifiNetworkAgent.getNetwork()).thenReturn(mNetwork);
+        when(mNetwork.getNetId()).thenReturn(TEST_NET_ID);
+
+        forceP2pEnabled(mClient1);
+        mockPeersList();
+
+        // Trigger connection to a peer
+        mTestWifiP2pPeerConfig.wps.setup = WpsInfo.PBC;
+        sendConnectMsg(mClientMessenger, mTestWifiP2pPeerConfig);
+        assertTrue(mClientHandler.hasMessages(WifiP2pManager.CONNECT_SUCCEEDED));
+
+        // Move to GroupNegotiationState
+        final WifiP2pProvDiscEvent pdEvent = new WifiP2pProvDiscEvent();
+        pdEvent.device = mTestWifiP2pDevice;
+        sendSimpleMsg(null, WifiP2pMonitor.P2P_PROV_DISC_PBC_RSP_EVENT, pdEvent);
+
+        // Group started as GC
+        final WifiP2pGroup group = new WifiP2pGroup();
+        group.setInterface(IFACE_NAME_P2P);
+        group.setIsGroupOwner(false);
+        group.setOwner(mTestWifiP2pDevice);
+        sendGroupStartedMsg(group);
+
+        // Send DHCP results to trigger NetworkAgent registration
+        final DhcpResultsParcelable dhcpResults = new DhcpResultsParcelable();
+        dhcpResults.baseConfiguration = new StaticIpConfiguration();
+        dhcpResults.baseConfiguration.ipAddress =
+                new android.net.LinkAddress("192.168.49.160/24");
+        dhcpResults.baseConfiguration.gateway = InetAddress.getByName("192.168.49.1");
+        sendSimpleMsg(null, WifiP2pServiceImpl.IPC_DHCP_RESULTS, dhcpResults);
+        mLooper.dispatchAll();
+
+        ArgumentCaptor<LinkProperties> lpCaptor = ArgumentCaptor.forClass(LinkProperties.class);
+        verify(mWifiInjector).makeWifiNetworkAgent(any(), lpCaptor.capture(), any(),
+                isNull(), any());
+        assertGatewayAndSubnetRoutes(lpCaptor.getValue(), null);
+    }
+
+    private void assertGatewayAndSubnetRoutes(LinkProperties lp,
+            java.net.Inet4Address expectedGateway) throws Exception {
+        if (expectedGateway == null) {
+            boolean hasDefaultRoute = false;
+            for (android.net.RouteInfo route : lp.getRoutes()) {
+                if (route.getDestination().equals(new android.net.IpPrefix("0.0.0.0/0"))) {
+                    hasDefaultRoute = true;
+                    break;
+                }
+            }
+            assertFalse(hasDefaultRoute);
+        } else {
+            assertTrue(lp.getRoutes().contains(
+                    new android.net.RouteInfo(new android.net.IpPrefix("0.0.0.0/0"),
+                            expectedGateway, IFACE_NAME_P2P, android.net.RouteInfo.RTN_UNICAST)));
+        }
+        assertTrue(lp.getRoutes().contains(
+                new android.net.RouteInfo(new android.net.IpPrefix("192.168.49.0/24"),
+                        null, IFACE_NAME_P2P, android.net.RouteInfo.RTN_UNICAST)));
+    }
+
+    @Test
+    public void testSetNetworkAgentExternalGatewaySuccessOnGroupClient() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        mockEnterGroupClientState();
+
+        java.net.Inet4Address gateway =
+                (java.net.Inet4Address) InetAddress.getByName("192.168.49.1");
+        Message message = sendSetGroupExternalGatewayMsg(gateway);
+        assertEquals(WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_SUCCEEDED, message.what);
+
+        ArgumentCaptor<NetworkCapabilities> ncCaptor =
+                ArgumentCaptor.forClass(NetworkCapabilities.class);
+        ArgumentCaptor<LinkProperties> lpCaptor =
+                ArgumentCaptor.forClass(LinkProperties.class);
+        verify(mWifiInjector, times(2)).makeWifiNetworkAgent(ncCaptor.capture(),
+                lpCaptor.capture(), any(), isNull(), any());
+
+        assertTrue(ncCaptor.getValue().hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_INTERNET));
+        assertNull(ncCaptor.getValue().getUids());
+        assertGatewayAndSubnetRoutes(lpCaptor.getValue(), gateway);
+    }
+
+    @Test
+    public void testOnNetworkUnwantedRemovesGroup() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        mockEnterGroupClientState();
+
+        ArgumentCaptor<WifiNetworkAgent.Callback> callbackCaptor =
+                ArgumentCaptor.forClass(WifiNetworkAgent.Callback.class);
+        verify(mWifiInjector).makeWifiNetworkAgent(any(), any(), any(), isNull(),
+                callbackCaptor.capture());
+
+        callbackCaptor.getValue().onNetworkUnwanted();
+        mLooper.dispatchAll();
+        verify(mWifiNative).p2pGroupRemove(eq(IFACE_NAME_P2P));
+    }
+
+    @Test
+    public void testUnsetNetworkAgentExternalGatewaySuccessOnGroupClient()
+            throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        mockEnterGroupClientState();
+
+        // First set gateway
+        java.net.Inet4Address gateway =
+                (java.net.Inet4Address) InetAddress.getByName("192.168.49.1");
+        sendSetGroupExternalGatewayMsg(gateway);
+
+        // Then unset gateway
+        Message message = sendSetGroupExternalGatewayMsg(null);
+        assertEquals(WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_SUCCEEDED, message.what);
+
+        ArgumentCaptor<NetworkCapabilities> ncCaptor =
+                ArgumentCaptor.forClass(NetworkCapabilities.class);
+        ArgumentCaptor<LinkProperties> lpCaptor =
+                ArgumentCaptor.forClass(LinkProperties.class);
+        verify(mWifiInjector, times(3)).makeWifiNetworkAgent(ncCaptor.capture(),
+                lpCaptor.capture(), any(), isNull(), any());
+
+        assertFalse(ncCaptor.getValue().hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_INTERNET));
+        assertTrue(ncCaptor.getValue().hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_LOCAL_NETWORK));
+        assertGatewayAndSubnetRoutes(lpCaptor.getValue(), null);
+    }
+
+    @Test
+    public void testOnLinkPropertiesChangeUpdateGcNetworkAgent() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        mockEnterGroupClientState();
+
+        LinkProperties newLp = new LinkProperties();
+        newLp.setInterfaceName(IFACE_NAME_P2P);
+        newLp.addLinkAddress(new android.net.LinkAddress("192.168.49.200/24"));
+        sendSimpleMsg(null, WifiP2pServiceImpl.IPC_LINK_PROPERTIES_CHANGED, newLp);
+        mLooper.dispatchAll();
+
+        verify(mWifiNetworkAgent).sendLinkProperties(eq(newLp));
+    }
+
+    @Test
+    public void testOnLinkPropertiesChangeIgnoredWhenNoAgent() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        mockEnterGroupCreatedState();
+
+        LinkProperties newLp = new LinkProperties();
+        sendSimpleMsg(null, WifiP2pServiceImpl.IPC_LINK_PROPERTIES_CHANGED, newLp);
+        mLooper.dispatchAll();
+
+        verify(mWifiNetworkAgent, never()).sendLinkProperties(any());
+    }
+
+    @Test
+    public void testSetNetworkAgentExternalGatewayFailureOnGroupClientWhenAgentCreateFails()
+            throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        mockEnterGroupClientState();
+
+        // Mock remaking network agent to throw IllegalArgumentException
+        doThrow(new IllegalArgumentException("Failed to remake agent"))
+                .when(mWifiInjector).makeWifiNetworkAgent(any(), any(), any(), isNull(),
+                        any());
+
+        // Now set external gateway
+        java.net.Inet4Address gateway =
+                (java.net.Inet4Address) InetAddress.getByName("192.168.49.1");
+        Message message = sendSetGroupExternalGatewayMsg(gateway);
+        assertEquals(WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED, message.what);
+        assertEquals(WifiP2pManager.ERROR, message.arg1);
+        verify(mWifiNative).p2pGroupRemove(eq(IFACE_NAME_P2P));
     }
 
     @Test

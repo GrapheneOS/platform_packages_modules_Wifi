@@ -52,7 +52,6 @@ import android.net.KeepalivePacketData;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.MacAddress;
-import android.net.NetworkAgent;
 import android.net.NetworkAgentConfig;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
@@ -379,6 +378,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
 
     static final int TETHER_INTERFACE_CLIENTS_CHANGED         =   BASE + 38;
+    @VisibleForTesting
+    static final int IPC_LINK_PROPERTIES_CHANGED            =   BASE + 39;
 
     public static final int ENABLED                         = 1;
     public static final int DISABLED                        = 0;
@@ -1077,6 +1078,10 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         public void onProvisioningFailure(LinkProperties newLp) {
             mP2pStateMachine.sendMessage(IPC_PROVISIONING_FAILURE);
         }
+        @Override
+        public void onLinkPropertiesChange(LinkProperties newLp) {
+            mP2pStateMachine.sendMessage(IPC_LINK_PROPERTIES_CHANGED, newLp);
+        }
     }
 
     /**
@@ -1578,7 +1583,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         private final P2pRejectWaitState mP2pRejectWaitState =
                 new P2pRejectWaitState(mThreshold, mThreadLocalLog);
 
-        private NetworkAgent mNetworkAgent;
+        private WifiNetworkAgent mNetworkAgent;
+        private LinkProperties mLinkProperties;
         private Inet4Address mExternalGatewayAddress;
 
         private final WifiP2pMonitor mWifiMonitor = mWifiInjector.getWifiP2pMonitor();
@@ -1835,6 +1841,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                     return "IPC_PROVISIONING_FAILURE";
                 case IPC_PROVISIONING_SUCCESS:
                     return "IPC_PROVISIONING_SUCCESS";
+                case IPC_LINK_PROPERTIES_CHANGED:
+                    return "IPC_LINK_PROPERTIES_CHANGED";
                 case PEER_CONNECTION_USER_ACCEPT:
                     return "PEER_CONNECTION_USER_ACCEPT";
                 case PEER_CONNECTION_USER_CONFIRM:
@@ -5471,9 +5479,9 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 lp.setInterfaceName(iface);
                 if (staticIpConfig.getIpAddress() != null) {
                     lp.addLinkAddress(staticIpConfig.getIpAddress());
-                }
-                if (staticIpConfig.getGateway() != null) {
-                    lp.addRoute(new RouteInfo((IpPrefix) null, staticIpConfig.getGateway(), iface,
+                    lp.addRoute(new RouteInfo(new IpPrefix(
+                            staticIpConfig.getIpAddress().getAddress(),
+                            staticIpConfig.getIpAddress().getPrefixLength()), null, iface,
                             RouteInfo.RTN_UNICAST));
                 }
                 for (InetAddress dns : staticIpConfig.getDnsServers()) {
@@ -5705,6 +5713,22 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             mNetworkAgent.markConnected();
                         }
                         break;
+                    case IPC_LINK_PROPERTIES_CHANGED:
+                        if (isP2pGcNetworkAgentEnabled() && mNetworkAgent != null) {
+                            LinkProperties linkProperties = (LinkProperties) message.obj;
+                            if (mVerboseLoggingEnabled) {
+                                logd("LinkProperties changed " + linkProperties);
+                            }
+                            mLinkProperties = linkProperties;
+                            ensureNoDefaultRoute(mLinkProperties);
+                            if (mExternalGatewayAddress != null && mGroup != null) {
+                                mLinkProperties.addRoute(new RouteInfo(new IpPrefix("0.0.0.0/0"),
+                                        mExternalGatewayAddress, mGroup.getInterface(),
+                                        RouteInfo.RTN_UNICAST));
+                            }
+                            mNetworkAgent.sendLinkProperties(mLinkProperties);
+                        }
+                        break;
                     case IPC_PROVISIONING_SUCCESS:
                         if (mSavedPeerConfig.getGroupClientIpProvisioningMode()
                                 != GROUP_CLIENT_IP_PROVISIONING_MODE_IPV6_LINK_LOCAL) {
@@ -5716,7 +5740,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             logd("IP provisioning result " + linkProperties);
                         }
                         if (isP2pGcNetworkAgentEnabled()) {
-                            registerNetworkAgent((LinkProperties) message.obj);
+                            registerNetworkAgent(linkProperties);
                         }
                         if (!isP2pGcNetworkAgentEnabled() || mNetworkAgent == null) {
                             try {
@@ -6081,13 +6105,37 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_SUCCEEDED);
                     return;
                 }
-                if (!mGroup.isGroupOwner()) {
-                    // TODO: Implement P2P GC external gateway handling
-                    loge("P2P GC external gateway handling is not implemented yet");
+                if (mGroup.isGroupOwner()) {
+                    // Handling for Group Owner (GO)
+                    mExternalGatewayAddress = gatewayAddress;
+                    sendP2pConnectionChangedBroadcast();
                     replyToMessage(message,
-                            WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED,
-                            WifiP2pManager.ERROR);
+                            WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_SUCCEEDED);
                     return;
+                }
+
+                // Handling for Group Client (GC)
+                if (mNetworkAgent != null) {
+                    if (mExternalGatewayAddress != null) {
+                        mLinkProperties.removeRoute(new RouteInfo(new IpPrefix(
+                                "0.0.0.0/0"), mExternalGatewayAddress,
+                                mGroup.getInterface(), RouteInfo.RTN_UNICAST));
+                    }
+                    mExternalGatewayAddress = gatewayAddress;
+                    sendP2pConnectionChangedBroadcast();
+
+                    mNetworkAgent.unregister();
+                    mNetworkAgent = null;
+                    registerNetworkAgent(mLinkProperties);
+                    if (mNetworkAgent == null) {
+                        loge("Failed to remake network agent for external gateway");
+                        mWifiNative.p2pGroupRemove(mGroup.getInterface());
+                        replyToMessage(message,
+                                WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED,
+                                WifiP2pManager.ERROR);
+                        return;
+                    }
+                    mNetworkAgent.markConnected();
                 } else {
                     mExternalGatewayAddress = gatewayAddress;
                     sendP2pConnectionChangedBroadcast();
@@ -6109,6 +6157,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 updateThisDevice(WifiP2pDevice.AVAILABLE);
                 resetWifiP2pInfo();
                 mExternalGatewayAddress = null;
+                mLinkProperties = null;
                 mDetailedState = NetworkInfo.DetailedState.DISCONNECTED;
                 if (isGroupFormed) {
                     onGroupRemoved();
@@ -8159,6 +8208,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 if (networkAgentUsed) {
                     mNetworkAgent.unregister();
                     mNetworkAgent = null;
+                    mLinkProperties = null;
                 } else {
                     try {
                         mNetdWrapper.removeInterfaceFromLocalNetwork(mGroup.getInterface());
@@ -9257,36 +9307,63 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             return true;
         }
 
-
+        private void ensureNoDefaultRoute(LinkProperties lp) {
+            if (lp == null) return;
+            List<RouteInfo> routes = new ArrayList<>(lp.getRoutes());
+            for (RouteInfo route : routes) {
+                if (route.isDefaultRoute()) {
+                    lp.removeRoute(route);
+                }
+            }
+        }
 
         private void registerNetworkAgent(LinkProperties lp) {
             if (mNetworkAgent != null) {
                 throw new IllegalStateException("Already have a network agent");
             }
+            mLinkProperties = new LinkProperties(lp);
+            // For networks with NET_CAPABILITY_LOCAL_NETWORK (PHYSICAL_LOCAL), netd routes traffic
+            // directly to the interface routing table. To prevent general system internet traffic
+            // from incorrectly routing across the local link, the interface routing table must be
+            // strictly stripped of any default route.
+            ensureNoDefaultRoute(mLinkProperties);
 
             NetworkCapabilities.Builder ncb = new NetworkCapabilities.Builder()
                     .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
-                    .addCapability(NetworkCapabilities.NET_CAPABILITY_LOCAL_NETWORK)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VCN_MANAGED)
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_TRUSTED);
 
-            // This will make it so that only the requester UIDs can match this network in
-            // ConnectivityService, while other users can still access the network via the
-            // interface in the intent.
-            Set<android.util.Range<Integer>> uidRanges = new HashSet<>();
-            for (Integer uid : mActiveClients.keySet()) {
-                uidRanges.add(new android.util.Range<>(uid, uid));
+            if (mExternalGatewayAddress != null && mGroup != null) {
+                ncb.addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+                mLinkProperties.addRoute(new RouteInfo(new IpPrefix("0.0.0.0/0"),
+                        mExternalGatewayAddress, mGroup.getInterface(), RouteInfo.RTN_UNICAST));
+            } else {
+                ncb.addCapability(NetworkCapabilities.NET_CAPABILITY_LOCAL_NETWORK);
+                // This will make it so that only the requester UIDs can match this network in
+                // ConnectivityService, while other users can still access the network via the
+                // interface in the intent.
+                Set<android.util.Range<Integer>> uidRanges = new HashSet<>();
+                for (Integer uid : mActiveClients.keySet()) {
+                    uidRanges.add(new android.util.Range<>(uid, uid));
+                }
+                ncb.setUids(uidRanges);
             }
-            ncb.setUids(uidRanges);
 
             NetworkAgentConfig nac = new NetworkAgentConfig.Builder().build();
             WifiNetworkAgent.Callback callback = new WifiNetworkAgent.Callback() {
                 @Override
                 public void onNetworkUnwanted() {
-                    // P2P GC connection is not needed anymore. Disconnect.
-                    if (mGroup != null) {
-                        sendMessage(WifiP2pManager.REMOVE_GROUP);
+                    // ConnectivityService invokes onNetworkUnwanted asynchronously when an agent
+                    // is unregistered. Verify that this callback belongs to the active network
+                    // agent so we do not prematurely disconnect when replacing the agent for an
+                    // external gateway update.
+                    if (mNetworkAgent != null && mNetworkAgent.getCallback() == this) {
+                        // P2P GC connection is not needed anymore. Disconnect.
+                        if (mGroup != null) {
+                            sendMessage(WifiP2pManager.REMOVE_GROUP);
+                        }
                     }
                 }
 
@@ -9330,10 +9407,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             };
             try {
                 mNetworkAgent = mWifiInjector.makeWifiNetworkAgent(
-                        ncb.build(), lp, nac, null, callback);
-                mNetworkAgent.sendNetworkScore(new NetworkScore.Builder()
-                        .setKeepConnectedReason(
-                                3 /* KEEP_CONNECTED_REASON_LOCAL_NETWORK */).build());
+                        ncb.build(), mLinkProperties, nac, null, callback);
+                NetworkScore.Builder nsb = new NetworkScore.Builder();
+                if (mExternalGatewayAddress == null) {
+                    nsb.setKeepConnectedReason(3 /* KEEP_CONNECTED_LOCAL_NETWORK */);
+                }
+                mNetworkAgent.sendNetworkScore(nsb.build());
                 Log.i(TAG, "Local network agent registered, netId="
                         + mNetworkAgent.getNetwork().getNetId());
             } catch (IllegalArgumentException e) {
