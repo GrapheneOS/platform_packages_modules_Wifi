@@ -148,6 +148,8 @@ public class WakeupControllerTest extends WifiBaseTest {
         when(mPrimaryClientModeManager.getSupportedFeaturesBitSet()).thenReturn(
                 createCapabilityBitset(
                         WifiManager.WIFI_FEATURE_WPA3_SAE, WifiManager.WIFI_FEATURE_OWE));
+        when(mActiveModeWarden.getSupportedFeatureSet()).thenAnswer(
+                ans -> mPrimaryClientModeManager.getSupportedFeaturesBitSet());
         when(mWifiInjector.getWifiNative()).thenReturn(mWifiNative);
         when(mWifiNative.getChannelsForBand(WifiScanner.WIFI_BAND_5_GHZ_DFS_ONLY))
                 .thenReturn(new int[]{DFS_CHANNEL_FREQ});
