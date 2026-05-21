@@ -3904,6 +3904,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                                 if (reinvokePersistentV2Group(config)) {
                                     smTransition(this, mGroupNegotiationState);
                                 } else if (isConfigForBootstrappingMethodOutOfBand(config)) {
+                                    config.groupOwnerIntent =
+                                            selectGroupOwnerIntentIfNecessary(config);
                                     if (mWifiNative.p2pConnect(config, FORM_GROUP) != null) {
                                         smTransition(this, mGroupNegotiationState);
                                     } else {
@@ -6042,6 +6044,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             mWifiNative.p2pStopFind();
                         }
                         if (isConfigForV2Connection(mSavedPeerConfig)) {
+                            mSavedPeerConfig.groupOwnerIntent =
+                                    selectGroupOwnerIntentIfNecessary(mSavedPeerConfig);
                             mWifiNative.authorizeConnectRequestOnGroupOwner(mSavedPeerConfig,
                                     mGroup.getInterface());
                         } else {

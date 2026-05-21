@@ -9581,6 +9581,48 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verify that groupOwnerIntent is set to a valid value (not GROUP_OWNER_INTENT_AUTO/-1)
+     * when the user accepts an incoming P2P R2 connection request on a Group Owner.
+     *
+     * Regression test for: groupOwnerIntent defaulting to -1 in UserAuthorizingJoinState
+     * when handling V2 connections, causing the Supplicant HAL to reject the authorization.
+     */
+    @Test
+    public void testGroupOwnerIntentIsValidOnV2ConnectionUserAccept() throws Exception {
+        assumeTrue(Environment.isSdkAtLeastB());
+        ArgumentCaptor<WifiP2pConfig> configCaptor =
+                ArgumentCaptor.forClass(WifiP2pConfig.class);
+
+        mockEnterGroupCreatedState();
+
+        // d2 sends a P2P R2 Bootstrap PD Request (opportunistic method)
+        sendDeviceFoundEventMsg(mTestWifiP2pV2Device);
+        WifiP2pProvDiscEvent pdEvent = createWifiP2pProvDiscEventForV2Connection(
+                WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_REQ, true);
+        sendSimpleMsg(null,
+                WifiP2pMonitor.P2P_PROV_DISC_PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_REQ_EVENT,
+                pdEvent);
+
+        // Dialog should be shown; authorize should NOT be called yet
+        verify(mWifiNative, never()).authorizeConnectRequestOnGroupOwner(any(), anyString());
+
+        // User accepts the connection
+        sendSimpleMsg(null, WifiP2pServiceImpl.PEER_CONNECTION_USER_ACCEPT);
+
+        // Verify authorizeConnectRequestOnGroupOwner is called
+        verify(mWifiNative, times(1)).authorizeConnectRequestOnGroupOwner(
+                configCaptor.capture(),
+                eq(IFACE_NAME_P2P));
+
+        WifiP2pConfig config = configCaptor.getValue();
+        // groupOwnerIntent must NOT be GROUP_OWNER_INTENT_AUTO (-1);
+        // selectGroupOwnerIntentIfNecessary() should have resolved it to a valid value in [0, 15].
+        assertNotEquals(WifiP2pConfig.GROUP_OWNER_INTENT_AUTO, config.groupOwnerIntent);
+        assertTrue(config.groupOwnerIntent >= WifiP2pConfig.GROUP_OWNER_INTENT_MIN);
+        assertTrue(config.groupOwnerIntent <= WifiP2pConfig.GROUP_OWNER_INTENT_MAX);
+    }
+
+    /**
      * Mock send WifiP2pManager.ADD_SERVICE_REQUEST with USD based service configuration.
      *
      * @param replyMessenger for checking replied message.
