@@ -27,6 +27,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -34,6 +35,7 @@ import static org.mockito.Mockito.when;
 
 import android.net.ip.IpClientManager;
 import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiUsabilityStatsEntry;
 
 import androidx.test.filters.SmallTest;
 
@@ -59,6 +61,7 @@ public class ConnectedScorerHelperTest extends WifiBaseTest {
     @Mock ScoringParams mMockScoringParams;
     @Mock WifiGlobals mMockWifiGlobals;
     @Mock WifiConnectivityManager mMockWifiConnectivityManager;
+    @Mock ActiveModeWarden mMockActiveModeWarden;
     @Mock WifiInfo mMockWifiInfo;
     @Mock IpClientManager mMockIpClientManager;
     private ConnectedScorerHelper mConnectedScorerHelper;
@@ -70,13 +73,35 @@ public class ConnectedScorerHelperTest extends WifiBaseTest {
     public void setUp() throws Exception {
         MockitoAnnotations.initMocks(this);
         mConnectedScorerHelper = new ConnectedScorerHelper(mMockScoringParams, mMockWifiGlobals,
-                mMockWifiConnectivityManager);
+                mMockWifiConnectivityManager, mMockActiveModeWarden);
         when(mMockScoringParams.getEntryRssi(anyInt())).thenReturn(TEST_ENTRY_RSSI);
         when(mMockScoringParams.getYippeeSkippyPacketsPerSecond())
                 .thenReturn(TEST_YIPPEE_SKIPPY_PACKETS_PER_SECOND);
         when(mMockScoringParams.getNudKnob()).thenReturn(5);
         when(mMockWifiGlobals.getWifiLowConnectedScoreScanPeriodSeconds())
                 .thenReturn(LOW_CONNECTED_SCORE_SCAN_PERIOD_SECONDS);
+        when(mMockActiveModeWarden.canRequestSecondaryTransientClientModeManager())
+                .thenReturn(true);
+    }
+
+    @Test
+    public void triggerScanIfNeeded_cannotRequestSecondaryTransientClientModeManager_returnFalse() {
+        when(mMockActiveModeWarden.canRequestSecondaryTransientClientModeManager())
+                .thenReturn(false);
+        assertFalse(mConnectedScorerHelper.triggerScanIfNeeded(
+                INVALID_TIMESTAMP_MS, 0, true,
+                WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY));
+        verify(mMockWifiConnectivityManager, never()).forceConnectivityScan(any());
+    }
+
+    @Test
+    public void triggerScanIfNeeded_mlScorer_cannotRequestSecondaryTransient_returnsTrue() {
+        when(mMockActiveModeWarden.canRequestSecondaryTransientClientModeManager())
+                .thenReturn(false);
+        assertTrue(mConnectedScorerHelper.triggerScanIfNeeded(
+                INVALID_TIMESTAMP_MS, 0, true,
+                WifiUsabilityStatsEntry.SCORER_TYPE_ML));
+        verify(mMockWifiConnectivityManager).forceConnectivityScan(eq(WIFI_WORK_SOURCE));
     }
 
     @Test
@@ -216,7 +241,7 @@ public class ConnectedScorerHelperTest extends WifiBaseTest {
         assertTrue(mConnectedScorerHelper.triggerScanIfNeeded(
                 TEST_TIMESTAMP_MS - LOW_CONNECTED_SCORE_SCAN_PERIOD_MS - 1,
                 TEST_TIMESTAMP_MS,
-                true));
+                true, WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY));
         verify(mMockWifiConnectivityManager).forceConnectivityScan(eq(WIFI_WORK_SOURCE));
     }
 
@@ -225,7 +250,7 @@ public class ConnectedScorerHelperTest extends WifiBaseTest {
         assertTrue(mConnectedScorerHelper.triggerScanIfNeeded(
                 INVALID_TIMESTAMP_MS,
                 INVALID_TIMESTAMP_MS + 1,
-                true));
+                true, WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY));
     }
 
     @Test
@@ -233,12 +258,12 @@ public class ConnectedScorerHelperTest extends WifiBaseTest {
         assertFalse(mConnectedScorerHelper.triggerScanIfNeeded(
                 TEST_TIMESTAMP_MS,
                 TEST_TIMESTAMP_MS + 1,
-                true));
+                true, WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY));
 
         assertFalse(mConnectedScorerHelper.triggerScanIfNeeded(
                 TEST_TIMESTAMP_MS - LOW_CONNECTED_SCORE_SCAN_PERIOD_MS,
                 TEST_TIMESTAMP_MS,
-                true));
+                true, WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY));
     }
 
     @Test
@@ -246,7 +271,7 @@ public class ConnectedScorerHelperTest extends WifiBaseTest {
         assertFalse(mConnectedScorerHelper.triggerScanIfNeeded(
                 TEST_TIMESTAMP_MS - LOW_CONNECTED_SCORE_SCAN_PERIOD_MS - 1,
                 TEST_TIMESTAMP_MS,
-                false));
+                false, WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY));
     }
 
     @Test

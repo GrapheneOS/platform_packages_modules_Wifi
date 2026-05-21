@@ -707,11 +707,10 @@ public class WifiScoreReport {
         if (mAdaptiveConnectivityEnabledSettingObserver.get()
                 && mWifiSettingsStore.isWifiScoringEnabled()) {
             // Trigger Wi-Fi scan
-            if (mActiveModeWarden.canRequestSecondaryTransientClientModeManager()) {
-                if (mConnectedScorerHelper.triggerScanIfNeeded(mLastLowScoreScanTimestampMs,
-                        mClock.getElapsedSinceBootMillis(), scoreResult.shouldTriggerScan())) {
-                    mLastLowScoreScanTimestampMs = mClock.getElapsedSinceBootMillis();
-                }
+            if (mConnectedScorerHelper.triggerScanIfNeeded(mLastLowScoreScanTimestampMs,
+                    mClock.getElapsedSinceBootMillis(), scoreResult.shouldTriggerScan(),
+                    internalScorerType)) {
+                mLastLowScoreScanTimestampMs = mClock.getElapsedSinceBootMillis();
             }
             // Check NUD
             if (scoreResult.shouldCheckNud()) {

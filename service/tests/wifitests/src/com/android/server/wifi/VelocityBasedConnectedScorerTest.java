@@ -72,6 +72,7 @@ public class VelocityBasedConnectedScorerTest extends WifiBaseTest {
     @Mock WifiGlobals mMockWifiGlobals;
     @Mock ConnectedScorerHelper mMockConnectedScorerHelper;
     @Mock WifiConnectivityManager mMockWifiConnectivityManager;
+    @Mock ActiveModeWarden mMockActiveModeWarden;
     @Spy private MockResources mResources = new MockResources();
 
     private int setupIntegerResource(int resourceName, int value) {
@@ -108,7 +109,7 @@ public class VelocityBasedConnectedScorerTest extends WifiBaseTest {
         mVelocityBasedConnectedScorer = new VelocityBasedConnectedScorer(scoringParams,
                 mMockWifiGlobals,
                 new ConnectedScorerHelper(scoringParams, mMockWifiGlobals,
-                        mMockWifiConnectivityManager));
+                        mMockWifiConnectivityManager, mMockActiveModeWarden));
         mVelocityBasedConnectedScorerWithMockHelper = new VelocityBasedConnectedScorer(
             scoringParams, mMockWifiGlobals, mMockConnectedScorerHelper);
     }
