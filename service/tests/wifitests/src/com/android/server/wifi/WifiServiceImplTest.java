@@ -13291,6 +13291,29 @@ public class WifiServiceImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testSetSendDhcpHostnameRestrictionMismatchedPackageThrowsSecurityException() {
+        when(mFeatureFlags.validateCallerPackage()).thenReturn(true);
+        doThrow(new SecurityException("Mismatched package")).when(mWifiPermissionsUtil)
+                .checkPackage(anyInt(), eq(TEST_PACKAGE_NAME + ".invalid"));
+
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.setSendDhcpHostnameRestriction(
+                        TEST_PACKAGE_NAME + ".invalid",
+                        WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_OPEN));
+    }
+
+    @Test
+    public void testQuerySendDhcpHostnameRestrictionMismatchedPackageThrowsSecurityException() {
+        when(mFeatureFlags.validateCallerPackage()).thenReturn(true);
+        doThrow(new SecurityException("Mismatched package")).when(mWifiPermissionsUtil)
+                .checkPackage(anyInt(), eq(TEST_PACKAGE_NAME + ".invalid"));
+
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.querySendDhcpHostnameRestriction(
+                        TEST_PACKAGE_NAME + ".invalid", mock(IIntegerListener.class)));
+    }
+
+    @Test
     public void testQuerySendDhcpHostnameRestrictionExceptionCases() {
         // null listener ==> IllegalArgumentException
         assertThrows(IllegalArgumentException.class,
