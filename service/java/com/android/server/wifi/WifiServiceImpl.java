@@ -9499,6 +9499,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             mLog.info("setSendDhcpHostnameRestriction:% uid=% package=%").c(restriction)
                     .c(callingUid).c(packageName).flush();
         }
+        if (mFeatureFlags.validateCallerPackage()) {
+            mWifiPermissionsUtil.checkPackage(callingUid, packageName);
+        }
         if ((restriction
                 & ~WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_OPEN
                 & ~WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_SECURE) != 0) {
@@ -9528,6 +9531,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (mVerboseLoggingEnabled) {
             mLog.info("querySendDhcpHostnameRestriction: uid=% package=%")
                     .c(callingUid).c(packageName).flush();
+        }
+        if (mFeatureFlags.validateCallerPackage()) {
+            mWifiPermissionsUtil.checkPackage(callingUid, packageName);
         }
         if (!isSettingsOrSuw(callingPid, callingUid)
                 && !mWifiPermissionsUtil.isDeviceOwner(callingUid, packageName)) {
