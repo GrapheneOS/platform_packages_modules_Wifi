@@ -391,7 +391,9 @@ public class FrameworkFacade {
      */
     public WorkSource getSettingsWorkSource(Context context) {
         String settingsPackageName = getSettingsPackageName(context);
-        if (settingsPackageName == null) return new WorkSource(Process.SYSTEM_UID);
+        if (settingsPackageName == null) {
+            return new WorkSource(Process.SYSTEM_UID, "com.android.settings");
+        }
         return new WorkSource(Process.SYSTEM_UID, settingsPackageName);
     }
 
