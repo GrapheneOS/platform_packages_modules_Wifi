@@ -373,6 +373,10 @@ public class WifiAwareJsonDeserializer {
                 }
                 requestBuilder.setNetworkSpecifier(wifiSpecBuilder.build());
             }
+            if (jsonObject.has(CAPABILITY)) {
+                int capability = jsonObject.getInt(CAPABILITY);
+                requestBuilder.addCapability(capability);
+            }
             if (jsonObject.has(REMOVE_CAPABILITY)) {
                 int capabilityToRemove = jsonObject.getInt(REMOVE_CAPABILITY);
                 requestBuilder.removeCapability(capabilityToRemove);
