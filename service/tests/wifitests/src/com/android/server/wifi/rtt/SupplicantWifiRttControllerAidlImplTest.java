@@ -270,6 +270,48 @@ public class SupplicantWifiRttControllerAidlImplTest {
     }
 
     @Test
+    public void testRangeRequest_ntbRepetitionsLimitedForLargeBurstSize() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        setupDut();
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .build();
+        RangingRequest request = new RangingRequest.Builder()
+                .addResponder(responder)
+                .setRttBurstSize(8)
+                .build();
+
+        mDut.rangeRequest(1, request);
+
+        ArgumentCaptor<RttConfig[]> rttConfigCaptor = ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        RttConfig[] halConfigs = rttConfigCaptor.getValue();
+        assertEquals(1, halConfigs.length);
+        assertEquals(8, halConfigs[0].numFramesPerBurst);
+        assertEquals(1, halConfigs[0].numNtbRepetitionsPerMeasurement);
+    }
+
+    @Test
+    public void testRangeRequest_ntbRepetitionsNotLimitedForSmallBurstSize() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        setupDut();
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .build();
+        RangingRequest request = new RangingRequest.Builder()
+                .addResponder(responder)
+                .setRttBurstSize(3)
+                .build();
+
+        mDut.rangeRequest(1, request);
+
+        ArgumentCaptor<RttConfig[]> rttConfigCaptor = ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        RttConfig[] halConfigs = rttConfigCaptor.getValue();
+        assertEquals(1, halConfigs.length);
+        assertEquals(3, halConfigs[0].numFramesPerBurst);
+        assertEquals(3, halConfigs[0].numNtbRepetitionsPerMeasurement);
+    }
+
+    @Test
     public void testRangeCancel() throws RemoteException {
         setupDut();
         ArrayList<MacAddress> macAddresses = new ArrayList<>();
