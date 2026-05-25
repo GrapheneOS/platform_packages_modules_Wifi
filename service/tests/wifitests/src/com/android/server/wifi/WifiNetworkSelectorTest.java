@@ -168,6 +168,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
                 ConnectedScorer.WIFI_TRANSITION_SCORE);
         when(mClientModeManager.getSupportedFeaturesBitSet()).thenReturn(new BitSet());
         when(mActiveModeWarden.getPrimaryClientModeManager()).thenReturn(mClientModeManager);
+        when(mActiveModeWarden.getSupportedFeatureSet()).thenAnswer(
+                ans -> mClientModeManager.getSupportedFeaturesBitSet());
         if (WifiNetworkSelector.PRESET_CANDIDATE_SCORER_NAME.equals(
                 mThroughputScorer.getIdentifier())) {
             mWifiNetworkSelector.registerCandidateScorer(mThroughputScorer);

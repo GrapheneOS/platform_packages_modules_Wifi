@@ -753,6 +753,8 @@ public class ClientModeImplTest extends WifiBaseTest {
         when(mPrimaryClientModeManager.getSupportedFeaturesBitSet()).thenReturn(
                 createCapabilityBitset(
                         WifiManager.WIFI_FEATURE_WPA3_SAE, WifiManager.WIFI_FEATURE_OWE));
+        when(mActiveModeWarden.getSupportedFeatureSet()).thenAnswer(
+                ans -> mPrimaryClientModeManager.getSupportedFeaturesBitSet());
         when(mWifiInjector.getWifiGlobals()).thenReturn(mWifiGlobals);
         when(mWifiInjector.getWifiHandlerThread()).thenReturn(mWifiHandlerThread);
         when(mWifiInjector.getSsidTranslator()).thenReturn(mSsidTranslator);

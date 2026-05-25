@@ -121,6 +121,9 @@ public class WakeupController {
     /** Whether the WakeupController is currently active. */
     private boolean mIsActive = false;
 
+    /** Whether the scan listener is currently registered. */
+    private boolean mScanListenerRegistered = false;
+
     /**
      *  The number of scans that have been handled by the controller since last
      * {@link #onWifiEnabled()}.
@@ -367,17 +370,21 @@ public class WakeupController {
      */
     public void start() {
         Log.d(TAG, "start()");
+        if (getGoodSavedNetworksAndSuggestions().isEmpty()) {
+            Log.i(TAG, "Ignore wakeup start since there are no good networks.");
+            return;
+        }
+        if (!mScanListenerRegistered) {
+            mWifiInjector.getWifiScanner().registerScanListener(
+                    new HandlerExecutor(mHandler), mScanListener);
+            mScanListenerRegistered = true;
+        }
+
         // If already active, we don't want to restart the session, so return early.
         if (mIsActive) {
             mWifiWakeMetrics.recordIgnoredStart();
             return;
         }
-        if (getGoodSavedNetworksAndSuggestions().isEmpty()) {
-            Log.i(TAG, "Ignore wakeup start since there are no good networks.");
-            return;
-        }
-        mWifiInjector.getWifiScanner().registerScanListener(
-                new HandlerExecutor(mHandler), mScanListener);
 
         setActive(true);
 
@@ -426,7 +433,10 @@ public class WakeupController {
         Log.d(TAG, "stop()");
         mLastDisconnectTimestampMillis = 0;
         mLastDisconnectInfo = null;
-        mWifiInjector.getWifiScanner().unregisterScanListener(mScanListener);
+        if (mScanListenerRegistered) {
+            mWifiInjector.getWifiScanner().unregisterScanListener(mScanListener);
+            mScanListenerRegistered = false;
+        }
         mHandler.removeCallbacks(mScanWatchdogRunnable);
         mWakeupOnboarding.onStop();
     }
