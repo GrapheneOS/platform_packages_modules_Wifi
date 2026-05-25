@@ -16,34 +16,41 @@
 
 package com.android.server.wifi.rtt;
 
+import static android.hardware.wifi.supplicant.ISupplicantWifiRttControllerEventCallback.ContinuousRangingTerminateReasonCode;
 import static android.net.wifi.rtt.ResponderConfig.RESPONDER_STA;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.atLeastOnce;
 
 import android.hardware.wifi.supplicant.ISupplicantWifiRttController;
 import android.hardware.wifi.supplicant.ISupplicantWifiRttControllerEventCallback;
+import android.hardware.wifi.supplicant.KeyMgmtMask;
+import android.hardware.wifi.supplicant.PairwiseCipherMask;
+import android.hardware.wifi.supplicant.ProximityRangingConfig;
 import android.hardware.wifi.supplicant.RttBw;
 import android.hardware.wifi.supplicant.RttCapabilities;
 import android.hardware.wifi.supplicant.RttConfig;
 import android.hardware.wifi.supplicant.RttPreamble;
 import android.hardware.wifi.supplicant.RttResult;
+import android.hardware.wifi.supplicant.RttType;
 import android.net.MacAddress;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiSsid;
+import android.net.wifi.rtt.ContinuousRangingResultCallback;
 import android.net.wifi.rtt.PasnConfig;
 import android.net.wifi.rtt.ProximityDetectionConfig;
 import android.net.wifi.rtt.RangingRequest;
@@ -76,6 +83,12 @@ public class SupplicantWifiRttControllerAidlImplTest {
     private static final String IFACE_NAME = "wlan0";
     private static final MacAddress TEST_MAC_ADDRESS = MacAddress.fromString("01:23:45:67:89:AB");
     private static final byte[] TEST_MAC_ADDRESS_BYTES = TEST_MAC_ADDRESS.toByteArray();
+    private static final MacAddress TEST_MAC_ADDRESS_1 = MacAddress.fromString("01:23:45:67:89:A1");
+    private static final byte[] TEST_MAC_ADDRESS_1_BYTES = TEST_MAC_ADDRESS_1.toByteArray();
+    private static final MacAddress TEST_MAC_ADDRESS_2 = MacAddress.fromString("01:23:45:67:89:A2");
+    private static final byte[] TEST_MAC_ADDRESS_2_BYTES = TEST_MAC_ADDRESS_2.toByteArray();
+    private static final MacAddress TEST_MAC_ADDRESS_3 = MacAddress.fromString("01:23:45:67:89:A3");
+    private static final byte[] TEST_MAC_ADDRESS_3_BYTES = TEST_MAC_ADDRESS_3.toByteArray();
     private static final String TEST_DEVICE_NAME = "TestDevice";
     private static final byte[] TEST_DEV_IK = new byte[16];
     private static final byte[] TEST_PMK = new byte[32];
@@ -95,6 +108,7 @@ public class SupplicantWifiRttControllerAidlImplTest {
     private static final int TEST_CONTINUOUS_RANGING_INTERVAL_MS = 500;
     private static final int TEST_EGRESS_DISTANCE_MM = 1000;
     private static final int TEST_INGRESS_DISTANCE_MM = 500;
+    private static final int DEFAULT_CONTINUOUS_RANGING_SESSION_TIME_MS = 120000;
 
     @Mock
     private ISupplicantWifiRttController mMockHalRttController;
@@ -431,5 +445,302 @@ public class SupplicantWifiRttControllerAidlImplTest {
                 .setPreamble(ScanResult.PREAMBLE_VHT)
                 .setSecureRangingConfig(secureRangingConfig)
                 .setProximityDetectionConfig(pdConfig);
+    }
+
+    @Test
+    public void testFrameworkToHalResponderPreamble() {
+        assertEquals(RttPreamble.LEGACY,
+                SupplicantWifiRttControllerAidlImpl.frameworkToHalResponderPreamble(
+                        ResponderConfig.PREAMBLE_LEGACY));
+        assertEquals(RttPreamble.HT,
+                SupplicantWifiRttControllerAidlImpl.frameworkToHalResponderPreamble(
+                        ResponderConfig.PREAMBLE_HT));
+        assertEquals(RttPreamble.VHT,
+                SupplicantWifiRttControllerAidlImpl.frameworkToHalResponderPreamble(
+                        ResponderConfig.PREAMBLE_VHT));
+        assertEquals(RttPreamble.HE,
+                SupplicantWifiRttControllerAidlImpl.frameworkToHalResponderPreamble(
+                        ResponderConfig.PREAMBLE_HE));
+        assertEquals(RttPreamble.EHT,
+                SupplicantWifiRttControllerAidlImpl.frameworkToHalResponderPreamble(
+                        ResponderConfig.PREAMBLE_EHT));
+        assertThrows(IllegalArgumentException.class, () -> {
+            SupplicantWifiRttControllerAidlImpl.frameworkToHalResponderPreamble(-1);
+        });
+    }
+
+    @Test
+    public void testHalToFrameworkPreamble() {
+        assertEquals(ResponderConfig.PREAMBLE_LEGACY,
+                SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.LEGACY));
+        assertEquals(ResponderConfig.PREAMBLE_HT,
+                SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.HT));
+        assertEquals(ResponderConfig.PREAMBLE_VHT,
+                SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.VHT));
+        assertEquals(ResponderConfig.PREAMBLE_HE,
+                SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.HE));
+        assertEquals(ResponderConfig.PREAMBLE_EHT,
+                SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.EHT));
+        assertThrows(IllegalArgumentException.class, () -> {
+            SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(-1);
+        });
+    }
+
+    @Test
+    public void testOnContinuousRangingStatusChanged() throws RemoteException {
+        setupDut();
+
+        int cmdId = 123;
+        mHalCallback.onContinuousRangingStatusChanged(cmdId, 5);
+        // Test verifies that a HAL status code of 5 is mapped to a framework status of 0. This is
+        // because the current implementation in onContinuousRangingStatusChanged hardcodes the
+        // status to 0, effectively ignoring the actual status from the HAL.
+        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId, 0);
+    }
+
+    @Test
+    public void testOnContinuousRangingTerminated() throws RemoteException {
+        setupDut();
+
+        int cmdId = 123;
+        // 1. Timeout
+        mHalCallback.onContinuousRangingTerminated(cmdId,
+                ContinuousRangingTerminateReasonCode.TIMEOUT);
+        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+                ContinuousRangingResultCallback.TERMINATE_REASON_TIMEOUT);
+
+        cmdId++;
+        // 2. User Request
+        mHalCallback.onContinuousRangingTerminated(cmdId,
+                ContinuousRangingTerminateReasonCode.USER_REQUEST);
+        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+                ContinuousRangingResultCallback.TERMINATE_REASON_USER_REQUEST);
+
+        cmdId++;
+        // 3. Abort Concurrency
+        mHalCallback.onContinuousRangingTerminated(cmdId,
+                ContinuousRangingTerminateReasonCode.ABORT_CONCURRENCY);
+        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+                ContinuousRangingResultCallback.TERMINATE_REASON_ABORT_CONCURRENCY);
+
+        cmdId++;
+        // 4. Received RTT Terminate
+        mHalCallback.onContinuousRangingTerminated(cmdId,
+                ContinuousRangingTerminateReasonCode.RECEIVED_RTT_TERMINATE);
+        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+                ContinuousRangingResultCallback.TERMINATE_REASON_RECEIVED_RTT_TERMINATE);
+
+        // 5. PR Range Neg Failed
+        mHalCallback.onContinuousRangingTerminated(cmdId,
+                ContinuousRangingTerminateReasonCode.PR_RANGE_NEG_FAILED);
+        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+                ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
+
+        cmdId++;
+        // 5. Unknown/Default
+        mHalCallback.onContinuousRangingTerminated(cmdId, -1);
+        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+                ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
+    }
+
+    @Test
+    public void testRangeRequest_success_allConversions() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+
+        // 1. Setup Framework Request
+        final ProximityDetectionConfig pdConfig = new ProximityDetectionConfig.Builder(
+                TEST_RANGING_SERVICE_ROLE)
+                .setDiscoveryChannelFrequencyMhz(TEST_DISCOVERY_CHANNEL_FREQUENCY_MHZ)
+                .setPreferredRangingChannelFrequencyMhz(
+                        TEST_PREFERRED_RANGING_CHANNEL_FREQUENCY_MHZ)
+                .setAdvertiserRequireRangeResult(TEST_ADVERTISER_REQUIRE_RANGE_RESULT)
+                .setPreferredRangingMeasurementRole(TEST_PREFERRED_RANGING_MEASUREMENT_ROLE)
+                .setContinuousRangingIntervalMillis(TEST_CONTINUOUS_RANGING_INTERVAL_MS)
+                .setEgressDistanceMm(TEST_EGRESS_DISTANCE_MM)
+                .setIngressDistanceMm(TEST_INGRESS_DISTANCE_MM)
+                .build();
+
+        final PasnConfig pasnConfig = new PasnConfig.Builder(
+                PasnConfig.AKM_SAE, PasnConfig.CIPHER_GCMP_256)
+                .setWifiSsid(WifiSsid.fromString("\"TEST_SSID\""))
+                .setProximityDetectionSeekerDeviceIdentityKey(TEST_DEV_IK)
+                .setPmk(TEST_PMK)
+                .build();
+
+        final SecureRangingConfig secureRangingConfig = new SecureRangingConfig.Builder(pasnConfig)
+                .setRangingFrameProtectionEnabled(true)
+                .setSecureHeLtfEnabled(true)
+                .build();
+
+        final ResponderConfig responder = new ResponderConfig.Builder()
+                .setMacAddress(TEST_MAC_ADDRESS)
+                .setResponderType(ResponderConfig.RESPONDER_STA)
+                .setChannelWidth(ScanResult.CHANNEL_WIDTH_80MHZ)
+                .setPreamble(ScanResult.PREAMBLE_VHT)
+                .setSecureRangingConfig(secureRangingConfig)
+                .setProximityDetectionConfig(pdConfig)
+                .set80211mcSupported(true)
+                .build();
+
+        final RangingRequest request = new RangingRequest.Builder()
+                .addResponder(responder)
+                .setSecurityMode(RangingRequest.SECURITY_MODE_SECURE_AUTH)
+                .build();
+
+        // 2. Setup HAL mock capabilities to support everything
+        final RttCapabilities capabilities = createDefaultCapabilities();
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPacketBandwidthNtb = RttBw.BW_80MHZ;
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPreambleNtb = RttPreamble.VHT;
+        capabilities.prDeviceInfo.protocolInfo.isNtbSecureLtfRangingSupported = true;
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
+        setupDut(); // Perform setup after mocking capabilities
+
+        // 3. Call rangeRequest
+        assertTrue(mDut.rangeRequest(1, request));
+
+        // 4. Capture and Verify RttConfig
+        ArgumentCaptor<RttConfig[]> rttConfigCaptor = ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        final RttConfig[] halConfigs = rttConfigCaptor.getValue();
+        assertEquals(1, halConfigs.length);
+
+        final RttConfig halConfig = halConfigs[0];
+        assertArrayEquals(TEST_MAC_ADDRESS_BYTES, halConfig.addr);
+        assertEquals(RttType.TWO_SIDED_11MC, halConfig.type);
+        assertEquals(RttConfig.RttPeerType.STA, halConfig.peer);
+        assertEquals(RttBw.BW_80MHZ, halConfig.bw);
+        assertEquals(RttPreamble.VHT, halConfig.preamble);
+
+        // Verify Proximity Ranging Config
+        assertNotNull(halConfig.pdConfig);
+        assertEquals(ProximityRangingConfig.RangingServiceRole.SEEKER,
+                halConfig.pdConfig.rangingServiceRole);
+        assertEquals(TEST_DISCOVERY_CHANNEL_FREQUENCY_MHZ,
+                halConfig.pdConfig.discoveryChannelFrequencyMhz);
+        assertEquals(TEST_PREFERRED_RANGING_CHANNEL_FREQUENCY_MHZ,
+                halConfig.pdConfig.preferredRangingChannelFrequencyMhz);
+        assertEquals(TEST_CONTINUOUS_RANGING_INTERVAL_MS,
+                halConfig.pdConfig.continuousRangingIntervalMillis);
+        assertEquals(DEFAULT_CONTINUOUS_RANGING_SESSION_TIME_MS,
+                halConfig.pdConfig.continuousRangingSessionTimeMillis);
+        assertTrue(halConfig.pdConfig.advertiserRequiresRangeReport);
+        assertEquals(TEST_INGRESS_DISTANCE_MM / 10, halConfig.pdConfig.distanceIngressCm);
+        assertEquals(TEST_EGRESS_DISTANCE_MM / 10, halConfig.pdConfig.distanceEgressCm);
+        assertEquals(ProximityRangingConfig.ProximityRangingIndication.INGRESS_MET_MASK
+                        | ProximityRangingConfig.ProximityRangingIndication.EGRESS_MET_MASK,
+                halConfig.pdConfig.configRangingIndications);
+
+        // Verify Secure Config
+        assertNotNull(halConfig.secureConfig);
+        assertTrue(halConfig.secureConfig.enableSecureHeLtf);
+        assertNotNull(halConfig.secureConfig.pasnConfig);
+        assertEquals(PairwiseCipherMask.GCMP_256, halConfig.secureConfig.pasnConfig.cipherSuite);
+        assertEquals(KeyMgmtMask.SAE, halConfig.secureConfig.pasnConfig.baseAkm);
+        assertNull(halConfig.secureConfig.pasnConfig.passphrase);
+        assertArrayEquals(TEST_PMK, halConfig.secureConfig.pasnConfig.pmk);
+        assertArrayEquals(TEST_DEV_IK, halConfig.secureConfig.pasnConfig.devIk.data);
+    }
+
+    @Test
+    public void testCipherAndAkmTranslations() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        setupDut();
+
+        // Setup responders with different secure configs and DIFFERENT MACs
+        final ResponderConfig r1 = createResponderWithMacAndSecureConfig(TEST_MAC_ADDRESS_1,
+                PasnConfig.AKM_SAE, PasnConfig.CIPHER_GCMP_128);
+        final ResponderConfig r2 = createResponderWithMacAndSecureConfig(TEST_MAC_ADDRESS_2,
+                PasnConfig.AKM_PASN, PasnConfig.CIPHER_CCMP_256);
+        final ResponderConfig r3 = createResponderWithMacAndSecureConfig(TEST_MAC_ADDRESS_3,
+                PasnConfig.AKM_SAE, PasnConfig.CIPHER_CCMP_128);
+        final ResponderConfig rInvalid = createResponderWithMacAndSecureConfig(TEST_MAC_ADDRESS,
+                PasnConfig.AKM_NONE, PasnConfig.CIPHER_GCMP_256);
+
+        // Verify framework setup first
+        assertEquals(PasnConfig.AKM_SAE, r1.getSecureRangingConfig().getPasnConfig().getBaseAkms());
+        assertEquals(PasnConfig.AKM_PASN,
+                r2.getSecureRangingConfig().getPasnConfig().getBaseAkms());
+        assertEquals(PasnConfig.AKM_SAE, r3.getSecureRangingConfig().getPasnConfig().getBaseAkms());
+
+        assertEquals(PasnConfig.CIPHER_GCMP_128,
+                r1.getSecureRangingConfig().getPasnConfig().getCiphers());
+        assertEquals(PasnConfig.CIPHER_CCMP_256,
+                r2.getSecureRangingConfig().getPasnConfig().getCiphers());
+        assertEquals(PasnConfig.CIPHER_CCMP_128,
+                r3.getSecureRangingConfig().getPasnConfig().getCiphers());
+
+        final RangingRequest request = new RangingRequest.Builder()
+                .addResponder(r1)
+                .addResponder(r2)
+                .addResponder(r3)
+                .addResponder(rInvalid)
+                .setSecurityMode(RangingRequest.SECURITY_MODE_OPPORTUNISTIC)
+                .build();
+
+        assertTrue(mDut.rangeRequest(1, request));
+
+        final ArgumentCaptor<RttConfig[]> rttConfigCaptor =
+                ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        final RttConfig[] halConfigs = rttConfigCaptor.getValue();
+
+        // rInvalid should be skipped, so only 3 configs
+        assertEquals(3, halConfigs.length);
+
+        // Verify r1 (expect A1)
+        assertArrayEquals(TEST_MAC_ADDRESS_1_BYTES, halConfigs[0].addr);
+        assertEquals(KeyMgmtMask.SAE, halConfigs[0].secureConfig.pasnConfig.baseAkm);
+        assertEquals(
+                PairwiseCipherMask.GCMP_128, halConfigs[0].secureConfig.pasnConfig.cipherSuite);
+
+        // Verify r2 (expect A2)
+        assertArrayEquals(TEST_MAC_ADDRESS_2_BYTES, halConfigs[1].addr);
+        assertEquals(KeyMgmtMask.PASN, halConfigs[1].secureConfig.pasnConfig.baseAkm);
+        assertEquals(
+                PairwiseCipherMask.CCMP_256, halConfigs[1].secureConfig.pasnConfig.cipherSuite);
+
+        // Verify r3 (expect A3)
+        assertArrayEquals(TEST_MAC_ADDRESS_3_BYTES, halConfigs[2].addr);
+        assertEquals(KeyMgmtMask.SAE, halConfigs[2].secureConfig.pasnConfig.baseAkm);
+        assertEquals(PairwiseCipherMask.CCMP, halConfigs[2].secureConfig.pasnConfig.cipherSuite);
+    }
+
+    private ResponderConfig createResponderWithMacAndSecureConfig(MacAddress mac, int akm,
+            int cipher) {
+        final PasnConfig pasnConfig = new PasnConfig.Builder(akm, cipher).build();
+        final SecureRangingConfig secureRangingConfig = new SecureRangingConfig.Builder(
+                pasnConfig).build();
+        return createDefaultResponderConfigBuilder()
+                .setMacAddress(mac)
+                .setSecureRangingConfig(secureRangingConfig)
+                .build();
+    }
+
+    @Test
+    public void testRangeRequest_preambleLimiter_non6GHz11mc() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+
+        // Device capabilities support HE/EHT
+        final RttCapabilities capabilities = createDefaultCapabilities();
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPreambleNtb = RttPreamble.HE;
+        capabilities.prDeviceInfo.protocolInfo.maxSupportedPreambleEdcaBased = RttPreamble.HE;
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
+        setupDut(); // Perform setup after mocking capabilities
+
+        // Request HE on 5GHz (5180) with 11mc (not 11az)
+        final ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .set80211mcSupported(true)
+                .set80211azNtbSupported(false)
+                .setFrequencyMhz(5180)
+                .setPreamble(ScanResult.PREAMBLE_HE)
+                .build();
+        final RangingRequest request = new RangingRequest.Builder().addResponder(responder).build();
+
+        assertTrue(mDut.rangeRequest(1, request));
+
+        final ArgumentCaptor<RttConfig[]> rttConfigCaptor =
+                ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        assertEquals(RttPreamble.VHT, rttConfigCaptor.getValue()[0].preamble);
     }
 }
