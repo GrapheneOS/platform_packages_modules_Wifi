@@ -20,6 +20,7 @@ import static android.net.wifi.WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -29,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -313,5 +315,28 @@ public class WifiP2pManagerTest {
         when(mP2pServiceMock.getSupportedFeatures()).thenReturn(
                 WifiP2pManager.FEATURE_PCC_MODE_ALLOW_LEGACY_AND_R2_CONNECTION);
         assertTrue(mDut.isPccModeSupported());
+    }
+
+    @Test
+    public void testSetGroupExternalGateway() throws Exception {
+        android.os.Messenger messenger = mock(android.os.Messenger.class);
+        when(mP2pServiceMock.getMessenger(any(), eq(PACKAGE_NAME), any())).thenReturn(messenger);
+        WifiP2pManager.Channel channel = mDut.initialize(
+                mContextMock, mTestLooper.getLooper(), null);
+        java.net.Inet4Address gateway =
+                (java.net.Inet4Address) java.net.InetAddress.getByName("192.168.49.1");
+        WifiP2pManager.ActionListener listener = mock(WifiP2pManager.ActionListener.class);
+
+        mDut.setGroupExternalGateway(channel, gateway, listener);
+
+        ArgumentCaptor<android.os.Message> msgCaptor =
+                ArgumentCaptor.forClass(android.os.Message.class);
+        verify(messenger, times(2)).send(msgCaptor.capture());
+        android.os.Message msg = msgCaptor.getAllValues().get(1);
+        assertEquals(WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY, msg.what);
+        Bundle bundle = msg.getData().getBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
+        assertNotNull(bundle);
+        assertEquals(gateway, bundle.getSerializable(
+                WifiP2pManager.EXTRA_PARAM_KEY_GATEWAY_IPV4_ADDRESS));
     }
 }

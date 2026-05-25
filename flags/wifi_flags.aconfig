@@ -420,6 +420,7 @@ flag {
 
 flag {
     name: "p2p_gc_network_agent"
+    is_exported: true
     namespace: "wifi"
     description: "Register a NetworkAgent for P2P Group Client connections."
     bug: "452296385"
