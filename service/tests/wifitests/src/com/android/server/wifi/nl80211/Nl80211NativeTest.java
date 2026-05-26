@@ -70,6 +70,7 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -80,13 +81,16 @@ import android.net.wifi.SoftApInfo;
 import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiContext;
 import android.net.wifi.WifiScanner;
+import android.net.wifi.flags.Flags;
 import android.net.wifi.nl80211.NativeWifiClient;
 import android.net.wifi.nl80211.WifiNl80211Manager;
+import android.net.wifi.nl80211.WifiScanResultInterceptor;
 import android.os.Bundle;
 import android.os.Handler;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.net.module.util.netlink.StructNlAttr;
 import com.android.net.module.util.netlink.StructNlMsgHdr;
@@ -102,6 +106,7 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.mockito.MockitoSession;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -3394,5 +3399,568 @@ public class Nl80211NativeTest {
                     .setFrequencyMhz(freq).build());
         }
         return builder.build();
+    }
+
+    private void assumeWifiScanResultInterceptorSupported() {
+        assumeTrue("WifiScanResultInterceptor is only supported on 26Q4 and above",
+                android.os.Build.VERSION.SDK_INT > 37);
+    }
+
+    @Test
+    public void testGetScanResults_interceptorEnabled_wificondPath_noInterception() {
+        assumeWifiScanResultInterceptorSupported();
+        mDut = initNl80211Native(true);
+        MockitoSession session = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(WifiScanResultInterceptor.class, withSettings().lenient())
+                .startMocking();
+        try {
+            when(Flags.wifiScanResultInterceptor()).thenReturn(true);
+
+            // Setup mock results from wificond
+            android.net.wifi.nl80211.NativeScanResult wificondResult =
+                    new android.net.wifi.nl80211.NativeScanResult();
+            wificondResult.ssid = new byte[]{'o', 'r', 'i', 'g'};
+            wificondResult.bssid = TEST_BSSID;
+            wificondResult.frequency = TEST_FREQ;
+            when(mWificondManager.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_SINGLE_SCAN))
+                    .thenReturn(List.of(wificondResult));
+
+            // Call getScanResults
+            List<NativeScanResult> finalResults = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_SINGLE_SCAN);
+
+            // Verify original results returned (not intercepted)
+            assertNotNull(finalResults);
+            assertEquals(1, finalResults.size());
+            assertArrayEquals(wificondResult.ssid, finalResults.get(0).ssid);
+
+            // Verify interceptor was NOT called
+            ExtendedMockito.verify(
+                    () -> WifiScanResultInterceptor.interceptScanResults(any(), any()),
+                    never());
+
+        } finally {
+            session.finishMocking();
+        }
+    }
+
+    @Test
+    public void testGetScanResults_interceptorEnabled_nativePath() {
+        assumeWifiScanResultInterceptorSupported();
+        mDut = initNl80211Native(false);
+        MockitoSession session = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(WifiScanResultInterceptor.class, withSettings().lenient())
+                .startMocking();
+        try {
+            when(Flags.wifiScanResultInterceptor()).thenReturn(true);
+            when(mResources.getBoolean(R.bool.config_wifiScanResultInterceptorEnabled))
+                    .thenReturn(true);
+
+            // 1. Setup interface and start scan to store params
+            Nl80211Utils.ScanCapabilities scanCapabilities =
+                    new Nl80211Utils.ScanCapabilities.Builder()
+                            .setMaxNumScanSsids(10)
+                            .build();
+            setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, scanCapabilities, null);
+
+            Bundle extraParams = new Bundle();
+            extraParams.putString("test_key", "test_value");
+            when(mNl80211Utils.triggerScan(eq(CLIENT_IFACE_INDEX), anyInt(), any(), any(), any()))
+                    .thenReturn(WifiScanner.REASON_SUCCEEDED);
+
+            int startScanResult = mDut.startScan(
+                    CLIENT_IFACE_NAME,
+                    WifiScanner.SCAN_TYPE_HIGH_ACCURACY,
+                    Set.of(2412),
+                    List.of(new byte[]{'h', 'i'}),
+                    extraParams);
+            assertEquals(WifiScanner.REASON_SUCCEEDED, startScanResult);
+
+            // 2. Setup mock results from native utils
+            List<NativeScanResult> nativeResults = new ArrayList<>();
+            NativeScanResult nativeResult = new NativeScanResult();
+            nativeResult.ssid = new byte[]{'o', 'r', 'i', 'g'};
+            nativeResult.bssid = TEST_BSSID;
+            nativeResult.frequency = TEST_FREQ;
+            nativeResults.add(nativeResult);
+            when(mNl80211Utils.getScanResults(eq(CLIENT_IFACE_NAME)))
+                    .thenReturn(nativeResults);
+
+            // 3. Setup mock interceptor behavior
+            android.net.wifi.nl80211.NativeScanResult interceptedResult =
+                    new android.net.wifi.nl80211.NativeScanResult();
+            interceptedResult.ssid = new byte[]{'i', 'n', 't', 'e', 'r'};
+            interceptedResult.bssid = TEST_BSSID_2;
+            interceptedResult.frequency = TEST_FREQ_2;
+
+            ArgumentCaptor<List<android.net.wifi.nl80211.NativeScanResult>> resultsCaptor =
+                    ArgumentCaptor.forClass(List.class);
+            ArgumentCaptor<Bundle> paramsCaptor = ArgumentCaptor.forClass(Bundle.class);
+
+            when(WifiScanResultInterceptor.interceptScanResults(
+                    resultsCaptor.capture(), paramsCaptor.capture()))
+                    .thenReturn(List.of(interceptedResult));
+
+            // 4. Call getScanResults
+            List<NativeScanResult> finalResults = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_SINGLE_SCAN);
+
+            // 5. Verify that getScanResults returns the intercepted scan results and not the
+            // original results returned by native wificond.
+            assertNotNull(finalResults);
+            assertEquals(1, finalResults.size());
+            assertArrayEquals(interceptedResult.ssid, finalResults.get(0).ssid);
+            assertArrayEquals(interceptedResult.bssid, finalResults.get(0).bssid);
+            assertEquals(interceptedResult.frequency, finalResults.get(0).frequency);
+
+            // Verify interceptor was called with original results and correct params
+            assertEquals(1, resultsCaptor.getValue().size());
+            assertArrayEquals(nativeResult.ssid, resultsCaptor.getValue().get(0).ssid);
+
+            Bundle capturedParams = paramsCaptor.getValue();
+            assertNotNull(capturedParams);
+            assertEquals("test_value", capturedParams.getString("test_key"));
+            List<byte[]> capturedHiddenSsids =
+                    (List<byte[]>) capturedParams.getSerializable(
+                            WifiScanResultInterceptor.EXTRA_SCANNING_PARAM_HIDDEN_SSIDS);
+            assertNotNull(capturedHiddenSsids);
+            assertEquals(1, capturedHiddenSsids.size());
+            assertArrayEquals(new byte[]{'h', 'i'}, capturedHiddenSsids.get(0));
+
+        } finally {
+            session.finishMocking();
+        }
+    }
+
+    @Test
+    public void testGetScanResults_pnoInterceptorEnabled_nativePath() {
+        assumeWifiScanResultInterceptorSupported();
+        mDut = initNl80211Native(false);
+        MockitoSession session = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(WifiScanResultInterceptor.class, withSettings().lenient())
+                .startMocking();
+        try {
+            when(Flags.wifiScanResultInterceptor()).thenReturn(true);
+            when(mResources.getBoolean(R.bool.config_wifiScanResultInterceptorEnabled))
+                    .thenReturn(true);
+
+            // 1. Setup native interface PNO support
+            Nl80211Utils.ScanCapabilities scanCapabilities =
+                    new Nl80211Utils.ScanCapabilities.Builder()
+                            .setMaxNumScanSsids(0)
+                            .setMaxNumSchedScanSsids(1)
+                            .setMaxMatchSets(1)
+                            .setMaxNumScanPlans(2)
+                            .setMaxScanPlanIntervalSeconds(10)
+                            .setMaxScanPlanIterations(3)
+                            .build();
+            Nl80211Utils.WiphyFeatures wiphyFeatures =
+                    new Nl80211Utils.WiphyFeatures.Builder()
+                            .setSupportsRandomMacSchedScan(true)
+                            .setSupportsLowPowerOneShotScan(true)
+                            .setSupportsExtSchedScanRelativeRssi(true)
+                            .build();
+            Nl80211Utils.WiphyInfo wiphyInfo = new Nl80211Utils.WiphyInfo.Builder()
+                    .setBandInfo(new Nl80211Utils.BandInfo.Builder().build())
+                    .setScanCapabilities(scanCapabilities)
+                    .setWiphyFeatures(wiphyFeatures)
+                    .setDriverCapabilities(mock(Nl80211Utils.DriverCapabilities.class))
+                    .build();
+
+            setupClientModeInterfaceForTest(WIPHY_INDEX_0, wiphyInfo.bandInfo, scanCapabilities,
+                    wiphyFeatures);
+
+            // 2. Setup PnoSettings and start PnoScan
+            com.android.server.wifi.nl80211.PnoNetwork pnoNetwork =
+                    new com.android.server.wifi.nl80211.PnoNetwork();
+            pnoNetwork.setHidden(true);
+            pnoNetwork.setSsid("test-ssid".getBytes());
+            pnoNetwork.setFrequenciesMhz(new int[]{2412});
+
+            com.android.server.wifi.nl80211.PnoSettings serverPnoSettings =
+                    new com.android.server.wifi.nl80211.PnoSettings();
+            serverPnoSettings.setPnoNetworks(List.of(pnoNetwork));
+
+            when(mNl80211Utils.startPnoScan(
+                    anyInt(), any(), anyLong(), anyInt(), anyInt(), anyBoolean(), anyBoolean(),
+                    anyBoolean(), any(), any(), any()))
+                    .thenReturn(WifiScanner.REASON_SUCCEEDED);
+
+            assertTrue(mDut.startPnoScan(
+                    CLIENT_IFACE_NAME, serverPnoSettings, mExecutor, mPnoScanRequestCallback));
+
+            // 3. Setup mock results from native utils
+            List<NativeScanResult> nativeResults = new ArrayList<>();
+            NativeScanResult nativeResult = new NativeScanResult();
+            nativeResult.ssid = new byte[]{'o', 'r', 'i', 'g'};
+            nativeResult.bssid = TEST_BSSID;
+            nativeResult.frequency = TEST_FREQ;
+            nativeResults.add(nativeResult);
+            when(mNl80211Utils.getScanResults(eq(CLIENT_IFACE_NAME)))
+                    .thenReturn(nativeResults);
+
+            // 4. Setup mock interceptor behavior
+            android.net.wifi.nl80211.NativeScanResult interceptedResult =
+                    new android.net.wifi.nl80211.NativeScanResult();
+            interceptedResult.ssid = new byte[]{'i', 'n', 't', 'e', 'r'};
+            interceptedResult.bssid = TEST_BSSID_2;
+            interceptedResult.frequency = TEST_FREQ_2;
+
+            ArgumentCaptor<List<android.net.wifi.nl80211.NativeScanResult>> resultsCaptor =
+                    ArgumentCaptor.forClass(List.class);
+            ArgumentCaptor<Bundle> paramsCaptor = ArgumentCaptor.forClass(Bundle.class);
+
+            when(WifiScanResultInterceptor.interceptPnoScanResults(
+                    resultsCaptor.capture(), paramsCaptor.capture()))
+                    .thenReturn(List.of(interceptedResult));
+
+            // 5. Call getScanResults with SCAN_TYPE_PNO_SCAN
+            List<NativeScanResult> finalResults = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_PNO_SCAN);
+
+            // 6. Verify that getScanResults returns the intercepted PNO scan results and not
+            // the original results returned by native wificond.
+            assertNotNull(finalResults);
+            assertEquals(1, finalResults.size());
+            assertArrayEquals(interceptedResult.ssid, finalResults.get(0).ssid);
+            assertArrayEquals(interceptedResult.bssid, finalResults.get(0).bssid);
+            assertEquals(interceptedResult.frequency, finalResults.get(0).frequency);
+
+            // Verify interceptor was called with original results and correct params
+            assertEquals(1, resultsCaptor.getValue().size());
+            assertArrayEquals(nativeResult.ssid, resultsCaptor.getValue().get(0).ssid);
+
+            Bundle capturedParams = paramsCaptor.getValue();
+            assertNotNull(capturedParams);
+            android.net.wifi.nl80211.PnoSettings capturedPnoSettings =
+                    capturedParams.getParcelable(
+                            WifiScanResultInterceptor.EXTRA_PNO_SETTINGS);
+            assertNotNull(capturedPnoSettings);
+            assertEquals(1, capturedPnoSettings.getPnoNetworks().size());
+            assertArrayEquals("test-ssid".getBytes(),
+                    capturedPnoSettings.getPnoNetworks().get(0).getSsid());
+
+        } finally {
+            session.finishMocking();
+        }
+    }
+
+    @Test
+    public void testGetScanResults_flagDisabled_returnsOriginalResults() {
+        assumeWifiScanResultInterceptorSupported();
+        mDut = initNl80211Native(false); // Use native path
+        MockitoSession session = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(WifiScanResultInterceptor.class, withSettings().lenient())
+                .startMocking();
+        try {
+            when(Flags.wifiScanResultInterceptor()).thenReturn(false);
+
+            // Setup native interface
+            Nl80211Utils.ScanCapabilities scanCapabilities =
+                    new Nl80211Utils.ScanCapabilities.Builder()
+                            .setMaxNumScanSsids(10)
+                            .build();
+            setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, scanCapabilities, null);
+
+            // Setup mock results from native utils
+            List<NativeScanResult> nativeResults = new ArrayList<>();
+            NativeScanResult nativeResult = new NativeScanResult();
+            nativeResult.ssid = new byte[]{'o', 'r', 'i', 'g'};
+            nativeResult.bssid = TEST_BSSID;
+            nativeResult.frequency = TEST_FREQ;
+            nativeResults.add(nativeResult);
+            when(mNl80211Utils.getScanResults(eq(CLIENT_IFACE_NAME)))
+                    .thenReturn(nativeResults);
+
+            // Call getScanResults
+            List<NativeScanResult> finalResults = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_SINGLE_SCAN);
+
+            // Verify that original scan results are returned directly because the
+            // wifiScanResultInterceptor flag is disabled.
+            assertNotNull(finalResults);
+            assertEquals(1, finalResults.size());
+            assertArrayEquals(nativeResult.ssid, finalResults.get(0).ssid);
+
+            // Verify interceptor was NOT called
+            ExtendedMockito.verify(
+                    () -> WifiScanResultInterceptor.interceptScanResults(any(), any()),
+                    never());
+
+        } finally {
+            session.finishMocking();
+        }
+    }
+
+    @Test
+    public void testGetScanResults_interceptorThrowsUnsupportedOperation_returnsOriginalResults() {
+        assumeWifiScanResultInterceptorSupported();
+        mDut = initNl80211Native(false); // Use native path
+        MockitoSession session = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(WifiScanResultInterceptor.class, withSettings().lenient())
+                .startMocking();
+        try {
+            when(Flags.wifiScanResultInterceptor()).thenReturn(true);
+            when(mResources.getBoolean(R.bool.config_wifiScanResultInterceptorEnabled))
+                    .thenReturn(true);
+
+            // Setup native interface
+            Nl80211Utils.ScanCapabilities scanCapabilities =
+                    new Nl80211Utils.ScanCapabilities.Builder()
+                            .setMaxNumScanSsids(10)
+                            .build();
+            setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, scanCapabilities, null);
+
+            // Start scan to store params
+            when(mNl80211Utils.triggerScan(eq(CLIENT_IFACE_INDEX), anyInt(), any(), any(), any()))
+                    .thenReturn(WifiScanner.REASON_SUCCEEDED);
+            mDut.startScan(
+                    CLIENT_IFACE_NAME, WifiScanner.SCAN_TYPE_HIGH_ACCURACY,
+                    null, List.of(), null);
+
+            // Setup mock results from native utils
+            List<NativeScanResult> nativeResults = new ArrayList<>();
+            NativeScanResult nativeResult = new NativeScanResult();
+            nativeResult.ssid = new byte[]{'o', 'r', 'i', 'g'};
+            nativeResult.bssid = TEST_BSSID;
+            nativeResult.frequency = TEST_FREQ;
+            nativeResults.add(nativeResult);
+            when(mNl80211Utils.getScanResults(eq(CLIENT_IFACE_NAME)))
+                    .thenReturn(nativeResults);
+
+            // Setup mock interceptor to throw UnsupportedOperationException
+            when(WifiScanResultInterceptor.interceptScanResults(any(), any()))
+                    .thenThrow(new UnsupportedOperationException("Not implemented"));
+
+            // Call getScanResults
+            List<NativeScanResult> finalResults = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_SINGLE_SCAN);
+
+            // Verify it falls back to original scan results when the interceptor throws
+            // UnsupportedOperationException.
+            assertNotNull(finalResults);
+            assertEquals(1, finalResults.size());
+            assertArrayEquals(nativeResult.ssid, finalResults.get(0).ssid);
+
+        } finally {
+            session.finishMocking();
+        }
+    }
+
+    @Test
+    public void testGetScanResults_interceptorDisabledViaResource_returnsOriginalResults() {
+        assumeWifiScanResultInterceptorSupported();
+        mDut = initNl80211Native(false); // Use native path
+        MockitoSession session = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(WifiScanResultInterceptor.class, withSettings().lenient())
+                .startMocking();
+        try {
+            when(Flags.wifiScanResultInterceptor()).thenReturn(true);
+            // Master config overlay switch is DISABLED
+            when(mResources.getBoolean(R.bool.config_wifiScanResultInterceptorEnabled))
+                    .thenReturn(false);
+
+            // Setup native interface
+            Nl80211Utils.ScanCapabilities scanCapabilities =
+                    new Nl80211Utils.ScanCapabilities.Builder()
+                            .setMaxNumScanSsids(10)
+                            .build();
+            setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, scanCapabilities, null);
+
+            // Setup mock results from native utils
+            List<NativeScanResult> nativeResults = new ArrayList<>();
+            NativeScanResult nativeResult = new NativeScanResult();
+            nativeResult.ssid = new byte[]{'o', 'r', 'i', 'g'};
+            nativeResult.bssid = TEST_BSSID;
+            nativeResult.frequency = TEST_FREQ;
+            nativeResults.add(nativeResult);
+            when(mNl80211Utils.getScanResults(eq(CLIENT_IFACE_NAME)))
+                    .thenReturn(nativeResults);
+
+            // Call getScanResults
+            List<NativeScanResult> finalResults = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_SINGLE_SCAN);
+
+            // Verify that original scan results are returned directly because the
+            // resource flag is disabled
+            assertNotNull(finalResults);
+            assertEquals(1, finalResults.size());
+            assertArrayEquals(nativeResult.ssid, finalResults.get(0).ssid);
+
+            // Verify that the interceptor was NEVER called
+            ExtendedMockito.verify(
+                    () -> WifiScanResultInterceptor.interceptScanResults(any(), any()),
+                    never());
+
+        } finally {
+            session.finishMocking();
+        }
+    }
+
+    @Test
+    public void testGetScanResults_interceptorThrowsUnsupportedOperation_cachesUnsupportedState() {
+        assumeWifiScanResultInterceptorSupported();
+        mDut = initNl80211Native(false); // Use native path
+        MockitoSession session = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(WifiScanResultInterceptor.class, withSettings().lenient())
+                .startMocking();
+        try {
+            when(Flags.wifiScanResultInterceptor()).thenReturn(true);
+            // Master config overlay switch is ENABLED
+            when(mResources.getBoolean(R.bool.config_wifiScanResultInterceptorEnabled))
+                    .thenReturn(true);
+
+            // Setup native interface
+            Nl80211Utils.ScanCapabilities scanCapabilities =
+                    new Nl80211Utils.ScanCapabilities.Builder()
+                            .setMaxNumScanSsids(10)
+                            .build();
+            setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, scanCapabilities, null);
+
+            // Start scan to store params
+            when(mNl80211Utils.triggerScan(eq(CLIENT_IFACE_INDEX), anyInt(), any(), any(), any()))
+                    .thenReturn(WifiScanner.REASON_SUCCEEDED);
+            mDut.startScan(
+                    CLIENT_IFACE_NAME, WifiScanner.SCAN_TYPE_HIGH_ACCURACY,
+                    null, List.of(), null);
+
+            // Setup mock results from native utils
+            List<NativeScanResult> nativeResults = new ArrayList<>();
+            NativeScanResult nativeResult = new NativeScanResult();
+            nativeResult.ssid = new byte[]{'o', 'r', 'i', 'g'};
+            nativeResult.bssid = TEST_BSSID;
+            nativeResult.frequency = TEST_FREQ;
+            nativeResults.add(nativeResult);
+            when(mNl80211Utils.getScanResults(eq(CLIENT_IFACE_NAME)))
+                    .thenReturn(nativeResults);
+
+            // Setup mock interceptor to throw UnsupportedOperationException
+            when(WifiScanResultInterceptor.interceptScanResults(any(), any()))
+                    .thenThrow(new UnsupportedOperationException("Not implemented"));
+
+            // 1. First call - should trigger dynamic interceptor call and catch exception.
+            List<NativeScanResult> finalResults1 = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_SINGLE_SCAN);
+            assertNotNull(finalResults1);
+            assertEquals(1, finalResults1.size());
+
+            // 2. Second call - should exit early before object conversion or interceptor execution.
+            List<NativeScanResult> finalResults2 = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_SINGLE_SCAN);
+            assertNotNull(finalResults2);
+            assertEquals(1, finalResults2.size());
+
+            // Verify that the static interceptor method was only called exactly ONCE total,
+            // proving that the exception caching is functioning and prevents subsequent attempts.
+            ExtendedMockito.verify(
+                    () -> WifiScanResultInterceptor.interceptScanResults(any(), any()),
+                    times(1));
+
+        } finally {
+            session.finishMocking();
+        }
+    }
+
+    @Test
+    public void
+            testGetScanResults_pnoInterceptorThrowsUnsupportedOperation_cachesUnsupportedState() {
+        assumeWifiScanResultInterceptorSupported();
+        mDut = initNl80211Native(false); // Use native path
+        MockitoSession session = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(WifiScanResultInterceptor.class, withSettings().lenient())
+                .startMocking();
+        try {
+            when(Flags.wifiScanResultInterceptor()).thenReturn(true);
+            // Master config overlay switch is ENABLED
+            when(mResources.getBoolean(R.bool.config_wifiScanResultInterceptorEnabled))
+                    .thenReturn(true);
+
+            // 1. Setup native interface PNO support
+            Nl80211Utils.ScanCapabilities scanCapabilities =
+                    new Nl80211Utils.ScanCapabilities.Builder()
+                            .setMaxNumScanSsids(0)
+                            .setMaxNumSchedScanSsids(1)
+                            .setMaxMatchSets(1)
+                            .setMaxNumScanPlans(2)
+                            .setMaxScanPlanIntervalSeconds(10)
+                            .setMaxScanPlanIterations(3)
+                            .build();
+            Nl80211Utils.WiphyFeatures wiphyFeatures =
+                    new Nl80211Utils.WiphyFeatures.Builder()
+                            .setSupportsRandomMacSchedScan(true)
+                            .setSupportsLowPowerOneShotScan(true)
+                            .setSupportsExtSchedScanRelativeRssi(true)
+                            .build();
+            Nl80211Utils.WiphyInfo wiphyInfo = new Nl80211Utils.WiphyInfo.Builder()
+                    .setBandInfo(new Nl80211Utils.BandInfo.Builder().build())
+                    .setScanCapabilities(scanCapabilities)
+                    .setWiphyFeatures(wiphyFeatures)
+                    .setDriverCapabilities(mock(Nl80211Utils.DriverCapabilities.class))
+                    .build();
+            setupClientModeInterfaceForTest(WIPHY_INDEX_0, wiphyInfo.bandInfo, scanCapabilities,
+                    wiphyFeatures);
+
+            // 2. Setup PnoSettings and start PnoScan
+            com.android.server.wifi.nl80211.PnoNetwork pnoNetwork =
+                    new com.android.server.wifi.nl80211.PnoNetwork();
+            pnoNetwork.setHidden(true);
+            pnoNetwork.setSsid("test-ssid".getBytes());
+            pnoNetwork.setFrequenciesMhz(new int[]{2412});
+
+            com.android.server.wifi.nl80211.PnoSettings serverPnoSettings =
+                    new com.android.server.wifi.nl80211.PnoSettings();
+            serverPnoSettings.setPnoNetworks(List.of(pnoNetwork));
+
+            when(mNl80211Utils.startPnoScan(
+                    anyInt(), any(), anyLong(), anyInt(), anyInt(), anyBoolean(), anyBoolean(),
+                    anyBoolean(), any(), any(), any()))
+                    .thenReturn(WifiScanner.REASON_SUCCEEDED);
+            assertTrue(mDut.startPnoScan(
+                    CLIENT_IFACE_NAME, serverPnoSettings, mExecutor, mPnoScanRequestCallback));
+
+            // Setup mock results from native utils
+            List<NativeScanResult> nativeResults = new ArrayList<>();
+            NativeScanResult nativeResult = new NativeScanResult();
+            nativeResult.ssid = new byte[]{'o', 'r', 'i', 'g'};
+            nativeResult.bssid = TEST_BSSID;
+            nativeResult.frequency = TEST_FREQ;
+            nativeResults.add(nativeResult);
+            when(mNl80211Utils.getScanResults(eq(CLIENT_IFACE_NAME)))
+                    .thenReturn(nativeResults);
+
+            // Setup mock interceptor to throw UnsupportedOperationException
+            when(WifiScanResultInterceptor.interceptPnoScanResults(any(), any()))
+                    .thenThrow(new UnsupportedOperationException("Not implemented"));
+
+            // 1. First call - should trigger dynamic interceptor call and catch exception.
+            List<NativeScanResult> finalResults1 = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_PNO_SCAN);
+            assertNotNull(finalResults1);
+            assertEquals(1, finalResults1.size());
+
+            // 2. Second call - should exit early before object conversion or interceptor execution.
+            List<NativeScanResult> finalResults2 = mDut.getScanResults(
+                    CLIENT_IFACE_NAME, Nl80211Native.SCAN_TYPE_PNO_SCAN);
+            assertNotNull(finalResults2);
+            assertEquals(1, finalResults2.size());
+
+            // Verify that the static interceptor method was only called exactly ONCE total,
+            // proving that the exception caching is functioning and prevents subsequent attempts.
+            ExtendedMockito.verify(
+                    () -> WifiScanResultInterceptor.interceptPnoScanResults(any(), any()),
+                    times(1));
+
+        } finally {
+            session.finishMocking();
+        }
     }
 }
