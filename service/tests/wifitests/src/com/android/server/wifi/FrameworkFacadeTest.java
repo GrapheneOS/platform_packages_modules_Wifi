@@ -24,9 +24,16 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import android.app.ActivityManager;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.wifi.WifiContext;
+import android.os.Process;
+import android.os.UserHandle;
+import android.os.WorkSource;
 import android.provider.Settings;
 
 import androidx.test.filters.SmallTest;
@@ -59,12 +66,14 @@ public class FrameworkFacadeTest extends WifiBaseTest {
         MockitoAnnotations.initMocks(this);
         mSession = mockitoSession()
                 .mockStatic(Settings.Global.class)
+                .mockStatic(ActivityManager.class)
                 .strictness(Strictness.LENIENT)
                 .startMocking();
         mFrameworkFacade = new FrameworkFacade();
         mResourceCache = new MockResourceCache(mContext);
         when(mContext.getResourceCache()).thenReturn(mResourceCache);
         when(mContext.getContentResolver()).thenReturn(mContentResolver);
+        when(ActivityManager.getCurrentUser()).thenReturn(UserHandle.USER_SYSTEM);
     }
 
     @After
@@ -108,5 +117,45 @@ public class FrameworkFacadeTest extends WifiBaseTest {
         mResourceCache.setString(R.string.config_wifiTetheringConfigStateSettingName, "");
 
         assertFalse(mFrameworkFacade.isRestrictedMode(mContext));
+    }
+
+    /**
+     * Verify getSettingsWorkSource returns a WorkSource with "com.android.settings" package name
+     * as fallback when the wifi settings activity cannot be resolved.
+     */
+    @Test
+    public void testGetSettingsWorkSourceFallback() {
+        PackageManager packageManager = Mockito.mock(PackageManager.class);
+        when(mContext.getPackageManager()).thenReturn(packageManager);
+        when(packageManager.queryIntentActivitiesAsUser(
+                Mockito.any(), Mockito.anyInt(), Mockito.any()))
+                .thenReturn(null);
+
+        WorkSource ws = mFrameworkFacade.getSettingsWorkSource(mContext);
+        assertTrue(ws.getUid(0) == Process.SYSTEM_UID);
+        assertTrue("com.android.settings".equals(ws.getPackageName(0)));
+    }
+
+    /**
+     * Verify getSettingsWorkSource returns a WorkSource with the resolved package name
+     * when the wifi settings activity is resolved successfully.
+     */
+    @Test
+    public void testGetSettingsWorkSourceSuccess() {
+        PackageManager packageManager = Mockito.mock(PackageManager.class);
+        when(mContext.getPackageManager()).thenReturn(packageManager);
+
+        ResolveInfo resolveInfo = new ResolveInfo();
+        resolveInfo.activityInfo = new ActivityInfo();
+        resolveInfo.activityInfo.packageName = "com.example.settings";
+        java.util.List<ResolveInfo> resolveInfos = java.util.Arrays.asList(resolveInfo);
+
+        when(packageManager.queryIntentActivitiesAsUser(
+                Mockito.any(), Mockito.anyInt(), Mockito.any()))
+                .thenReturn(resolveInfos);
+
+        WorkSource ws = mFrameworkFacade.getSettingsWorkSource(mContext);
+        assertTrue(ws.getUid(0) == Process.SYSTEM_UID);
+        assertTrue("com.example.settings".equals(ws.getPackageName(0)));
     }
 }
