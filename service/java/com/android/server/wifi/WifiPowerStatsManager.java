@@ -476,7 +476,7 @@ public class WifiPowerStatsManager {
      * @return A unified {@link WifiChipStats} object.
      */
     @Nullable
-    public WifiChipStats getPowerStatsForMetrics() {
+    public synchronized WifiChipStats getPowerStatsForMetrics() {
         WifiChipStats stats = null;
         int statsSource = STATS_SOURCE_LEGACY;
 

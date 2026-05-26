@@ -1967,14 +1967,14 @@ public class WifiMetrics {
      * @param event The event for which to cache the Wi-Fi chip power stats.
      */
     public void cacheWifiPowerStats(int event) {
+        if (mWifiPowerStatsManager == null) return;
+        WifiChipStats wifiChipStats = mWifiPowerStatsManager.getPowerStatsForMetrics();
+        if (wifiChipStats == null) {
+            Log.e(TAG, "get null Wifi chip stats for event: " + event);
+            return;
+        }
         synchronized (mLock) {
-            if (mWifiPowerStatsManager == null) return;
             long now = mClock.getElapsedSinceBootMillis();
-            WifiChipStats wifiChipStats = mWifiPowerStatsManager.getPowerStatsForMetrics();
-            if (wifiChipStats == null) {
-                Log.e(TAG, "get null Wifi chip stats for event: " + event);
-                return;
-            }
             mPreviousPowerDataPerEvent.put(event, new WifiPowerStatsData(wifiChipStats, now));
         }
     }
@@ -2088,6 +2088,9 @@ public class WifiMetrics {
         if (!SdkLevel.isAtLeastT()) {
             return;
         }
+        if (mWifiPowerStatsManager == null) return;
+        WifiChipStats currentWifiChipStats = mWifiPowerStatsManager.getPowerStatsForMetrics();
+
         synchronized (mLock) {
             /*
              * If the event is not battery drop, then the previous event is the event minus 1,
@@ -2107,7 +2110,13 @@ public class WifiMetrics {
                 // No previous power data for battery drop event, so cache the current power data.
                 if (event ==
                     WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_BATTERY_DROP) {
-                    cacheWifiPowerStats(event);
+                    if (currentWifiChipStats != null) {
+                        mPreviousPowerDataPerEvent.put(
+                                event,
+                                new WifiPowerStatsData(currentWifiChipStats, currentTimestamp));
+                    } else {
+                        Log.e(TAG, "get null Wifi chip stats for caching event: " + event);
+                    }
                 } else {
                     mPreviousPowerDataPerEvent.remove(previousCachedEvent);
                     Log.e(TAG, "Previous power data not found for event " + previousCachedEvent);
@@ -2115,9 +2124,6 @@ public class WifiMetrics {
                 return;
             }
 
-            if (mWifiPowerStatsManager == null) return;
-            // Get the current Wifi chip power stats.
-            WifiChipStats currentWifiChipStats = mWifiPowerStatsManager.getPowerStatsForMetrics();
             if (currentWifiChipStats == null) {
                 Log.e(TAG, "Current Wifi chip stats is null");
                 return;
