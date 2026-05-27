@@ -55,8 +55,10 @@ import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.ActivityManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.ConnectivityManager;
@@ -698,6 +700,8 @@ public class WifiMetrics {
     @VisibleForTesting
     final Map<Integer, WifiPowerStatsData> mPreviousPowerDataPerEvent =
             new HashMap<>();
+    private IntentFilter mFilter;
+    private int mLastBatteryLevel = -1;
 
     /** Wi-Fi link specific metrics (MLO). */
     public static class LinkMetrics {
@@ -1847,6 +1851,9 @@ public class WifiMetrics {
                     }
                 });
         mWifiGlobals = wifiGlobals;
+        mFilter = new IntentFilter();
+        mFilter.addAction(Intent.ACTION_BATTERY_CHANGED);
+        mContext.registerReceiver(mReceiver, mFilter);
     }
 
     /** Sets internal ScoringParams member */
@@ -1961,6 +1968,24 @@ public class WifiMetrics {
             mWifiRole = mWifiRole & ~(1 << wifiRole);
         }
     }
+
+    BroadcastReceiver mReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            synchronized (mLock) {
+                String action = intent.getAction();
+                if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
+                    int level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+                    // Report PowerStats on battery level drop
+                    if (mLastBatteryLevel == -1 || level < mLastBatteryLevel) {
+                        reportWifiPowerStats(
+                                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_BATTERY_DROP);
+                    }
+                    mLastBatteryLevel = level;
+                }
+            }
+        }
+    };
 
     /**
      * Cache the Wifi chip power stats for the given event.

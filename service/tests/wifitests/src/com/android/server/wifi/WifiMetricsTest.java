@@ -84,6 +84,7 @@ import static java.lang.StrictMath.toIntExact;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.MacAddress;
 import android.net.Network;
@@ -8100,6 +8101,64 @@ public class WifiMetricsTest extends WifiBaseTest {
                 anyInt(), anyInt(), any(), // ChipPowerState
                 anyInt(), anyInt(), anyInt()),
                     never());
+    }
+
+    @Test
+    public void testBatteryChangedReceiver() {
+        if (!SdkLevel.isAtLeastT()) return;
+        // Setup cached power stats
+        int event = WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_BATTERY_DROP;
+        WifiChipStats.CoreRadioStats[] cachedCoreRadioStats = new WifiChipStats.CoreRadioStats[]{
+                new WifiChipStats.CoreRadioStats(0, 1000, 100, 200, 2, new int[]{100, 200})};
+        WifiChipStats.TxRateStats[] cachedTxRateStats = new WifiChipStats.TxRateStats[]{
+                new WifiChipStats.TxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
+        WifiChipStats.RxRateStats[] cachedRxRateStats = new WifiChipStats.RxRateStats[]{
+                new WifiChipStats.RxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
+        WifiChipStats.ChipPowerState cachedChipPowerState =
+                new WifiChipStats.ChipPowerState(2000, 3, new int[]{200, 400, 300});
+        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(1, cachedCoreRadioStats,
+                cachedTxRateStats, cachedRxRateStats, cachedChipPowerState);
+        when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(cachedWifiChipStats);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(1000L);
+        // Simulate 1st battery change
+        Intent intent = new Intent(Intent.ACTION_BATTERY_CHANGED);
+        intent.putExtra(android.os.BatteryManager.EXTRA_LEVEL, 50);
+        mWifiMetrics.mReceiver.onReceive(mContext, intent);
+
+        verify(mWifiPowerStatsManager).getPowerStatsForMetrics();
+
+        // Setup current power stats
+        WifiChipStats.CoreRadioStats[] currentCoreRadioStats = new WifiChipStats.CoreRadioStats[]{
+                new WifiChipStats.CoreRadioStats(0, 2000, 200, 400, 3, new int[]{200, 400, 300})};
+        WifiChipStats.TxRateStats[] currentTxRateStats = new WifiChipStats.TxRateStats[]{
+                new WifiChipStats.TxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 2000)))};
+        WifiChipStats.RxRateStats[] currentRxRateStats = new WifiChipStats.RxRateStats[]{
+                new WifiChipStats.RxRateStats(0,
+                    Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 2000)))};
+        WifiChipStats.ChipPowerState currentChipPowerState =
+                new WifiChipStats.ChipPowerState(4000, 3, new int[]{400, 800, 600});
+        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(1,
+                currentCoreRadioStats, currentTxRateStats, currentRxRateStats,
+                currentChipPowerState);
+        when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(currentWifiChipStats);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(2000L);
+        // Simulate 2nd battery change
+        Intent intent2 = new Intent(Intent.ACTION_BATTERY_CHANGED);
+        intent2.putExtra(android.os.BatteryManager.EXTRA_LEVEL, 49);
+        mWifiMetrics.mReceiver.onReceive(mContext, intent2);
+
+        verify(mWifiPowerStatsManager, times(2)).getPowerStatsForMetrics();
+
+        ExtendedMockito.verify(() -> WifiStatsLog.write(
+                eq(WifiStatsLog.WIFI_POWER_STATS_REPORTED),
+                anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any(), // CoreRadioStats
+                any(), any(), any(), any(), any(), // TxRateStats
+                any(), any(), any(), any(), any(), // RxRateStats
+                anyInt(), anyInt(), any(), // ChipPowerState
+                anyInt(), anyInt(), eq(event)), times(1));
     }
 
     @Test
