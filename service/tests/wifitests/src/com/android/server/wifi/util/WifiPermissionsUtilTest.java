@@ -25,6 +25,7 @@ import static android.Manifest.permission.REQUEST_COMPANION_PROFILE_NEARBY_DEVIC
 import static android.content.pm.PackageManager.GET_PERMISSIONS;
 import static android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -47,6 +48,7 @@ import static org.mockito.Mockito.withSettings;
 import android.Manifest;
 import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.content.AttributionSource;
 import android.content.ComponentName;
@@ -2154,5 +2156,64 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
         when(UserHandle.getUserHandleForUid(eq(TEST_CALLING_UID))).thenReturn(testUserHandle);
         when(UserHandle.getUserHandleForUid(eq(otherCallingUid))).thenReturn(testUserHandle);
         assertTrue(codeUnderTest.areTwoAppsFromSameUser(TEST_CALLING_UID, otherCallingUid));
+    }
+
+    @Test
+    public void testGetWifiNetworkSelectionPolicy_returnsRestrictionPolicy() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastB());
+        mSession =
+                ExtendedMockito.mockitoSession()
+                        .mockStatic(com.android.wifi.flags.Flags.class, withSettings().lenient())
+                        .mockStatic(android.app.admin.flags.Flags.class, withSettings().lenient())
+                        .mockStatic(SdkLevel.class, withSettings().lenient())
+                        .strictness(Strictness.LENIENT)
+                        .startMocking();
+        when(SdkLevel.isAtLeastB()).thenReturn(true);
+        when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
+                .thenReturn(true);
+
+        setupTestCase();
+        WifiPermissionsUtil codeUnderTest =
+                new WifiPermissionsUtil(
+                        mMockPermissionsWrapper, mMockContext, mMockUserManager, mWifiInjector);
+
+        DevicePolicyManager dpm = mock(DevicePolicyManager.class);
+        when(mMockContext.getSystemService(DevicePolicyManager.class)).thenReturn(dpm);
+        when(dpm.getResolvedDeviceWidePolicy(PolicyIdentifier.WIFI_NETWORK_SELECTION))
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+
+        assertEquals(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY,
+                codeUnderTest.getWifiNetworkSelectionPolicy());
+    }
+
+    @Test
+    public void testGetWifiNetworkSelectionPolicy_flagDisabled_returnsNoRestriction()
+            throws Exception {
+        assumeTrue(SdkLevel.isAtLeastB());
+        mSession =
+                ExtendedMockito.mockitoSession()
+                        .mockStatic(com.android.wifi.flags.Flags.class, withSettings().lenient())
+                        .mockStatic(android.app.admin.flags.Flags.class, withSettings().lenient())
+                        .mockStatic(SdkLevel.class, withSettings().lenient())
+                        .strictness(Strictness.LENIENT)
+                        .startMocking();
+        when(SdkLevel.isAtLeastB()).thenReturn(true);
+        // Disable feature flag
+        when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(false);
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
+                .thenReturn(true);
+
+        setupTestCase();
+        WifiPermissionsUtil codeUnderTest =
+                new WifiPermissionsUtil(
+                        mMockPermissionsWrapper, mMockContext, mMockUserManager, mWifiInjector);
+
+        assertEquals(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION,
+                codeUnderTest.getWifiNetworkSelectionPolicy());
     }
 }
