@@ -96,7 +96,7 @@ class WifiAwarePairingTest(base_test.BaseTestClass):
         """Releases resources and sessions after each test."""
         try:
             ad.wifi.wifiAwareCloseAllWifiAwareSession()
-            ad.wifi.wifiAwareresetPairedDevices()
+            ad.wifi.wifiAwareResetPairedDevices()
         finally:
             ad.services.create_output_excerpts_all(self.current_test_info)
 
