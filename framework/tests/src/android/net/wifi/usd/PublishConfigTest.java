@@ -28,6 +28,7 @@ import androidx.test.filters.SmallTest;
 
 import org.junit.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -73,6 +74,80 @@ public class PublishConfigTest {
                 .setSelfDeviceIdentityKey(TEST_SELF_DEV_IK)
                 .setPeerDeviceIdentityKeys(TEST_PEER_DEV_IKS)
                 .setPublishType(Config.PUBLISH_TYPE_SOLICITED)
+                .build();
+
+        Parcel parcel = Parcel.obtain();
+        originalConfig.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+
+        PublishConfig unparcelledConfig = PublishConfig.CREATOR.createFromParcel(parcel);
+        parcel.recycle();
+
+        assertEquals(originalConfig, unparcelledConfig);
+        assertEquals(originalConfig.hashCode(), unparcelledConfig.hashCode());
+    }
+
+    @Test
+    public void testBuilderAndGettersStandard() {
+        String serviceName = "StandardService";
+        byte[] ssi = new byte[]{1, 2, 3, 4};
+        List<byte[]> txMatchFilter = new ArrayList<>();
+        txMatchFilter.add(new byte[]{5, 6});
+        List<byte[]> rxMatchFilter = new ArrayList<>();
+        rxMatchFilter.add(new byte[]{7, 8, 9});
+        int[] freqs = new int[]{2437, 5180};
+
+        PublishConfig config = new PublishConfig.Builder(serviceName)
+                .setTtlSeconds(100)
+                .setServiceProtoType(Config.SERVICE_PROTO_TYPE_CSA_MATTER)
+                .setTxMatchFilter(txMatchFilter)
+                .setRxMatchFilter(rxMatchFilter)
+                .setSolicitedTransmissionType(Config.TRANSMISSION_TYPE_MULTICAST)
+                .setAnnouncementPeriodMillis(500)
+                .setEventsEnabled(true)
+                .setServiceSpecificInfo(ssi)
+                .setOperatingFrequenciesMhz(freqs)
+                .build();
+
+        assertArrayEquals(serviceName.getBytes(StandardCharsets.UTF_8), config.getServiceName());
+        assertEquals(100, config.getTtlSeconds());
+        assertEquals(Config.SERVICE_PROTO_TYPE_CSA_MATTER, config.getServiceProtoType());
+
+        List<byte[]> returnedTxFilter = config.getTxMatchFilter();
+        assertEquals(txMatchFilter.size(), returnedTxFilter.size());
+        assertArrayEquals(txMatchFilter.get(0), returnedTxFilter.get(0));
+
+        List<byte[]> returnedRxFilter = config.getRxMatchFilter();
+        assertEquals(rxMatchFilter.size(), returnedRxFilter.size());
+        assertArrayEquals(rxMatchFilter.get(0), returnedRxFilter.get(0));
+
+        assertEquals(Config.TRANSMISSION_TYPE_MULTICAST, config.getSolicitedTransmissionType());
+        assertEquals(500, config.getAnnouncementPeriodMillis());
+        assertTrue(config.isEventsEnabled());
+        assertArrayEquals(ssi, config.getServiceSpecificInfo());
+        assertArrayEquals(freqs, config.getOperatingFrequenciesMhz());
+    }
+
+    @Test
+    public void testParcelAndUnparcelStandard() {
+        String serviceName = "StandardService";
+        byte[] ssi = new byte[]{1, 2, 3, 4};
+        List<byte[]> txMatchFilter = new ArrayList<>();
+        txMatchFilter.add(new byte[]{5, 6});
+        List<byte[]> rxMatchFilter = new ArrayList<>();
+        rxMatchFilter.add(new byte[]{7, 8, 9});
+        int[] freqs = new int[]{2437, 5180};
+
+        PublishConfig originalConfig = new PublishConfig.Builder(serviceName)
+                .setTtlSeconds(100)
+                .setServiceProtoType(Config.SERVICE_PROTO_TYPE_CSA_MATTER)
+                .setTxMatchFilter(txMatchFilter)
+                .setRxMatchFilter(rxMatchFilter)
+                .setSolicitedTransmissionType(Config.TRANSMISSION_TYPE_MULTICAST)
+                .setAnnouncementPeriodMillis(500)
+                .setEventsEnabled(true)
+                .setServiceSpecificInfo(ssi)
+                .setOperatingFrequenciesMhz(freqs)
                 .build();
 
         Parcel parcel = Parcel.obtain();
