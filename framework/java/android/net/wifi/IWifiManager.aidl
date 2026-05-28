@@ -44,6 +44,7 @@ import android.net.wifi.IPnoScanResultsCallback;
 import android.net.wifi.IPrivilegedConfiguredNetworksListener;
 import android.net.wifi.IRestrictAutoJoinToSubIdCallback;
 import android.net.wifi.IScanResultsCallback;
+import android.net.wifi.ISignalPollCallback;
 import android.net.wifi.ISoftApCallback;
 import android.net.wifi.IStringListener;
 import android.net.wifi.ISubsystemRestartCallback;
@@ -588,4 +589,6 @@ interface IWifiManager {
     void isOpenNetworkNotifierEnabled(in IBooleanListener listener);
 
     void getSupportedInterfaceNames(in IListListener listener);
+
+    void querySignalPoll(in ISignalPollCallback callback);
 }

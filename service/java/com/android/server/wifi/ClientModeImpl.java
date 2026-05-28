@@ -95,6 +95,7 @@ import android.net.shared.ProvisioningConfiguration.ScanResultInfo;
 import android.net.vcn.VcnManager;
 import android.net.vcn.VcnNetworkPolicyResult;
 import android.net.wifi.BlockingOption;
+import android.net.wifi.ISignalPollCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
@@ -125,6 +126,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.PowerManager;
 import android.os.Process;
+import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.WorkSource;
 import android.provider.Settings;
@@ -629,6 +631,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
      * Delayed MAC randomization to avoid aborting initial scan.
      */
     static final int CMD_DELAYED_MAC_RANDOMIZATION                      = BASE + 303;
+    static final int CMD_QUERY_SIGNAL_POLL                              = BASE + 304;
 
     /* Tracks if suspend optimizations need to be disabled by DHCP,
      * screen or due to high perf mode.
@@ -2175,6 +2178,11 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             }
         }
         disconnect();
+    }
+
+    @Override
+    public void querySignalPoll(@NonNull ISignalPollCallback callback) {
+        sendMessage(CMD_QUERY_SIGNAL_POLL, callback);
     }
 
     /**
@@ -5189,6 +5197,16 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                     mWifiConnectivityManager.forceConnectivityScan(workSource);
                     break;
                 }
+                case CMD_QUERY_SIGNAL_POLL: {
+                    ISignalPollCallback callback = (ISignalPollCallback) message.obj;
+                    try {
+                        callback.onFailure(
+                                WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+                    } catch (RemoteException e) {
+                        loge("Failed to call querySignalPoll callback: " + e);
+                    }
+                    break;
+                }
                 case CMD_REASSOCIATE: {
                     if (mIpClient != null) {
                         logd("IpClient is not ready, REASSOCIATE dropped");
@@ -7054,6 +7072,24 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                 case CMD_PRE_DHCP_ACTION_COMPLETE: {
                     if (mIpClient != null) {
                         mIpClient.completedPreDhcpAction();
+                    }
+                    break;
+                }
+                case CMD_QUERY_SIGNAL_POLL: {
+                    ISignalPollCallback callback = (ISignalPollCallback) message.obj;
+                    WifiSignalPollResults results = mWifiNative.signalPoll(mInterfaceName);
+                    if (results == null) {
+                        try {
+                            callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+                        } catch (RemoteException e) {
+                            loge("Failed to call querySignalPoll callback: " + e);
+                        }
+                        break;
+                    }
+                    try {
+                        callback.onResult(results);
+                    } catch (RemoteException e) {
+                        loge("Failed to call querySignalPoll callback: " + e);
                     }
                     break;
                 }

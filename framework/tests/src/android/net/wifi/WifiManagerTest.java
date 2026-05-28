@@ -500,6 +500,94 @@ public class WifiManagerTest {
     }
 
     /**
+     * Verify querySignalPoll successful case.
+     */
+    @Test
+    public void testQuerySignalPollSuccess() throws Exception {
+        OutcomeReceiver<WifiSignalPollResults, Exception> callback =
+                mock(OutcomeReceiver.class);
+        ArgumentCaptor<ISignalPollCallback.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(ISignalPollCallback.Stub.class);
+        WifiSignalPollResults results = new WifiSignalPollResults();
+        results.addEntry(0, -50, 100, 100, 2412);
+
+        mWifiManager.querySignalPoll(new SynchronousExecutor(), callback);
+        verify(mWifiService).querySignalPoll(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onResult(results);
+        verify(callback).onResult(results);
+    }
+
+    /**
+     * Verify querySignalPoll failure case.
+     */
+    @Test
+    public void testQuerySignalPollFailure() throws Exception {
+        OutcomeReceiver<WifiSignalPollResults, Exception> callback =
+                mock(OutcomeReceiver.class);
+        ArgumentCaptor<ISignalPollCallback.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(ISignalPollCallback.Stub.class);
+
+        mWifiManager.querySignalPoll(new SynchronousExecutor(), callback);
+        verify(mWifiService).querySignalPoll(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(callback).onError(any(IllegalStateException.class));
+    }
+
+    /**
+     * Verify querySignalPoll failure case when not connected.
+     */
+    @Test
+    public void testQuerySignalPollFailureNotConnected() throws Exception {
+        OutcomeReceiver<WifiSignalPollResults, Exception> callback =
+                mock(OutcomeReceiver.class);
+        ArgumentCaptor<ISignalPollCallback.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(ISignalPollCallback.Stub.class);
+
+        mWifiManager.querySignalPoll(new SynchronousExecutor(), callback);
+        verify(mWifiService).querySignalPoll(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+        verify(callback).onError(any(IllegalStateException.class));
+    }
+
+    /**
+     * Verify querySignalPoll failure case with unknown error.
+     */
+    @Test
+    public void testQuerySignalPollFailureUnknown() throws Exception {
+        OutcomeReceiver<WifiSignalPollResults, Exception> callback =
+                mock(OutcomeReceiver.class);
+        ArgumentCaptor<ISignalPollCallback.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(ISignalPollCallback.Stub.class);
+
+        mWifiManager.querySignalPoll(new SynchronousExecutor(), callback);
+        verify(mWifiService).querySignalPoll(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+        verify(callback).onError(any(Exception.class));
+    }
+
+    /**
+     * Verify querySignalPoll with null executor throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQuerySignalPollThrowsExceptionOnNullExecutor() {
+        OutcomeReceiver<WifiSignalPollResults, Exception> callback =
+                mock(OutcomeReceiver.class);
+        mWifiManager.querySignalPoll(null, callback);
+    }
+
+    /**
+     * Verify querySignalPoll with null callback throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQuerySignalPollThrowsExceptionOnNullCallback() {
+        mWifiManager.querySignalPoll(mExecutor, null);
+    }
+
+    /**
      * Verify that call is passed to binder.
      */
     @Test

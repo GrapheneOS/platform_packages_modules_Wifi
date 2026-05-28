@@ -131,6 +131,7 @@ import android.net.wifi.IPnoScanResultsCallback;
 import android.net.wifi.IPrivilegedConfiguredNetworksListener;
 import android.net.wifi.IRestrictAutoJoinToSubIdCallback;
 import android.net.wifi.IScanResultsCallback;
+import android.net.wifi.ISignalPollCallback;
 import android.net.wifi.ISoftApCallback;
 import android.net.wifi.IStringListener;
 import android.net.wifi.ISubsystemRestartCallback;
@@ -5420,6 +5421,33 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         } finally {
             Binder.restoreCallingIdentity(ident);
         }
+    }
+
+    /**
+     * See {@link android.net.wifi.WifiManager#querySignalPoll(Executor, OutcomeReceiver)}
+     */
+    @Override
+    public void querySignalPoll(@NonNull ISignalPollCallback callback) {
+        Objects.requireNonNull(callback, "callback cannot be null");
+        enforceAnyPermissionOf(
+                android.Manifest.permission.NETWORK_SETTINGS,
+                android.Manifest.permission.NETWORK_SETUP_WIZARD);
+        int uid = Binder.getCallingUid();
+        if (mVerboseLoggingEnabled) {
+            mLog.info("querySignalPoll uid=%").c(uid).flush();
+        }
+        if (mActiveModeWarden.getWifiState() != WIFI_STATE_ENABLED) {
+            try {
+                callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+            } catch (RemoteException e) {
+                Log.e(TAG, "Failed to call querySignalPoll callback", e);
+            }
+            return;
+        }
+        mWifiThreadRunner.post(() -> {
+            ClientModeManager primaryManager = mActiveModeWarden.getPrimaryClientModeManager();
+            primaryManager.querySignalPoll(callback);
+        });
     }
 
     private boolean isCurrentRequestWsContainsCaller(int uid, String callingPackage) {

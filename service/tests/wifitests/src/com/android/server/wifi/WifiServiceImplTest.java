@@ -177,6 +177,7 @@ import android.net.wifi.IPnoScanResultsCallback;
 import android.net.wifi.IPrivilegedConfiguredNetworksListener;
 import android.net.wifi.IRestrictAutoJoinToSubIdCallback;
 import android.net.wifi.IScanResultsCallback;
+import android.net.wifi.ISignalPollCallback;
 import android.net.wifi.ISoftApCallback;
 import android.net.wifi.IStringListener;
 import android.net.wifi.ISubsystemRestartCallback;
@@ -14576,5 +14577,95 @@ public class WifiServiceImplTest extends WifiBaseTest {
         ExtendedMockito.verify(
                 () -> Trace.traceBegin(Trace.TRACE_TAG_NETWORK, "WifiServiceImpl.UserSwitchAsync"));
         ExtendedMockito.verify(() -> Trace.traceEnd(Trace.TRACE_TAG_NETWORK), times(1));
+    }
+
+    /**
+     * Verify that querySignalPoll throws a SecurityException when the caller does
+     * not have the NETWORK_SETTINGS or NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQuerySignalPollThrowsSecurityExceptionOnMissingPermissions() {
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        ISignalPollCallback callback = mock(ISignalPollCallback.class);
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.querySignalPoll(callback));
+        verify(mClientModeManager, never()).querySignalPoll(any());
+    }
+
+    /**
+     * Verify that querySignalPoll succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETTINGS permission.
+     */
+    @Test
+    public void testQuerySignalPollSucceedsWithNetworkSettings() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        ISignalPollCallback callback = mock(ISignalPollCallback.class);
+        mWifiServiceImpl.querySignalPoll(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).querySignalPoll(eq(callback));
+    }
+
+    /**
+     * Verify that querySignalPoll succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQuerySignalPollSucceedsWithNetworkSetupWizard() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        ISignalPollCallback callback = mock(ISignalPollCallback.class);
+        mWifiServiceImpl.querySignalPoll(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).querySignalPoll(eq(callback));
+    }
+
+    /**
+     * Verify that querySignalPoll throws a NullPointerException when the
+     * callback is null.
+     */
+    @Test
+    public void testQuerySignalPollThrowsNullPointerExceptionOnNullCallback() {
+        assertThrows(NullPointerException.class,
+                () -> mWifiServiceImpl.querySignalPoll(null));
+    }
+
+    /**
+     * Verify that querySignalPoll fails with ERROR_WIFI_DISABLED when Wi-Fi is
+     * disabled.
+     */
+    @Test
+    public void testQuerySignalPollFailsWhenWifiDisabled() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        ISignalPollCallback callback = mock(ISignalPollCallback.class);
+        mWifiServiceImpl.querySignalPoll(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(mClientModeManager, never()).querySignalPoll(any());
     }
 }

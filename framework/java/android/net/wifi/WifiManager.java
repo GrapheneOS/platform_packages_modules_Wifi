@@ -170,6 +170,13 @@ public class WifiManager {
     @EnabledAfter(targetSdkVersion = Build.VERSION_CODES.S_V2)
     public static final long NOT_OVERRIDE_EXISTING_NETWORKS_ON_RESTORE = 234793325L;
 
+    @Hide
+    public static final int CALLBACK_ERROR_UNKNOWN = 0;
+    @Hide
+    public static final int CALLBACK_ERROR_WIFI_DISABLED = 1;
+    @Hide
+    public static final int CALLBACK_ERROR_NOT_CONNECTED = 2;
+
     // Supplicant error codes:
     /**
      * The error code if there was a problem authenticating.
@@ -5087,6 +5094,74 @@ public class WifiManager {
             } finally {
                 sActiveCountryCodeChangedCallbackMap.remove(callbackIdentifier);
             }
+        }
+    }
+
+    private static class SignalPollCallbackProxy extends ISignalPollCallback.Stub {
+        private final Executor mExecutor;
+        private final OutcomeReceiver<WifiSignalPollResults, Exception> mReceiver;
+
+        SignalPollCallbackProxy(
+                Executor executor, OutcomeReceiver<WifiSignalPollResults, Exception> receiver) {
+            mExecutor = executor;
+            mReceiver = receiver;
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onResult(WifiSignalPollResults results) {
+            Binder.clearCallingIdentity();
+            mExecutor.execute(() -> mReceiver.onResult(results));
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onFailure(int errorCode) {
+            Binder.clearCallingIdentity();
+            Exception ex;
+            switch (errorCode) {
+                case CALLBACK_ERROR_WIFI_DISABLED -> {
+                    ex = new IllegalStateException("Wi-Fi is disabled");
+                }
+                case CALLBACK_ERROR_NOT_CONNECTED -> {
+                    ex = new IllegalStateException("Wi-Fi is not connected");
+                }
+                default -> {
+                    ex = new Exception("Unknown internal error");
+                }
+            }
+            mExecutor.execute(() -> mReceiver.onError(ex));
+        }
+    }
+
+    /**
+     * Query the current Wi-Fi signal poll results immediately.
+     * <p>
+     * This triggers an immediate signal poll to the hardware and returns the results.
+     * If Wi-Fi is disabled or not connected, {@link IllegalStateException} will be reported to the
+     * callback's {@link OutcomeReceiver#onError(Exception)}.
+     *
+     * @param executor The Executor on which to run the callback.
+     * @param callback The OutcomeReceiver to receive the results.
+     */
+    @SystemApi
+    @RequiresPermission(anyOf = {
+            android.Manifest.permission.NETWORK_SETTINGS,
+            android.Manifest.permission.NETWORK_SETUP_WIZARD
+    })
+    @FlaggedApi(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void querySignalPoll(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull OutcomeReceiver<WifiSignalPollResults, Exception> callback) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "querySignalPoll: callback=" + callback + ", executor=" + executor);
+        }
+        try {
+            mService.querySignalPoll(new SignalPollCallbackProxy(executor, callback));
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
         }
     }
 

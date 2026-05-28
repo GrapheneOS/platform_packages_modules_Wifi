@@ -128,6 +128,7 @@ import android.net.vcn.VcnManager;
 import android.net.vcn.VcnNetworkPolicyResult;
 import android.net.wifi.BlockingOption;
 import android.net.wifi.IActionListener;
+import android.net.wifi.ISignalPollCallback;
 import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
@@ -12827,5 +12828,85 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         // Verify information elements are NOT updated to null, they should keep the old value
         assertEquals(oldIes, mWifiInfo.getInformationElements());
+    }
+
+    /**
+     * Verify that querySignalPoll triggers FAILURE with ERROR_NOT_CONNECTED
+     * when ClientModeImpl is in the DisconnectedState.
+     */
+    @Test
+    public void testQuerySignalPoll_disconnected_expectFailure() throws Exception {
+        // CMI is disconnected by default (or we trigger disconnect first to be safe)
+        mCmi.sendMessage(ClientModeImpl.CMD_DISCONNECT, StaEvent.DISCONNECT_GENERIC);
+        mLooper.dispatchAll();
+
+        ISignalPollCallback callback = mock(ISignalPollCallback.class);
+        mCmi.querySignalPoll(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+        verify(callback, never()).onResult(any());
+    }
+
+    /**
+     * Verify that querySignalPoll queries the HAL and triggers onResult with valid results
+     * when ClientModeImpl is in a ConnectedState.
+     */
+    @Test
+    public void testQuerySignalPoll_connected_expectSuccess() throws Exception {
+        // Connect the client to a default network
+        connect();
+        reset(mWifiNative); // Clear setup WifiNative calls
+
+        // Mock WifiNative results (multi-link results mapping linkId = 0)
+        WifiSignalPollResults wifiNativeResults = new WifiSignalPollResults();
+        wifiNativeResults.addEntry(0, -60, 150, 100, sFreq);
+        when(mWifiNative.signalPoll(eq(WIFI_IFACE_NAME))).thenReturn(wifiNativeResults);
+
+        ISignalPollCallback callback = mock(ISignalPollCallback.class);
+        mCmi.querySignalPoll(callback);
+        mLooper.dispatchAll();
+
+        // Verify mWifiNative.signalPoll was invoked
+        verify(mWifiNative, times(1)).signalPoll(eq(WIFI_IFACE_NAME));
+
+        // Capture the result passed to the callback
+        ArgumentCaptor<android.net.wifi.WifiSignalPollResults> resultCaptor =
+                ArgumentCaptor.forClass(android.net.wifi.WifiSignalPollResults.class);
+        verify(callback).onResult(resultCaptor.capture());
+        verify(callback, never()).onFailure(anyInt());
+
+        android.net.wifi.WifiSignalPollResults frameworkResults = resultCaptor.getValue();
+        assertNotNull(frameworkResults);
+
+        assertTrue(frameworkResults.isAvailable(0));
+        assertEquals(-60, frameworkResults.getRssiDbm());
+        assertEquals(150, frameworkResults.getTxLinkSpeedMbps());
+        assertEquals(100, frameworkResults.getRxLinkSpeedMbps());
+        assertEquals(sFreq, frameworkResults.getFrequencyMhz());
+    }
+
+    /**
+     * Verify that querySignalPoll triggers FAILURE with ERROR_UNKNOWN
+     * when ClientModeImpl is in a ConnectedState but native signal poll fails.
+     */
+    @Test
+    public void testQuerySignalPoll_connected_wifiNativeFailure_expectFailure() throws Exception {
+        // Connect the client to a default network
+        connect();
+        reset(mWifiNative); // Clear setup WifiNative calls
+
+        // Mock WifiNative.signalPoll to return null (failure)
+        when(mWifiNative.signalPoll(eq(WIFI_IFACE_NAME))).thenReturn(null);
+
+        ISignalPollCallback callback = mock(ISignalPollCallback.class);
+        mCmi.querySignalPoll(callback);
+        mLooper.dispatchAll();
+
+        // Verify mWifiNative.signalPoll was invoked
+        verify(mWifiNative, times(1)).signalPoll(eq(WIFI_IFACE_NAME));
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+        verify(callback, never()).onResult(any());
     }
 }
