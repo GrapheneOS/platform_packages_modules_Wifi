@@ -315,7 +315,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 mAdaptiveConnectivityEnabledSettingObserver, TEST_IFACE_NAME,
                 mExternalScoreUpdateObserverProxy, mWifiSettingsStore,
                 mWifiGlobals, mActiveModeWarden, mWifiConnectivityManager, mWifiConfigManager,
-                new ConnectedScorerHelper(mScoringParams, mWifiGlobals, mWifiConnectivityManager),
+                new ConnectedScorerHelper(mScoringParams, mWifiGlobals, mWifiConnectivityManager,
+                        mActiveModeWarden),
                 mMockMlConnectedScorer, mMockNetworkPreEvaluationManager);
         mWifiScoreReport.onRoleChanged(mIsPrimary ? ActiveModeManager.ROLE_CLIENT_PRIMARY
                 : ActiveModeManager.ROLE_CLIENT_SECONDARY_LONG_LIVED);
@@ -596,7 +597,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
 
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(eq(ADJUSTED_SCORE));
         verify(mMockConnectedScorerHelper).triggerScanIfNeeded(eq(INVALID_TIMESTAMP_MS),
-                eq(mClock.mElapsedSinceBootMillis), eq(true));
+                eq(mClock.mElapsedSinceBootMillis), eq(true), anyInt());
     }
 
     /**
@@ -621,7 +622,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
 
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(eq(ADJUSTED_SCORE));
         verify(mMockConnectedScorerHelper, never())
-                .triggerScanIfNeeded(anyLong(), anyLong(), anyBoolean());
+                .triggerScanIfNeeded(anyLong(), anyLong(), anyBoolean(), anyInt());
     }
 
     /**
@@ -646,7 +647,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
 
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(eq(ADJUSTED_SCORE));
         verify(mMockConnectedScorerHelper, never())
-                .triggerScanIfNeeded(anyLong(), anyLong(), anyBoolean());
+                .triggerScanIfNeeded(anyLong(), anyLong(), anyBoolean(), anyInt());
     }
 
     /**
@@ -670,8 +671,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReportWithMockHelper.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
 
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(eq(ADJUSTED_SCORE));
-        verify(mMockConnectedScorerHelper, never())
-                .triggerScanIfNeeded(anyLong(), anyLong(), anyBoolean());
+        verify(mMockConnectedScorerHelper).triggerScanIfNeeded(eq(INVALID_TIMESTAMP_MS),
+                eq(mClock.mElapsedSinceBootMillis), eq(true), anyInt());
     }
 
     /**
@@ -681,7 +682,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
     @Test
     public void calculateAndReportScore_triggerScan_timeStampUpdated()
             throws Exception {
-        when(mMockConnectedScorerHelper.triggerScanIfNeeded(anyLong(), anyLong(), anyBoolean()))
+        when(mMockConnectedScorerHelper.triggerScanIfNeeded(
+                anyLong(), anyLong(), anyBoolean(), anyInt()))
                 .thenReturn(true);
         ConnectedScoreResult scoreResult = ConnectedScoreResult.builder()
                 .setScore(TEST_SCORE)
@@ -708,7 +710,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
     @Test
     public void calculateAndReportScore_notTriggerScan_timeStampNotUpdated()
             throws Exception {
-        when(mMockConnectedScorerHelper.triggerScanIfNeeded(anyLong(), anyLong(), anyBoolean()))
+        when(mMockConnectedScorerHelper.triggerScanIfNeeded(
+                anyLong(), anyLong(), anyBoolean(), anyInt()))
                 .thenReturn(false);
         ConnectedScoreResult scoreResult = ConnectedScoreResult.builder()
                 .setScore(TEST_SCORE)

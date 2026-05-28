@@ -609,7 +609,7 @@ public class WifiInjector {
                 mWifiCarrierInfoManager, mCountryCode, mWifiDialogManager,
                 mWifiDeviceStateChangeManager, mWifiNative);
         mConnectedScorerHelper = new ConnectedScorerHelper(mScoringParams, mWifiGlobals,
-            mWifiConnectivityManager);
+            mWifiConnectivityManager, mActiveModeWarden);
         mMboOceController = new MboOceController(makeTelephonyManager(), mActiveModeWarden,
                 mWifiThreadRunner);
         mConnectionFailureNotifier = new ConnectionFailureNotifier(
