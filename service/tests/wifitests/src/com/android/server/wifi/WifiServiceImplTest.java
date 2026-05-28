@@ -238,6 +238,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteException;
+import android.os.Trace;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.os.WorkSource;
@@ -253,6 +254,7 @@ import android.util.Pair;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.internal.os.PowerProfile;
 import com.android.modules.utils.ParceledListSlice;
 import com.android.modules.utils.build.SdkLevel;
@@ -543,13 +545,14 @@ public class WifiServiceImplTest extends WifiBaseTest {
 
     @Before public void setUp() throws Exception {
         MockitoAnnotations.initMocks(this);
-        mSession = mockitoSession()
-                .mockStatic(SubscriptionManager.class)
-                .mockStatic(CompatChanges.class)
-                .mockStatic(Flags.class, withSettings().lenient())
-                .mockStatic(android.app.admin.flags.Flags.class,
-                        withSettings().lenient())
-                .startMocking();
+        mSession =
+                mockitoSession()
+                        .mockStatic(SubscriptionManager.class)
+                        .mockStatic(CompatChanges.class)
+                        .mockStatic(Flags.class, withSettings().lenient())
+                        .mockStatic(android.app.admin.flags.Flags.class, withSettings().lenient())
+                        .mockStatic(Trace.class, withSettings().lenient())
+                        .startMocking();
 
         mLog = spy(new LogcatLog(TAG));
         mLooper = new TestLooper();
@@ -14437,22 +14440,51 @@ public class WifiServiceImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testHandleUserSwitchStopUnlockWithVerboseLogging() throws Exception {
+        assumeTrue(Environment.isSdkNewerThanB());
+        when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(true);
+        mWifiServiceImpl.enableVerboseLogging(WifiManager.VERBOSE_LOGGING_LEVEL_ENABLED);
+        mLooper.dispatchAll();
+
+        final int userId = 10;
+        mWifiServiceImpl.handleUserSwitch(userId);
+        mLooper.dispatchAll();
+        verify(mWifiConfigManager).handleUserSwitch(userId);
+        verify(mActiveModeWarden).handleUserSwitch(userId);
+        verify(mWifiApConfigStore).handleUserSwitch(userId);
+        verify(mWifiSettingsConfigStore).handleUserSwitch(userId);
+
+        mWifiServiceImpl.handleUserUnlock(userId);
+        mLooper.dispatchAll();
+        verify(mWifiConfigManager).handleUserUnlock(userId);
+        verify(mActiveModeWarden).handleUserUnlock(userId);
+
+        mWifiServiceImpl.handleUserStop(userId);
+        mLooper.dispatchAll();
+        verify(mWifiConfigManager).handleUserStop(userId);
+        verify(mActiveModeWarden).handleUserStop(userId);
+        verify(mWifiApConfigStore).handleUserStop(userId);
+        verify(mWifiSettingsConfigStore).handleUserStop(userId);
+    }
+
+    @Test
     public void testAddOrUpdateNetworkPrivilegedIsNotAllowedForDisallowConfigPrivateSharedWifi() {
-        when(mContext.checkPermission(eq(android.Manifest.permission.NETWORK_SETTINGS),
-                anyInt(), anyInt())).thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mContext.checkPermission(
+                        eq(android.Manifest.permission.NETWORK_SETTINGS), anyInt(), anyInt()))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
         when(mWifiPermissionsUtil.isSharedOrPrivateConfigUserRestrictionSet(anyBoolean()))
                 .thenReturn(true);
         WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
 
         mLooper.startAutoDispatch();
-        WifiManager.AddNetworkResult result = mWifiServiceImpl.addOrUpdateNetworkPrivileged(
-                config, TEST_PACKAGE_NAME);
+        WifiManager.AddNetworkResult result =
+                mWifiServiceImpl.addOrUpdateNetworkPrivileged(config, TEST_PACKAGE_NAME);
         mLooper.stopAutoDispatchAndIgnoreExceptions();
 
         assertEquals(WifiManager.AddNetworkResult.STATUS_NO_PERMISSION, result.statusCode);
         assertEquals(-1, result.networkId);
-        verify(mWifiConfigManager, never()).addOrUpdateNetwork(any(), anyInt(), anyString(),
-                eq(false));
+        verify(mWifiConfigManager, never())
+                .addOrUpdateNetwork(any(), anyInt(), anyString(), eq(false));
     }
 
     @Test
@@ -14476,5 +14508,22 @@ public class WifiServiceImplTest extends WifiBaseTest {
         verify(mPasspointManager, never())
                 .addOrUpdateProvider(any(), anyInt(), anyString(), anyBoolean(), anyBoolean(),
                         eq(false));
+    }
+
+    @Test
+    public void testUserSwitchTracing() throws Exception {
+        assumeTrue(Environment.isSdkNewerThanB());
+        // Enable verbose logging to trigger tracing
+        mWifiServiceImpl.enableVerboseLogging(WifiManager.VERBOSE_LOGGING_LEVEL_ENABLED);
+        mLooper.dispatchAll();
+
+        final int userId = 10;
+        mWifiServiceImpl.handleUserSwitch(userId);
+        mLooper.dispatchAll();
+
+        // Verify Trace.traceBegin and traceEnd are called
+        ExtendedMockito.verify(
+                () -> Trace.traceBegin(Trace.TRACE_TAG_NETWORK, "WifiServiceImpl.UserSwitchAsync"));
+        ExtendedMockito.verify(() -> Trace.traceEnd(Trace.TRACE_TAG_NETWORK), times(1));
     }
 }

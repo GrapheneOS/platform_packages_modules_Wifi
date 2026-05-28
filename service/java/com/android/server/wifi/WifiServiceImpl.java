@@ -74,6 +74,7 @@ import android.annotation.CheckResult;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.SuppressLint;
 import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.WifiSsidPolicy;
@@ -196,6 +197,7 @@ import android.os.PowerManager;
 import android.os.Process;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
+import android.os.Trace;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.os.WorkSource;
@@ -1218,51 +1220,113 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }, TAG + "#handleBootCompleted");
     }
 
+    /**
+     * Handles user switch operations.
+     *
+     * @param userId the ID of the user being switched to.
+     */
+    @SuppressLint("NewApi")
     public void handleUserSwitch(int userId) {
         Log.d(TAG, "Handle user switch " + userId);
-
-        mWifiThreadRunner.post(() -> {
-            mWifiConfigManager.handleUserSwitch(userId);
-            resetNotificationManager();
-            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
-                mActiveModeWarden.handleUserSwitch(userId);
-                mWifiApConfigStore.handleUserSwitch(userId);
-                mSettingsConfigStore.handleUserSwitch(userId);
-            }
-        }, TAG + "#handleUserSwitch");
+        mWifiThreadRunner.post(
+                () -> {
+                    boolean traceEvent = mVerboseLoggingEnabled && Environment.isSdkAtLeastC();
+                    if (traceEvent) {
+                        Trace.traceBegin(
+                                Trace.TRACE_TAG_NETWORK, "WifiServiceImpl.UserSwitchAsync");
+                    }
+                    try {
+                        mWifiConfigManager.handleUserSwitch(userId);
+                        resetNotificationManager();
+                        if (Environment.isSdkAtLeastC()
+                                && mFeatureFlags.multiUserWifiEnhancement()) {
+                            mActiveModeWarden.handleUserSwitch(userId);
+                            mWifiApConfigStore.handleUserSwitch(userId);
+                            mSettingsConfigStore.handleUserSwitch(userId);
+                        }
+                    } finally {
+                        if (traceEvent) {
+                            Trace.traceEnd(Trace.TRACE_TAG_NETWORK);
+                        }
+                    }
+                },
+                TAG + "#handleUserSwitch");
     }
 
+    /**
+     * Handles user unlock operations.
+     *
+     * @param userId the ID of the user being unlocked.
+     */
+    @SuppressLint("NewApi")
     public void handleUserUnlock(int userId) {
         Log.d(TAG, "Handle user unlock " + userId);
-        mWifiThreadRunner.post(() -> {
-            mWifiConfigManager.handleUserUnlock(userId);
-            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
-                mActiveModeWarden.handleUserUnlock(userId);
-                boolean isScanAlwaysAvailable =
-                        mSettingsStore.isScanAlwaysAvailableToggleEnabled();
-                if (isScanAlwaysAvailable != mDoesCurrentUserEnableScanAlwaysAvailable) {
-                    mDoesCurrentUserEnableScanAlwaysAvailable = isScanAlwaysAvailable;
-                    // Only first device unlock after boot need to triggers scan always mode change
-                    // since the state in ActiveModeWarden is cleaned up after user switch.
-                    if (mIsFirstDeviceUnlock) {
-                        mIsFirstDeviceUnlock = false;
-                        mActiveModeWarden.scanAlwaysModeChanged();
+        mWifiThreadRunner.post(
+                () -> {
+                    boolean traceEvent = mVerboseLoggingEnabled && Environment.isSdkAtLeastC();
+                    if (traceEvent) {
+                        Trace.traceBegin(
+                                Trace.TRACE_TAG_NETWORK, "WifiServiceImpl.UserUnlockAsync");
                     }
-                }
-            }
-        }, TAG + "#handleUserUnlock");
+                    try {
+                        mWifiConfigManager.handleUserUnlock(userId);
+                        if (Environment.isSdkAtLeastC()
+                                && mFeatureFlags.multiUserWifiEnhancement()) {
+                            mActiveModeWarden.handleUserUnlock(userId);
+                            boolean isScanAlwaysAvailable =
+                                    mSettingsStore.isScanAlwaysAvailableToggleEnabled();
+                            if (isScanAlwaysAvailable
+                                    != mDoesCurrentUserEnableScanAlwaysAvailable) {
+                                mDoesCurrentUserEnableScanAlwaysAvailable =
+                                        isScanAlwaysAvailable;
+                                // Only first device unlock after boot need to triggers scan
+                                // always mode change since the state in ActiveModeWarden is
+                                // cleaned up after user switch.
+                                if (mIsFirstDeviceUnlock) {
+                                    mIsFirstDeviceUnlock = false;
+                                    mActiveModeWarden.scanAlwaysModeChanged();
+                                }
+                            }
+                        }
+                    } finally {
+                        if (traceEvent) {
+                            Trace.traceEnd(Trace.TRACE_TAG_NETWORK);
+                        }
+                    }
+                },
+                TAG + "#handleUserUnlock");
     }
 
+    /**
+     * Handles user stop operations.
+     *
+     * @param userId the ID of the user being stopped.
+     */
+    @SuppressLint("NewApi")
     public void handleUserStop(int userId) {
         Log.d(TAG, "Handle user stop " + userId);
-        mWifiThreadRunner.post(() -> {
-            mWifiConfigManager.handleUserStop(userId);
-            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
-                mActiveModeWarden.handleUserStop(userId);
-                mWifiApConfigStore.handleUserStop(userId);
-                mSettingsConfigStore.handleUserStop(userId);
-            }
-        }, TAG + "#handleUserStop");
+        mWifiThreadRunner.post(
+                () -> {
+                    boolean traceEvent = mVerboseLoggingEnabled && Environment.isSdkAtLeastC();
+                    if (traceEvent) {
+                        Trace.traceBegin(
+                                Trace.TRACE_TAG_NETWORK, "WifiServiceImpl.UserStopAsync");
+                    }
+                    try {
+                        mWifiConfigManager.handleUserStop(userId);
+                        if (Environment.isSdkAtLeastC()
+                                && mFeatureFlags.multiUserWifiEnhancement()) {
+                            mActiveModeWarden.handleUserStop(userId);
+                            mWifiApConfigStore.handleUserStop(userId);
+                            mSettingsConfigStore.handleUserStop(userId);
+                        }
+                    } finally {
+                        if (traceEvent) {
+                            Trace.traceEnd(Trace.TRACE_TAG_NETWORK);
+                        }
+                    }
+                },
+                TAG + "#handleUserStop");
     }
 
     /**
