@@ -1422,6 +1422,21 @@ package android.net.wifi {
     field @Deprecated public int unchangedSampleSize;
   }
 
+  @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public final class WifiSignalPollResults implements android.os.Parcelable {
+    method public int describeContents();
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public int getFrequencyMhz();
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public int getFrequencyMhz(int);
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public int getRssiDbm();
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public int getRssiDbm(int);
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public int getRxLinkSpeedMbps();
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public int getRxLinkSpeedMbps(int);
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public int getTxLinkSpeedMbps();
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public int getTxLinkSpeedMbps(int);
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public boolean isAvailable(int);
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.net.wifi.WifiSignalPollResults> CREATOR;
+  }
+
   @FlaggedApi("com.android.wifi.flags.android_v_wifi_api") public class WifiUriParser {
     method @FlaggedApi("com.android.wifi.flags.android_v_wifi_api") @NonNull public static android.net.wifi.UriParserResults parseUri(@NonNull String);
   }

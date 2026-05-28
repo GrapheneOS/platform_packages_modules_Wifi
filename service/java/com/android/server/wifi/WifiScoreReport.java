@@ -37,6 +37,7 @@ import android.net.wifi.WifiConnectedSessionInfo;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiScanner;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiUsabilityStatsEntry;
 import android.os.Build;
 import android.os.IBinder;
@@ -48,13 +49,11 @@ import android.util.Log;
 import androidx.annotation.RequiresApi;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ActiveModeManager.ClientRole;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
 import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.server.wifi.util.RssiUtil;
 import com.android.server.wifi.util.StringUtil;
-import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.io.FileDescriptor;
@@ -191,20 +190,20 @@ public class WifiScoreReport {
             // redundant codes below and in ClientModeImpl#fetchRssiLinkSpeedAndFrequencyNative.
             WifiSignalPollResults pollResults = mWifiNative.signalPoll(mInterfaceName);
             if (pollResults != null) {
-                int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi());
-                int newTxLinkSpeed = pollResults.getTxLinkSpeed();
-                int newFrequency = pollResults.getFrequency();
-                int newRxLinkSpeed = pollResults.getRxLinkSpeed();
+                int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm());
+                int newTxLinkSpeed = pollResults.getTxLinkSpeedMbps();
+                int newFrequency = pollResults.getFrequencyMhz();
+                int newRxLinkSpeed = pollResults.getRxLinkSpeedMbps();
 
                 /* Set link specific signal poll results */
                 for (MloLink link : mWifiInfo.getAffiliatedMloLinks()) {
                     int linkId = link.getLinkId();
-                    link.setRssi(pollResults.getRssi(linkId));
-                    link.setTxLinkSpeedMbps(pollResults.getTxLinkSpeed(linkId));
-                    link.setRxLinkSpeedMbps(pollResults.getRxLinkSpeed(linkId));
+                    link.setRssi(pollResults.getRssiDbm(linkId));
+                    link.setTxLinkSpeedMbps(pollResults.getTxLinkSpeedMbps(linkId));
+                    link.setRxLinkSpeedMbps(pollResults.getRxLinkSpeedMbps(linkId));
                     link.setChannel(ScanResult.convertFrequencyMhzToChannelIfSupported(
-                            pollResults.getFrequency(linkId)));
-                    link.setBand(ScanResult.toBand(pollResults.getFrequency(linkId)));
+                            pollResults.getFrequencyMhz(linkId)));
+                    link.setBand(ScanResult.toBand(pollResults.getFrequencyMhz(linkId)));
                 }
 
                 if (newRssi > WifiInfo.INVALID_RSSI) {

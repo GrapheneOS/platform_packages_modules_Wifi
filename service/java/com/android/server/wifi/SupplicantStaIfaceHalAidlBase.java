@@ -99,6 +99,7 @@ import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiKeystore;
 import android.net.wifi.WifiMigration;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.usd.Config;
 import android.net.wifi.usd.PublishConfig;

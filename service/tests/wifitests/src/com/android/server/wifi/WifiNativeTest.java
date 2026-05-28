@@ -60,6 +60,7 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiMigration;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiScanner.ScanData;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.nl80211.WifiNl80211Manager;
 import android.os.Bundle;
@@ -989,11 +990,11 @@ public class WifiNativeTest extends WifiBaseTest {
         when(mStaIfaceHal.getSignalPollResults(WIFI_IFACE_NAME)).thenReturn(null);
 
         WifiSignalPollResults pollResults = mWifiNative.signalPoll(WIFI_IFACE_NAME);
-        assertEquals(SIGNAL_POLL_RESULT.currentRssiDbm, pollResults.getRssi());
-        assertEquals(SIGNAL_POLL_RESULT.txBitrateMbps, pollResults.getTxLinkSpeed());
+        assertEquals(SIGNAL_POLL_RESULT.currentRssiDbm, pollResults.getRssiDbm());
+        assertEquals(SIGNAL_POLL_RESULT.txBitrateMbps, pollResults.getTxLinkSpeedMbps());
         assertEquals(SIGNAL_POLL_RESULT.associationFrequencyMHz,
-                pollResults.getFrequency());
-        assertEquals(SIGNAL_POLL_RESULT.rxBitrateMbps, pollResults.getRxLinkSpeed());
+                pollResults.getFrequencyMhz());
+        assertEquals(SIGNAL_POLL_RESULT.rxBitrateMbps, pollResults.getRxLinkSpeedMbps());
 
         verify(mNl80211Native).signalPoll(WIFI_IFACE_NAME);
     }

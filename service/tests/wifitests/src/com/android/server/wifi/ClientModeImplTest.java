@@ -141,6 +141,7 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkAgentSpecifier;
 import android.net.wifi.WifiNetworkSpecifier;
 import android.net.wifi.WifiScanner;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.flags.Flags;
 import android.net.wifi.hotspot2.IProvisioningCallback;
@@ -4206,7 +4207,7 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         validateConnectionInfo();
         // RSSI should be updated after supplicant associates.
-        assertEquals(signalPollResults.getRssi(), mWifiInfo.getRssi());
+        assertEquals(signalPollResults.getRssiDbm(), mWifiInfo.getRssi());
         assertRssiChangeBroadcastSent(1);
     }
 
@@ -4235,10 +4236,10 @@ public class ClientModeImplTest extends WifiBaseTest {
         WifiInfo wifiInfo = mWifiInfo;
         assertEquals(llStats.txmpdu_be, wifiInfo.txSuccess);
         assertEquals(llStats.rxmpdu_bk, wifiInfo.rxSuccess);
-        assertEquals(signalPollResults.getRssi(), wifiInfo.getRssi());
-        assertEquals(signalPollResults.getTxLinkSpeed(), wifiInfo.getLinkSpeed());
-        assertEquals(signalPollResults.getTxLinkSpeed(), wifiInfo.getTxLinkSpeedMbps());
-        assertEquals(signalPollResults.getRxLinkSpeed(), wifiInfo.getRxLinkSpeedMbps());
+        assertEquals(signalPollResults.getRssiDbm(), wifiInfo.getRssi());
+        assertEquals(signalPollResults.getTxLinkSpeedMbps(), wifiInfo.getLinkSpeed());
+        assertEquals(signalPollResults.getTxLinkSpeedMbps(), wifiInfo.getTxLinkSpeedMbps());
+        assertEquals(signalPollResults.getRxLinkSpeedMbps(), wifiInfo.getRxLinkSpeedMbps());
         assertEquals(sFreq, wifiInfo.getFrequency());
         verify(mPerNetwork, atLeastOnce()).getTxLinkBandwidthKbps();
         verify(mPerNetwork, atLeastOnce()).getRxLinkBandwidthKbps();

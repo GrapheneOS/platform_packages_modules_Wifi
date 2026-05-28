@@ -590,3 +590,11 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+    name: "wificond_replacement_apis"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new APIs to replace functionality provided by wificond/WifiNl80211Manager"
+    bug: "514838447"
+}

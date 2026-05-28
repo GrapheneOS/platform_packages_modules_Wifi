@@ -109,6 +109,7 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiManager.DeviceMobilityState;
 import android.net.wifi.WifiNetworkAgentSpecifier;
 import android.net.wifi.WifiNetworkSpecifier;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.flags.Flags;
 import android.net.wifi.hotspot2.IProvisioningCallback;
@@ -2902,15 +2903,15 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     private void updateMloLinkFromPollResults(MloLink link, WifiSignalPollResults pollResults) {
         if (link == null) return;
         int linkId = link.getLinkId();
-        int rssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi(linkId));
+        int rssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm(linkId));
         if (rssi > WifiInfo.INVALID_RSSI) {
             link.setRssi(rssi);
         }
-        link.setTxLinkSpeedMbps(pollResults.getTxLinkSpeed(linkId));
-        link.setRxLinkSpeedMbps(pollResults.getRxLinkSpeed(linkId));
+        link.setTxLinkSpeedMbps(pollResults.getTxLinkSpeedMbps(linkId));
+        link.setRxLinkSpeedMbps(pollResults.getRxLinkSpeedMbps(linkId));
         link.setChannel(ScanResult.convertFrequencyMhzToChannelIfSupported(
-                pollResults.getFrequency(linkId)));
-        link.setBand(ScanResult.toBand(pollResults.getFrequency(linkId)));
+                pollResults.getFrequencyMhz(linkId)));
+        link.setBand(ScanResult.toBand(pollResults.getFrequencyMhz(linkId)));
         if (mVerboseLoggingEnabled) {
             logd("updateMloLinkFromPollResults: linkId=" + linkId + " rssi=" + link.getRssi()
                     + " channel=" + link.getChannel()
@@ -2948,10 +2949,10 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             return stats;
         }
 
-        int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi());
-        int newTxLinkSpeed = pollResults.getTxLinkSpeed();
-        int newFrequency = pollResults.getFrequency();
-        int newRxLinkSpeed = pollResults.getRxLinkSpeed();
+        int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm());
+        int newTxLinkSpeed = pollResults.getTxLinkSpeedMbps();
+        int newFrequency = pollResults.getFrequencyMhz();
+        int newRxLinkSpeed = pollResults.getRxLinkSpeedMbps();
         boolean updateNetworkCapabilities = false;
         float previousTxSpeed = mWifiInfo.getTxLinkSpeedMbps();
         float previousRxSpeed = mWifiInfo.getRxLinkSpeedMbps();
@@ -3445,7 +3446,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             if (state == SupplicantState.ASSOCIATED) {
                 WifiSignalPollResults pollResults = mWifiNative.signalPoll(mInterfaceName);
                 if (pollResults != null) {
-                    int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi());
+                    int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm());
                     if (newRssi > WifiInfo.INVALID_RSSI) {
                         int oldRssi = mWifiInfo.getRssi();
                         mWifiInfo.setRssi(newRssi);
@@ -8225,7 +8226,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             Log.d(getTag(), "RSSI is stale, performing a one-shot poll before blocklisting.");
             WifiSignalPollResults pollResults = mWifiNative.signalPoll(mInterfaceName);
             if (pollResults != null) {
-                int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi());
+                int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm());
                 if (newRssi > mWifiInfo.INVALID_RSSI) {
                     mWifiInfo.setRssi(newRssi);
                 }
