@@ -5165,6 +5165,75 @@ public class WifiManager {
         }
     }
 
+    private static class TxPacketCountersCallbackProxy extends ITxPacketCountersCallback.Stub {
+        private final Executor mExecutor;
+        private final OutcomeReceiver<TxPacketCounters, Exception> mReceiver;
+
+        TxPacketCountersCallbackProxy(
+                Executor executor, OutcomeReceiver<TxPacketCounters, Exception> receiver) {
+            mExecutor = executor;
+            mReceiver = receiver;
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onResult(TxPacketCounters counters) {
+            Binder.clearCallingIdentity();
+            mExecutor.execute(() -> mReceiver.onResult(counters));
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onFailure(int errorCode) {
+            Binder.clearCallingIdentity();
+            Exception ex;
+            switch (errorCode) {
+                case CALLBACK_ERROR_WIFI_DISABLED -> {
+                    ex = new IllegalStateException("Wi-Fi is disabled");
+                }
+                case CALLBACK_ERROR_NOT_CONNECTED -> {
+                    ex = new IllegalStateException("Wi-Fi is not connected");
+                }
+                default -> {
+                    ex = new Exception("Unknown internal error");
+                }
+            }
+            mExecutor.execute(() -> mReceiver.onError(ex));
+        }
+    }
+
+    /**
+     * Query packet transmission counters for the primary interface immediately.
+     * <p>
+     * This returns the count of successfully transmitted packets and transmission failures.
+     * These counters are cumulative since the current association (connection to the current AP).
+     * If Wi-Fi is disabled or not connected, {@link IllegalStateException} will be reported to the
+     * callback's {@link OutcomeReceiver#onError(Exception)}.
+     *
+     * @param executor The Executor on which to run the callback.
+     * @param callback The OutcomeReceiver to receive the results.
+     */
+    @SystemApi
+    @RequiresPermission(anyOf = {
+            android.Manifest.permission.NETWORK_SETTINGS,
+            android.Manifest.permission.NETWORK_SETUP_WIZARD
+    })
+    @FlaggedApi(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void queryTxPacketCounters(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull OutcomeReceiver<TxPacketCounters, Exception> callback) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "queryTxPacketCounters: callback=" + callback + ", executor=" + executor);
+        }
+        try {
+            mService.queryTxPacketCounters(new TxPacketCountersCallbackProxy(executor, callback));
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
     /**
      * Interface used to listen to changes in current network state.
      */

@@ -78,6 +78,7 @@ import android.content.res.Resources;
 import android.net.MacAddress;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SoftApInfo;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiContext;
 import android.net.wifi.WifiScanner;
@@ -2371,6 +2372,152 @@ public class Nl80211NativeTest {
 
         assertNull(result);
         verify(mNl80211Utils, never()).getStationInfo(anyInt(), any());
+    }
+
+    /** Test that getTxPacketCounters calls wificond when it is enabled. */
+    @Test
+    public void testGetTxPacketCounters_useWificondEnabled_callsWificond() {
+        mDut = initNl80211Native(true);
+        int expectedTxSucceeded = 100;
+        int expectedTxFailed = 10;
+        WifiNl80211Manager.TxPacketCounters wificondCounters =
+                new WifiNl80211Manager.TxPacketCounters(expectedTxSucceeded, expectedTxFailed);
+        when(mWificondManager.getTxPacketCounters(CLIENT_IFACE_NAME)).thenReturn(wificondCounters);
+
+        TxPacketCounters result = mDut.getTxPacketCounters(CLIENT_IFACE_NAME);
+
+        assertNotNull(result);
+        verify(mWificondManager).getTxPacketCounters(CLIENT_IFACE_NAME);
+        assertEquals(expectedTxSucceeded, result.getTxPacketSucceeded());
+        assertEquals(expectedTxFailed, result.getTxPacketFailed());
+    }
+
+    /** Test that getTxPacketCounters returns the expected result via nl80211. */
+    @Test
+    public void testGetTxPacketCounters_success() {
+        mDut = initNl80211Native(false);
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, null);
+        Nl80211Native.ClientInterfaceInfo clientIfaceInfo =
+                mDut.getClientInterfaceInfos().get(CLIENT_IFACE_NAME);
+        clientIfaceInfo.associated = true;
+        clientIfaceInfo.associatedBssid = TEST_BSSID;
+        Nl80211Utils.StationInfo stationInfo = new Nl80211Utils.StationInfo.Builder()
+                .setTxPackets(100)
+                .setTxFailed(10)
+                .build();
+        when(mNl80211Utils.getStationInfo(
+                eq(CLIENT_IFACE_INDEX), eq(clientIfaceInfo.associatedBssid)))
+                .thenReturn(stationInfo);
+
+        TxPacketCounters result = mDut.getTxPacketCounters(CLIENT_IFACE_NAME);
+
+        assertNotNull(result);
+        assertEquals(stationInfo.txPackets, result.getTxPacketSucceeded());
+        assertEquals(stationInfo.txFailed, result.getTxPacketFailed());
+        verify(mNl80211Utils).getStationInfo(eq(CLIENT_IFACE_INDEX),
+                eq(clientIfaceInfo.associatedBssid));
+    }
+
+    /** Test that getTxPacketCounters returns null when not associated. */
+    @Test
+    public void testGetTxPacketCounters_notAssociated() {
+        mDut = initNl80211Native(false);
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, null);
+        Nl80211Native.ClientInterfaceInfo clientIfaceInfo =
+                mDut.getClientInterfaceInfos().get(CLIENT_IFACE_NAME);
+        clientIfaceInfo.associated = false;
+
+        TxPacketCounters result = mDut.getTxPacketCounters(CLIENT_IFACE_NAME);
+
+        assertNull(result);
+        verify(mNl80211Utils, never()).getStationInfo(anyInt(), any());
+    }
+
+    /** Test that getTxPacketCounters returns null when wificond returns null. */
+    @Test
+    public void testGetTxPacketCounters_useWificondEnabled_wificondNull_returnsNull() {
+        mDut = initNl80211Native(true);
+        when(mWificondManager.getTxPacketCounters(CLIENT_IFACE_NAME)).thenReturn(null);
+
+        TxPacketCounters result = mDut.getTxPacketCounters(CLIENT_IFACE_NAME);
+
+        assertNull(result);
+        verify(mWificondManager).getTxPacketCounters(CLIENT_IFACE_NAME);
+    }
+
+    /** Test that getTxPacketCounters returns null when ifaceName is null. */
+    @Test
+    public void testGetTxPacketCounters_nullIfaceName_returnsNull() {
+        mDut = initNl80211Native(false);
+        // Ensure initialized to pass the first check
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, null);
+
+        TxPacketCounters result = mDut.getTxPacketCounters(null);
+
+        assertNull(result);
+        verify(mNl80211Utils, never()).getStationInfo(anyInt(), any());
+    }
+
+    /** Test that getTxPacketCounters returns null when Nl80211Native is not initialized. */
+    @Test
+    public void testGetTxPacketCounters_notInitialized_returnsNull() {
+        // Construct without calling initialize()
+        Nl80211Native nl80211Native = new Nl80211Native(mNl80211Proxy, mNl80211Utils, mNetdWrapper,
+                mWificondManager, mWifiInjector, false);
+
+        TxPacketCounters result = nl80211Native.getTxPacketCounters(CLIENT_IFACE_NAME);
+
+        assertNull(result);
+        verify(mNl80211Utils, never()).getStationInfo(anyInt(), any());
+    }
+
+    /** Test that getTxPacketCounters returns null when interface is not found. */
+    @Test
+    public void testGetTxPacketCounters_interfaceNotFound_returnsNull() {
+        mDut = initNl80211Native(false);
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, null);
+
+        TxPacketCounters result = mDut.getTxPacketCounters("non-existent-iface");
+
+        assertNull(result);
+        verify(mNl80211Utils, never()).getStationInfo(anyInt(), any());
+    }
+
+    /** Test that getTxPacketCounters returns null when associated BSSID is null. */
+    @Test
+    public void testGetTxPacketCounters_associatedBssidNull_returnsNull() {
+        mDut = initNl80211Native(false);
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, null);
+        Nl80211Native.ClientInterfaceInfo clientIfaceInfo =
+                mDut.getClientInterfaceInfos().get(CLIENT_IFACE_NAME);
+        clientIfaceInfo.associated = true;
+        clientIfaceInfo.associatedBssid = null;
+
+        TxPacketCounters result = mDut.getTxPacketCounters(CLIENT_IFACE_NAME);
+
+        assertNull(result);
+        verify(mNl80211Utils, never()).getStationInfo(anyInt(), any());
+    }
+
+    /** Test that getTxPacketCounters returns null when getStationInfo fails. */
+    @Test
+    public void testGetTxPacketCounters_getStationInfoFailure_returnsNull() {
+        mDut = initNl80211Native(false);
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, null);
+        Nl80211Native.ClientInterfaceInfo clientIfaceInfo =
+                mDut.getClientInterfaceInfos().get(CLIENT_IFACE_NAME);
+        clientIfaceInfo.associated = true;
+        clientIfaceInfo.associatedBssid = TEST_BSSID;
+
+        when(mNl80211Utils.getStationInfo(
+                eq(CLIENT_IFACE_INDEX), eq(clientIfaceInfo.associatedBssid)))
+                .thenReturn(null);
+
+        TxPacketCounters result = mDut.getTxPacketCounters(CLIENT_IFACE_NAME);
+
+        assertNull(result);
+        verify(mNl80211Utils).getStationInfo(eq(CLIENT_IFACE_INDEX),
+                eq(clientIfaceInfo.associatedBssid));
     }
 
     @Test

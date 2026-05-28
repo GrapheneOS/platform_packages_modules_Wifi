@@ -588,6 +588,107 @@ public class WifiManagerTest {
     }
 
     /**
+     * Verify queryTxPacketCounters successful case.
+     */
+    @Test
+    public void testQueryTxPacketCountersSuccess() throws Exception {
+        OutcomeReceiver<TxPacketCounters, Exception> callback =
+                mock(OutcomeReceiver.class);
+        ArgumentCaptor<ITxPacketCountersCallback.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(ITxPacketCountersCallback.Stub.class);
+        TxPacketCounters counters = new TxPacketCounters(100, 5);
+
+        mWifiManager.queryTxPacketCounters(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryTxPacketCounters(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onResult(counters);
+        verify(callback).onResult(counters);
+    }
+
+    /**
+     * Verify queryTxPacketCounters failure case.
+     */
+    @Test
+    public void testQueryTxPacketCountersFailure() throws Exception {
+        OutcomeReceiver<TxPacketCounters, Exception> callback =
+                mock(OutcomeReceiver.class);
+        ArgumentCaptor<ITxPacketCountersCallback.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(ITxPacketCountersCallback.Stub.class);
+
+        mWifiManager.queryTxPacketCounters(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryTxPacketCounters(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(callback).onError(any(IllegalStateException.class));
+    }
+
+    /**
+     * Verify queryTxPacketCounters failure case with ERROR_NOT_CONNECTED.
+     */
+    @Test
+    public void testQueryTxPacketCountersFailureNotConnected() throws Exception {
+        OutcomeReceiver<TxPacketCounters, Exception> callback =
+                mock(OutcomeReceiver.class);
+        ArgumentCaptor<ITxPacketCountersCallback.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(ITxPacketCountersCallback.Stub.class);
+
+        mWifiManager.queryTxPacketCounters(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryTxPacketCounters(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+        verify(callback).onError(any(IllegalStateException.class));
+    }
+
+    /**
+     * Verify queryTxPacketCounters failure case with unknown error code.
+     */
+    @Test
+    public void testQueryTxPacketCountersFailureUnknownError() throws Exception {
+        OutcomeReceiver<TxPacketCounters, Exception> callback =
+                mock(OutcomeReceiver.class);
+        ArgumentCaptor<ITxPacketCountersCallback.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(ITxPacketCountersCallback.Stub.class);
+
+        mWifiManager.queryTxPacketCounters(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryTxPacketCounters(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(-1); // Unknown error code
+        verify(callback).onError(any(Exception.class));
+    }
+
+    /**
+     * Verify queryTxPacketCounters with null executor throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryTxPacketCountersThrowsExceptionOnNullExecutor() {
+        OutcomeReceiver<TxPacketCounters, Exception> callback =
+                mock(OutcomeReceiver.class);
+        mWifiManager.queryTxPacketCounters(null, callback);
+    }
+
+    /**
+     * Verify queryTxPacketCounters with null callback throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryTxPacketCountersThrowsExceptionOnNullCallback() {
+        mWifiManager.queryTxPacketCounters(mExecutor, null);
+    }
+
+    /**
+     * Verify queryTxPacketCounters throws RemoteException when the service call fails.
+     */
+    @Test
+    public void testQueryTxPacketCountersThrowsRemoteException() throws Exception {
+        OutcomeReceiver<TxPacketCounters, Exception> callback =
+                mock(OutcomeReceiver.class);
+        doThrow(new RemoteException("Test RemoteException"))
+                .when(mWifiService).queryTxPacketCounters(any());
+
+        assertThrows(RuntimeException.class,
+                () -> mWifiManager.queryTxPacketCounters(new SynchronousExecutor(), callback));
+    }
+
+    /**
      * Verify that call is passed to binder.
      */
     @Test

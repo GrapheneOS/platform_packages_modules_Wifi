@@ -54,6 +54,7 @@ import android.net.wifi.ITrafficStateCallback;
 import android.net.wifi.ITwtCallback;
 import android.net.wifi.ITwtCapabilitiesListener;
 import android.net.wifi.ITwtStatsListener;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiBandsListener;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.IWifiLowLatencyLockListener;
@@ -591,4 +592,6 @@ interface IWifiManager {
     void getSupportedInterfaceNames(in IListListener listener);
 
     void querySignalPoll(in ISignalPollCallback callback);
+
+    void queryTxPacketCounters(in ITxPacketCountersCallback callback);
 }

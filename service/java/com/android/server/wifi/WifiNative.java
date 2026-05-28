@@ -47,6 +47,7 @@ import android.net.wifi.QosPolicyParams;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
 import android.net.wifi.SoftApConfiguration;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiConfiguration;
@@ -5183,6 +5184,17 @@ public class WifiNative {
             }
             return iface.phyCapabilities.isWifiStandardSupported(standard);
         }
+    }
+
+    /**
+     * Get packet transmission counters for this interface.
+     *
+     * @param ifaceName Name of the interface.
+     * @return TxPacketCounters or null on failure.
+     */
+    @Nullable
+    public TxPacketCounters getTxPacketCounters(@NonNull String ifaceName) {
+        return mNl80211Native.getTxPacketCounters(ifaceName);
     }
 
     /**

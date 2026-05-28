@@ -23,6 +23,7 @@ import android.net.MacAddress;
 import android.net.Network;
 import android.net.wifi.BlockingOption;
 import android.net.wifi.ISignalPollCallback;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiInfo;
@@ -306,6 +307,15 @@ public interface ClientModeDefaults extends ClientMode {
             callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
         } catch (RemoteException e) {
             Log.e(TAG, "Failed to call querySignalPoll callback", e);
+        }
+    }
+
+    @Override
+    default void queryTxPacketCounters(@NonNull ITxPacketCountersCallback callback) {
+        try {
+            callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to call queryTxPacketCounters callback", e);
         }
     }
 }

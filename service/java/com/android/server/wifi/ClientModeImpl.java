@@ -96,11 +96,13 @@ import android.net.vcn.VcnManager;
 import android.net.vcn.VcnNetworkPolicyResult;
 import android.net.wifi.BlockingOption;
 import android.net.wifi.ISignalPollCallback;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
 import android.net.wifi.SupplicantState;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiAnnotations.WifiStandard;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiContext;
@@ -632,6 +634,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
      */
     static final int CMD_DELAYED_MAC_RANDOMIZATION                      = BASE + 303;
     static final int CMD_QUERY_SIGNAL_POLL                              = BASE + 304;
+    static final int CMD_QUERY_TX_PACKET_COUNTERS                       = BASE + 305;
 
     /* Tracks if suspend optimizations need to be disabled by DHCP,
      * screen or due to high perf mode.
@@ -2183,6 +2186,11 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     @Override
     public void querySignalPoll(@NonNull ISignalPollCallback callback) {
         sendMessage(CMD_QUERY_SIGNAL_POLL, callback);
+    }
+
+    @Override
+    public void queryTxPacketCounters(@NonNull ITxPacketCountersCallback callback) {
+        sendMessage(CMD_QUERY_TX_PACKET_COUNTERS, callback);
     }
 
     /**
@@ -5207,6 +5215,16 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                     }
                     break;
                 }
+                case CMD_QUERY_TX_PACKET_COUNTERS: {
+                    ITxPacketCountersCallback callback = (ITxPacketCountersCallback) message.obj;
+                    try {
+                        callback.onFailure(
+                                WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+                    } catch (RemoteException e) {
+                        loge("Failed to call queryTxPacketCounters callback: " + e);
+                    }
+                    break;
+                }
                 case CMD_REASSOCIATE: {
                     if (mIpClient != null) {
                         logd("IpClient is not ready, REASSOCIATE dropped");
@@ -7090,6 +7108,24 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                         callback.onResult(results);
                     } catch (RemoteException e) {
                         loge("Failed to call querySignalPoll callback: " + e);
+                    }
+                    break;
+                }
+                case CMD_QUERY_TX_PACKET_COUNTERS: {
+                    ITxPacketCountersCallback callback = (ITxPacketCountersCallback) message.obj;
+                    TxPacketCounters counters = mWifiNative.getTxPacketCounters(mInterfaceName);
+                    if (counters == null) {
+                        try {
+                            callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+                        } catch (RemoteException e) {
+                            loge("Failed to call queryTxPacketCounters callback: " + e);
+                        }
+                        break;
+                    }
+                    try {
+                        callback.onResult(counters);
+                    } catch (RemoteException e) {
+                        loge("Failed to call queryTxPacketCounters callback: " + e);
                     }
                     break;
                 }

@@ -26,6 +26,7 @@ import android.net.MacAddress;
 import android.net.Network;
 import android.net.wifi.BlockingOption;
 import android.net.wifi.ISignalPollCallback;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiConfiguration;
@@ -414,4 +415,7 @@ public interface ClientMode {
 
     /** Query the current signal poll results immediately. */
     void querySignalPoll(@NonNull ISignalPollCallback callback);
+
+    /** Query packet transmission counters immediately. */
+    void queryTxPacketCounters(@NonNull ITxPacketCountersCallback callback);
 }

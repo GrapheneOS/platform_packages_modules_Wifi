@@ -71,6 +71,7 @@ import android.net.MacAddress;
 import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SoftApInfo;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiScanner;
@@ -1935,6 +1936,47 @@ public class Nl80211Native {
                     .setRxBitrateMbps(stationInfo.rxBitrate100Kbps / 10)
                     .setAssociationFrequencyMHz(clientIfaceInfo.associatedFreqMhz)
                     .build();
+        }
+    }
+
+    /**
+     * Get transmission packet counters for a given client interface.
+     */
+    @Nullable
+    public TxPacketCounters getTxPacketCounters(@NonNull String ifaceName) {
+        if (useWificond()) {
+            WifiNl80211Manager.TxPacketCounters wificondCounters =
+                    mWificondManager.getTxPacketCounters(ifaceName);
+            if (wificondCounters == null) {
+                return null;
+            }
+            return new TxPacketCounters(
+                    wificondCounters.txPacketSucceeded, wificondCounters.txPacketFailed);
+        }
+
+        synchronized (this) {
+            if (ifaceName == null) {
+                Log.e(TAG, "getTxPacketCounters: ifaceName cannot be null");
+                return null;
+            }
+            if (!mIsInitialized) return null;
+
+            ClientInterfaceInfo clientIfaceInfo = mClientInterfaceInfos.get(ifaceName);
+            if (clientIfaceInfo == null) {
+                Log.e(TAG, "getTxPacketCounters: no active interface found for " + ifaceName);
+                return null;
+            }
+            if (!clientIfaceInfo.associated || clientIfaceInfo.associatedBssid == null) {
+                Log.e(TAG, "getTxPacketCounters: " + ifaceName + " is not associated");
+                return null;
+            }
+            Nl80211Utils.StationInfo stationInfo = mNl80211Utils.getStationInfo(
+                    clientIfaceInfo.ifIndex, clientIfaceInfo.associatedBssid);
+            if (stationInfo == null) {
+                Log.e(TAG, "getTxPacketCounters: Failed to get station info for " + ifaceName);
+                return null;
+            }
+            return new TxPacketCounters(stationInfo.txPackets, stationInfo.txFailed);
         }
     }
 

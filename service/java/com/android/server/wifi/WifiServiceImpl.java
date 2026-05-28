@@ -141,6 +141,7 @@ import android.net.wifi.ITrafficStateCallback;
 import android.net.wifi.ITwtCallback;
 import android.net.wifi.ITwtCapabilitiesListener;
 import android.net.wifi.ITwtStatsListener;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiBandsListener;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.IWifiLowLatencyLockListener;
@@ -5447,6 +5448,42 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mWifiThreadRunner.post(() -> {
             ClientModeManager primaryManager = mActiveModeWarden.getPrimaryClientModeManager();
             primaryManager.querySignalPoll(callback);
+        });
+    }
+
+    /**
+     * See {@link android.net.wifi.WifiManager#queryTxPacketCounters(Executor,
+     * OutcomeReceiver)}
+     */
+    @Override
+    public void queryTxPacketCounters(@NonNull ITxPacketCountersCallback callback) {
+        Objects.requireNonNull(callback, "callback cannot be null");
+        enforceAnyPermissionOf(
+                android.Manifest.permission.NETWORK_SETTINGS,
+                android.Manifest.permission.NETWORK_SETUP_WIZARD);
+        int uid = Binder.getCallingUid();
+        if (mVerboseLoggingEnabled) {
+            mLog.info("queryTxPacketCounters uid=%").c(uid).flush();
+        }
+        if (mActiveModeWarden.getWifiState() != WIFI_STATE_ENABLED) {
+            try {
+                callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+            } catch (RemoteException e) {
+                Log.e(TAG, "Failed to call queryTxPacketCounters callback", e);
+            }
+            return;
+        }
+        mWifiThreadRunner.post(() -> {
+            ClientModeManager primaryManager = mActiveModeWarden.getPrimaryClientModeManager();
+            if (primaryManager != null) {
+                primaryManager.queryTxPacketCounters(callback);
+            } else {
+                try {
+                    callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "Failed to call queryTxPacketCounters callback", e);
+                }
+            }
         });
     }
 

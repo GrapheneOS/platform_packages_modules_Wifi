@@ -71,6 +71,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -129,10 +130,12 @@ import android.net.vcn.VcnNetworkPolicyResult;
 import android.net.wifi.BlockingOption;
 import android.net.wifi.IActionListener;
 import android.net.wifi.ISignalPollCallback;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
 import android.net.wifi.SupplicantState;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiConfiguration.KeyMgmt;
 import android.net.wifi.WifiContext;
@@ -158,6 +161,7 @@ import android.os.Looper;
 import android.os.Messenger;
 import android.os.PowerManager;
 import android.os.Process;
+import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.test.TestLooper;
 import android.provider.Settings;
@@ -12877,5 +12881,142 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
         verify(callback, never()).onResult(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters triggers FAILURE with ERROR_NOT_CONNECTED
+     * when ClientModeImpl is in the DisconnectedState.
+     */
+    @Test
+    public void testQueryTxPacketCounters_disconnected_expectFailure() throws Exception {
+        // CMI is disconnected by default (or we trigger disconnect first to be safe)
+        mCmi.sendMessage(ClientModeImpl.CMD_DISCONNECT, StaEvent.DISCONNECT_GENERIC);
+        mLooper.dispatchAll();
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+        verify(callback, never()).onResult(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters queries WifiNative and triggers onResult with valid results
+     * when ClientModeImpl is in a ConnectedState.
+     */
+    @Test
+    public void testQueryTxPacketCounters_connected_expectSuccess() throws Exception {
+        connect();
+        reset(mWifiNative); // Clear setup WifiNative calls
+
+        TxPacketCounters wifiNativeResults = new TxPacketCounters(500, 10);
+        when(mWifiNative.getTxPacketCounters(eq(WIFI_IFACE_NAME))).thenReturn(wifiNativeResults);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        // Verify mWifiNative.getTxPacketCounters was invoked
+        verify(mWifiNative, times(1)).getTxPacketCounters(eq(WIFI_IFACE_NAME));
+
+        // Capture the result passed to the callback
+        ArgumentCaptor<TxPacketCounters> resultCaptor =
+                ArgumentCaptor.forClass(TxPacketCounters.class);
+        verify(callback).onResult(resultCaptor.capture());
+        verify(callback, never()).onFailure(anyInt());
+
+        TxPacketCounters frameworkResults = resultCaptor.getValue();
+        assertNotNull(frameworkResults);
+        assertEquals(500, frameworkResults.getTxPacketSucceeded());
+        assertEquals(10, frameworkResults.getTxPacketFailed());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters triggers FAILURE with ERROR_UNKNOWN
+     * when ClientModeImpl is in a ConnectedState but WifiNative getTxPacketCounters fails.
+     */
+    @Test
+    public void testQueryTxPacketCounters_connected_wifiNativeFailure_expectFailure()
+            throws Exception {
+        connect();
+        reset(mWifiNative); // Clear setup WifiNative calls
+
+        // Mock WifiNative to return null (failure)
+        when(mWifiNative.getTxPacketCounters(eq(WIFI_IFACE_NAME))).thenReturn(null);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        // Verify mWifiNative.getTxPacketCounters was invoked
+        verify(mWifiNative, times(1)).getTxPacketCounters(eq(WIFI_IFACE_NAME));
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+        verify(callback, never()).onResult(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters handles RemoteException when callback.onFailure fails.
+     */
+    @Test
+    public void testQueryTxPacketCounters_disconnected_remoteException_expectNoCrash()
+            throws Exception {
+        mCmi.sendMessage(ClientModeImpl.CMD_DISCONNECT, StaEvent.DISCONNECT_GENERIC);
+        mLooper.dispatchAll();
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+    }
+
+    /**
+     * Verify that queryTxPacketCounters handles RemoteException when callback.onResult fails.
+     */
+    @Test
+    public void testQueryTxPacketCounters_connected_remoteException_expectNoCrash()
+            throws Exception {
+        connect();
+        reset(mWifiNative);
+
+        TxPacketCounters wifiNativeResults = new TxPacketCounters(500, 10);
+        when(mWifiNative.getTxPacketCounters(eq(WIFI_IFACE_NAME))).thenReturn(wifiNativeResults);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        doThrow(new RemoteException()).when(callback).onResult(any());
+
+        // Should not crash
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(eq(wifiNativeResults));
+    }
+
+    /**
+     * Verify that queryTxPacketCounters handles RemoteException when callback.onFailure fails
+     * in connected state (wifiNative failure).
+     */
+    @Test
+    public void testQueryTxPacketCounters_connected_wifiNativeFail_remoteException_expectNoCrash()
+            throws Exception {
+        connect();
+        reset(mWifiNative);
+
+        // Mock WifiNative to return null (failure)
+        when(mWifiNative.getTxPacketCounters(eq(WIFI_IFACE_NAME))).thenReturn(null);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
     }
 }
