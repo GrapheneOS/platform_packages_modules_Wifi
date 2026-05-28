@@ -76,7 +76,6 @@ import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
-import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -84,6 +83,7 @@ import static java.lang.StrictMath.toIntExact;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.MacAddress;
 import android.net.Network;
@@ -7926,7 +7926,9 @@ public class WifiMetricsTest extends WifiBaseTest {
                         Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
         WifiChipStats.ChipPowerState chipPowerState =
                 new WifiChipStats.ChipPowerState(2000, 3, new int[]{200, 400, 300});
-        WifiChipStats wifiChipStats = WifiChipStats.makeWifiChipStats(1, coreRadioStats,
+        WifiChipStats wifiChipStats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1, coreRadioStats,
                 txRateStats, rxRateStats,
                 chipPowerState);
         when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(wifiChipStats);
@@ -8073,7 +8075,9 @@ public class WifiMetricsTest extends WifiBaseTest {
                         Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
         WifiChipStats.ChipPowerState chipPowerState =
                 new WifiChipStats.ChipPowerState(2000, 3, new int[]{200, 400, 300});
-        WifiChipStats wifiChipStats = WifiChipStats.makeWifiChipStats(1, coreRadioStats,
+        WifiChipStats wifiChipStats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1, coreRadioStats,
                 txRateStats, rxRateStats,
                 chipPowerState);
         when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(wifiChipStats);
@@ -8154,7 +8158,9 @@ public class WifiMetricsTest extends WifiBaseTest {
                     Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
         WifiChipStats.ChipPowerState cachedChipPowerState =
                 new WifiChipStats.ChipPowerState(2000, 3, new int[]{200, 400, 300});
-        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(1, cachedCoreRadioStats,
+        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1, cachedCoreRadioStats,
                 cachedTxRateStats, cachedRxRateStats, cachedChipPowerState);
         when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(cachedWifiChipStats);
         when(mClock.getElapsedSinceBootMillis()).thenReturn(1000L);
@@ -8170,7 +8176,9 @@ public class WifiMetricsTest extends WifiBaseTest {
                     Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 2000)))};
         WifiChipStats.ChipPowerState currentChipPowerState =
                 new WifiChipStats.ChipPowerState(4000, 3, new int[]{400, 800, 600});
-        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(1,
+        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1,
                 currentCoreRadioStats, currentTxRateStats, currentRxRateStats,
                 currentChipPowerState);
         when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(currentWifiChipStats);
@@ -8204,7 +8212,9 @@ public class WifiMetricsTest extends WifiBaseTest {
                     Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 1000)))};
         WifiChipStats.ChipPowerState cachedChipPowerState =
                 new WifiChipStats.ChipPowerState(2000, 3, new int[]{200, 400, 300});
-        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(1, cachedCoreRadioStats,
+        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1, cachedCoreRadioStats,
                 cachedTxRateStats, cachedRxRateStats, cachedChipPowerState);
         when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(cachedWifiChipStats);
         when(mClock.getElapsedSinceBootMillis()).thenReturn(1000L);
@@ -8233,7 +8243,9 @@ public class WifiMetricsTest extends WifiBaseTest {
                     Arrays.asList(new WifiChipStats.RateInfo(0, 2, 80, 2, 2000)))};
         WifiChipStats.ChipPowerState currentChipPowerState =
                 new WifiChipStats.ChipPowerState(4000, 3, new int[]{400, 800, 600});
-        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(1,
+        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1,
                 currentCoreRadioStats, currentTxRateStats, currentRxRateStats,
                 currentChipPowerState);
         when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(currentWifiChipStats);
@@ -8271,7 +8283,9 @@ public class WifiMetricsTest extends WifiBaseTest {
                     ))};
         WifiChipStats.ChipPowerState cachedChipPowerState =
                 new WifiChipStats.ChipPowerState(2000, 3, new int[]{200, 400, 300});
-        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(1, cachedCoreRadioStats,
+        WifiChipStats cachedWifiChipStats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1, cachedCoreRadioStats,
                 cachedTxRateStats, cachedRxRateStats, cachedChipPowerState);
         when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(cachedWifiChipStats);
         when(mClock.getElapsedSinceBootMillis()).thenReturn(1000L);
@@ -8291,7 +8305,9 @@ public class WifiMetricsTest extends WifiBaseTest {
                     ))};
         WifiChipStats.ChipPowerState currentChipPowerState =
                 new WifiChipStats.ChipPowerState(4000, 3, new int[]{400, 800, 600});
-        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(1,
+        WifiChipStats currentWifiChipStats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1,
                 currentCoreRadioStats, currentTxRateStats, currentRxRateStats,
                 currentChipPowerState);
         when(mWifiPowerStatsManager.getPowerStatsForMetrics()).thenReturn(currentWifiChipStats);

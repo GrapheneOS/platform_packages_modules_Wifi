@@ -65,18 +65,19 @@ public class WifiChipStatsTest {
         assertTrue(chipPowerState.toString().contains("onTimeMs=1000"));
 
         // Test WifiChipStats factory and top-level toString
-        WifiChipStats wifiChipStats = WifiChipStats.makeWifiChipStats(
+        WifiChipStats wifiChipStatsNew = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
                 1,
                 new WifiChipStats.CoreRadioStats[]{coreRadioStats},
                 new WifiChipStats.TxRateStats[]{txRateStats},
                 new WifiChipStats.RxRateStats[]{rxRateStats},
                 chipPowerState);
-
-        assertEquals(1, wifiChipStats.numWifiCore);
-        assertEquals(coreRadioStats, wifiChipStats.coreStats[0]);
-        assertEquals(txRateStats, wifiChipStats.txRateStats[0]);
-        assertEquals(rxRateStats, wifiChipStats.rxRateStats[0]);
-        assertEquals(chipPowerState, wifiChipStats.chipPowerState);
-        assertTrue(wifiChipStats.toString().contains("numWifiCore=1"));
+        assertEquals(WifiChipStats.STATS_SOURCE_NEW_POWER_STATS, wifiChipStatsNew.statsSource);
+        assertEquals(1, wifiChipStatsNew.numWifiCore);
+        assertEquals(coreRadioStats, wifiChipStatsNew.coreStats[0]);
+        assertEquals(txRateStats, wifiChipStatsNew.txRateStats[0]);
+        assertEquals(rxRateStats, wifiChipStatsNew.rxRateStats[0]);
+        assertEquals(chipPowerState, wifiChipStatsNew.chipPowerState);
+        assertTrue(wifiChipStatsNew.toString().contains("numWifiCore=1"));
     }
 }

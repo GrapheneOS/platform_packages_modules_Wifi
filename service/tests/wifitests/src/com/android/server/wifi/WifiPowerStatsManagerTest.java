@@ -218,6 +218,7 @@ public class WifiPowerStatsManagerTest {
         WifiChipStats stats = mWifiPowerStatsManager.getWlanPwrStats();
 
         assertNotNull(stats);
+        assertEquals(WifiChipStats.STATS_SOURCE_NEW_POWER_STATS, stats.statsSource);
         assertEquals(0, stats.numWifiCore);
         assertEquals(0, stats.coreStats.length);
         assertEquals(0, stats.txRateStats.length);
@@ -248,6 +249,7 @@ public class WifiPowerStatsManagerTest {
         WifiChipStats stats = mWifiPowerStatsManager.getPowerStatsForMetrics();
 
         assertNotNull(stats);
+        assertEquals(WifiChipStats.STATS_SOURCE_LEGACY, stats.statsSource);
         assertEquals(1, stats.numWifiCore);
         assertEquals(1000, stats.coreStats[0].radioOnTimeMs);
         assertEquals(200, stats.coreStats[0].txTimeMs);
@@ -257,7 +259,7 @@ public class WifiPowerStatsManagerTest {
         StringWriter sw = new StringWriter();
         mWifiPowerStatsManager.dump(null, new PrintWriter(sw), null);
         assertTrue("Dump should indicate legacy source (0)",
-                sw.toString().contains("Source: 0"));
+                sw.toString().contains("statsSource=0"));
     }
 
     @Test
@@ -270,13 +272,14 @@ public class WifiPowerStatsManagerTest {
         WifiChipStats stats = mWifiPowerStatsManager.getPowerStatsForMetrics();
 
         assertNotNull(stats);
+        assertEquals(WifiChipStats.STATS_SOURCE_NEW_POWER_STATS, stats.statsSource);
         assertEquals(1, stats.numWifiCore);
         assertEquals(5000, stats.chipPowerState.wlanPwrOnTimeMs);
 
         StringWriter sw = new StringWriter();
         mWifiPowerStatsManager.dump(null, new PrintWriter(sw), null);
         assertTrue("Dump should indicate new power stats source (1)",
-                sw.toString().contains("Source: 1"));
+                sw.toString().contains("statsSource=1"));
     }
 
     @Test
@@ -373,6 +376,7 @@ public class WifiPowerStatsManagerTest {
         WifiChipStats stats = mWifiPowerStatsManager.getPowerStatsForMetrics();
 
         assertNotNull(stats);
+        assertEquals(WifiChipStats.STATS_SOURCE_LEGACY, stats.statsSource);
 
         // Verify that only the 1 valid radio stat was processed
         assertEquals(1, stats.numWifiCore);

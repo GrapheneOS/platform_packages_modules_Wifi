@@ -25,6 +25,11 @@ import java.util.List;
  */
 public class WifiChipStats {
 
+    public static final int STATS_SOURCE_LEGACY = 0;
+    public static final int STATS_SOURCE_NEW_POWER_STATS = 1;
+
+    public final int statsSource;
+
     public final int numWifiCore;
     public final CoreRadioStats[] coreStats;
     public final TxRateStats[] txRateStats;
@@ -32,11 +37,13 @@ public class WifiChipStats {
     public final ChipPowerState chipPowerState;
 
     private WifiChipStats(
+            int statsSource,
             int numWifiCore,
             CoreRadioStats[] coreStats,
             TxRateStats[] txRateStats, RxRateStats[] rxRateStats,
             ChipPowerState chipPowerState
     ) {
+        this.statsSource = statsSource;
         this.numWifiCore = numWifiCore;
         this.coreStats = coreStats;
         this.txRateStats = txRateStats;
@@ -55,18 +62,21 @@ public class WifiChipStats {
      * @return A new {@code WifiChipStats} instance populated with the parsed data.
      */
     public static WifiChipStats makeWifiChipStats(
+            int statsSource,
             int numWifiCore,
             CoreRadioStats[] coreStats,
             TxRateStats[] txRateStats, RxRateStats[] rxRateStats,
             ChipPowerState chipPowerState
     ) {
-        return new WifiChipStats(numWifiCore, coreStats, txRateStats, rxRateStats, chipPowerState);
+        return new WifiChipStats(statsSource, numWifiCore, coreStats, txRateStats,
+                rxRateStats, chipPowerState);
     }
 
     @Override
     public String toString() {
         return "WifiChipStats{"
-                + "numWifiCore=" + numWifiCore
+                + "statsSource=" + statsSource
+                + ", numWifiCore=" + numWifiCore
                 + ", coreStats=" + Arrays.toString(coreStats)
                 + ", txRateStats=" + Arrays.toString(txRateStats)
                 + ", rxRateStats=" + Arrays.toString(rxRateStats)
