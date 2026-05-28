@@ -65,6 +65,8 @@ import com.google.android.mobly.snippet.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -608,6 +610,28 @@ public class WifiP2pManagerSnippet implements Snippet {
         String callbackId = UUID.randomUUID().toString();
         mP2pManager.removeGroup(channel, new ActionListener(callbackId));
         return waitActionListenerResult(callbackId);
+    }
+
+    /**
+     * Set group external gateway.
+     *
+     * @param gatewayAddress The external gateway IPv4 address or null to clear.
+     * @param channelId The ID of the channel for Wi-Fi P2P to operate on.
+     * @throws Throwable If the P2P operation failed or timed out.
+     */
+    @Rpc(description = "Set group external gateway.")
+    public void wifiP2pSetGroupExternalGateway(
+            @RpcOptional String gatewayAddress,
+            @RpcDefault(value = "0") Integer channelId) throws Throwable {
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        String callbackId = UUID.randomUUID().toString();
+        Inet4Address inet4Address = null;
+        if (gatewayAddress != null) {
+            inet4Address = (Inet4Address) InetAddress.getByName(gatewayAddress);
+        }
+        mP2pManager.setGroupExternalGateway(channel, inet4Address,
+                new ActionListener(callbackId));
+        verifyActionListenerSucceed(callbackId);
     }
 
     /**

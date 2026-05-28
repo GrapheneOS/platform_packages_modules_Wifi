@@ -155,6 +155,7 @@ python_test_host {
         "direct/service_discovery_test.py",
         "direct/flag_decorators.py",
         "direct/sdk_decorators.py",
+        "direct/callback_utils.py",
         "direct/group_client_network_agent_test.py",
         "direct/cts_wifi_direct_test_suite.py",
     ],
