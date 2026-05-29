@@ -1910,7 +1910,8 @@ public class WifiConfigManager {
         config.convertLegacyFieldsToSecurityParamsIfNeeded();
         boolean shouldRemovePrivateConfig = false;
         WifiConfiguration sameConfigToRemove = null;
-        boolean forcePreferShared = mContext.getResources().getBoolean(
+        boolean forcePreferShared = !Environment.isSdkAtLeastC()
+                || mContext.getResources().getBoolean(
                 R.bool.config_wifiAlwaysPreferSharedMechanism);
         if (forcePreferShared && !config.fromWifiNetworkSuggestion
                 && !config.fromWifiNetworkSpecifier && !config.isPasspoint()) {
