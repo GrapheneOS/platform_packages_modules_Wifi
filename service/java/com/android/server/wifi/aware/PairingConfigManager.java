@@ -271,6 +271,30 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
         return new ArrayList<>(aliasSet);
     }
 
+    /**
+     * Get all paired devices configured for all apps.
+     */
+    public Map<String, List<String>> getAllPairedDevicesPrivileged() {
+        Map<String, List<String>> result = new HashMap<>();
+        for (Map.Entry<String, Set<String>> entry : mPerAppPairedAliasMap.entrySet()) {
+            if (entry.getValue() != null && !entry.getValue().isEmpty()) {
+                result.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Remove paired devices for a package: either specific alias or all aliases when alias is null.
+     */
+    public void removePairedDevicePrivileged(String packageName, String alias) {
+        if (alias == null) {
+            removePackage(packageName);
+        } else {
+            removePairedDevice(packageName, alias);
+        }
+    }
+
     @Override
     public Map<String, byte[]> getPackageNameToNikMap() {
         return mPackageNameToNikMap;

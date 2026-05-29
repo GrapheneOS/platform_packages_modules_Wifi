@@ -58,7 +58,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 
-
 /**
  * Unit test harness for PairingConfigManager.
  */
@@ -241,5 +240,52 @@ public class PairingConfigManagerTest extends WifiBaseTest {
         } catch (NoSuchAlgorithmException | InvalidKeyException | IllegalStateException e) {
             return null;
         }
+    }
+
+    /**
+     * Test privileged paired devices methods
+     */
+    @Test
+    public void testPrivilegedDeviceManagement() {
+        byte[] localNik = mPairingConfigManager.getNikForCallingPackage(mPackageName);
+        byte[] peerNik = mPairingConfigManager.getNikForCallingPackage(mPackageName1);
+        PairingConfigManager.PairingSecurityAssociationInfo pairingInfo =
+                new PairingConfigManager.PairingSecurityAssociationInfo(peerNik, localNik,
+                        new byte[16], WifiAwareStateManager.NAN_PAIRING_AKM_PASN,
+                        Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
+        mPairingConfigManager.addPairedDeviceSecurityAssociation(mPackageName, mAlias, pairingInfo);
+
+        // 1. Get all paired devices privileged
+        Map<String, List<String>> allDevices = mPairingConfigManager
+                .getAllPairedDevicesPrivileged();
+        assertEquals(1, allDevices.size());
+        assertTrue(allDevices.containsKey(mPackageName));
+        assertEquals(mAlias, allDevices.get(mPackageName).get(0));
+
+        // 2. Remove paired device privileged for a specific package name with NULL alias
+        // (removes all)
+        mPairingConfigManager.removePairedDevicePrivileged(mPackageName, null);
+        assertTrue(mPairingConfigManager.getAllPairedDevices(mPackageName).isEmpty());
+        assertTrue(mPairingConfigManager.getAllPairedDevicesPrivileged().isEmpty());
+
+        // 3. Re-add and remove paired device privileged with a non-null alias
+        mPairingConfigManager.addPairedDeviceSecurityAssociation(mPackageName, mAlias, pairingInfo);
+        mPairingConfigManager.removePairedDevicePrivileged(mPackageName, mAlias);
+        assertTrue(mPairingConfigManager.getAllPairedDevices(mPackageName).isEmpty());
+    }
+
+    @Test
+    public void testRemovePairedDevicePrivileged_NonExistentPackageNoOp() {
+        // Verify safe no-op execution when removing a non-existent package with null alias
+        mPairingConfigManager.removePairedDevicePrivileged("com.nonexistent.package", null);
+        assertTrue(mPairingConfigManager.getAllPairedDevicesPrivileged().isEmpty());
+    }
+
+    @Test
+    public void testRemovePairedDevicePrivileged_NonExistentAliasNoOp() {
+        // Verify safe no-op execution when removing a non-existent alias
+        mPairingConfigManager.removePairedDevicePrivileged("com.nonexistent.package",
+                "nonexistentAlias");
+        assertTrue(mPairingConfigManager.getAllPairedDevicesPrivileged().isEmpty());
     }
 }

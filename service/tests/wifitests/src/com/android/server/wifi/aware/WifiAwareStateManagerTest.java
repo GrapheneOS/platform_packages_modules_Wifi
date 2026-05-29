@@ -71,6 +71,7 @@ import static org.mockito.Mockito.when;
 
 import android.app.AppOpsManager;
 import android.app.StatsManager;
+import android.net.wifi.IMapListener;
 import android.util.StatsEvent;
 import android.app.test.MockAnswerUtil;
 import android.app.test.TestAlarmManager;
@@ -7318,5 +7319,21 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         assertFalse(mDut.isDeviceAttached());
         validateInternalClientInfoCleanedUp(clientId);
+    }
+
+    @Test
+    public void testPairedDevicesPrivilegedStateManagerDelegation() throws Exception {
+        IMapListener listener = mock(IMapListener.class);
+        Map<String, List<String>> testMap = new HashMap<>();
+        testMap.put("pkg", Arrays.asList("alias1"));
+        when(mPairingConfigManager.getAllPairedDevicesPrivileged()).thenReturn(testMap);
+
+        mDut.getPairedDevicesPrivileged(listener);
+        mMockLooper.dispatchAll();
+        verify(listener).onResult(testMap);
+
+        mDut.removePairedDevicePrivileged("pkg", "alias1");
+        mMockLooper.dispatchAll();
+        verify(mPairingConfigManager).removePairedDevicePrivileged("pkg", "alias1");
     }
 }

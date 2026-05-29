@@ -42,6 +42,7 @@ import static org.mockito.Mockito.when;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiScanner;
@@ -1247,5 +1248,52 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
                             (SparseArray<IBinder.DeathRecipient>) field.get(mDut);
 
         return deathRecipientsByClientId.get(clientId);
+    }
+
+    @Test
+    public void testGetPairedDevicesPrivileged() throws Exception {
+        // Null checks
+        assertThrows(IllegalArgumentException.class, () -> mDut.getPairedDevicesPrivileged(null));
+
+        IMapListener listener = mock(IMapListener.class);
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(true);
+
+        mDut.getPairedDevicesPrivileged(listener);
+
+        verify(mAwareStateManagerMock).getPairedDevicesPrivileged(listener);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testGetPairedDevicesPrivilegedWithoutPermission() throws Exception {
+        IMapListener listener = mock(IMapListener.class);
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(false);
+
+        mDut.getPairedDevicesPrivileged(listener);
+    }
+
+    @Test
+    public void testRemovePairedDevicePrivileged() {
+        String packageName = "some.package";
+        String alias = "some.alias";
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () -> mDut.removePairedDevicePrivileged(
+                null, alias));
+        mDut.removePairedDevicePrivileged(packageName, alias);
+
+        verify(mAwareStateManagerMock).removePairedDevicePrivileged(packageName, alias);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testRemovePairedDevicePrivilegedWithoutPermission() {
+        String packageName = "some.package";
+        String alias = "some.alias";
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(false);
+
+        mDut.removePairedDevicePrivileged(packageName, alias);
     }
 }

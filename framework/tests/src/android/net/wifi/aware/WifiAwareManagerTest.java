@@ -42,6 +42,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.net.MacAddress;
 import android.net.wifi.IBooleanListener;
+import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.OuiKeyedDataUtil;
 import android.net.wifi.RttManager;
@@ -73,6 +74,7 @@ import java.net.Inet6Address;
 import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -2419,5 +2421,33 @@ public class WifiAwareManagerTest {
         mDut.attachOffload(new SynchronousExecutor(), mockCallback);
         verify(mockAwareService).connect(any(), any(), any(), clientProxyCallback.capture(),
                 isNull(), eq(false), any(), eq(true));
+    }
+
+    @Test
+    public void testGetPairedDevicesPrivileged() throws Exception {
+        Consumer<Map<String, List<String>>> resultCallback = mock(Consumer.class);
+        ArgumentCaptor<IMapListener> listenerCaptor = ArgumentCaptor.forClass(IMapListener.class);
+
+        mDut.getPairedDevicesPrivileged(new SynchronousExecutor(), resultCallback);
+
+        verify(mockAwareService).getPairedDevicesPrivileged(listenerCaptor.capture());
+        Map<String, List<String>> expectedMap = Collections.singletonMap("packageName",
+                Collections.singletonList("pairedAlias"));
+        listenerCaptor.getValue().onResult(expectedMap);
+        verify(resultCallback).accept(expectedMap);
+
+        // Null checks
+        assertThrows(NullPointerException.class, () ->
+            mDut.getPairedDevicesPrivileged(null, resultCallback));
+        assertThrows(NullPointerException.class, () ->
+            mDut.getPairedDevicesPrivileged(new SynchronousExecutor(), null));
+    }
+
+    @Test
+    public void testRemovePairedDevicePrivileged() throws Exception {
+        mDut.removePairedDevicePrivileged("packageName", "alias");
+        verify(mockAwareService).removePairedDevicePrivileged("packageName", "alias");
+        assertThrows(NullPointerException.class, () ->
+            mDut.removePairedDevicePrivileged(null, "alias"));
     }
 }
