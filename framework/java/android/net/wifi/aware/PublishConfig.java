@@ -111,6 +111,8 @@ public final class PublishConfig implements Parcelable {
 
     private final boolean mIsSuspendable;
 
+    private final boolean mOffloadPairingEnabled;
+
     private final List<OuiKeyedData> mVendorData;
 
     /** @hide */
@@ -122,7 +124,8 @@ public final class PublishConfig implements Parcelable {
             boolean enableRanging, boolean enableInstantMode, @WifiScanner.WifiBand int
             band, WifiAwareDataPathSecurityConfig securityConfig,
             AwarePairingConfig pairingConfig, boolean isSuspendable,
-            @NonNull List<OuiKeyedData> vendorData, boolean enablePeriodicRangingResults) {
+            @NonNull List<OuiKeyedData> vendorData, boolean enablePeriodicRangingResults,
+            boolean offloadPairingEnabled) {
         mServiceName = serviceName;
         mServiceSpecificInfo = serviceSpecificInfo;
         mMatchFilter = matchFilter;
@@ -137,6 +140,7 @@ public final class PublishConfig implements Parcelable {
         mIsSuspendable = isSuspendable;
         mVendorData = vendorData;
         mEnablePeriodicRangingResults = enablePeriodicRangingResults;
+        mOffloadPairingEnabled = offloadPairingEnabled;
     }
 
     @Override
@@ -158,7 +162,8 @@ public final class PublishConfig implements Parcelable {
                 + ", mSecurityConfig" + mSecurityConfig
                 + ", mPairingConfig" + mPairingConfig
                 + ", mIsSuspendable=" + mIsSuspendable
-                + ", mVendorData=" + mVendorData + "]"
+                + ", mVendorData=" + mVendorData
+                + ", mOffloadPairingEnabled=" + mOffloadPairingEnabled + "]"
                 + ", mEnablePeriodicRangingResults=" + mEnablePeriodicRangingResults;
     }
 
@@ -183,6 +188,7 @@ public final class PublishConfig implements Parcelable {
         dest.writeBoolean(mIsSuspendable);
         dest.writeList(mVendorData);
         dest.writeBoolean(mEnablePeriodicRangingResults);
+        dest.writeBoolean(mOffloadPairingEnabled);
     }
 
     @NonNull
@@ -210,11 +216,12 @@ public final class PublishConfig implements Parcelable {
             boolean isSuspendable = in.readBoolean();
             List<OuiKeyedData> vendorData = ParcelUtil.readOuiKeyedDataList(in);
             boolean enablePeriodicRangingResults = in.readBoolean();
+            boolean offloadPairingEnabled = in.readBoolean();
 
             return new PublishConfig(serviceName, ssi, matchFilter, publishType, ttlSec,
                     enableTerminateNotification, enableRanging, enableInstantMode,
                     band, securityConfig, pairingConfig, isSuspendable, vendorData,
-                    enablePeriodicRangingResults);
+                    enablePeriodicRangingResults, offloadPairingEnabled);
         }
     };
 
@@ -242,7 +249,8 @@ public final class PublishConfig implements Parcelable {
                 && mIsSuspendable == lhs.mIsSuspendable
                 && Objects.equals(mSecurityConfig, lhs.mSecurityConfig)
                 && Objects.equals(mPairingConfig, lhs.mPairingConfig)
-                && Objects.equals(mVendorData, lhs.mVendorData);
+                && Objects.equals(mVendorData, lhs.mVendorData)
+                && mOffloadPairingEnabled == lhs.mOffloadPairingEnabled;
     }
 
     @Override
@@ -250,7 +258,7 @@ public final class PublishConfig implements Parcelable {
         return Objects.hash(Arrays.hashCode(mServiceName), Arrays.hashCode(mServiceSpecificInfo),
                 Arrays.hashCode(mMatchFilter), mPublishType, mTtlSec, mEnableTerminateNotification,
                 mEnableRanging, mEnableInstantMode, mBand, mSecurityConfig, mPairingConfig,
-                mIsSuspendable, mVendorData, mEnablePeriodicRangingResults);
+                mIsSuspendable, mVendorData, mEnablePeriodicRangingResults, mOffloadPairingEnabled);
     }
 
     /**
@@ -310,7 +318,8 @@ public final class PublishConfig implements Parcelable {
                     & mSecurityConfig.getCipherSuite()) == 0) {
                 throw new IllegalArgumentException("Unsupported cipher suite");
             }
-            if (mPairingConfig != null && !characteristics.isAwarePairingSupported()) {
+            if ((mPairingConfig != null || mOffloadPairingEnabled)
+                    && !characteristics.isAwarePairingSupported()) {
                 throw new IllegalArgumentException("Aware Pairing is not supported");
             }
             if (mPairingConfig != null && !mPairingConfig.assertValid(characteristics)) {
@@ -367,6 +376,29 @@ public final class PublishConfig implements Parcelable {
     @Nullable
     public AwarePairingConfig getPairingConfig() {
         return mPairingConfig;
+    }
+
+    /**
+     * Get whether framework offloaded pairing is enabled for this publish config.
+     *
+     * <p>If this is enabled, the wifi framework will attempt to perform Wi-Fi Aware pairing
+     * automatically before starting the NAN datapath. When pairing happens for the first time, user
+     * authorization may be required (such as entering a pincode or password on the system UI).
+     *
+     * <p>As a result, apps are highly recommended to increase their connection timeout to at least
+     * 30 seconds when starting a datapath with this field enabled. Additionally, if the app is
+     * using framework offloaded pairing, the framework will override the {@link AwarePairingConfig}
+     * with a framework managed configuration.
+     *
+     * @return true if framework offloaded pairing is enabled, false otherwise.
+     */
+    @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public boolean isFrameworkOffloadedPairingEnabled() {
+        if (!SdkLevel.isAtLeastU()) {
+            throw new UnsupportedOperationException();
+        }
+        return mOffloadPairingEnabled;
     }
 
     /**
@@ -429,6 +461,7 @@ public final class PublishConfig implements Parcelable {
         private boolean mIsSuspendable = false;
         private @NonNull List<OuiKeyedData> mVendorData = Collections.emptyList();
         private boolean mEnablePeriodicRangingResults = false;
+        private boolean mOffloadPairingEnabled = false;
 
         /**
          * Specify the service name of the publish session. The actual on-air
@@ -686,6 +719,33 @@ public final class PublishConfig implements Parcelable {
         }
 
         /**
+         * Configure whether to enable framework offloaded auto-pairing for this publish session.
+         *
+         * <p>If this is enabled, the wifi framework will attempt to perform Wi-Fi Aware pairing
+         * automatically before starting the NAN datapath. When pairing happens for the first time,
+         * user authorization may be required (such as entering a pincode or password on the system
+         * UI).
+         *
+         * <p>As a result, apps are highly recommended to increase their connection timeout to at
+         * least 30 seconds when starting a datapath with this field enabled. Additionally, if the
+         * app is using framework offloaded pairing, the framework will override the {@link
+         * AwarePairingConfig} with a framework managed configuration.
+         *
+         * @param enabled If true, enable framework offloaded auto-pairing.
+         * @return the current {@link Builder} builder, enabling chaining of builder methods.
+         */
+        @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        @NonNull
+        public Builder setFrameworkOffloadedPairingEnabled(boolean enabled) {
+            if (!SdkLevel.isAtLeastU()) {
+                throw new UnsupportedOperationException();
+            }
+            mOffloadPairingEnabled = enabled;
+            return this;
+        }
+
+        /**
          * Specify whether to configure the publish discovery session to be suspendable. This API
          * doesn't suspend the session, it allows it to be suspended and resumed in the future using
          * {@link DiscoverySession#suspend()} and {@link DiscoverySession#resume()} respectively.
@@ -745,7 +805,7 @@ public final class PublishConfig implements Parcelable {
             return new PublishConfig(mServiceName, mServiceSpecificInfo, mMatchFilter, mPublishType,
                     mTtlSec, mEnableTerminateNotification, mEnableRanging, mEnableInstantMode,
                     mBand, mSecurityConfig, mPairingConfig, mIsSuspendable, mVendorData,
-                    mEnablePeriodicRangingResults);
+                    mEnablePeriodicRangingResults, mOffloadPairingEnabled);
         }
     }
 }

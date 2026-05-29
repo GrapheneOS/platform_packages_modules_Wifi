@@ -16,6 +16,7 @@
 
 package com.android.server.wifi.aware;
 
+import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.Characteristics;
 import android.os.Bundle;
 
@@ -78,8 +79,18 @@ public class Capabilities {
         bundle.putInt(Characteristics.KEY_MAX_PUBLISH_NUMBER, maxPublishes);
         bundle.putInt(Characteristics.KEY_MAX_SUBSCRIBE_NUMBER, maxSubscribes);
         bundle.putBoolean(Characteristics.KEY_SUPPORT_NAN_PAIRING, isNanPairingSupported);
+        if (isNanPairingSupported) {
+            bundle.putInt(Characteristics.KEY_SUPPORTED_OFFLOAD_BOOTSTRAPPING_METHODS,
+                    AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
+                    | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
+                    | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY
+                    | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD);
+        } else {
+            bundle.putInt(Characteristics.KEY_SUPPORTED_OFFLOAD_BOOTSTRAPPING_METHODS, 0);
+        }
         bundle.putBoolean(Characteristics.KEY_SUPPORT_SUSPENSION, isSuspensionSupported);
-        bundle.putBoolean(Characteristics.KEY_SUPPORT_PERIODIC_RANGING, isPeriodicRangingSupported);
+        bundle.putBoolean(Characteristics.KEY_SUPPORT_PERIODIC_RANGING,
+                isPeriodicRangingSupported);
         bundle.putInt(Characteristics.KEY_MAX_SUPPORTED_RANGING_PKT_BANDWIDTH,
                 maxSupportedRangingPktBandWidth);
         bundle.putInt(Characteristics.KEY_MAX_SUPPORTED_RX_CHAINS, maxSupportedRxChains);

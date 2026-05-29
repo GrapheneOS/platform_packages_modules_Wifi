@@ -23,6 +23,7 @@ import android.annotation.FlaggedApi;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.SystemApi;
+import com.android.wifi.flags.Flags;
 import android.net.wifi.WifiAnnotations;
 import android.os.Build;
 import android.os.Bundle;
@@ -82,6 +83,10 @@ public final class Characteristics implements Parcelable {
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     public static final String KEY_SUPPORTED_PERIODIC_RANGING_INTERVALS =
             "key_supported_periodic_ranging_intervals";
+    /** @hide */
+    @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
+    public static final String KEY_SUPPORTED_OFFLOAD_BOOTSTRAPPING_METHODS =
+            "key_supported_offload_bootstrapping_methods";
 
     private final Bundle mCharacteristics;
 
@@ -208,6 +213,21 @@ public final class Characteristics implements Parcelable {
      */
     public boolean isAwarePairingSupported() {
         return mCharacteristics.getBoolean(KEY_SUPPORT_NAN_PAIRING);
+    }
+
+    /**
+     * Returns the supported bootstrapping methods for framework offloaded auto-pairing. Returns a
+     * combination of the {@code PAIRING_BOOTSTRAPPING_*} bitmask constants from {@link
+     * AwarePairingConfig}.
+     */
+    @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @AwarePairingConfig.OffloadedBootstrappingMethod
+    public int getSupportedOffloadBootstrappingMethods() {
+        if (!SdkLevel.isAtLeastU()) {
+            throw new UnsupportedOperationException();
+        }
+        return mCharacteristics.getInt(KEY_SUPPORTED_OFFLOAD_BOOTSTRAPPING_METHODS);
     }
 
     /**

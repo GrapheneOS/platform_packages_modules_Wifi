@@ -129,6 +129,19 @@ public final class AwarePairingConfig implements Parcelable {
     public @interface BootstrappingMethod {
     }
 
+    /** @hide */
+    @IntDef(
+            flag = true,
+            prefix = {"PAIRING_BOOTSTRAPPING_"},
+            value = {
+                PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY,
+                PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY,
+                PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD,
+                PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD
+            })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface OffloadedBootstrappingMethod {}
+
     private final boolean mPairingSetup;
     private final boolean mPairingCache;
     private final boolean mPairingVerification;
