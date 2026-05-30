@@ -7705,6 +7705,17 @@ public class WifiServiceImplTest extends WifiBaseTest {
         verify(mWifiMetrics, never()).incrementNumEnableNetworkCalls();
     }
 
+    @Test
+    public void testEnableNetworkWithNullPackageNameThrowsIllegalArgumentException() {
+        try {
+            mWifiServiceImpl.enableNetwork(TEST_NETWORK_ID, true, null);
+            fail("Expected IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            // expected
+        }
+        verify(mAppOpsManager, never()).checkPackage(anyInt(), any());
+    }
+
     /**
      * Ensure that we invoke {@link WifiNetworkSuggestionsManager} to add network
      * suggestions.

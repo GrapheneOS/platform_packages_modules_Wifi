@@ -4805,18 +4805,18 @@ public class WifiServiceImpl extends IWifiManager.Stub {
 
     /**
      * See {@link android.net.wifi.WifiManager#enableNetwork(int, boolean)}
-     * @param netId the integer that identifies the network configuration
-     * to the supplicant
+     *
+     * @param netId the integer that identifies the network configuration to the supplicant
      * @param disableOthers if true, disable all other networks.
      * @return {@code true} if the operation succeeded
      */
     @Override
     public boolean enableNetwork(int netId, boolean disableOthers, @NonNull String packageName) {
-        if (enforceChangePermission(packageName) != MODE_ALLOWED) {
-            return false;
-        }
         if (packageName == null) {
             throw new IllegalArgumentException("packageName must not be null");
+        }
+        if (enforceChangePermission(packageName) != MODE_ALLOWED) {
+            return false;
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
@@ -4825,32 +4825,43 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             mLog.info("enableNetwork not allowed for uid=%").c(callingUid).flush();
             return false;
         }
-        Boolean canEnableNetwork = mWifiThreadRunner.call(
-                () -> {
-                    WifiConfiguration configuration =
-                            mWifiConfigManager.getConfiguredNetwork(netId);
-                    if (mWifiPermissionsUtil.isAdminRestrictedNetwork(configuration)) {
-                        mLog.info("enableNetwork not allowed for admin restricted"
-                                        + " network Id=%").c(netId).flush();
-                        return false;
-                    }
-                    if (mWifiGlobals.isDeprecatedSecurityTypeNetwork(configuration)) {
-                        mLog.info("enableNetwork not allowed for deprecated security type"
-                                        + " network Id=%")
-                                .c(netId).flush();
-                        return false;
-                    }
-                    return true;
-                }, false, TAG + "#enableNetwork");
+        Boolean canEnableNetwork =
+                mWifiThreadRunner.call(
+                        () -> {
+                            WifiConfiguration configuration =
+                                    mWifiConfigManager.getConfiguredNetwork(netId);
+                            if (mWifiPermissionsUtil.isAdminRestrictedNetwork(configuration)) {
+                                mLog.info(
+                                                "enableNetwork not allowed for admin restricted"
+                                                        + " network Id=%")
+                                        .c(netId)
+                                        .flush();
+                                return false;
+                            }
+                            if (mWifiGlobals.isDeprecatedSecurityTypeNetwork(configuration)) {
+                                mLog.info(
+                                                "enableNetwork not allowed for deprecated security"
+                                                        + " type network Id=%")
+                                        .c(netId)
+                                        .flush();
+                                return false;
+                            }
+                            return true;
+                        },
+                        false,
+                        TAG + "#enableNetwork");
         if (canEnableNetwork == null || !canEnableNetwork) {
             return false;
         }
-        mLastCallerInfoManager.put(WifiManager.API_ENABLE_NETWORK, Process.myTid(),
-                callingUid, Binder.getCallingPid(), packageName, disableOthers);
+        mLastCallerInfoManager.put(
+                WifiManager.API_ENABLE_NETWORK,
+                Process.myTid(),
+                callingUid,
+                Binder.getCallingPid(),
+                packageName,
+                disableOthers);
         // TODO b/33807876 Log netId
-        mLog.info("enableNetwork uid=% disableOthers=%")
-                .c(callingUid)
-                .c(disableOthers).flush();
+        mLog.info("enableNetwork uid=% disableOthers=%").c(callingUid).c(disableOthers).flush();
 
         mWifiMetrics.incrementNumEnableNetworkCalls();
         if (disableOthers) {
