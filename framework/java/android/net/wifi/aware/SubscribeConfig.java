@@ -47,6 +47,7 @@ import com.android.wifi.flags.Flags;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -772,6 +773,46 @@ public final class SubscribeConfig implements Parcelable {
         private int mPreamble = ResponderConfig.PREAMBLE_HT;
         private int mChannelWidth = ResponderConfig.CHANNEL_WIDTH_20MHZ;
         private boolean mOffloadPairingEnabled = false;
+
+        /**
+         * Constructor to build a {@link Builder} based on an existing {@link SubscribeConfig}.
+         * @hide
+         */
+        public Builder(@NonNull SubscribeConfig config) {
+            Objects.requireNonNull(config, "config is null");
+            mServiceName = config.mServiceName;
+            mServiceSpecificInfo = config.mServiceSpecificInfo;
+            mMatchFilter = config.mMatchFilter;
+            mSubscribeType = config.mSubscribeType;
+            mTtlSec = config.mTtlSec;
+            mEnableTerminateNotification = config.mEnableTerminateNotification;
+            mEgressDistanceMmSet = config.mEgressDistanceMmSet;
+            mEgressDistanceMm = config.mEgressDistanceMm;
+            mIngressDistanceMmSet = config.mIngressDistanceMmSet;
+            mIngressDistanceMm = config.mIngressDistanceMm;
+            mEnableInstantMode = config.mEnableInstantMode;
+            mBand = config.mBand;
+            mPairingConfig = config.mPairingConfig;
+            mIsSuspendable = config.mIsSuspendable;
+            if (config.mVendorData != null) {
+                mVendorData = new ArrayList<>(config.mVendorData);
+            }
+            mPeriodicRangingInterval = config.mPeriodicRangingInterval;
+            mPeriodicRangingEnabled = config.mPeriodicRangingEnabled;
+            mRttBurstSize = config.mRttBurstSize;
+            mFrequencyMhz = config.mFrequencyMhz;
+            mCenterFrequency0Mhz = config.mCenterFrequency0Mhz;
+            mCenterFrequency1Mhz = config.mCenterFrequency1Mhz;
+            mPreamble = config.mPreamble;
+            mChannelWidth = config.mChannelWidth;
+            mOffloadPairingEnabled = config.mOffloadPairingEnabled;
+        }
+
+        /**
+         * Default constructor.
+         */
+        public Builder() {
+        }
 
         /**
          * Specify the service name of the subscribe session. The actual on-air
