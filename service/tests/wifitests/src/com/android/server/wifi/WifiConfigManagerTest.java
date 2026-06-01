@@ -31,6 +31,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.anyBoolean;
@@ -8817,6 +8818,7 @@ public class WifiConfigManagerTest extends WifiBaseTest {
      */
     @Test
     public void testGetSavedNetworksForScanDetailWithMultipleMatchingNetworks() {
+        assumeTrue(Environment.isSdkAtLeastC());
         WifiConfiguration openNetwork1 = WifiConfigurationTestUtil.createOpenNetwork();
         openNetwork1.networkId = 0;
         verifyAddNetworkToWifiConfigManager(openNetwork1);
@@ -9108,6 +9110,72 @@ public class WifiConfigManagerTest extends WifiBaseTest {
     @Test
     public void testAddPrivateNetworkUpdatesToSharedWhenSharedExistsOverlayTrue() {
         assumeTrue(Environment.isSdkAtLeastC());
+        mResources.setBoolean(R.bool.config_wifiAlwaysPreferSharedMechanism, true);
+
+        String ssid = "\"test_shared_private_conflict\"";
+        // Create a shared config
+        WifiConfiguration sharedConfig = WifiConfigurationTestUtil.createOpenNetwork(ssid);
+        sharedConfig.shared = true;
+        NetworkUpdateResult resultShared = addNetworkToWifiConfigManager(sharedConfig);
+        assertTrue(resultShared.isSuccess());
+
+        // Create a private config for the same network
+        WifiConfiguration privateConfig = WifiConfigurationTestUtil.createOpenNetwork(ssid);
+        privateConfig.shared = false;
+        NetworkUpdateResult resultPrivate = addNetworkToWifiConfigManager(privateConfig);
+        assertTrue(resultPrivate.isSuccess());
+        WifiConfiguration retrievedConfig =
+                mWifiConfigManager.getConfiguredNetwork(resultPrivate.getNetworkId());
+        assertTrue(retrievedConfig.shared);
+    }
+
+    @Test
+    public void testAddPrivateNetworkNotUpdatedToSharedWhenSharedExistsOverlayFalseSdkAtLeastC() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        mResources.setBoolean(R.bool.config_wifiAlwaysPreferSharedMechanism, false);
+
+        String ssid = "\"test_shared_private_conflict\"";
+        // Create a shared config
+        WifiConfiguration sharedConfig = WifiConfigurationTestUtil.createOpenNetwork(ssid);
+        sharedConfig.shared = true;
+        NetworkUpdateResult resultShared = addNetworkToWifiConfigManager(sharedConfig);
+        assertTrue(resultShared.isSuccess());
+
+        // Create a private config for the same network
+        WifiConfiguration privateConfig = WifiConfigurationTestUtil.createOpenNetwork(ssid);
+        privateConfig.shared = false;
+        NetworkUpdateResult resultPrivate = addNetworkToWifiConfigManager(privateConfig);
+        assertTrue(resultPrivate.isSuccess());
+        WifiConfiguration retrievedConfig =
+                mWifiConfigManager.getConfiguredNetwork(resultPrivate.getNetworkId());
+        assertFalse(retrievedConfig.shared);
+    }
+
+    @Test
+    public void testAddPrivateNetworkUpdatesToSharedWhenSharedExistsOverlayFalseSdkNotAtLeastC() {
+        assumeFalse(Environment.isSdkAtLeastC());
+        mResources.setBoolean(R.bool.config_wifiAlwaysPreferSharedMechanism, false);
+
+        String ssid = "\"test_shared_private_conflict\"";
+        // Create a shared config
+        WifiConfiguration sharedConfig = WifiConfigurationTestUtil.createOpenNetwork(ssid);
+        sharedConfig.shared = true;
+        NetworkUpdateResult resultShared = addNetworkToWifiConfigManager(sharedConfig);
+        assertTrue(resultShared.isSuccess());
+
+        // Create a private config for the same network
+        WifiConfiguration privateConfig = WifiConfigurationTestUtil.createOpenNetwork(ssid);
+        privateConfig.shared = false;
+        NetworkUpdateResult resultPrivate = addNetworkToWifiConfigManager(privateConfig);
+        assertTrue(resultPrivate.isSuccess());
+        WifiConfiguration retrievedConfig =
+                mWifiConfigManager.getConfiguredNetwork(resultPrivate.getNetworkId());
+        assertTrue(retrievedConfig.shared);
+    }
+
+    @Test
+    public void testAddPrivateNetworkUpdatesToSharedWhenSharedExistsOverlayTrueSdkNotAtLeastC() {
+        assumeFalse(Environment.isSdkAtLeastC());
         mResources.setBoolean(R.bool.config_wifiAlwaysPreferSharedMechanism, true);
 
         String ssid = "\"test_shared_private_conflict\"";
