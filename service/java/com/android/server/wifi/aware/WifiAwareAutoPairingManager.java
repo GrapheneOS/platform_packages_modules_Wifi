@@ -16,10 +16,14 @@
 
 package com.android.server.wifi.aware;
 
+import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.wifi.aware.WifiAwareManager;
+import android.os.Build;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 
 /** Manager for Wi-Fi Aware auto-pairing operations. */
 public final class WifiAwareAutoPairingManager {
@@ -47,5 +51,25 @@ public final class WifiAwareAutoPairingManager {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * Generate the service specific info (SSI) byte array for Wi-Fi Aware auto-pairing.
+     *
+     * <p>Creates a TXT record map containing vendorName, modelName, and pairingName (formatted as
+     * "Android" + random 4 digit int).
+     *
+     * @return The SSI byte array.
+     */
+    @NonNull
+    public static byte[] generateSsiForAutoPairing() {
+        Map<String, String> map = new HashMap<>();
+        map.put("vendorName", Build.MANUFACTURER);
+        map.put("modelName", Build.MODEL);
+
+        int randomDigits = new Random().nextInt(9000) + 1000;
+        map.put("pairingName", "Android" + randomDigits);
+
+        return WifiAwareManager.createTxtRecordTlvBuffer(map);
     }
 }

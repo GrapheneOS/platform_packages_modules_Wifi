@@ -16,10 +16,12 @@
 
 package com.android.server.wifi.aware;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.net.wifi.aware.WifiAwareManager;
+import android.os.Build;
 
 import androidx.test.filters.SmallTest;
 
@@ -60,5 +62,16 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         Map<String, String> map = new HashMap<>();
         byte[] ssi = WifiAwareManager.createTxtRecordTlvBuffer(map);
         assertFalse(WifiAwareAutoPairingManager.isValidSsiForAutoPairing(ssi));
+    }
+
+    @Test
+    public void testGenerateSsiForAutoPairing() {
+        byte[] ssi = WifiAwareAutoPairingManager.generateSsiForAutoPairing();
+        Map<String, String> txtMap = WifiAwareManager.createTxtRecordMap(ssi);
+
+        assertEquals(Build.MANUFACTURER, txtMap.get("vendorName"));
+        assertEquals(Build.MODEL, txtMap.get("modelName"));
+        assertTrue(txtMap.get("pairingName").startsWith("Android"));
+        assertEquals(11, txtMap.get("pairingName").length());
     }
 }
