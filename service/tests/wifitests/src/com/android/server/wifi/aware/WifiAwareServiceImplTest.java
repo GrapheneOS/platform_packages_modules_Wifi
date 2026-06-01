@@ -42,10 +42,12 @@ import static org.mockito.Mockito.when;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.aware.AwareDataPathRequest;
+import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.Characteristics;
 import android.net.wifi.aware.ConfigRequest;
 import android.net.wifi.aware.IWifiAwareDiscoverySessionCallback;
@@ -505,6 +507,23 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
         verify(mAwareStateManagerMock).publish(clientId, publishConfig, mockCallback);
     }
 
+    @Test(expected = IllegalArgumentException.class)
+    public void testPublishWithAutoPairingEnabledButNotSupportedThrowsException() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        Characteristics characteristics = getCharacteristics();
+        when(mAwareStateManagerMock.getCharacteristics()).thenReturn(characteristics);
+
+        PublishConfig publishConfig = new PublishConfig.Builder()
+                .setServiceName("something.valid")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        int clientId = doConnect();
+        IWifiAwareDiscoverySessionCallback mockCallback = mock(
+                IWifiAwareDiscoverySessionCallback.class);
+
+        mDut.publish(mPackageName, mFeatureId, clientId, publishConfig, mockCallback, mExtras);
+    }
+
     @Test
     public void testPublishPostT() {
         assumeTrue(SdkLevel.isAtLeastT());
@@ -631,6 +650,23 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
         mDut.subscribe(mPackageName, mFeatureId, clientId, subscribeConfig, mockCallback, mExtras);
 
         verify(mAwareStateManagerMock).subscribe(clientId, subscribeConfig, mockCallback);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testSubscribeWithAutoPairingEnabledButNotSupportedThrowsException() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        Characteristics characteristics = getCharacteristics();
+        when(mAwareStateManagerMock.getCharacteristics()).thenReturn(characteristics);
+
+        SubscribeConfig subscribeConfig = new SubscribeConfig.Builder()
+                .setServiceName("something.valid")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        int clientId = doConnect();
+        IWifiAwareDiscoverySessionCallback mockCallback = mock(
+                IWifiAwareDiscoverySessionCallback.class);
+
+        mDut.subscribe(mPackageName, mFeatureId, clientId, subscribeConfig, mockCallback, mExtras);
     }
 
     private void setTargetSdkToT() {
@@ -885,6 +921,7 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
         cap.supportedPairingCipherSuites = WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128;
         cap.isInstantCommunicationModeSupported = true;
         cap.isSuspensionSupported = true;
+        cap.isNanPairingSupported = true;
 
         Characteristics characteristics = cap.toPublicCharacteristics();
         assertEquals(characteristics.getMaxServiceNameLength(), maxServiceName);
@@ -894,6 +931,13 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
                 Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_SK_256);
         assertEquals(characteristics.getSupportedPairingCipherSuites(),
                 Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
+        if (SdkLevel.isAtLeastU()) {
+            assertEquals(characteristics.getSupportedOffloadBootstrappingMethods(),
+                    AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
+                    | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
+                    | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY
+                    | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD);
+        }
         assertEquals(characteristics.getNumberOfSupportedDataPaths(), 1);
         assertEquals(characteristics.getNumberOfSupportedDataInterfaces(), 1);
         assertEquals(characteristics.getNumberOfSupportedPublishSessions(), 2);
@@ -1122,7 +1166,8 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
         // constructed configs.
         PublishConfig publishConfig = new PublishConfig(serviceName.getBytes(), ssi, matchFilter,
                 PublishConfig.PUBLISH_TYPE_UNSOLICITED, 0, true, false, false,
-                WifiScanner.WIFI_BAND_24_GHZ, null, null, false, Collections.emptyList(), false);
+                WifiScanner.WIFI_BAND_24_GHZ, null, null, false, Collections.emptyList(), false,
+                false);
         int clientId = doConnect();
         IWifiAwareDiscoverySessionCallback mockCallback = mock(
                 IWifiAwareDiscoverySessionCallback.class);
@@ -1141,7 +1186,7 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
                 matchFilter, SubscribeConfig.SUBSCRIBE_TYPE_PASSIVE, 0, true, false, 0, false, 0,
                 false, WifiScanner.WIFI_BAND_24_GHZ, null, false, Collections.emptyList(),
                 SubscribeConfig.PERIODIC_RANGING_INTERVAL_512TU, false, 2, 2437, 0, 0,
-                ScanResult.PREAMBLE_HT, 0);
+                ScanResult.PREAMBLE_HT, 0, false);
         int clientId = doConnect();
         IWifiAwareDiscoverySessionCallback mockCallback = mock(
                 IWifiAwareDiscoverySessionCallback.class);
@@ -1203,5 +1248,52 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
                             (SparseArray<IBinder.DeathRecipient>) field.get(mDut);
 
         return deathRecipientsByClientId.get(clientId);
+    }
+
+    @Test
+    public void testGetPairedDevicesPrivileged() throws Exception {
+        // Null checks
+        assertThrows(IllegalArgumentException.class, () -> mDut.getPairedDevicesPrivileged(null));
+
+        IMapListener listener = mock(IMapListener.class);
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(true);
+
+        mDut.getPairedDevicesPrivileged(listener);
+
+        verify(mAwareStateManagerMock).getPairedDevicesPrivileged(listener);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testGetPairedDevicesPrivilegedWithoutPermission() throws Exception {
+        IMapListener listener = mock(IMapListener.class);
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(false);
+
+        mDut.getPairedDevicesPrivileged(listener);
+    }
+
+    @Test
+    public void testRemovePairedDevicePrivileged() {
+        String packageName = "some.package";
+        String alias = "some.alias";
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(true);
+
+        assertThrows(IllegalArgumentException.class, () -> mDut.removePairedDevicePrivileged(
+                null, alias));
+        mDut.removePairedDevicePrivileged(packageName, alias);
+
+        verify(mAwareStateManagerMock).removePairedDevicePrivileged(packageName, alias);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testRemovePairedDevicePrivilegedWithoutPermission() {
+        String packageName = "some.package";
+        String alias = "some.alias";
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(false);
+
+        mDut.removePairedDevicePrivileged(packageName, alias);
     }
 }

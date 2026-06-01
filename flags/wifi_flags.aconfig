@@ -602,6 +602,14 @@ flag {
 }
 
 flag {
+    name: "aware_auto_pairing"
+    is_exported: true
+    namespace: "wifi"
+    description: "Control WifiAware offloaded auto-pairing during datapath setup phase"
+    bug: "499630081"
+}
+
+flag {
     name: "suppress_apm_wifi_notification_on_restricted_watches"
     namespace: "wifi"
     description: "Suppress Airplane Mode Wi-Fi notification on watches paired in restricted mode"

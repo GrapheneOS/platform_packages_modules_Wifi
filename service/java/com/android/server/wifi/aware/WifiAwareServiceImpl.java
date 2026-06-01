@@ -28,6 +28,7 @@ import android.content.pm.PackageManager;
 import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
+import android.net.wifi.IMapListener;
 import android.net.wifi.WifiManager;
 import android.net.wifi.aware.AwareDataPathRequest;
 import android.net.wifi.aware.AwareParams;
@@ -72,6 +73,8 @@ import com.android.wifi.resources.R;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Implementation of the IWifiAwareManager AIDL interface. Performs validity
@@ -278,6 +281,36 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         mWifiPermissionsUtil.checkPackage(uid, callingPackage);
         enforceAccessPermission();
         mStateManager.getPairedDevices(callingPackage, listener);
+    }
+
+    @Override
+    public void getPairedDevicesPrivileged(@NonNull IMapListener listener) {
+        if (listener == null) {
+            throw new IllegalArgumentException("listener should not be null");
+        }
+        int uid = getMockableCallingUid();
+        if (!mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)) {
+            throw new SecurityException("getPairedDevicesPrivileged requires "
+                    + "NETWORK_SETTINGS permission");
+        }
+        mStateManager.getPairedDevicesPrivileged(listener);
+    }
+
+    @Override
+    public void removePairedDevicePrivileged(@NonNull String packageName, String alias) {
+        if (packageName == null) {
+            throw new IllegalArgumentException("packageName should not be null");
+        }
+        int uid = getMockableCallingUid();
+        if (!mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)) {
+            throw new SecurityException("removePairedDevicePrivileged requires "
+                    + "NETWORK_SETTINGS permission");
+        }
+        if (mVerboseLoggingEnabled) {
+            Log.v(TAG, "removePairedDevicePrivileged: packageName=" + packageName
+                    + ", alias=" + alias);
+        }
+        mStateManager.removePairedDevicePrivileged(packageName, alias);
     }
 
     @Override

@@ -195,6 +195,7 @@ public final class SubscribeConfig implements Parcelable {
 
     private final boolean mIsSuspendable;
     private final List<OuiKeyedData> mVendorData;
+    private final boolean mOffloadPairingEnabled;
 
     /** @hide */
     public final int mPeriodicRangingInterval;
@@ -229,7 +230,7 @@ public final class SubscribeConfig implements Parcelable {
             @NonNull List<OuiKeyedData> vendorData, int rangingInterval,
             boolean enablePeriodicRanging, int rttBurstSize, int frequencyMhz,
             int centerFrequency0Mhz, int centerFrequency1Mhz, int preamble,
-            int channelWidth) {
+            int channelWidth, boolean offloadPairingEnabled) {
         mServiceName = serviceName;
         mServiceSpecificInfo = serviceSpecificInfo;
         mMatchFilter = matchFilter;
@@ -253,6 +254,7 @@ public final class SubscribeConfig implements Parcelable {
         mCenterFrequency1Mhz = centerFrequency1Mhz;
         mPreamble = preamble;
         mChannelWidth = channelWidth;
+        mOffloadPairingEnabled = offloadPairingEnabled;
     }
 
     @Override
@@ -276,7 +278,8 @@ public final class SubscribeConfig implements Parcelable {
                 + ", mBand=" + mBand
                 + ", mPairingConfig" + mPairingConfig
                 + ", mIsSuspendable=" + mIsSuspendable
-                + ", mVendorData=" + mVendorData + "]"
+                + ", mVendorData=" + mVendorData
+                + ", mOffloadPairingEnabled=" + mOffloadPairingEnabled + "]"
                 + ", mPeriodicRangingInterval" + mPeriodicRangingInterval
                 + ", mPeriodicRangingEnabled" + mPeriodicRangingEnabled
                 + ", mRttBurstSize" + mRttBurstSize
@@ -317,6 +320,7 @@ public final class SubscribeConfig implements Parcelable {
         dest.writeInt(mCenterFrequency1Mhz);
         dest.writeInt(mPreamble);
         dest.writeInt(mChannelWidth);
+        dest.writeBoolean(mOffloadPairingEnabled);
     }
 
     @NonNull
@@ -352,12 +356,14 @@ public final class SubscribeConfig implements Parcelable {
             int centerFrequency1Mhz = in.readInt();
             int preamble = in.readInt();
             int channelWidth = in.readInt();
+            boolean offloadPairingEnabled = in.readBoolean();
 
             return new SubscribeConfig(serviceName, ssi, matchFilter, subscribeType, ttlSec,
                     enableTerminateNotification, egressDistanceMmSet, egressDistanceMm,
                     ingressDistanceMmSet, ingressDistanceMm, enableInstantMode, band, pairingConfig,
                     isSuspendable, vendorData, rangingInterval, enablePeriodicRanging, burstSize,
-                    frequencyMhz, centerFrequency0Mhz, centerFrequency1Mhz, preamble, channelWidth);
+                    frequencyMhz, centerFrequency0Mhz, centerFrequency1Mhz, preamble, channelWidth,
+                    offloadPairingEnabled);
         }
     };
 
@@ -389,7 +395,8 @@ public final class SubscribeConfig implements Parcelable {
                 && mCenterFrequency0Mhz == lhs.mCenterFrequency0Mhz
                 && mCenterFrequency1Mhz == lhs.mCenterFrequency1Mhz
                 && mPreamble == lhs.mPreamble
-                && mChannelWidth == lhs.mChannelWidth)) {
+                && mChannelWidth == lhs.mChannelWidth
+                && mOffloadPairingEnabled == lhs.mOffloadPairingEnabled)) {
             return false;
         }
 
@@ -414,7 +421,7 @@ public final class SubscribeConfig implements Parcelable {
                 mSubscribeType, mTtlSec, mEnableTerminateNotification, mEgressDistanceMmSet,
                 mIngressDistanceMmSet, mEnableInstantMode, mBand,  mIsSuspendable, mVendorData,
                 mPeriodicRangingEnabled, mRttBurstSize, mFrequencyMhz, mCenterFrequency0Mhz,
-                mCenterFrequency1Mhz, mPreamble, mChannelWidth);
+                mCenterFrequency1Mhz, mPreamble, mChannelWidth, mOffloadPairingEnabled);
 
         if (mEgressDistanceMmSet) {
             result = Objects.hash(result, mEgressDistanceMm);
@@ -479,7 +486,8 @@ public final class SubscribeConfig implements Parcelable {
             if (mIsSuspendable && !characteristics.isSuspensionSupported()) {
                 throw new IllegalArgumentException("Aware Suspension is not supported");
             }
-            if (mPairingConfig != null && !characteristics.isAwarePairingSupported()) {
+            if ((mPairingConfig != null || mOffloadPairingEnabled)
+                    && !characteristics.isAwarePairingSupported()) {
                 throw new IllegalArgumentException("Aware Pairing is not supported");
             }
         }
@@ -549,12 +557,36 @@ public final class SubscribeConfig implements Parcelable {
 
     /**
      * Get the Aware Pairing config for this subscribe session
+     *
      * @see Builder#setPairingConfig(AwarePairingConfig)
      * @return A {@link AwarePairingConfig} specified in this config.
      */
     @Nullable
     public AwarePairingConfig getPairingConfig() {
         return mPairingConfig;
+    }
+
+    /**
+     * Get whether framework offloaded pairing is enabled for this subscribe config.
+     *
+     * <p>If this is enabled, the wifi framework will attempt to perform Wi-Fi Aware pairing
+     * automatically before starting the NAN datapath. When pairing happens for the first time, user
+     * authorization may be required (such as entering a pincode or password on the system UI).
+     *
+     * <p>As a result, apps are highly recommended to increase their connection timeout to at least
+     * 30 seconds when starting a datapath with this field enabled. Additionally, if the app is
+     * using framework offloaded pairing, the framework will override the {@link AwarePairingConfig}
+     * with a framework managed configuration.
+     *
+     * @return true if framework offloaded pairing is enabled, false otherwise.
+     */
+    @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public boolean isFrameworkOffloadedPairingEnabled() {
+        if (!SdkLevel.isAtLeastU()) {
+            throw new UnsupportedOperationException();
+        }
+        return mOffloadPairingEnabled;
     }
 
     /**
@@ -739,6 +771,7 @@ public final class SubscribeConfig implements Parcelable {
         private int mCenterFrequency1Mhz = 0;
         private int mPreamble = ResponderConfig.PREAMBLE_HT;
         private int mChannelWidth = ResponderConfig.CHANNEL_WIDTH_20MHZ;
+        private boolean mOffloadPairingEnabled = false;
 
         /**
          * Specify the service name of the subscribe session. The actual on-air
@@ -1078,6 +1111,33 @@ public final class SubscribeConfig implements Parcelable {
         }
 
         /**
+         * Configure whether to enable framework offloaded auto-pairing for this subscribe session.
+         *
+         * <p>If this is enabled, the wifi framework will attempt to perform Wi-Fi Aware pairing
+         * automatically before starting the NAN datapath. When pairing happens for the first time,
+         * user authorization may be required (such as entering a pincode or password on the system
+         * UI).
+         *
+         * <p>As a result, apps are highly recommended to increase their connection timeout to at
+         * least 30 seconds when starting a datapath with this field enabled. Additionally, if the
+         * app is using framework offloaded pairing, the framework will override the {@link
+         * AwarePairingConfig} with a framework managed configuration.
+         *
+         * @param enabled If true, enable framework offloaded auto-pairing.
+         * @return the current {@link Builder} builder, enabling chaining of builder methods.
+         */
+        @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        @NonNull
+        public Builder setFrameworkOffloadedPairingEnabled(boolean enabled) {
+            if (!SdkLevel.isAtLeastU()) {
+                throw new UnsupportedOperationException();
+            }
+            mOffloadPairingEnabled = enabled;
+            return this;
+        }
+
+        /**
          * Specify whether to configure the subscribe discovery session to be suspendable. This API
          * doesn't suspend the session, it allows it to be suspended and resumed in the future using
          * {@link DiscoverySession#suspend()} and {@link DiscoverySession#resume()} respectively.
@@ -1319,7 +1379,8 @@ public final class SubscribeConfig implements Parcelable {
                     mEgressDistanceMm, mIngressDistanceMmSet, mIngressDistanceMm,
                     mEnableInstantMode, mBand, mPairingConfig, mIsSuspendable, mVendorData,
                     mPeriodicRangingInterval, mPeriodicRangingEnabled, mRttBurstSize, mFrequencyMhz,
-                    mCenterFrequency0Mhz, mCenterFrequency1Mhz, mPreamble, mChannelWidth);
+                    mCenterFrequency0Mhz, mCenterFrequency1Mhz, mPreamble, mChannelWidth,
+                    mOffloadPairingEnabled);
 
         }
     }

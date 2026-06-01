@@ -20,6 +20,7 @@ import android.app.PendingIntent;
 import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
+import android.net.wifi.IMapListener;
 import android.net.wifi.aware.AwareDataPathRequest;
 import android.net.wifi.aware.AwareParams;
 import android.net.wifi.aware.AwareResources;
@@ -90,4 +91,6 @@ interface IWifiAwareManager {
     void respondToDataPath(int clientId, int sessionId, int peerId, in AwareDataPathRequest request,
             boolean accept);
     void releaseDataPath(int clientId, int sessionId, int peerId);
+    void getPairedDevicesPrivileged(in IMapListener listener);
+    void removePairedDevicePrivileged(in String packageName, in String alias);
 }
