@@ -31,6 +31,7 @@ import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
 import android.net.wifi.WifiManager;
 import android.net.wifi.aware.AwareDataPathRequest;
+import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.AwareParams;
 import android.net.wifi.aware.AwareResources;
 import android.net.wifi.aware.Characteristics;
@@ -75,6 +76,7 @@ import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Implementation of the IWifiAwareManager AIDL interface. Performs validity
@@ -550,7 +552,9 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         if (publishConfig == null) {
             throw new IllegalArgumentException("PublishConfig must not be null");
         }
-        publishConfig.assertValid(mStateManager.getCharacteristics(),
+        Characteristics characteristics = mStateManager.getCharacteristics();
+        publishConfig.assertValid(
+                characteristics,
                 mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT));
 
         if (SdkLevel.isAtLeastU() && publishConfig.isSuspendable()
@@ -560,6 +564,7 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         }
 
         enforceClientValidity(uid, clientId);
+        publishConfig = maybeInjectDefaultPairingConfig(characteristics, publishConfig);
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "publish: uid=" + uid + ", clientId=" + clientId + ", publishConfig="
                     + publishConfig + ", callback=" + callback);
@@ -576,7 +581,9 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         if (publishConfig == null) {
             throw new IllegalArgumentException("PublishConfig must not be null");
         }
-        publishConfig.assertValid(mStateManager.getCharacteristics(),
+        Characteristics characteristics = mStateManager.getCharacteristics();
+        publishConfig.assertValid(
+                characteristics,
                 mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT));
 
         int uid = getMockableCallingUid();
@@ -587,6 +594,7 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         }
 
         enforceClientValidity(uid, clientId);
+        publishConfig = maybeInjectDefaultPairingConfig(characteristics, publishConfig);
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "updatePublish: uid=" + uid + ", clientId=" + clientId + ", sessionId="
                     + sessionId + ", config=" + publishConfig);
@@ -614,7 +622,9 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         if (subscribeConfig == null) {
             throw new IllegalArgumentException("SubscribeConfig must not be null");
         }
-        subscribeConfig.assertValid(mStateManager.getCharacteristics(),
+        Characteristics characteristics = mStateManager.getCharacteristics();
+        subscribeConfig.assertValid(
+                characteristics,
                 mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT));
 
         if (SdkLevel.isAtLeastU() && subscribeConfig.isSuspendable()
@@ -624,6 +634,7 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         }
 
         enforceClientValidity(uid, clientId);
+        subscribeConfig = maybeInjectDefaultPairingConfig(characteristics, subscribeConfig);
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "subscribe: uid=" + uid + ", clientId=" + clientId + ", config="
                     + subscribeConfig + ", callback=" + callback);
@@ -640,7 +651,9 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         if (subscribeConfig == null) {
             throw new IllegalArgumentException("SubscribeConfig must not be null");
         }
-        subscribeConfig.assertValid(mStateManager.getCharacteristics(),
+        Characteristics characteristics = mStateManager.getCharacteristics();
+        subscribeConfig.assertValid(
+                characteristics,
                 mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_RTT));
 
         int uid = getMockableCallingUid();
@@ -651,6 +664,7 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         }
 
         enforceClientValidity(uid, clientId);
+        subscribeConfig = maybeInjectDefaultPairingConfig(characteristics, subscribeConfig);
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "updateSubscribe: uid=" + uid + ", clientId=" + clientId + ", sessionId="
                     + sessionId + ", config=" + subscribeConfig);
@@ -943,6 +957,76 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
     private boolean checkNetworkStackPermission() {
         return mContext.checkCallingOrSelfPermission(Manifest.permission.NETWORK_STACK)
                 == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private PublishConfig maybeInjectDefaultPairingConfig(
+            Characteristics characteristics, PublishConfig publishConfig) {
+        if (!SdkLevel.isAtLeastU() || !publishConfig.isFrameworkOffloadedPairingEnabled()) {
+            return publishConfig;
+        }
+        Objects.requireNonNull(characteristics, "NAN characteristics are not available");
+        if (!characteristics.isAwarePairingSupported()) {
+            Log.e(TAG, "maybeInjectDefaultPairingConfig: NAN pairing is not supported");
+            throw new IllegalArgumentException("NAN pairing is not supported");
+        }
+        if ((characteristics.getSupportedPairingCipherSuites()
+                        & WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128)
+                == 0) {
+            Log.e(TAG, "maybeInjectDefaultPairingConfig: 128-bit NAN pairing is not supported");
+            throw new IllegalArgumentException("NCS_PK_PASN_128 is not supported");
+        }
+        AwarePairingConfig pairingConfig =
+                new AwarePairingConfig.Builder()
+                        .setPairingSetupEnabled(true)
+                        .setBootstrappingMethods(
+                                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
+                                | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY)
+                        .setPairingVerificationEnabled(true)
+                        .setPairingCacheEnabled(true)
+                        .build();
+        if (mVerboseLoggingEnabled) {
+            Log.v(TAG,
+                    "maybeInjectDefaultPairingConfig: Injected default AwarePairingConfig for"
+                            + " PIN/Passphrase Display");
+        }
+        return new PublishConfig.Builder(publishConfig)
+                .setPairingConfig(pairingConfig)
+                .build();
+    }
+
+    private SubscribeConfig maybeInjectDefaultPairingConfig(
+            Characteristics characteristics, SubscribeConfig subscribeConfig) {
+        if (!SdkLevel.isAtLeastU() || !subscribeConfig.isFrameworkOffloadedPairingEnabled()) {
+            return subscribeConfig;
+        }
+        Objects.requireNonNull(characteristics, "NAN characteristics are not available");
+        if (!characteristics.isAwarePairingSupported()) {
+            Log.e(TAG, "maybeInjectDefaultPairingConfig: NAN pairing is not supported");
+            throw new IllegalArgumentException("NAN pairing is not supported");
+        }
+        if ((characteristics.getSupportedPairingCipherSuites()
+                        & WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128)
+                == 0) {
+            Log.e(TAG, "maybeInjectDefaultPairingConfig: 128-bit NAN pairing is not supported");
+            throw new IllegalArgumentException("NCS_PK_PASN_128 is not supported");
+        }
+        AwarePairingConfig pairingConfig =
+                new AwarePairingConfig.Builder()
+                        .setPairingSetupEnabled(true)
+                        .setPairingCacheEnabled(true)
+                        .setBootstrappingMethods(
+                                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
+                                | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD)
+                        .setPairingVerificationEnabled(true)
+                        .build();
+        if (mVerboseLoggingEnabled) {
+            Log.v(TAG,
+                    "maybeInjectDefaultPairingConfig: Injected default AwarePairingConfig for"
+                            + " PIN/Passphrase Keypad");
+        }
+        return new SubscribeConfig.Builder(subscribeConfig)
+                .setPairingConfig(pairingConfig)
+                .build();
     }
 
     /**

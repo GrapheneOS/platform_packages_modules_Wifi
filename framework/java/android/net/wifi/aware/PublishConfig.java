@@ -43,6 +43,7 @@ import com.android.wifi.flags.Flags;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -462,6 +463,37 @@ public final class PublishConfig implements Parcelable {
         private @NonNull List<OuiKeyedData> mVendorData = Collections.emptyList();
         private boolean mEnablePeriodicRangingResults = false;
         private boolean mOffloadPairingEnabled = false;
+
+        /**
+         * Constructor to build a {@link Builder} based on an existing {@link PublishConfig}.
+         * @hide
+         */
+        public Builder(@NonNull PublishConfig config) {
+            Objects.requireNonNull(config, "config is null");
+            mServiceName = config.mServiceName;
+            mServiceSpecificInfo = config.mServiceSpecificInfo;
+            mMatchFilter = config.mMatchFilter;
+            mPublishType = config.mPublishType;
+            mTtlSec = config.mTtlSec;
+            mEnableTerminateNotification = config.mEnableTerminateNotification;
+            mEnableRanging = config.mEnableRanging;
+            mEnableInstantMode = config.mEnableInstantMode;
+            mBand = config.mBand;
+            mSecurityConfig = config.mSecurityConfig;
+            mPairingConfig = config.mPairingConfig;
+            mIsSuspendable = config.mIsSuspendable;
+            if (config.mVendorData != null) {
+                mVendorData = new ArrayList<>(config.mVendorData);
+            }
+            mEnablePeriodicRangingResults = config.mEnablePeriodicRangingResults;
+            mOffloadPairingEnabled = config.mOffloadPairingEnabled;
+        }
+
+        /**
+         * Default constructor.
+         */
+        public Builder() {
+        }
 
         /**
          * Specify the service name of the publish session. The actual on-air
