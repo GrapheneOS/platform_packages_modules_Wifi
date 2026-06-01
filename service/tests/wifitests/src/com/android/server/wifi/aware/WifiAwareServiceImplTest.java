@@ -93,9 +93,12 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import android.net.wifi.aware.WifiAwareManager;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 
@@ -591,6 +594,42 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
                         | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY,
                 injectedConfig.getPairingConfig().getBootstrappingMethods());
+        assertTrue(
+                WifiAwareAutoPairingManager.isValidSsiForAutoPairing(
+                        injectedConfig.mServiceSpecificInfo));
+    }
+
+    @Test
+    public void testPublishWithAutoPairingValidSsiNotOverridden() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        Characteristics characteristics = getCharacteristicsWithPairing();
+        when(mAwareStateManagerMock.getCharacteristics()).thenReturn(characteristics);
+
+        Map<String, String> map = new HashMap<>();
+        map.put("vendorName", "CustomVendor");
+        map.put("modelName", "CustomModel");
+        map.put("pairingName", "CustomPairing");
+        byte[] validSsi = WifiAwareManager.createTxtRecordTlvBuffer(map);
+
+        PublishConfig publishConfig =
+                new PublishConfig.Builder()
+                        .setServiceName("something.valid")
+                        .setFrameworkOffloadedPairingEnabled(true)
+                        .setServiceSpecificInfo(validSsi)
+                        .build();
+        int clientId = doConnect();
+        IWifiAwareDiscoverySessionCallback mockCallback =
+                mock(IWifiAwareDiscoverySessionCallback.class);
+
+        mDut.publish(mPackageName, mFeatureId, clientId, publishConfig, mockCallback, mExtras);
+
+        ArgumentCaptor<PublishConfig> publishConfigCaptor =
+                ArgumentCaptor.forClass(PublishConfig.class);
+        verify(mAwareStateManagerMock)
+                .publish(eq(clientId), publishConfigCaptor.capture(), eq(mockCallback));
+
+        PublishConfig injectedConfig = publishConfigCaptor.getValue();
+        assertTrue(Arrays.equals(validSsi, injectedConfig.mServiceSpecificInfo));
     }
 
     @Test
@@ -633,6 +672,9 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
                         | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY,
                 injectedConfig.getPairingConfig().getBootstrappingMethods());
+        assertTrue(
+                WifiAwareAutoPairingManager.isValidSsiForAutoPairing(
+                        injectedConfig.mServiceSpecificInfo));
     }
 
     @Test
@@ -847,6 +889,42 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
                         | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD,
                 injectedConfig.getPairingConfig().getBootstrappingMethods());
+        assertTrue(
+                WifiAwareAutoPairingManager.isValidSsiForAutoPairing(
+                        injectedConfig.mServiceSpecificInfo));
+    }
+
+    @Test
+    public void testSubscribeWithAutoPairingValidSsiNotOverridden() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        Characteristics characteristics = getCharacteristicsWithPairing();
+        when(mAwareStateManagerMock.getCharacteristics()).thenReturn(characteristics);
+
+        Map<String, String> map = new HashMap<>();
+        map.put("vendorName", "CustomVendor");
+        map.put("modelName", "CustomModel");
+        map.put("pairingName", "CustomPairing");
+        byte[] validSsi = WifiAwareManager.createTxtRecordTlvBuffer(map);
+
+        SubscribeConfig subscribeConfig =
+                new SubscribeConfig.Builder()
+                        .setServiceName("something.valid")
+                        .setFrameworkOffloadedPairingEnabled(true)
+                        .setServiceSpecificInfo(validSsi)
+                        .build();
+        int clientId = doConnect();
+        IWifiAwareDiscoverySessionCallback mockCallback =
+                mock(IWifiAwareDiscoverySessionCallback.class);
+
+        mDut.subscribe(mPackageName, mFeatureId, clientId, subscribeConfig, mockCallback, mExtras);
+
+        ArgumentCaptor<SubscribeConfig> subscribeConfigCaptor =
+                ArgumentCaptor.forClass(SubscribeConfig.class);
+        verify(mAwareStateManagerMock)
+                .subscribe(eq(clientId), subscribeConfigCaptor.capture(), eq(mockCallback));
+
+        SubscribeConfig injectedConfig = subscribeConfigCaptor.getValue();
+        assertTrue(Arrays.equals(validSsi, injectedConfig.mServiceSpecificInfo));
     }
 
     @Test
@@ -889,6 +967,9 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
                         | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD,
                 injectedConfig.getPairingConfig().getBootstrappingMethods());
+        assertTrue(
+                WifiAwareAutoPairingManager.isValidSsiForAutoPairing(
+                        injectedConfig.mServiceSpecificInfo));
     }
 
     private void setTargetSdkToT() {
