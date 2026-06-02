@@ -286,6 +286,9 @@ public class WifiScoreCardTest extends WifiBaseTest {
                     mWifiInfo.getSSID(), mWifiInfo.getBSSID(), TEST_BSSID_FAILURE_REASON));
         }
 
+        // Verify that the blocklist streak for null SSID does not crash.
+        mWifiScoreCard.resetBssidBlocklistStreakForSsid(null);
+
         // Clear the blocklist streak for SSID_2
         mWifiScoreCard.resetBssidBlocklistStreakForSsid(mWifiInfo.getSSID());
         // Verify that the blocklist streak for SSID_2 is cleared.

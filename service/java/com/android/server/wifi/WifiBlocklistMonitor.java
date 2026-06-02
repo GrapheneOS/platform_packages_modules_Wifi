@@ -744,6 +744,9 @@ public class WifiBlocklistMonitor {
      * @param ssid
      */
     public void handleNetworkRemoved(@NonNull String ssid) {
+        if (ssid == null) {
+            return;
+        }
         clearBssidBlocklistForSsid(ssid);
         mWifiScoreCard.resetBssidBlocklistStreakForSsid(ssid);
     }
