@@ -689,6 +689,206 @@ public class WifiManagerTest {
     }
 
     /**
+     * Verify queryChannelWidthSupported successful case.
+     */
+    @Test
+    public void testQueryChannelWidthSupportedSuccess() throws Exception {
+        OutcomeReceiver<Boolean, Exception> callback = mock(OutcomeReceiver.class);
+        ArgumentCaptor<IBooleanListenerWithFailure.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(IBooleanListenerWithFailure.Stub.class);
+
+        mWifiManager.queryChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ,
+                new SynchronousExecutor(), callback);
+        verify(mWifiService).queryChannelWidthSupported(eq(ScanResult.CHANNEL_WIDTH_160MHZ),
+                callbackCaptor.capture());
+
+        callbackCaptor.getValue().onResult(true);
+        verify(callback).onResult(true);
+    }
+
+    /**
+     * Verify queryChannelWidthSupported failure case.
+     */
+    @Test
+    public void testQueryChannelWidthSupportedFailure() throws Exception {
+        OutcomeReceiver<Boolean, Exception> callback = mock(OutcomeReceiver.class);
+        ArgumentCaptor<IBooleanListenerWithFailure.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(IBooleanListenerWithFailure.Stub.class);
+
+        mWifiManager.queryChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ,
+                new SynchronousExecutor(), callback);
+        verify(mWifiService).queryChannelWidthSupported(eq(ScanResult.CHANNEL_WIDTH_160MHZ),
+                callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(callback).onError(any(IllegalStateException.class));
+    }
+
+    /**
+     * Verify queryChannelWidthSupported with null executor throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryChannelWidthSupportedThrowsExceptionOnNullExecutor() {
+        OutcomeReceiver<Boolean, Exception> callback = mock(OutcomeReceiver.class);
+        mWifiManager.queryChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ, null, callback);
+    }
+
+    /**
+     * Verify queryChannelWidthSupported with null callback throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryChannelWidthSupportedThrowsExceptionOnNullCallback() {
+        mWifiManager.queryChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ, mExecutor, null);
+    }
+
+    /**
+     * Verify queryMaxNumberTxSpatialStreams successful case.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreamsSuccess() throws Exception {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        ArgumentCaptor<IIntegerListenerWithFailure.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(IIntegerListenerWithFailure.Stub.class);
+
+        mWifiManager.queryMaxNumberTxSpatialStreams(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryMaxNumberTxSpatialStreams(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onResult(2);
+        verify(callback).onResult(2);
+    }
+
+    /**
+     * Verify queryMaxNumberTxSpatialStreams failure case.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreamsFailure() throws Exception {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        ArgumentCaptor<IIntegerListenerWithFailure.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(IIntegerListenerWithFailure.Stub.class);
+
+        mWifiManager.queryMaxNumberTxSpatialStreams(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryMaxNumberTxSpatialStreams(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(callback).onError(any(IllegalStateException.class));
+    }
+
+    /**
+     * Verify queryMaxNumberTxSpatialStreams with null executor throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryMaxNumberTxSpatialStreamsThrowsExceptionOnNullExecutor() {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        mWifiManager.queryMaxNumberTxSpatialStreams(null, callback);
+    }
+
+    /**
+     * Verify queryMaxNumberTxSpatialStreams with null callback throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryMaxNumberTxSpatialStreamsThrowsExceptionOnNullCallback() {
+        mWifiManager.queryMaxNumberTxSpatialStreams(mExecutor, null);
+    }
+
+    /**
+     * Verify queryMaxNumberRxSpatialStreams successful case.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreamsSuccess() throws Exception {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        ArgumentCaptor<IIntegerListenerWithFailure.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(IIntegerListenerWithFailure.Stub.class);
+
+        mWifiManager.queryMaxNumberRxSpatialStreams(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryMaxNumberRxSpatialStreams(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onResult(2);
+        verify(callback).onResult(2);
+    }
+
+    /**
+     * Verify queryMaxNumberRxSpatialStreams failure case.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreamsFailure() throws Exception {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        ArgumentCaptor<IIntegerListenerWithFailure.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(IIntegerListenerWithFailure.Stub.class);
+
+        mWifiManager.queryMaxNumberRxSpatialStreams(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryMaxNumberRxSpatialStreams(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(callback).onError(any(IllegalStateException.class));
+    }
+
+    /**
+     * Verify queryMaxNumberRxSpatialStreams with null executor throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryMaxNumberRxSpatialStreamsThrowsExceptionOnNullExecutor() {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        mWifiManager.queryMaxNumberRxSpatialStreams(null, callback);
+    }
+
+    /**
+     * Verify queryMaxNumberRxSpatialStreams with null callback throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryMaxNumberRxSpatialStreamsThrowsExceptionOnNullCallback() {
+        mWifiManager.queryMaxNumberRxSpatialStreams(mExecutor, null);
+    }
+
+    /**
+     * Verify queryMaxNumberAkms successful case.
+     */
+    @Test
+    public void testQueryMaxNumberAkmsSuccess() throws Exception {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        ArgumentCaptor<IIntegerListenerWithFailure.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(IIntegerListenerWithFailure.Stub.class);
+
+        mWifiManager.queryMaxNumberAkms(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryMaxNumberAkms(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onResult(3);
+        verify(callback).onResult(3);
+    }
+
+    /**
+     * Verify queryMaxNumberAkms failure case.
+     */
+    @Test
+    public void testQueryMaxNumberAkmsFailure() throws Exception {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        ArgumentCaptor<IIntegerListenerWithFailure.Stub> callbackCaptor =
+                ArgumentCaptor.forClass(IIntegerListenerWithFailure.Stub.class);
+
+        mWifiManager.queryMaxNumberAkms(new SynchronousExecutor(), callback);
+        verify(mWifiService).queryMaxNumberAkms(callbackCaptor.capture());
+
+        callbackCaptor.getValue().onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(callback).onError(any(IllegalStateException.class));
+    }
+
+    /**
+     * Verify queryMaxNumberAkms with null executor throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryMaxNumberAkmsThrowsExceptionOnNullExecutor() {
+        OutcomeReceiver<Integer, Exception> callback = mock(OutcomeReceiver.class);
+        mWifiManager.queryMaxNumberAkms(null, callback);
+    }
+
+    /**
+     * Verify queryMaxNumberAkms with null callback throws NullPointerException.
+     */
+    @Test(expected = NullPointerException.class)
+    public void testQueryMaxNumberAkmsThrowsExceptionOnNullCallback() {
+        mWifiManager.queryMaxNumberAkms(mExecutor, null);
+    }
+
+    /**
      * Verify that call is passed to binder.
      */
     @Test

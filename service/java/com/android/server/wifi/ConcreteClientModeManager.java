@@ -34,6 +34,8 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.wifi.BlockingOption;
+import android.net.wifi.IBooleanListenerWithFailure;
+import android.net.wifi.IIntegerListenerWithFailure;
 import android.net.wifi.ISignalPollCallback;
 import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
@@ -1810,5 +1812,28 @@ public class ConcreteClientModeManager implements ClientModeManager {
     @Override
     public void queryTxPacketCounters(@NonNull ITxPacketCountersCallback callback) {
         getClientMode().queryTxPacketCounters(callback);
+    }
+
+    @Override
+    public void queryChannelWidthSupported(int channelWidth,
+            @NonNull IBooleanListenerWithFailure callback) {
+        getClientMode().queryChannelWidthSupported(channelWidth, callback);
+    }
+
+    @Override
+    public void queryMaxNumberTxSpatialStreams(
+            @NonNull IIntegerListenerWithFailure callback) {
+        getClientMode().queryMaxNumberTxSpatialStreams(callback);
+    }
+
+    @Override
+    public void queryMaxNumberRxSpatialStreams(
+            @NonNull IIntegerListenerWithFailure callback) {
+        getClientMode().queryMaxNumberRxSpatialStreams(callback);
+    }
+
+    @Override
+    public void queryMaxNumberAkms(@NonNull IIntegerListenerWithFailure callback) {
+        getClientMode().queryMaxNumberAkms(callback);
     }
 }

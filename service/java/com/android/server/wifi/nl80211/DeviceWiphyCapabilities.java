@@ -16,12 +16,10 @@
 
 package com.android.server.wifi.nl80211;
 
-import android.annotation.RequiresApi;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiAnnotations.ChannelWidth;
 import android.net.wifi.WifiAnnotations.WifiStandard;
 import android.net.wifi.flags.Flags;
-import android.os.Build;
 import android.util.Log;
 
 import com.android.modules.utils.build.SdkLevel;
@@ -138,7 +136,6 @@ public final class DeviceWiphyCapabilities {
     /**
      * Get the maximum number of AKM suites supported in the connection request to the driver.
      */
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     public int getMaxNumberAkms() {
         return mMaxNumberAkms;
     }
