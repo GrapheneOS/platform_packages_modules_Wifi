@@ -5981,6 +5981,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 // no need to update P2P connection information.
                 if (mGroup != null) return;
 
+                updatePersistentNetworks(RELOAD);
+
                 // Capture the state before resetWifiP2pInfo clears it.
                 final boolean isGroupFormed = mWifiP2pInfo.groupFormed;
                 mWifiP2pMetrics.endGroupEvent();
