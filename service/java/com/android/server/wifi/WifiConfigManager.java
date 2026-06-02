@@ -1602,16 +1602,17 @@ public class WifiConfigManager {
             if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
                 newInternalConfig.setCreatorUserId(mCurrentUserId);
             }
-            updateManagedState(newInternalConfig);
         }
+        updateManagedState(newInternalConfig);
         return newInternalConfig;
     }
 
     private void updateManagedState(WifiConfiguration config) {
         if (mFeatureFlags.managedWifiForMum()) {
             // TODO: b/454116188 - We will add UC or DC role in future.
-            config.setManaged(isDeviceOwnerProfileOwner(
-                    config.creatorUid, config.creatorName));
+            config.setManaged(config.isManaged()
+                    || isDeviceOwnerProfileOwner(config.creatorUid, config.creatorName)
+                    || isDeviceOwnerProfileOwner(config.lastUpdateUid, config.lastUpdateName));
         }
     }
 

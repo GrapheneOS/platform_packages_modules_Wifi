@@ -9366,4 +9366,78 @@ public class WifiConfigManagerTest extends WifiBaseTest {
                 .getConfiguredNetwork(result.getNetworkId());
         assertTrue(retrievedUpdated.isManaged());
     }
+
+    /**
+     * Verifies that when a non-DO/PO network is updated by a DO/PO, isManaged is set to true.
+     */
+    @Test
+    public void testUpdateByDeviceOwnerNoOverrideSetsManaged() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_NO_PERM_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.creatorName = TEST_NO_PERM_NAME;
+        NetworkUpdateResult result = addNetworkToWifiConfigManager(config, TEST_NO_PERM_UID);
+        assertTrue(result.isSuccess());
+
+        WifiConfiguration retrieved = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertFalse(retrieved.isManaged());
+
+        // Now update the configuration by DO, but without overriding the creator
+        when(mWifiPermissionsUtil.isDeviceOwner(eq(TEST_DO_UID), eq(TEST_DO_NAME)))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_DO_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration updateConfig = new WifiConfiguration(retrieved);
+        // Note: overrideCreator is set to false, so creator remains
+        // normalPackage/normalUid, but lastUpdateUid becomes DO
+        NetworkUpdateResult updateResult = mWifiConfigManager.addOrUpdateNetwork(
+                updateConfig, TEST_DO_UID, TEST_DO_NAME, false /* overrideCreator */);
+        assertTrue(updateResult.isSuccess());
+
+        WifiConfiguration retrievedUpdated = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertTrue(retrievedUpdated.isManaged());
+        assertEquals(TEST_NO_PERM_UID, retrievedUpdated.creatorUid);
+        assertEquals(TEST_DO_UID, retrievedUpdated.lastUpdateUid);
+    }
+
+    /**
+     * Verifies that a managed network remains managed even if updated by a non-DO/PO app.
+     */
+    @Test
+    public void testManagedNetworkUpdatedByNonDeviceOwnerRemainsManaged() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.isDeviceOwner(eq(TEST_DO_UID), eq(TEST_DO_NAME)))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_DO_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.creatorName = TEST_DO_NAME;
+        NetworkUpdateResult result = addNetworkToWifiConfigManager(config, TEST_DO_UID);
+        assertTrue(result.isSuccess());
+
+        WifiConfiguration retrieved = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertTrue(retrieved.isManaged());
+
+        // Now update by a normal app
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_NO_PERM_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration updateConfig = new WifiConfiguration(retrieved);
+        NetworkUpdateResult updateResult = mWifiConfigManager.addOrUpdateNetwork(
+                updateConfig, TEST_NO_PERM_UID, TEST_NO_PERM_NAME, false /* overrideCreator */);
+        assertTrue(updateResult.isSuccess());
+
+        WifiConfiguration retrievedUpdated = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertTrue(retrievedUpdated.isManaged());
+        assertEquals(TEST_DO_UID, retrievedUpdated.creatorUid);
+        assertEquals(TEST_NO_PERM_UID, retrievedUpdated.lastUpdateUid);
+    }
 }
