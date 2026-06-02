@@ -416,6 +416,7 @@ public class XmlUtil {
         public static final String XML_TAG_ALLOWED_AUTO_JOIN_IN_ADVANCED_PROTECTION =
                 "AllowedAutoJoinInAdvancedProtection";
         public static final String XML_TAG_IS_MANAGED = "IsManaged";
+        public static final String XML_TAG_MANAGED_UID = "ManagedUid";
 
         /**
          * Write Wep Keys to the XML stream.
@@ -736,6 +737,7 @@ public class XmlUtil {
             }
             if (Flags.managedWifiForMum()) {
                 XmlUtil.writeNextValue(out, XML_TAG_IS_MANAGED, configuration.isManaged());
+                XmlUtil.writeNextValue(out, XML_TAG_MANAGED_UID, configuration.managedUid);
             }
         }
 
@@ -1150,6 +1152,11 @@ public class XmlUtil {
                             }
                             isManagedExists = true;
                             break;
+                        case XML_TAG_MANAGED_UID:
+                            if (Flags.managedWifiForMum()) {
+                                configuration.managedUid = (int) value;
+                            }
+                            break;
                         default:
                             Log.w(TAG, "Ignoring unknown value name found: " + valueName[0]);
                             break;
@@ -1260,15 +1267,20 @@ public class XmlUtil {
                     }
                 }
             }
-            if (Flags.managedWifiForMum() && !isManagedExists) {
-                boolean isManaged = false;
-                if (wifiPermissionsUtil != null) {
-                    isManaged = wifiPermissionsUtil.isDeviceOwner(
-                            configuration.creatorUid, configuration.creatorName)
-                            || wifiPermissionsUtil.isProfileOwner(
-                            configuration.creatorUid, configuration.creatorName);
+            if (Flags.managedWifiForMum()) {
+                if (!isManagedExists) {
+                    boolean isManaged = false;
+                    if (wifiPermissionsUtil != null) {
+                        isManaged = wifiPermissionsUtil.isDeviceOwner(
+                                configuration.creatorUid, configuration.creatorName)
+                                || wifiPermissionsUtil.isProfileOwner(
+                                configuration.creatorUid, configuration.creatorName);
+                    }
+                    configuration.setManaged(isManaged);
+                    if (isManaged) {
+                        configuration.managedUid = configuration.creatorUid;
+                    }
                 }
-                configuration.setManaged(isManaged);
             }
             configuration.setDppConnectionKeys(dppConnector, dppCSign, dppNetAccessKey);
             return Pair.create(configKeyInData, configuration);

@@ -1669,4 +1669,34 @@ public class WifiConfigurationTest {
         WifiConfiguration copyConfig = new WifiConfiguration(config);
         assertTrue(copyConfig.isLockedDown());
     }
+
+    /**
+     * Verifies that managedUid can be set and retrieved successfully.
+     */
+    @Test
+    public void testManagedUid() {
+        WifiConfiguration config = new WifiConfiguration();
+        // Default should be -1
+        assertEquals(-1, config.managedUid);
+
+        // Test direct modification
+        config.managedUid = 12345;
+        assertEquals(12345, config.managedUid);
+
+        // Also test parcel
+        Parcel parcelW = Parcel.obtain();
+        config.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        WifiConfiguration reconfig = WifiConfiguration.CREATOR.createFromParcel(parcelR);
+        assertEquals(12345, reconfig.managedUid);
+
+        // Test copy constructor
+        WifiConfiguration copyConfig = new WifiConfiguration(config);
+        assertEquals(12345, copyConfig.managedUid);
+    }
 }

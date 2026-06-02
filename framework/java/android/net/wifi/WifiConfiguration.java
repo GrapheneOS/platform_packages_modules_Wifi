@@ -1469,6 +1469,12 @@ public class WifiConfiguration implements Parcelable {
     public String lastUpdateName;
 
     /**
+     * Uid of the Device Owner or Profile Owner managing this configuration.
+     */
+    @Hide
+    public int managedUid = -1;
+
+    /**
      * The carrier ID identifies the operator who provides this network configuration.
      *    see {@link TelephonyManager#getSimCarrierId()}
      */
@@ -3382,6 +3388,7 @@ public class WifiConfiguration implements Parcelable {
         mCreatorUserId = -2; // Same as UserHandle.USER_CURRENT
         mIsManaged = false;
         mIsLockedDown = false;
+        managedUid = -1;
     }
 
     /**
@@ -3728,6 +3735,7 @@ public class WifiConfiguration implements Parcelable {
                 .append(mCreatorUserId).append("\n");
         sbuf.append(" mIsManaged=").append(mIsManaged).append("\n");
         sbuf.append(" mIsLockedDown=").append(mIsLockedDown).append("\n");
+        sbuf.append(" managedUid=").append(managedUid).append("\n");
         return sbuf.toString();
     }
 
@@ -4187,6 +4195,7 @@ public class WifiConfiguration implements Parcelable {
             mCreatorUserId = source.mCreatorUserId;
             mIsManaged = source.mIsManaged;
             mIsLockedDown = source.mIsLockedDown;
+            managedUid = source.managedUid;
         }
     }
 
@@ -4296,6 +4305,7 @@ public class WifiConfiguration implements Parcelable {
         dest.writeBoolean(mAllowedAutoJoinInAdvancedProtection);
         dest.writeBoolean(mIsManaged);
         dest.writeBoolean(mIsLockedDown);
+        dest.writeInt(managedUid);
     }
 
     /**
@@ -4430,6 +4440,7 @@ public class WifiConfiguration implements Parcelable {
                     config.mAllowedAutoJoinInAdvancedProtection = in.readBoolean();
                     config.mIsManaged = in.readBoolean();
                     config.mIsLockedDown = in.readBoolean();
+                    config.managedUid = in.readInt();
                     return config;
                 }
 

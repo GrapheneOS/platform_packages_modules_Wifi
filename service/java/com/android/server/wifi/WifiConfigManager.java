@@ -1610,9 +1610,29 @@ public class WifiConfigManager {
     private void updateManagedState(WifiConfiguration config) {
         if (mFeatureFlags.managedWifiForMum()) {
             // TODO: b/454116188 - We will add UC or DC role in future.
-            config.setManaged(config.isManaged()
-                    || isDeviceOwnerProfileOwner(config.creatorUid, config.creatorName)
-                    || isDeviceOwnerProfileOwner(config.lastUpdateUid, config.lastUpdateName));
+            boolean wasManaged = config.isManaged();
+            boolean creatorIsDoPo = isDeviceOwnerProfileOwner(
+                    config.creatorUid, config.creatorName);
+            boolean updaterIsDoPo = isDeviceOwnerProfileOwner(
+                    config.lastUpdateUid, config.lastUpdateName);
+
+            config.setManaged(wasManaged || creatorIsDoPo || updaterIsDoPo);
+
+            if (config.isManaged()) {
+                if (config.managedUid == -1) {
+                    if (updaterIsDoPo) {
+                        config.managedUid = config.lastUpdateUid;
+                    } else if (creatorIsDoPo) {
+                        config.managedUid = config.creatorUid;
+                    }
+                } else {
+                    // If already has a valid managedUid, we keep it unless the updater itself
+                    // is a DO/PO, in which case we can update managedUid to the new DO/PO.
+                    if (updaterIsDoPo) {
+                        config.managedUid = config.lastUpdateUid;
+                    }
+                }
+            }
         }
     }
 

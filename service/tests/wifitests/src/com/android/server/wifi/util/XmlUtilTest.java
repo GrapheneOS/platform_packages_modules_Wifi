@@ -1210,4 +1210,21 @@ public class XmlUtilTest extends WifiBaseTest {
         // Verify that isManaged() returns true.
         assertTrue(retrieved.second.isManaged());
     }
+
+    /**
+     * Verify that the IsManaged and ManagedUid fields are serialized and deserialized
+     * correctly when provided.
+     */
+    @Test
+    public void testWifiConfigurationWithIsManagedAndManagedUid() throws Exception {
+        when(Flags.managedWifiForMum()).thenReturn(true);
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.setManaged(true);
+        config.managedUid = 12345;
+        serializeDeserializeWifiConfiguration(config);
+
+        config.setManaged(false);
+        config.managedUid = -1;
+        serializeDeserializeWifiConfiguration(config);
+    }
 }

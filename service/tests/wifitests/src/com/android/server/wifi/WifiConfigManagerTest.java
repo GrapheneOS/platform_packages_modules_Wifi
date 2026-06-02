@@ -9440,4 +9440,101 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         assertEquals(TEST_DO_UID, retrievedUpdated.creatorUid);
         assertEquals(TEST_NO_PERM_UID, retrievedUpdated.lastUpdateUid);
     }
+
+    /**
+     * Verifies that when a configuration is added by a Device Owner, managedUid is set to
+     * creatorUid.
+     */
+    @Test
+    public void testAddNetworkByDeviceOwnerSetsManagedUid() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.isDeviceOwner(eq(TEST_DO_UID), eq(TEST_DO_NAME)))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_DO_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.creatorName = TEST_DO_NAME;
+        NetworkUpdateResult result = addNetworkToWifiConfigManager(config, TEST_DO_UID);
+        assertTrue(result.isSuccess());
+
+        WifiConfiguration retrieved = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertTrue(retrieved.isManaged());
+        assertEquals(TEST_DO_UID, retrieved.managedUid);
+    }
+
+    /**
+     * Verifies that when a non-managed configuration is updated by a Device Owner,
+     * managedUid is updated to the DO's Uid.
+     */
+    @Test
+    public void testUpdateNetworkByDeviceOwnerSetsManagedUid() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_NO_PERM_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.creatorName = TEST_NO_PERM_NAME;
+        NetworkUpdateResult result = addNetworkToWifiConfigManager(config, TEST_NO_PERM_UID);
+        assertTrue(result.isSuccess());
+
+        WifiConfiguration retrieved = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertFalse(retrieved.isManaged());
+        assertEquals(-1, retrieved.managedUid);
+
+        // Now update the configuration by DO
+        when(mWifiPermissionsUtil.isDeviceOwner(eq(TEST_DO_UID), eq(TEST_DO_NAME)))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_DO_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration updateConfig = new WifiConfiguration(retrieved);
+        NetworkUpdateResult updateResult = mWifiConfigManager.addOrUpdateNetwork(
+                updateConfig, TEST_DO_UID, TEST_DO_NAME, false /* overrideCreator */);
+        assertTrue(updateResult.isSuccess());
+
+        WifiConfiguration retrievedUpdated = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertTrue(retrievedUpdated.isManaged());
+        assertEquals(TEST_DO_UID, retrievedUpdated.managedUid);
+    }
+
+    /**
+     * Verifies that a managed configuration's managedUid remains unchanged when
+     * updated by a non-DO/PO app.
+     */
+    @Test
+    public void testManagedUidMaintainedWhenUpdatedByNonDeviceOwner() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.isDeviceOwner(eq(TEST_DO_UID), eq(TEST_DO_NAME)))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_DO_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.creatorName = TEST_DO_NAME;
+        NetworkUpdateResult result = addNetworkToWifiConfigManager(config, TEST_DO_UID);
+        assertTrue(result.isSuccess());
+
+        WifiConfiguration retrieved = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertTrue(retrieved.isManaged());
+        assertEquals(TEST_DO_UID, retrieved.managedUid);
+
+        // Now update by a normal app
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(eq(TEST_NO_PERM_UID)))
+                .thenReturn(true);
+
+        WifiConfiguration updateConfig = new WifiConfiguration(retrieved);
+        NetworkUpdateResult updateResult = mWifiConfigManager.addOrUpdateNetwork(
+                updateConfig, TEST_NO_PERM_UID, TEST_NO_PERM_NAME, false /* overrideCreator */);
+        assertTrue(updateResult.isSuccess());
+
+        WifiConfiguration retrievedUpdated = mWifiConfigManager
+                .getConfiguredNetwork(result.getNetworkId());
+        assertTrue(retrievedUpdated.isManaged());
+        assertEquals(TEST_DO_UID, retrievedUpdated.managedUid); // managedUid is preserved!
+    }
 }
