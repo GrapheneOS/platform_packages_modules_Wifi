@@ -1549,6 +1549,7 @@ public class WifiConfigManager {
         }
         newInternalConfig.creatorName = newInternalConfig.lastUpdateName =
                 packageName != null ? packageName : mContext.getPackageManager().getNameForUid(uid);
+        updateManagedState(newInternalConfig);
         newInternalConfig.lastUpdated = mClock.getWallClockMillis();
         newInternalConfig.numRebootsSinceLastUse = 0;
         initRandomizedMacForInternalConfig(newInternalConfig);
@@ -1601,8 +1602,17 @@ public class WifiConfigManager {
             if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
                 newInternalConfig.setCreatorUserId(mCurrentUserId);
             }
+            updateManagedState(newInternalConfig);
         }
         return newInternalConfig;
+    }
+
+    private void updateManagedState(WifiConfiguration config) {
+        if (mFeatureFlags.managedWifiForMum()) {
+            // TODO: b/454116188 - We will add UC or DC role in future.
+            config.setManaged(isDeviceOwnerProfileOwner(
+                    config.creatorUid, config.creatorName));
+        }
     }
 
     private void logUserActionEvents(WifiConfiguration before, WifiConfiguration after) {
