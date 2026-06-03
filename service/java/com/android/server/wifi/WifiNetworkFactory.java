@@ -795,6 +795,16 @@ public class WifiNetworkFactory extends NetworkFactory {
                 Log.e(TAG, "Unsupported network specifier: " + ns + ". Rejecting");
                 return false;
             }
+            // Disallow specific requests if restricted by policy.
+            WifiNetworkSpecifier specifier = (WifiNetworkSpecifier) ns;
+            if (mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                    specifier.wifiConfiguration)) {
+                Log.w(
+                        TAG,
+                        "acceptRequest: Specific wifi request ignored because "
+                                + "the requested network is restricted by policy");
+                return false;
+            }
             // MultiInternet Request to be handled by MultiInternetWifiNetworkFactory.
             if (mMultiInternetManager.isStaConcurrencyForMultiInternetEnabled()
                     && MultiInternetWifiNetworkFactory.isWifiMultiInternetRequest(networkRequest,
@@ -898,6 +908,16 @@ public class WifiNetworkFactory extends NetworkFactory {
             // Unsupported network specifier.
             if (!(ns instanceof WifiNetworkSpecifier)) {
                 Log.e(TAG, "Unsupported network specifier: " + ns + ". Ignoring");
+                return;
+            }
+            // Disallow specific requests if restricted by policy.
+            WifiNetworkSpecifier specifier = (WifiNetworkSpecifier) ns;
+            if (mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                    specifier.wifiConfiguration)) {
+                Log.w(
+                        TAG,
+                        "needNetworkFor: Specific wifi request ignored because "
+                                + "the requested network is restricted by policy");
                 return;
             }
             // MultiInternet Request to be handled by MultiInternetWifiNetworkFactory.

@@ -12460,6 +12460,57 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 mAttribution));
     }
 
+    @Test
+    public void testConnect_WifiSelectionPolicyRestrictedNetwork_BlockUnmanaged() throws Exception {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(any())).thenReturn(true);
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork(TEST_SSID);
+        config.setManaged(false);
+
+        mWifiServiceImpl = spy(mWifiServiceImpl);
+        lenient().when(mWifiServiceImpl.getMockableCallingUid()).thenReturn(TEST_UID);
+        when(mContext.checkPermission(
+                        eq(android.Manifest.permission.NETWORK_SETTINGS), anyInt(), anyInt()))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mWifiConfigManager.addOrUpdateNetwork(any(), anyInt()))
+                .thenReturn(new NetworkUpdateResult(TEST_NETWORK_ID));
+        when(mWifiConfigManager.getConfiguredNetwork(TEST_NETWORK_ID)).thenReturn(config);
+
+        IActionListener callback = mock(IActionListener.class);
+        mWifiServiceImpl.connect(
+                config, TEST_NETWORK_ID, callback, TEST_PACKAGE_NAME, mAttribution);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
+        verify(mConnectHelper, never())
+                .connectToNetwork(any(), any(), anyInt(), anyString(), any());
+    }
+
+    @Test
+    public void testConnect_WifiSelectionPolicyRestrictedNetwork_AllowManaged() throws Exception {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                        argThat(c -> c == null || !c.isManaged())))
+                .thenReturn(true);
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork(TEST_SSID);
+        config.setManaged(true);
+
+        mWifiServiceImpl = spy(mWifiServiceImpl);
+        lenient().when(mWifiServiceImpl.getMockableCallingUid()).thenReturn(TEST_UID);
+        when(mContext.checkPermission(
+                        eq(android.Manifest.permission.NETWORK_SETTINGS), anyInt(), anyInt()))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mWifiConfigManager.addOrUpdateNetwork(any(), anyInt()))
+                .thenReturn(new NetworkUpdateResult(TEST_NETWORK_ID));
+        when(mWifiConfigManager.getConfiguredNetwork(TEST_NETWORK_ID)).thenReturn(config);
+
+        IActionListener callback = mock(IActionListener.class);
+        mWifiServiceImpl.connect(
+                config, TEST_NETWORK_ID, callback, TEST_PACKAGE_NAME, mAttribution);
+        mLooper.dispatchAll();
+
+        verify(callback, never()).onFailure(anyInt());
+        verify(mConnectHelper).connectToNetwork(any(), any(), anyInt(), anyString(), any());
+    }
+
     /**
      * Tests that {@link WifiServiceImpl#getCurrentNetwork} throws
      * {@link SecurityException} if the caller doesn't have the necessary permissions.

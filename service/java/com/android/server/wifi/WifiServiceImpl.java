@@ -7710,6 +7710,16 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
                         return;
                     }
+                    if (mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                            configuration)) {
+                        Log.e(
+                                TAG,
+                                "connect to network Id="
+                                        + netId
+                                        + " restricted for manual connection");
+                        wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
+                        return;
+                    }
                     if (mWifiGlobals.isDeprecatedSecurityTypeNetwork(configuration)) {
                         Log.e(TAG, "connect to network Id=" + netId + " security type deprecated.");
                         wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
@@ -7760,8 +7770,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     }
 
                     // Tear down already connected secondary internet CMMs to avoid MCC.
-                    // Also tear down secondary CMMs that are already connected to the same network
-                    // to make sure the user's manual connection succeeds.
+                    // Also tear down secondary CMMs that are already connected to the
+                    // same network to make sure the user's manual connection succeeds.
                     ScanResultMatchInfo targetMatchInfo =
                             ScanResultMatchInfo.fromWifiConfiguration(configuration);
                     for (ClientModeManager cmm : mActiveModeWarden.getClientModeManagers()) {
@@ -7780,7 +7790,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                             ConcreteClientModeManager concreteCmm = (ConcreteClientModeManager) cmm;
                             if (concreteCmm.isSecondaryInternet()
                                     || targetMatchInfo.matchForNetworkSelection(connectedMatchInfo)
-                                    != null) {
+                                            != null) {
                                 if (mVerboseLoggingEnabled) {
                                     Log.v(
                                             TAG,
@@ -7796,9 +7806,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     mMakeBeforeBreakManager.stopAllSecondaryTransientClientModeManagers(
                             () ->
                                     mConnectHelper.connectToNetwork(
-                                            result, wrapper, uidToUse, packageNameToUse,
+                                            result,
+                                            wrapper,
+                                            uidToUse,
+                                            packageNameToUse,
                                             attributionTagToUse));
-                }, TAG + "#connect");
+                },
+                TAG + "#connect");
     }
 
     /**

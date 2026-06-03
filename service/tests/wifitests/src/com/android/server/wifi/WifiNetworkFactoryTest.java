@@ -21,8 +21,8 @@ import static android.net.wifi.WifiManager.STATUS_LOCAL_ONLY_CONNECTION_FAILURE_
 import static android.net.wifi.WifiManager.STATUS_LOCAL_ONLY_CONNECTION_FAILURE_USER_REJECT;
 
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.mockitoSession;
-import static com.android.server.wifi.WifiNetworkFactory.PERIODIC_SCAN_INTERVAL_MS;
 import static com.android.server.wifi.TestUtil.createCapabilityBitset;
+import static com.android.server.wifi.WifiNetworkFactory.PERIODIC_SCAN_INTERVAL_MS;
 import static com.android.server.wifi.util.NativeUtil.addEnclosingQuotes;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -718,6 +718,63 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
                 WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
 
         // Resend the request from a fg service (should be accepted since it is already connected).
+        assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+    }
+
+    @Test
+    public void testHandleNetworkRequestWithSpecifier_PolicyRestrictedNetwork() {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(any())).thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        mWifiNetworkFactory.needNetworkFor(mNetworkRequest);
+
+        // Specific request should be ignored, scan not triggered, UI not started.
+        verify(mWifiScanner, never()).startScan(any(), any(), any(), any());
+        verify(mContext, never()).startActivityAsUser(any(), any());
+    }
+
+    @Test
+    public void testHandleNetworkRequestWithSpecifier_PolicyRestrictedNetworkAllowManaged() {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                        argThat(config -> config == null || !config.isManaged())))
+                .thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        WifiNetworkSpecifier specifier =
+                (WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier();
+        specifier.wifiConfiguration.setManaged(true);
+
+        mWifiNetworkFactory.needNetworkFor(mNetworkRequest);
+
+        // Since the request is managed, it should not be blocked: scan triggered
+        // and UI started.
+        verify(mWifiScanner).startScan(any(), any(), any(), any());
+        validateUiStartParams(true);
+    }
+
+    @Test
+    public void testAcceptNetworkRequest_PolicyRestrictedNetwork() {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(any())).thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        assertFalse(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+    }
+
+    @Test
+    public void testAcceptNetworkRequest_PolicyRestrictedNetworkAllowManaged() {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                        argThat(config -> config == null || !config.isManaged())))
+                .thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        WifiNetworkSpecifier specifier =
+                (WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier();
+        specifier.wifiConfiguration.setManaged(true);
+
         assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
     }
 
