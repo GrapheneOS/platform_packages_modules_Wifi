@@ -606,6 +606,58 @@ public class Nl80211NativeTest {
     }
 
     @Test
+    public void testBroadcastEvent_onAssociate_successMlo() {
+        byte[] mldBssid = new byte[] {
+                (byte) 0x02, (byte) 0x03, (byte) 0x04, (byte) 0x05, (byte) 0x06, (byte) 0x07 };
+
+        NativeScanResult scanResult = new NativeScanResult();
+        // In MLO scan results, the BSSID of the scanned BSS is an individual link BSSID,
+        // NOT the MLD address
+        scanResult.bssid = TEST_BSSID; // e.g., Link 1 BSSID
+        scanResult.frequency = TEST_FREQ;
+        scanResult.associated = true;
+        // Pack Multi-Link IE inside scan result infoElements
+        scanResult.infoElement = new byte[] {
+                (byte) 0xff, // EID_EXTENSION_PRESENT
+                (byte) 11,   // Element length (1 byte eidExt + 10 bytes MLO data)
+                (byte) 0x6b, // EID_EXT_MULTI_LINK
+                (byte) 0x10, // Link ID Info Present = true
+                (byte) 0x00,
+                (byte) 0x08, // Common Info Length = 8
+                (byte) 0x02, (byte) 0x03, (byte) 0x04, (byte) 0x05, (byte) 0x06, (byte) 0x07,
+                // AP MLD MAC Address (matches mldBssid)
+                (byte) 0x00  // Link ID = 0
+        };
+
+        when(mNl80211Utils.getScanResults(CLIENT_IFACE_NAME)).thenReturn(List.of(scanResult));
+
+        com.android.server.wifi.ActiveModeWarden activeModeWarden =
+                mock(com.android.server.wifi.ActiveModeWarden.class);
+        android.net.wifi.WifiInfo wifiInfo = mock(android.net.wifi.WifiInfo.class);
+        android.net.wifi.MloLink mloLink = new android.net.wifi.MloLink();
+        mloLink.setApMacAddress(MacAddress.fromBytes(TEST_BSSID));
+        mloLink.setLinkId(0);
+        when(mWifiInjector.getActiveModeWarden()).thenReturn(activeModeWarden);
+        when(activeModeWarden.getConnectionInfo()).thenReturn(wifiInfo);
+        when(wifiInfo.getAffiliatedMloLinks()).thenReturn(List.of(mloLink));
+
+        GenericNetlinkMsg associateMsg = mock(GenericNetlinkMsg.class);
+        when(associateMsg.getAttributeValueAsInteger(NL80211_ATTR_IFINDEX))
+                .thenReturn(CLIENT_IFACE_INDEX);
+        // The netlink association event reports the AP MLD MAC address
+        when(associateMsg.getAttributeValueAsByteArray(NL80211_ATTR_MAC))
+                .thenReturn(mldBssid);
+        when(associateMsg.getAttributeValueAsShort(
+                eq(NetlinkConstants.NL80211_ATTR_STATUS_CODE)))
+                .thenReturn((short) 0);
+
+        // Because of MLO lookup capability, getAssociatedFreqMhz should match scanResult
+        // through MLO IE and map the MLD MAC address to the matching associated link's frequency.
+        testAssociationEvent(NetlinkConstants.NL80211_CMD_ASSOCIATE, associateMsg,
+                /* expectSuccess */ true, mldBssid, scanResult.frequency);
+    }
+
+    @Test
     public void testBroadcastEvent_onConnect_failureStatusCode() {
         GenericNetlinkMsg connectMsg = mock(GenericNetlinkMsg.class);
         when(connectMsg.getAttributeValueAsInteger(NL80211_ATTR_IFINDEX))
