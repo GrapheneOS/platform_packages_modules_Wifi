@@ -100,7 +100,10 @@ public class WifiAwareManagerSnippet implements Snippet {
     private final EventCache eventCache = EventCache.getInstance();
     private WifiAwareStateChangedReceiver stateChangedReceiver;
 
-    private final SparseArray<Long> mMssageStartTime = new SparseArray<>();
+    private final SparseArray<Long> mMessageStartTime = new SparseArray<>();
+
+    private long mBootstrappingStartTimeMs = 0;
+    private long mPairingStartTimeMs = 0;
 
 
     /**
@@ -204,6 +207,7 @@ public class WifiAwareManagerSnippet implements Snippet {
     }
 
     private void attach(String callbackId, boolean identityCb) {
+        final long startTime = System.currentTimeMillis();
         AttachCallback attachCallback = new AttachCallback() {
             @Override
             public void onAttachFailed() {
@@ -214,9 +218,11 @@ public class WifiAwareManagerSnippet implements Snippet {
             @Override
             public void onAttached(WifiAwareSession session) {
                 super.onAttached(session);
+                long latencyMs = System.currentTimeMillis() - startTime;
                 mAttachSessions.put(callbackId, session);
-                sendEvent(callbackId, "onAttached");
-
+                SnippetEvent event = new SnippetEvent(callbackId, "onAttached");
+                event.getData().putLong("latencyMs", latencyMs);
+                EventCache.getInstance().postEvent(event);
             }
 
             @Override
@@ -390,9 +396,12 @@ public class WifiAwareManagerSnippet implements Snippet {
     class WifiAwareDiscoverySessionCallback extends DiscoverySessionCallback {
 
         String mCallBackId = "";
+        long mStartTimeMs = 0;
+        long mSubscribeStartedTimeMs = 0;
 
-        WifiAwareDiscoverySessionCallback(String callBackId) {
+        WifiAwareDiscoverySessionCallback(String callBackId, long startTimeMs) {
             this.mCallBackId = callBackId;
+            this.mStartTimeMs = startTimeMs;
         }
 
         private void putMatchFilterData(List<byte[]> matchFilter, SnippetEvent event) {
@@ -409,21 +418,27 @@ public class WifiAwareManagerSnippet implements Snippet {
 
         @Override
         public void onPublishStarted(PublishDiscoverySession session) {
+            long latencyMs = System.currentTimeMillis() - mStartTimeMs;
             mDiscoverySessions.put(mCallBackId, session);
+
             SnippetEvent snippetEvent = new SnippetEvent(mCallBackId, "discoveryResult");
             snippetEvent.getData().putString("callbackName", "onPublishStarted");
             snippetEvent.getData().putBoolean("isSessionInitialized", session != null);
             snippetEvent.getData().putLong("timestampMs", System.currentTimeMillis());
+            snippetEvent.getData().putLong("latencyMs", latencyMs);
             EventCache.getInstance().postEvent(snippetEvent);
         }
 
         @Override
         public void onSubscribeStarted(SubscribeDiscoverySession session) {
+            long latencyMs = System.currentTimeMillis() - mStartTimeMs;
             mDiscoverySessions.put(mCallBackId, session);
+            mSubscribeStartedTimeMs = System.currentTimeMillis();
             SnippetEvent snippetEvent = new SnippetEvent(mCallBackId, "discoveryResult");
             snippetEvent.getData().putString("callbackName", "onSubscribeStarted");
             snippetEvent.getData().putBoolean("isSessionInitialized", session != null);
             snippetEvent.getData().putLong("timestampMs", System.currentTimeMillis());
+            snippetEvent.getData().putLong("latencyMs", latencyMs);
             EventCache.getInstance().postEvent(snippetEvent);
         }
 
@@ -444,6 +459,7 @@ public class WifiAwareManagerSnippet implements Snippet {
 
         @Override
         public void onServiceDiscovered(ServiceDiscoveryInfo info) {
+            long discoveryLatencyMs = System.currentTimeMillis() - mSubscribeStartedTimeMs;
             mPeerHandles.put(info.getPeerHandle().hashCode(), info.getPeerHandle());
             SnippetEvent event = new SnippetEvent(mCallBackId, "onServiceDiscovered");
             Bundle data = event.getData();
@@ -451,6 +467,7 @@ public class WifiAwareManagerSnippet implements Snippet {
             data.putString("pairedAlias", info.getPairedAlias());
             data.putInt("peerId", info.getPeerHandle().hashCode());
             data.putLong("timestampMs", System.currentTimeMillis());
+            data.putLong("discoveryLatencyMs", discoveryLatencyMs);
             if (info.getPairingConfig() != null) {
                 AwarePairingConfig pairingConfig = info.getPairingConfig();
                 data.putBoolean("pairingSetupEnabled", pairingConfig.isPairingSetupEnabled());
@@ -469,11 +486,13 @@ public class WifiAwareManagerSnippet implements Snippet {
                 PeerHandle peerHandle, byte[] serviceSpecificInfo, List<byte[]> matchFilter,
                 int distanceMm
         ) {
+            long discoveryLatencyMs = System.currentTimeMillis() - mSubscribeStartedTimeMs;
             mPeerHandles.put(peerHandle.hashCode(), peerHandle);
             SnippetEvent event = new SnippetEvent(mCallBackId, "onServiceDiscoveredWithinRange");
             event.getData().putByteArray("serviceSpecificInfo", serviceSpecificInfo);
             event.getData().putInt("distanceMm", distanceMm);
             event.getData().putInt("peerId", peerHandle.hashCode());
+            event.getData().putLong("discoveryLatencyMs", discoveryLatencyMs);
             putMatchFilterData(matchFilter, event);
             EventCache.getInstance().postEvent(event);
         }
@@ -483,7 +502,8 @@ public class WifiAwareManagerSnippet implements Snippet {
             SnippetEvent event = new SnippetEvent(mCallBackId, "messageSendResult");
             event.getData().putString("callbackName", "onMessageSendSucceeded");
             event.getData().putInt("messageId", messageId);
-            Long startTime = mMssageStartTime.get(messageId);
+            Long startTime = mMessageStartTime.get(messageId);
+            mMessageStartTime.remove(messageId); // Clean up
             event.getData().putLong(
                     "latencyMs", System.currentTimeMillis() - startTime.longValue());
             EventCache.getInstance().postEvent(event);
@@ -491,6 +511,7 @@ public class WifiAwareManagerSnippet implements Snippet {
 
         @Override
         public void onMessageSendFailed(int messageId) {
+            mMessageStartTime.remove(messageId); // Clean up
             SnippetEvent event = new SnippetEvent(mCallBackId, "messageSendResult");
             event.getData().putString("callbackName", "onMessageSendFailed");
             event.getData().putInt("messageId", messageId);
@@ -504,6 +525,7 @@ public class WifiAwareManagerSnippet implements Snippet {
             event.getData().putByteArray("receivedMessage", message);
             event.getData().putInt("peerId", peerHandle.hashCode());
             event.getData().putString("messageAsString", new String(message, UTF_8));
+            event.getData().putLong("currentTimeMs", System.currentTimeMillis());
             EventCache.getInstance().postEvent(event);
         }
 
@@ -520,6 +542,7 @@ public class WifiAwareManagerSnippet implements Snippet {
             SnippetEvent event = new SnippetEvent(mCallBackId, "onPairingSetupSucceeded");
             event.getData().putString("pairedAlias", alias);
             event.getData().putInt("peerId", peerHandle.hashCode());
+            event.getData().putLong("latencyMs", System.currentTimeMillis() - mPairingStartTimeMs);
             EventCache.getInstance().postEvent(event);
         }
 
@@ -556,6 +579,8 @@ public class WifiAwareManagerSnippet implements Snippet {
             SnippetEvent event = new SnippetEvent(mCallBackId, "onBootstrappingSucceeded");
             event.getData().putInt("bootstrappingMethod", method);
             event.getData().putInt("peerId", peerHandle.hashCode());
+            event.getData().putLong(
+                    "latencyMs", System.currentTimeMillis() - mBootstrappingStartTimeMs);
             EventCache.getInstance().postEvent(event);
         }
 
@@ -643,7 +668,7 @@ public class WifiAwareManagerSnippet implements Snippet {
         WifiAwareSession session = getWifiAwareSession(sessionId);
         Log.v("Creating a new Aware subscribe session with config: " + subscribeConfig.toString());
         WifiAwareDiscoverySessionCallback myDiscoverySessionCallback =
-                new WifiAwareDiscoverySessionCallback(callbackId);
+                new WifiAwareDiscoverySessionCallback(callbackId, System.currentTimeMillis());
         session.subscribe(subscribeConfig, myDiscoverySessionCallback, mHandler);
     }
 
@@ -664,7 +689,7 @@ public class WifiAwareManagerSnippet implements Snippet {
         WifiAwareSession session = getWifiAwareSession(sessionId);
         Log.v("Creating a new Aware publish session with config: " + publishConfig.toString());
         WifiAwareDiscoverySessionCallback myDiscoverySessionCallback =
-                new WifiAwareDiscoverySessionCallback(callbackId);
+                new WifiAwareDiscoverySessionCallback(callbackId, System.currentTimeMillis());
         session.publish(publishConfig, myDiscoverySessionCallback, mHandler);
     }
 
@@ -724,7 +749,7 @@ public class WifiAwareManagerSnippet implements Snippet {
         PeerHandle handle = getPeerHandler(peerId);
         long startTime = System.currentTimeMillis();
         session.sendMessage(handle, messageId, message.getBytes(StandardCharsets.UTF_8));
-        mMssageStartTime.put(messageId, startTime);
+        mMessageStartTime.put(messageId, startTime);
     }
 
     /**
@@ -836,6 +861,8 @@ public class WifiAwareManagerSnippet implements Snippet {
 
     @Override
     public void shutdown() throws Exception {
+        mBootstrappingStartTimeMs = 0;
+        mPairingStartTimeMs = 0;
         wifiAwareCloseAllWifiAwareSession();
     }
 
@@ -1090,9 +1117,20 @@ public class WifiAwareManagerSnippet implements Snippet {
         return mWifiAwareManager.isSetChannelOnDataPathSupported();
     }
 
+    /**
+     * Prepares the responder to receive a bootstrapping request.
+     * Records the start time of the bootstrapping process to calculate latency
+     * once the bootstrapping completes successfully.
+     */
+    @Rpc(description = "Prepare to receive bootstrapping.")
+    public void wifiAwareReceiveBootstrapping() {
+        mBootstrappingStartTimeMs = System.currentTimeMillis();
+    }
+
     @Rpc(description = "Initiate a Wi-Fi Aware bootstrapping request.")
     public void wifiAwareInitiateBootstrapping(String discoverySessionId, int peerId, int method)
             throws WifiAwareManagerSnippetException {
+        mBootstrappingStartTimeMs = System.currentTimeMillis();
         DiscoverySession session = getDiscoverySession(discoverySessionId);
         PeerHandle handle = getPeerHandler(peerId);
         session.initiateBootstrappingRequest(handle, method);
@@ -1101,6 +1139,7 @@ public class WifiAwareManagerSnippet implements Snippet {
     @Rpc(description = "Initiate a Wi-Fi Aware pairing request.")
     public void wifiAwareInitiatePairing(String discoverySessionId, int peerId, String alias,
             int cipherSuite, String password) throws WifiAwareManagerSnippetException {
+        mPairingStartTimeMs = System.currentTimeMillis();
         DiscoverySession session = getDiscoverySession(discoverySessionId);
         PeerHandle handle = getPeerHandler(peerId);
         session.initiatePairingRequest(handle, alias, cipherSuite, password);
@@ -1110,6 +1149,7 @@ public class WifiAwareManagerSnippet implements Snippet {
     public void wifiAwareAcceptPairing(String discoverySessionId, int requestId, int peerId,
             String alias, int cipherSuite, String password)
             throws WifiAwareManagerSnippetException {
+        mPairingStartTimeMs = System.currentTimeMillis();
         DiscoverySession session = getDiscoverySession(discoverySessionId);
         PeerHandle handle = getPeerHandler(peerId);
         session.acceptPairingRequest(requestId, handle, alias, cipherSuite, password);
@@ -1124,7 +1164,7 @@ public class WifiAwareManagerSnippet implements Snippet {
     }
 
     @Rpc(description = "Reset the paired devices.")
-    public void wifiAwareresetPairedDevices() {
+    public void wifiAwareResetPairedDevices() {
         mWifiAwareManager.resetPairedDevices();
     }
 
