@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -88,25 +89,34 @@ public class WifiConfiguration implements Parcelable {
      * Current Version of the Backup Serializer.
     */
     private static final int BACKUP_VERSION = 3;
-    /** @hide */
+
+    @Hide
     public static final String ssidVarName = "ssid";
-    /** @hide */
+
+    @Hide
     public static final String bssidVarName = "bssid";
-    /** @hide */
+
+    @Hide
     public static final String pskVarName = "psk";
-    /** @hide */
+
+    @Hide
     @Deprecated @UnsupportedAppUsage
     public static final String[] wepKeyVarNames = {"wep_key0", "wep_key1", "wep_key2", "wep_key3"};
-    /** @hide */
+
+    @Hide
     @Deprecated
     public static final String wepTxKeyIdxVarName = "wep_tx_keyidx";
-    /** @hide */
+
+    @Hide
     public static final String priorityVarName = "priority";
-    /** @hide */
+
+    @Hide
     public static final String hiddenSSIDVarName = "scan_ssid";
-    /** @hide */
+
+    @Hide
     public static final String pmfVarName = "ieee80211w";
-    /** @hide */
+
+    @Hide
     public static final String updateIdentiferVarName = "update_identifier";
 
     /**
@@ -114,12 +124,14 @@ public class WifiConfiguration implements Parcelable {
      */
     @SystemApi
     public static final int INVALID_NETWORK_ID = -1;
-    /** @hide */
+
+    @Hide
     public static final int LOCAL_ONLY_NETWORK_ID = -2;
 
-    /** @hide */
+    @Hide
     private String mPasspointManagementObjectTree;
-    /** @hide */
+
+    @Hide
     private static final int MAXIMUM_RANDOM_MAC_GENERATION_RETRY = 3;
 
     /**
@@ -128,7 +140,7 @@ public class WifiConfiguration implements Parcelable {
     public static class KeyMgmt {
         private KeyMgmt() { }
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {
                 NONE,
@@ -255,9 +267,11 @@ public class WifiConfiguration implements Parcelable {
         public static final int WPA = 0;
         /** RSN WPA2/WPA3/IEEE 802.11i */
         public static final int RSN = 1;
-        /** HS2.0 r2 OSEN
-         * @hide
+
+        /**
+         * HS2.0 r2 OSEN
          */
+        @Hide
         public static final int OSEN = 2;
 
         /**
@@ -265,7 +279,7 @@ public class WifiConfiguration implements Parcelable {
          */
         public static final int WAPI = 3;
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {WPA, RSN, OSEN, WAPI})
         public @interface ProtocolScheme {};
@@ -294,7 +308,7 @@ public class WifiConfiguration implements Parcelable {
         /** SAE (Used only for WPA3-Personal) */
         public static final int SAE = 3;
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {OPEN, SHARED, LEAP, SAE})
         public @interface AuthAlgorithmScheme {};
@@ -333,7 +347,7 @@ public class WifiConfiguration implements Parcelable {
          */
         public static final int GCMP_128 = 5;
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {NONE, TKIP, CCMP, GCMP_256, SMS4, GCMP_128})
         public @interface PairwiseCipherScheme {};
@@ -371,9 +385,11 @@ public class WifiConfiguration implements Parcelable {
         public static final int TKIP = 2;
         /** AES in Counter mode with CBC-MAC [RFC 3610, IEEE 802.11i/D7.0] */
         public static final int CCMP = 3;
-        /** Hotspot 2.0 r2 OSEN
-         * @hide
+
+        /**
+         * Hotspot 2.0 r2 OSEN
          */
+        @Hide
         public static final int GTK_NOT_USED = 4;
         /**
          * AES in Galois/Counter Mode
@@ -388,7 +404,7 @@ public class WifiConfiguration implements Parcelable {
          */
         public static final int GCMP_128 = 7;
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {WEP40, WEP104, TKIP, CCMP, GTK_NOT_USED, GCMP_256, SMS4, GCMP_128})
         public @interface GroupCipherScheme {};
@@ -421,14 +437,14 @@ public class WifiConfiguration implements Parcelable {
         /** GMAC-256 = Galois Message Authentication Code */
         public static final int BIP_GMAC_256 = 2;
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {BIP_CMAC_256, BIP_GMAC_128, BIP_GMAC_256})
         public @interface GroupMgmtCipherScheme {};
 
         private static final String varName = "groupMgmt";
 
-        /** @hide */
+        @Hide
         @SuppressLint("AllUpper")
         public static final @NonNull String[] strings = { "BIP_CMAC_256",
                 "BIP_GMAC_128", "BIP_GMAC_256"};
@@ -440,8 +456,8 @@ public class WifiConfiguration implements Parcelable {
      * ECDHE_ECDSA
      * ECDHE_RSA
      * </pre>
-     * @hide
      */
+    @Hide
     public static class SuiteBCipher {
         private SuiteBCipher() { }
 
@@ -451,14 +467,14 @@ public class WifiConfiguration implements Parcelable {
         /** Diffie-Hellman with_RSA signature */
         public static final int ECDHE_RSA = 1;
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(value = {ECDHE_ECDSA, ECDHE_RSA})
         public @interface SuiteBCipherScheme {};
 
         private static final String varName = "SuiteB";
 
-        /** @hide */
+        @Hide
         @SuppressLint("AllUpper")
         public static final String[] strings = { "ECDHE_ECDSA", "ECDHE_RSA" };
     }
@@ -508,24 +524,26 @@ public class WifiConfiguration implements Parcelable {
     public static final int SECURITY_TYPE_WAPI_CERT = 8;
     /** Security type for a WPA3-Enterprise network. */
     public static final int SECURITY_TYPE_EAP_WPA3_ENTERPRISE = 9;
+
     /**
      * Security type for an OSEN network.
-     * @hide
      */
+    @Hide
     public static final int SECURITY_TYPE_OSEN = 10;
+
     /**
      * Security type for a Passpoint R1/R2 network.
      * Passpoint R1/R2 uses Enterprise security, where TKIP and WEP are not allowed.
-     * @hide
      */
+    @Hide
     public static final int SECURITY_TYPE_PASSPOINT_R1_R2 = 11;
 
     /**
      * Security type for a Passpoint R3 network.
      * Passpoint R3 uses Enterprise security, where TKIP and WEP are not allowed,
      * and PMF must be set to Required.
-     * @hide
      */
+    @Hide
     public static final int SECURITY_TYPE_PASSPOINT_R3 = 12;
 
     /** Security type for Easy Connect (DPP) network */
@@ -533,14 +551,14 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * This is used for the boundary check and should be the same as the last type.
-     * @hide
      */
+    @Hide
     public static final int SECURITY_TYPE_NUM = SECURITY_TYPE_DPP;
 
     /**
      * Security types we support.
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "SECURITY_TYPE_" }, value = {
             SECURITY_TYPE_OPEN,
@@ -607,8 +625,8 @@ public class WifiConfiguration implements Parcelable {
      * Set security params by the given key management mask.
      *
      * @param givenAllowedKeyManagement the given allowed key management mask.
-     * @hide
      */
+    @Hide
     public void setSecurityParams(@NonNull BitSet givenAllowedKeyManagement) {
         if (givenAllowedKeyManagement == null) {
             throw new IllegalArgumentException("Invalid allowed key management mask.");
@@ -623,8 +641,8 @@ public class WifiConfiguration implements Parcelable {
      * Add the various security params.
      * <br>
      * This API would clear existing security types and add a default one.
-     * @hide
      */
+    @Hide
     public void setSecurityParams(SecurityParams params) {
         // Clear existing data.
         mSecurityParamsList.clear();
@@ -637,8 +655,8 @@ public class WifiConfiguration implements Parcelable {
      * This will overwrite existing security params list directly.
      *
      * @param securityParamsList the desired security params list.
-     * @hide
      */
+    @Hide
     public void setSecurityParams(@NonNull List<SecurityParams> securityParamsList) {
         if (securityParamsList == null || securityParamsList.isEmpty()) {
             throw new IllegalArgumentException("An empty security params list is invalid.");
@@ -664,9 +682,8 @@ public class WifiConfiguration implements Parcelable {
      * {@link #SECURITY_TYPE_EAP_WPA3_ENTERPRISE},
      * {@link #SECURITY_TYPE_EAP_WPA3_ENTERPRISE_192_BIT},
      * {@link #SECURITY_TYPE_DPP},
-     *
-     * @hide
      */
+    @Hide
     @Keep
     public void addSecurityParams(@SecurityType int securityType) {
         // This ensures that there won't be duplicate security types.
@@ -678,7 +695,7 @@ public class WifiConfiguration implements Parcelable {
         addSecurityParams(SecurityParams.createSecurityParamsBySecurityType(securityType));
     }
 
-    /** @hide */
+    @Hide
     public void addSecurityParams(@NonNull SecurityParams newParams) {
         // This ensures that there won't be duplicate security types.
         for (SecurityParams params : mSecurityParamsList) {
@@ -731,8 +748,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Return whether the configuration is a WPA-Personal network
-     * @hide
      */
+    @Hide
     public boolean isWpaPersonalOnlyConfiguration() {
         return isSecurityType(SECURITY_TYPE_PSK)
                 && allowedProtocols.get(Protocol.WPA)
@@ -741,8 +758,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * If there is no security params, generate one according to legacy fields.
-     * @hide
      */
+    @Hide
     @Keep
     public void convertLegacyFieldsToSecurityParamsIfNeeded() {
         if (!mSecurityParamsList.isEmpty()) return;
@@ -806,9 +823,8 @@ public class WifiConfiguration implements Parcelable {
      * {@link #SECURITY_TYPE_EAP_WPA3_ENTERPRISE},
      * {@link #SECURITY_TYPE_EAP_WPA3_ENTERPRISE_192_BIT},
      * {@link #SECURITY_TYPE_DPP},
-     *
-     * @hide
      */
+    @Hide
     public void setSecurityParamsEnabled(@SecurityType int securityType, boolean enable) {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.isSecurityType(securityType)) {
@@ -832,9 +848,8 @@ public class WifiConfiguration implements Parcelable {
      * {@link #SECURITY_TYPE_WAPI_CERT},
      * {@link #SECURITY_TYPE_EAP_WPA3_ENTERPRISE},
      * {@link #SECURITY_TYPE_EAP_WPA3_ENTERPRISE_192_BIT},
-     *
-     * @hide
      */
+    @Hide
     public void setSecurityParamsIsAddedByAutoUpgrade(
             @SecurityType int securityType, boolean isAddedByAutoUpgrade) {
         for (SecurityParams p : mSecurityParamsList) {
@@ -862,8 +877,8 @@ public class WifiConfiguration implements Parcelable {
      * {@link #SECURITY_TYPE_DPP},
      *
      * @return the copy of specific security params if found; otherwise null.
-     * @hide
      */
+    @Hide
     public @Nullable SecurityParams getSecurityParams(@SecurityType int securityType) {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.isSecurityType(securityType)) {
@@ -890,8 +905,8 @@ public class WifiConfiguration implements Parcelable {
      * {@link #SECURITY_TYPE_DPP},
      *
      * @return true if there is a security params matches the type.
-     * @hide
      */
+    @Hide
     @Keep
     public boolean isSecurityType(@SecurityType int securityType) {
         for (SecurityParams p : mSecurityParamsList) {
@@ -908,8 +923,8 @@ public class WifiConfiguration implements Parcelable {
      * The returning list is a priority list, the first is the lowest priority and default one.
      *
      * @return this list of security params.
-     * @hide
      */
+    @Hide
     public List<SecurityParams> getSecurityParamsList() {
         return Collections.unmodifiableList(mSecurityParamsList);
     }
@@ -918,8 +933,8 @@ public class WifiConfiguration implements Parcelable {
      * Get the default params which is the same as the legacy fields.
      *
      * @return the default security params.
-     * @hide
      */
+    @Hide
     @Keep
     public @NonNull SecurityParams getDefaultSecurityParams() {
         return new SecurityParams(mSecurityParamsList.get(0));
@@ -931,8 +946,8 @@ public class WifiConfiguration implements Parcelable {
      * FILS can be applied to all security types.
      * @param enableFilsSha256 Enable FILS SHA256.
      * @param enableFilsSha384 Enable FILS SHA256.
-     * @hide
      */
+    @Hide
     public void enableFils(boolean enableFilsSha256, boolean enableFilsSha384) {
         mSecurityParamsList.forEach(params ->
                 params.enableFils(enableFilsSha256, enableFilsSha384));
@@ -943,8 +958,8 @@ public class WifiConfiguration implements Parcelable {
      * Indicate FILS SHA256 is enabled.
      *
      * @return true if FILS SHA256 is enabled.
-     * @hide
      */
+    @Hide
     public boolean isFilsSha256Enabled() {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.getAllowedKeyManagement().get(KeyMgmt.FILS_SHA256)) {
@@ -958,8 +973,8 @@ public class WifiConfiguration implements Parcelable {
      * Indicate FILS SHA384 is enabled.
      *
      * @return true if FILS SHA384 is enabled.
-     * @hide
      */
+    @Hide
     public boolean isFilsSha384Enabled() {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.getAllowedKeyManagement().get(KeyMgmt.FILS_SHA384)) {
@@ -974,8 +989,8 @@ public class WifiConfiguration implements Parcelable {
      *
      * @param enableEcdheEcdsa enable Diffie-Hellman with Elliptic Curve ECDSA cipher support.
      * @param enableEcdheRsa enable Diffie-Hellman with RSA cipher support.
-     * @hide
      */
+    @Hide
     public void enableSuiteBCiphers(boolean enableEcdheEcdsa, boolean enableEcdheRsa) {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.isSecurityType(SECURITY_TYPE_EAP_WPA3_ENTERPRISE_192_BIT)) {
@@ -990,8 +1005,8 @@ public class WifiConfiguration implements Parcelable {
      * Indicate ECDHE_ECDSA is enabled.
      *
      * @return true if enabled.
-     * @hide
      */
+    @Hide
     public boolean isSuiteBCipherEcdheEcdsaEnabled() {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.getAllowedSuiteBCiphers().get(SuiteBCipher.ECDHE_ECDSA)) {
@@ -1005,8 +1020,8 @@ public class WifiConfiguration implements Parcelable {
      * Indicate ECDHE_RSA is enabled.
      *
      * @return true if enabled.
-     * @hide
      */
+    @Hide
     public boolean isSuiteBCipherEcdheRsaEnabled() {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.getAllowedSuiteBCiphers().get(SuiteBCipher.ECDHE_RSA)) {
@@ -1022,8 +1037,8 @@ public class WifiConfiguration implements Parcelable {
      * to know whether WPA3 SAE Hash-toElement is supported or not.
      *
      * @param enable true if enabled; false otherwise.
-     * @hide
      */
+    @Hide
     public void enableSaeH2eOnlyMode(boolean enable) {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.isSecurityType(SECURITY_TYPE_SAE)) {
@@ -1039,8 +1054,8 @@ public class WifiConfiguration implements Parcelable {
      * to know whether WPA3 SAE Public-Key is supported or not.
      *
      * @param enable true if enabled; false otherwise.
-     * @hide
      */
+    @Hide
     public void enableSaePkOnlyMode(boolean enable) {
         for (SecurityParams p : mSecurityParamsList) {
             if (p.isSecurityType(SECURITY_TYPE_SAE)) {
@@ -1050,7 +1065,7 @@ public class WifiConfiguration implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     public static final int UNKNOWN_UID = -1;
 
     /**
@@ -1128,14 +1143,12 @@ public class WifiConfiguration implements Parcelable {
         return new ArrayList<>(mBssidAllowlist);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public List<MacAddress> getBssidAllowlistInternal() {
         return mBssidAllowlist;
     }
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"AP_BAND_"}, value = {
             AP_BAND_2GHZ,
@@ -1145,36 +1158,35 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * 2GHz band.
-     * @hide
      */
+    @Hide
     public static final int AP_BAND_2GHZ = 0;
 
     /**
      * 5GHz band.
-     * @hide
      */
+    @Hide
     public static final int AP_BAND_5GHZ = 1;
 
     /**
      * 60GHz band
-     * @hide
      */
+    @Hide
     public static final int AP_BAND_60GHZ = 2;
 
     /**
      * Device is allowed to choose the optimal band (2Ghz or 5Ghz) based on device capability,
      * operating country code and current radio conditions.
-     * @hide
      */
+    @Hide
     public static final int AP_BAND_ANY = -1;
 
     /**
      * The band which the AP resides on.
      * One of {@link #AP_BAND_2GHZ}, {@link #AP_BAND_5GHZ}, or {@link #AP_BAND_ANY}.
      * By default, {@link #AP_BAND_2GHZ} is chosen.
-     *
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     @ApBand
     public int apBand = AP_BAND_2GHZ;
@@ -1184,8 +1196,8 @@ public class WifiConfiguration implements Parcelable {
      * 2G  1-11
      * 5G  36,40,44,48,149,153,157,161,165
      * 0 - find a random available channel according to the apBand
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int apChannel = 0;
 
@@ -1280,8 +1292,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Update identifier, for Passpoint network.
-     * @hide
      */
+    @Hide
     public String updateIdentifier;
 
     /**
@@ -1378,34 +1390,32 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * User Id of creating the configuration
-     * @hide
      */
+    @Hide
     private int mCreatorUserId;
 
-    /**
-     * @hide
-     */
+    @Hide
     @NonNull
     @UnsupportedAppUsage
     private IpConfiguration mIpConfiguration;
 
     /**
      * dhcp server MAC address if known
-     * @hide
      */
+    @Hide
     public String dhcpServer;
 
     /**
      * default Gateway MAC address if known
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public String defaultGwMacAddress;
 
     /**
      * last time we connected, this configuration had validated internet access
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public boolean validatedInternetAccess;
 
@@ -1414,16 +1424,16 @@ public class WifiConfiguration implements Parcelable {
      * This value is populated from scan results that contain Beacon Frames, which are infrequent.
      * The value is not guaranteed to be set or current (Although it SHOULDNT change once set)
      * Valid values are from 1 - 255. Initialized here as 0, use this to check if set.
-     * @hide
      */
+    @Hide
     public int dtimInterval = 0;
 
     /**
      * Flag indicating if this configuration represents a legacy Passpoint configuration
      * (Release N or older).  This is used for migrating Passpoint configuration from N to O.
      * This will no longer be needed after O.
-     * @hide
      */
+    @Hide
     public boolean isLegacyPasspointConfig = false;
 
     /**
@@ -1506,28 +1516,24 @@ public class WifiConfiguration implements Parcelable {
      */
     private boolean mWifi7Enabled = true;
 
-    /**
-     * @hide
-     */
+    @Hide
     public void setIpProvisioningTimedOut(boolean value) {
         mIpProvisioningTimedOut = value;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public boolean isIpProvisioningTimedOut() {
         return mIpProvisioningTimedOut;
     }
 
-    /** @hide **/
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.P, trackingBug = 115609023)
     public static int INVALID_RSSI = -127;
 
     /**
      * Number of reports indicating no Internet Access
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public int numNoInternetAccessReports;
 
@@ -1543,8 +1549,8 @@ public class WifiConfiguration implements Parcelable {
      * The WiFi configuration is expected not to have Internet access (e.g., a wireless printer, a
      * Chromecast hotspot, etc.). This will be set if the user explicitly confirms a connection to
      * this configuration and selects "don't ask again".
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public boolean noInternetAccessExpected;
 
@@ -1560,8 +1566,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * This Wifi configuration is expected for OSU(Online Sign Up) of Passpoint Release 2.
-     * @hide
      */
+    @Hide
     public boolean osu;
 
     /**
@@ -1577,16 +1583,16 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Last time the system was disconnected to this configuration.
-     * @hide
      */
+    @Hide
     public long lastDisconnected;
 
     /**
      * Last time this configuration was updated or created.
      * Note: This field only exists in-memory and is not persisted in WifiConfigStore.xml for
      *       privacy reasons.
-     * @hide
      */
+    @Hide
     public long lastUpdated;
 
     /**
@@ -1602,22 +1608,22 @@ public class WifiConfiguration implements Parcelable {
      * any wifiManager command that indicate the user interacted with the configuration
      * since we will now consider that the configuration belong to him.
      * @deprecated only kept for @UnsupportedAppUsage
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public boolean selfAdded;
 
     /**
      * Peer WifiConfiguration this WifiConfiguration was added for
-     * @hide
      */
+    @Hide
     public String peerWifiConfiguration;
 
     /**
      * Indicate that a WifiConfiguration is temporary and should not be saved
      * nor considered by AutoJoin.
-     * @hide
      */
+    @Hide
     public boolean ephemeral;
 
     /**
@@ -1634,8 +1640,8 @@ public class WifiConfiguration implements Parcelable {
      * if the user explicitly allowed this network connection.
      * This bit can be used by suggestion network, see
      * {@link WifiNetworkSuggestion.Builder#setUntrusted(boolean)}
-     * @hide
      */
+    @Hide
     public boolean trusted;
 
     /**
@@ -1644,8 +1650,8 @@ public class WifiConfiguration implements Parcelable {
      *
      * This bit can only be used by suggestion network, see
      * {@link WifiNetworkSuggestion.Builder#setOemPaid(boolean)}
-     * @hide
      */
+    @Hide
     public boolean oemPaid;
 
 
@@ -1655,8 +1661,8 @@ public class WifiConfiguration implements Parcelable {
      *
      * This bit can only be used by suggestion network, see
      * {@link WifiNetworkSuggestion.Builder#setOemPrivate(boolean)}
-     * @hide
      */
+    @Hide
     public boolean oemPrivate;
 
     /**
@@ -1695,9 +1701,7 @@ public class WifiConfiguration implements Parcelable {
      */
     private boolean mIsRepeaterEnabled;
 
-    /**
-     * @hide
-     */
+    @Hide
     private boolean mIpProvisioningTimedOut;
 
     /**
@@ -1730,11 +1734,11 @@ public class WifiConfiguration implements Parcelable {
      *
      * This bit can only be used by suggestion network, see
      * {@link WifiNetworkSuggestion.Builder#setRestricted(boolean)}
-     * @hide
      */
+    @Hide
     public boolean restricted;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"METERED_OVERRIDE_"}, value = {
             METERED_OVERRIDE_NONE,
@@ -1814,8 +1818,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Returns true if this WiFi config is for an Open or Enhanced Open network.
-     * @hide
      */
+    @Hide
     public boolean isOpenNetwork() {
         if (hasWepKeys()) {
             return false;
@@ -1859,7 +1863,7 @@ public class WifiConfiguration implements Parcelable {
     @SystemApi
     public int numAssociation;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"RANDOMIZATION_"}, value = {
             RANDOMIZATION_NONE,
@@ -1925,28 +1929,28 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Randomized MAC address to use with this particular network
-     * @hide
      */
+    @Hide
     @NonNull
     private MacAddress mRandomizedMacAddress;
 
     /**
      * The wall clock time of when |mRandomizedMacAddress| should be re-randomized in non-persistent
      * MAC randomization mode.
-     * @hide
      */
+    @Hide
     public long randomizedMacExpirationTimeMs = 0;
 
     /**
      * The wall clock time of when |mRandomizedMacAddress| is last modified.
-     * @hide
      */
+    @Hide
     public long randomizedMacLastModifiedTimeMs = 0;
 
     /**
      * Updatable seed value for persistent random MAC generation. This value is persisted to disk.
-     * @hide
      */
+    @Hide
     public int persistentMacRandomizationSeed = 0;
 
     /**
@@ -1954,8 +1958,8 @@ public class WifiConfiguration implements Parcelable {
      * by verifying that it is non-null, unicast, locally assigned, and not default mac.
      * @param mac MacAddress to check
      * @return true if mac is good to use
-     * @hide
      */
+    @Hide
     public static boolean isValidMacAddressForRandomization(MacAddress mac) {
         return mac != null && !MacAddressUtils.isMulticastAddress(mac) && mac.isLocallyAssigned()
                 && !MacAddress.fromString(WifiInfo.DEFAULT_MAC_ADDRESS).equals(mac);
@@ -1976,8 +1980,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * @param mac MacAddress to change into
-     * @hide
      */
+    @Hide
     public void setRandomizedMacAddress(@NonNull MacAddress mac) {
         if (mac == null) {
             Log.e(TAG, "setRandomizedMacAddress received null MacAddress.");
@@ -2015,41 +2019,41 @@ public class WifiConfiguration implements Parcelable {
     /**
      * This network supports DPP AKM and the device is configured to
      * onboard peer enrollee devices with {@link #SECURITY_TYPE_DPP}
-     * @hide
      */
+    @Hide
     private boolean mIsDppConfigurator;
 
     /**
      * Private elliptic curve key used by DPP Configurator to generate other DPP Keys
      * for DPP-AKM based network configuration.
-     * @hide
      */
+    @Hide
     private byte[] mDppPrivateEcKey;
 
     /**
      * Signed DPP connector. The connector is used by a pair of Enrollee devices to establish
      * a security association using the DPP Introduction Protocol.
-     * @hide
      */
+    @Hide
     private byte[] mDppConnector;
 
     /**
      * The public signing key of the DPP configurator.
-     * @hide
      */
+    @Hide
     private byte[] mDppCSignKey;
 
     /**
      * DPP network access key (own private key)
-     * @hide
      */
+    @Hide
     private byte[] mDppNetAccessKey;
 
     /**
      * Set DPP Connection keys which are used for network access.
      * This is required for SECURITY_TYPE_DPP network connection.
-     * @hide
      */
+    @Hide
     public void setDppConnectionKeys(byte[] connector, byte[] cSignKey, byte[] netAccessKey) {
         if (connector == null || cSignKey == null || netAccessKey == null) {
             Log.e(TAG, "One of DPP key is null");
@@ -2064,8 +2068,8 @@ public class WifiConfiguration implements Parcelable {
      * Allow this profile as configurable DPP profile.
      * This is required to allow SECURITY_TYPE_DPP profile to be eligible for Configuration
      * of DPP-Enrollees.
-     * @hide
      */
+    @Hide
     public void setDppConfigurator(byte[] ecKey) {
         if (ecKey != null) {
             mDppPrivateEcKey = ecKey.clone();
@@ -2117,13 +2121,14 @@ public class WifiConfiguration implements Parcelable {
         return mDppNetAccessKey.clone();
     }
 
-    /** @hide
+    /**
      * Boost given to RSSI on a home network for the purpose of calculating the score
      * This adds stickiness to home networks, as defined by:
      * - less than 4 known BSSIDs
      * - PSK only
      * - TODO: add a test to verify that all BSSIDs are behind same gateway
-     ***/
+     */
+    @Hide
     public static final int HOME_NETWORK_RSSI_BOOST = 5;
 
     /**
@@ -2131,7 +2136,8 @@ public class WifiConfiguration implements Parcelable {
      */
     @SystemApi
     public static class NetworkSelectionStatus {
-        /** @hide */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(prefix = "NETWORK_SELECTION_",
                 value = {
@@ -2152,23 +2158,24 @@ public class WifiConfiguration implements Parcelable {
          * This network was permanently disabled.
          */
         public static final int NETWORK_SELECTION_PERMANENTLY_DISABLED = 2;
+
         /**
          * Maximum Network selection status
-         * @hide
          */
+        @Hide
         public static final int NETWORK_SELECTION_STATUS_MAX = 3;
 
         /**
          * Quality network selection status String (for debug purpose). Use Quality network
          * selection status value as index to extec the corresponding debug string
-         * @hide
          */
+        @Hide
         public static final String[] QUALITY_NETWORK_SELECTION_STATUS = {
                 "NETWORK_SELECTION_ENABLED",
                 "NETWORK_SELECTION_TEMPORARY_DISABLED",
                 "NETWORK_SELECTION_PERMANENTLY_DISABLED"};
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(prefix = "DISABLED_", value = {
                 DISABLED_NONE,
@@ -2191,10 +2198,11 @@ public class WifiConfiguration implements Parcelable {
         // Quality Network disabled reasons
         /** Default value. Means not disabled. */
         public static final int DISABLED_NONE = 0;
+
         /**
          * The starting index for network selection disabled reasons.
-         * @hide
          */
+        @Hide
         public static final int NETWORK_SELECTION_DISABLED_STARTING_INDEX = 1;
         /** This network is temporarily disabled because of multiple association rejections. */
         public static final int DISABLED_ASSOCIATION_REJECTION = 1;
@@ -2241,15 +2249,17 @@ public class WifiConfiguration implements Parcelable {
          */
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
         public static final int DISABLED_UNWANTED_LOW_RSSI = 14;
+
         /**
          * This network is temporarily disabled due to repeated IP reachability failures.
-         * @hide
          */
+        @Hide
         public static final int DISABLED_REPEATED_NUD_FAILURES = 15;
+
         /**
          * All other disable reasons should be strictly less than this value.
-         * @hide
          */
+        @Hide
         public static final int NETWORK_SELECTION_DISABLED_MAX = 16;
 
         /**
@@ -2275,13 +2285,14 @@ public class WifiConfiguration implements Parcelable {
 
         /**
          * Contains info about disable reasons.
-         * @hide
          */
+        @Hide
         public static final class DisableReasonInfo {
+
             /**
              * A special constant which indicates the network should be permanently disabled.
-             * @hide
              */
+            @Hide
             public static final int PERMANENT_DISABLE_TIMEOUT = -1;
             /**
              * String representation for the disable reason.
@@ -2321,8 +2332,8 @@ public class WifiConfiguration implements Parcelable {
 
         /**
          * Quality network selection disable reason infos.
-         * @hide
          */
+        @Hide
         public static final SparseArray<DisableReasonInfo> DISABLE_REASON_INFOS =
                 buildDisableReasonInfos();
 
@@ -2439,8 +2450,8 @@ public class WifiConfiguration implements Parcelable {
          * Get the {@link NetworkSelectionDisableReason} int code by its string value.
          * @return the NetworkSelectionDisableReason int code corresponding to the reason string,
          * or -1 if the reason string is unrecognized.
-         * @hide
          */
+        @Hide
         @NetworkSelectionDisableReason
         public static int getDisableReasonByString(@NonNull String reasonString) {
             for (int i = 0; i < DISABLE_REASON_INFOS.size(); i++) {
@@ -2456,8 +2467,8 @@ public class WifiConfiguration implements Parcelable {
 
         /**
          * Invalid time stamp for network selection disable
-         * @hide
          */
+        @Hide
         public static final long INVALID_NETWORK_SELECTION_DISABLE_TIMESTAMP = -1L;
 
         /**
@@ -2570,8 +2581,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * set whether this network is visible in latest Qualified Network Selection
          * @param seen value set to candidate
-         * @hide
          */
+        @Hide
         public void setSeenInLastQualifiedNetworkSelection(boolean seen) {
             mSeenInLastQualifiedNetworkSelection =  seen;
         }
@@ -2580,16 +2591,17 @@ public class WifiConfiguration implements Parcelable {
          * get whether this network is visible in latest Qualified Network Selection
          * @return returns true -- network is visible in latest Qualified Network Selection
          *         false -- network is invisible in latest Qualified Network Selection
-         * @hide
          */
+        @Hide
         public boolean getSeenInLastQualifiedNetworkSelection() {
             return mSeenInLastQualifiedNetworkSelection;
         }
+
         /**
          * set the temporary candidate of current network selection procedure
          * @param scanCandidate {@link ScanResult} the candidate set to mCandidate
-         * @hide
          */
+        @Hide
         public void setCandidate(ScanResult scanCandidate) {
             mCandidate = scanCandidate;
         }
@@ -2598,8 +2610,8 @@ public class WifiConfiguration implements Parcelable {
          * get the temporary candidate of current network selection procedure
          * @return  returns {@link ScanResult} temporary candidate of current network selection
          * procedure
-         * @hide
          */
+        @Hide
         public ScanResult getCandidate() {
             return mCandidate;
         }
@@ -2607,8 +2619,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * set the score of the temporary candidate of current network selection procedure
          * @param score value set to mCandidateScore
-         * @hide
          */
+        @Hide
         public void setCandidateScore(int score) {
             mCandidateScore = score;
         }
@@ -2616,8 +2628,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * get the score of the temporary candidate of current network selection procedure
          * @return returns score of the temporary candidate of current network selection procedure
-         * @hide
          */
+        @Hide
         public int getCandidateScore() {
             return mCandidateScore;
         }
@@ -2625,8 +2637,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * set the security type of the temporary candidate of current network selection procedure
          * @param params value to set to mCandidateSecurityParams
-         * @hide
          */
+        @Hide
         public void setCandidateSecurityParams(SecurityParams params) {
             mCandidateSecurityParams = params;
         }
@@ -2634,8 +2646,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * get the security type of the temporary candidate of current network selection procedure
          * @return return the security params
-         * @hide
          */
+        @Hide
         public SecurityParams getCandidateSecurityParams() {
             return mCandidateSecurityParams;
         }
@@ -2643,8 +2655,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * set the last used security type of the network
          * @param params value to set to mLastUsedSecurityParams
-         * @hide
          */
+        @Hide
         public void setLastUsedSecurityParams(SecurityParams params) {
             mLastUsedSecurityParams = params;
         }
@@ -2652,8 +2664,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * get the last used security type of the network
          * @return return the security params
-         * @hide
          */
+        @Hide
         public SecurityParams getLastUsedSecurityParams() {
             return mLastUsedSecurityParams;
         }
@@ -2661,8 +2673,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * get user preferred choice over this configuration
          * @return returns configKey of user preferred choice over this configuration
-         * @hide
          */
+        @Hide
         public String getConnectChoice() {
             return mConnectChoice;
         }
@@ -2670,8 +2682,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * set user preferred choice over this configuration
          * @param newConnectChoice, the configKey of user preferred choice over this configuration
-         * @hide
          */
+        @Hide
         public void setConnectChoice(String newConnectChoice) {
             mConnectChoice = newConnectChoice;
         }
@@ -2679,16 +2691,16 @@ public class WifiConfiguration implements Parcelable {
         /**
          * Associate a RSSI with the user connect choice network.
          * @param rssi signal strength
-         * @hide
          */
+        @Hide
         public void setConnectChoiceRssi(int rssi) {
             mConnectChoiceRssi = rssi;
         }
 
         /**
          * @return returns the RSSI of the last time the user made the connect choice.
-         * @hide
          */
+        @Hide
         public int getConnectChoiceRssi() {
             return mConnectChoiceRssi;
         }
@@ -2699,7 +2711,7 @@ public class WifiConfiguration implements Parcelable {
             return QUALITY_NETWORK_SELECTION_STATUS[mStatus];
         }
 
-        /** @hide */
+        @Hide
         public void setHasEverConnected(boolean value) {
             mHasEverConnected = value;
         }
@@ -2711,13 +2723,13 @@ public class WifiConfiguration implements Parcelable {
 
         /**
          * Set whether a captive portal has never been detected on this network.
-         * @hide
          */
+        @Hide
         public void setHasNeverDetectedCaptivePortal(boolean value) {
             mHasNeverDetectedCaptivePortal = value;
         }
 
-        /** @hide */
+        @Hide
         @Keep
         public boolean hasNeverDetectedCaptivePortal() {
             return mHasNeverDetectedCaptivePortal;
@@ -2726,20 +2738,18 @@ public class WifiConfiguration implements Parcelable {
 
         /**
          * Get whether internet validation was ever successful on this WifiConfiguration.
-         * @hide
          */
+        @Hide
         public boolean hasEverValidatedInternetAccess() {
             return mHasEverValidatedInternetAccess;
         }
 
-        /**
-         * @hide
-         */
+        @Hide
         public void setHasEverValidatedInternetAccess(boolean everValidated) {
             mHasEverValidatedInternetAccess = everValidated;
         }
 
-        /** @hide */
+        @Hide
         public NetworkSelectionStatus() {
             // previously stored configs will not have this parameter, so we default to false.
             mHasEverConnected = false;
@@ -2813,11 +2823,12 @@ public class WifiConfiguration implements Parcelable {
                 return info.mReasonStr;
             }
         }
+
         /**
          * get current network disable reason
          * @return current network disable reason in String (for debug purpose)
-         * @hide
          */
+        @Hide
         public String getNetworkSelectionDisableReasonString() {
             return getNetworkSelectionDisableReasonString(mNetworkSelectionDisableReason);
         }
@@ -2836,24 +2847,24 @@ public class WifiConfiguration implements Parcelable {
 
         /**
          * True if the current network is enabled to join network selection, false otherwise.
-         * @hide
          */
+        @Hide
         public boolean isNetworkEnabled() {
             return mStatus == NETWORK_SELECTION_ENABLED;
         }
 
         /**
          * @return whether current network is temporary disabled
-         * @hide
          */
+        @Hide
         public boolean isNetworkTemporaryDisabled() {
             return mStatus == NETWORK_SELECTION_TEMPORARY_DISABLED;
         }
 
         /**
          * True if the current network is permanently disabled, false otherwise.
-         * @hide
          */
+        @Hide
         public boolean isNetworkPermanentlyDisabled() {
             return mStatus == NETWORK_SELECTION_PERMANENTLY_DISABLED;
         }
@@ -2861,8 +2872,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * set current network selection status
          * @param status network selection status to set
-         * @hide
          */
+        @Hide
         public void setNetworkSelectionStatus(int status) {
             if (status >= 0 && status < NETWORK_SELECTION_STATUS_MAX) {
                 mStatus = status;
@@ -2882,8 +2893,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * set Network disable reason
          * @param reason Network disable reason
-         * @hide
          */
+        @Hide
         public void setNetworkSelectionDisableReason(@NetworkSelectionDisableReason int reason) {
             if (reason >= 0 && reason < NETWORK_SELECTION_DISABLED_MAX) {
                 mNetworkSelectionDisableReason = reason;
@@ -2894,8 +2905,8 @@ public class WifiConfiguration implements Parcelable {
 
         /**
          * @param timeStamp Set when current network is disabled in millisecond since boot.
-         * @hide
          */
+        @Hide
         public void setDisableTime(long timeStamp) {
             mTemporarilyDisabledTimestamp = timeStamp;
         }
@@ -2910,8 +2921,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * Set the expected time for this WifiConfiguration to get re-enabled.
          * Timestamp is in milliseconds since boot.
-         * @hide
          */
+        @Hide
         public void setDisableEndTime(long timestamp) {
             mTemporarilyDisabledEndTime = timestamp;
         }
@@ -2919,8 +2930,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * Returns the expected time for this WifiConfiguration to get re-enabled.
          * Timestamp is in milliseconds since boot.
-         * @hide
          */
+        @Hide
         public long getDisableEndTime() {
             return mTemporarilyDisabledEndTime;
         }
@@ -2945,8 +2956,8 @@ public class WifiConfiguration implements Parcelable {
          * @param reason reason for disable error
          * @param value the counter value for this specific reason
          * @exception throw IllegalArgumentException for illegal input
-         * @hide
          */
+        @Hide
         public void setDisableReasonCounter(int reason, int value) {
             if (reason >= DISABLED_NONE && reason < NETWORK_SELECTION_DISABLED_MAX) {
                 mNetworkSeclectionDisableCounter[reason] = value;
@@ -2959,8 +2970,8 @@ public class WifiConfiguration implements Parcelable {
          * increment the counter of a specific failure reason
          * @param reason a specific failure reason
          * @exception throw IllegalArgumentException for illegal input
-         * @hide
          */
+        @Hide
         public void incrementDisableReasonCounter(int reason) {
             if (reason >= DISABLED_NONE && reason < NETWORK_SELECTION_DISABLED_MAX) {
                 mNetworkSeclectionDisableCounter[reason]++;
@@ -2973,8 +2984,8 @@ public class WifiConfiguration implements Parcelable {
          * clear the counter of a specific failure reason
          * @param reason a specific failure reason
          * @exception throw IllegalArgumentException for illegal input
-         * @hide
          */
+        @Hide
         public void clearDisableReasonCounter(int reason) {
             if (reason >= DISABLED_NONE && reason < NETWORK_SELECTION_DISABLED_MAX) {
                 mNetworkSeclectionDisableCounter[reason] = DISABLED_NONE;
@@ -2985,8 +2996,8 @@ public class WifiConfiguration implements Parcelable {
 
         /**
          * clear all the failure reason counters
-         * @hide
          */
+        @Hide
         public void clearDisableReasonCounter() {
             Arrays.fill(mNetworkSeclectionDisableCounter, DISABLED_NONE);
         }
@@ -2999,8 +3010,8 @@ public class WifiConfiguration implements Parcelable {
         /**
          * get current network Selection BSSID
          * @return current network Selection BSSID
-         * @hide
          */
+        @Hide
         public String getNetworkSelectionBSSID() {
             return mNetworkSelectionBSSID;
         }
@@ -3008,13 +3019,13 @@ public class WifiConfiguration implements Parcelable {
         /**
          * set network Selection BSSID
          * @param bssid The target BSSID for assocaition
-         * @hide
          */
+        @Hide
         public void setNetworkSelectionBSSID(String bssid) {
             mNetworkSelectionBSSID = bssid;
         }
 
-        /** @hide */
+        @Hide
         public void copy(NetworkSelectionStatus source) {
             mStatus = source.mStatus;
             mNetworkSelectionDisableReason = source.mNetworkSelectionDisableReason;
@@ -3036,7 +3047,7 @@ public class WifiConfiguration implements Parcelable {
             setHasEverValidatedInternetAccess(source.hasEverValidatedInternetAccess());
         }
 
-        /** @hide */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(getNetworkSelectionStatus());
             dest.writeInt(getNetworkSelectionDisableReason());
@@ -3061,7 +3072,7 @@ public class WifiConfiguration implements Parcelable {
             dest.writeParcelable(getLastUsedSecurityParams(), flags);
         }
 
-        /** @hide */
+        @Hide
         public void readFromParcel(Parcel in) {
             setNetworkSelectionStatus(in.readInt());
             setNetworkSelectionDisableReason(in.readInt());
@@ -3088,15 +3099,15 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * network selection related member
-     * @hide
      */
+    @Hide
     private NetworkSelectionStatus mNetworkSelectionStatus = new NetworkSelectionStatus();
 
     /**
      * This class is intended to store extra failure reason information for the most recent
      * connection attempt, so that it may be surfaced to the settings UI
-     * @hide
      */
+    @Hide
     // TODO(b/148626966): called by SUW via reflection, remove once SUW is updated
     public static class RecentFailure {
 
@@ -3146,14 +3157,14 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * RecentFailure member
-     * @hide
      */
+    @Hide
     // TODO(b/148626966): called by SUW via reflection, once SUW is updated, make private and
     //  rename to mRecentFailure
     @NonNull
     public final RecentFailure recentFailure = new RecentFailure();
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = "RECENT_FAILURE_", value = {
             RECENT_FAILURE_NONE,
@@ -3307,8 +3318,8 @@ public class WifiConfiguration implements Parcelable {
      * The linked configuration may or may not have same SSID, and may or may not have same
      * credentials.
      * For instance, linked configurations will have same defaultGwMacAddress or same dhcp server.
-     * @hide
      */
+    @Hide
     public HashMap<String, Integer>  linkedConfigurations;
 
     /** List of {@link OuiKeyedData} providing vendor-specific configuration data. */
@@ -3386,8 +3397,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Helper function, identify if a configuration is linked
-     * @hide
      */
+    @Hide
     public boolean isLinked(WifiConfiguration config) {
         if (config != null) {
             if (config.linkedConfigurations != null && linkedConfigurations != null) {
@@ -3402,8 +3413,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Helper function, idenfity if a configuration should be treated as an enterprise network
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public boolean isEnterprise() {
         if (enterpriseConfig == null
@@ -3737,8 +3748,8 @@ public class WifiConfiguration implements Parcelable {
      *                that are not part of this configuration. Used
      *                when a config with some fields is passed by an application.
      * @throws IllegalStateException if config is invalid for key id generation
-     * @hide
      */
+    @Hide
     public String getKeyIdForCredentials(WifiConfiguration current) {
         String keyMgmt = "";
 
@@ -3880,8 +3891,8 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Get a unique key which represent this Wi-Fi network. If two profiles are for
      * the same Wi-Fi network, but from different provider, they would have the same key.
-     * @hide
      */
+    @Hide
     public String getNetworkKey() {
         // Passpoint ephemeral networks have their unique identifier set. Return it as is to be
         // able to match internally.
@@ -3897,9 +3908,10 @@ public class WifiConfiguration implements Parcelable {
         return key;
     }
 
-    /** @hide
+    /**
      *  return the SSID + security type in String format.
      */
+    @Hide
     public String getSsidAndSecurityTypeString() {
         return (!TextUtils.isEmpty(SSID) && SSID.charAt(0) != '\"' ? SSID.toLowerCase() : SSID)
                 + getDefaultSecurityType();
@@ -3928,15 +3940,15 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Get the {@link StaticIpConfiguration} for this network.
      * @return the {@link StaticIpConfiguration}, or null if unset.
-     * @hide
      */
+    @Hide
     @Nullable
     @UnsupportedAppUsage
     public StaticIpConfiguration getStaticIpConfiguration() {
         return mIpConfiguration.getStaticIpConfiguration();
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     @Keep
     public void setStaticIpConfiguration(StaticIpConfiguration staticIpConfiguration) {
@@ -3945,8 +3957,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Get the {@link IpConfiguration.IpAssignment} for this network.
-     * @hide
      */
+    @Hide
     @NonNull
     @UnsupportedAppUsage
     @Keep
@@ -3954,7 +3966,7 @@ public class WifiConfiguration implements Parcelable {
         return mIpConfiguration.getIpAssignment();
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     @Keep
     public void setIpAssignment(IpConfiguration.IpAssignment ipAssignment) {
@@ -3963,15 +3975,15 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Get the {@link IpConfiguration.ProxySettings} for this network.
-     * @hide
      */
+    @Hide
     @NonNull
     @UnsupportedAppUsage
     public IpConfiguration.ProxySettings getProxySettings() {
         return mIpConfiguration.getProxySettings();
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setProxySettings(IpConfiguration.ProxySettings proxySettings) {
         mIpConfiguration.setProxySettings(proxySettings);
@@ -4030,8 +4042,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Set the {@link ProxySettings} and {@link ProxyInfo} for this network.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public void setProxy(@NonNull ProxySettings settings, @NonNull ProxyInfo proxy) {
         mIpConfiguration.setProxySettings(settings);
@@ -4040,18 +4052,18 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public int describeContents() {
         return 0;
     }
 
-    /** @hide */
+    @Hide
     public void setPasspointManagementObjectTree(String passpointManagementObjectTree) {
         mPasspointManagementObjectTree = passpointManagementObjectTree;
     }
 
-    /** @hide */
+    @Hide
     public String getMoTree() {
         return mPasspointManagementObjectTree;
     }
@@ -4180,8 +4192,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(networkId);
@@ -4428,23 +4440,23 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Passpoint Unique identifier
-     * @hide
      */
+    @Hide
     private String mPasspointUniqueId = null;
 
     /**
      * Set the Passpoint unique identifier
      * @param uniqueId Passpoint unique identifier to be set
-     * @hide
      */
+    @Hide
     public void setPasspointUniqueId(String uniqueId) {
         mPasspointUniqueId = uniqueId;
     }
 
     /**
      * Set the Passpoint unique identifier
-     * @hide
      */
+    @Hide
     public String getPasspointUniqueId() {
         return mPasspointUniqueId;
     }
@@ -4452,8 +4464,8 @@ public class WifiConfiguration implements Parcelable {
     /**
      * If network is one of the most recently connected.
      * For framework internal use only. Do not parcel.
-     * @hide
      */
+    @Hide
     public boolean isMostRecentlyConnected = false;
 
     /**
@@ -4463,24 +4475,24 @@ public class WifiConfiguration implements Parcelable {
      * TODO (b/235236813): This field may be redundant, since we have information
      *       like {@link #status} and quality network selection status. May need
      *       to clean up the fields used for network selection.
-     * @hide
      */
+    @Hide
     public boolean isCurrentlyConnected = false;
 
     private boolean mIsUserSelected = false;
 
     /**
      * Sets whether the network is connected by user selection or not.
-     * @hide
      */
+    @Hide
     public boolean setIsUserSelected(boolean isUserSelected) {
         return mIsUserSelected = isUserSelected;
     }
 
     /**
      * Whether the network is connected by user selection or not.
-     * @hide
      */
+    @Hide
     public boolean isUserSelected() {
         return mIsUserSelected;
     }
@@ -4488,8 +4500,8 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Whether the key mgmt indicates if the WifiConfiguration needs a preSharedKey or not.
      * @return true if preSharedKey is needed, false otherwise.
-     * @hide
      */
+    @Hide
     @Keep
     public boolean needsPreSharedKey() {
         for (SecurityParams params : mSecurityParamsList) {
@@ -4505,8 +4517,8 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Return if the encrypted data is present
      * @return true if encrypted data is present
-     * @hide
      */
+    @Hide
     public boolean hasEncryptedPreSharedKey() {
         if (mEncryptedPreSharedKey == null || mEncryptedPreSharedKeyIv == null) return false;
         return !(mEncryptedPreSharedKey.length == 0 && mEncryptedPreSharedKeyIv.length == 0);
@@ -4516,8 +4528,8 @@ public class WifiConfiguration implements Parcelable {
      * Set the encrypted data for preSharedKey
      * @param encryptedPreSharedKey encrypted preSharedKey
      * @param encryptedPreSharedKeyIv encrypted preSharedKey
-     * @hide
      */
+    @Hide
     public void setEncryptedPreSharedKey(byte[] encryptedPreSharedKey,
             byte[] encryptedPreSharedKeyIv) {
         mEncryptedPreSharedKey = encryptedPreSharedKey;
@@ -4528,8 +4540,8 @@ public class WifiConfiguration implements Parcelable {
      * Get the encrypted data
      *
      * @return encrypted data of the WifiConfiguration
-     * @hide
      */
+    @Hide
     public byte[] getEncryptedPreSharedKey() {
         return mEncryptedPreSharedKey;
     }
@@ -4538,8 +4550,8 @@ public class WifiConfiguration implements Parcelable {
      * Get the encrypted data IV
      *
      * @return encrypted data IV of the WifiConfiguration
-     * @hide
      */
+    @Hide
     public byte[] getEncryptedPreSharedKeyIv() {
         return mEncryptedPreSharedKeyIv;
     }
@@ -4549,8 +4561,8 @@ public class WifiConfiguration implements Parcelable {
      * If true, the encrypted data is no longer valid.
      *
      * @return true if preSharedKey encryption is needed, false otherwise.
-     * @hide
      */
+    @Hide
     @Keep
     public boolean hasPreSharedKeyChanged() {
         return mHasPreSharedKeyChanged;
@@ -4560,8 +4572,8 @@ public class WifiConfiguration implements Parcelable {
      * Set whether the WifiConfiguration needs a preSharedKey encryption.
      *
      * @param changed true if preSharedKey is changed, false otherwise.
-     * @hide
      */
+    @Hide
     public void setHasPreSharedKeyChanged(boolean changed) {
         mHasPreSharedKeyChanged = changed;
         if (mHasPreSharedKeyChanged) {
@@ -4598,8 +4610,8 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Get the default security type string.
-     * @hide
      */
+    @Hide
     public String getDefaultSecurityType() {
         String key;
         if (allowedKeyManagement.get(KeyMgmt.WPA_PSK)) {
@@ -4652,8 +4664,8 @@ public class WifiConfiguration implements Parcelable {
      * {@link #SECURITY_TYPE_PASSPOINT_R3},
      * or {@link #SECURITY_TYPE_DPP}.
      * @return the name of the given type.
-     * @hide
      */
+    @Hide
     public static String getSecurityTypeName(@SecurityType int securityType) {
         if (securityType < SECURITY_TYPE_OPEN || SECURITY_TYPE_NUM < securityType) {
             return "unknown";
@@ -4669,8 +4681,8 @@ public class WifiConfiguration implements Parcelable {
      * to {@link #getAllNetworkKeys()}.
      *
      * @param securityType the security type corresponding to the target network.
-     * @hide
      */
+    @Hide
     public String getNetworkKeyFromSecurityType(@SecurityType int securityType) {
         if (mPasspointUniqueId != null) {
             // It might happen that there are two connections which use the same passpoint
@@ -4714,16 +4726,16 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Set the subscription group uuid associated with current configuration.
-     * @hide
      */
+    @Hide
     public void setSubscriptionGroup(@Nullable ParcelUuid subscriptionGroup) {
         this.mSubscriptionGroup = subscriptionGroup;
     }
 
     /**
      * Get the subscription group uuid associated with current configuration.
-     * @hide
      */
+    @Hide
     public @Nullable ParcelUuid getSubscriptionGroup() {
         return this.mSubscriptionGroup;
     }
@@ -4823,18 +4835,16 @@ public class WifiConfiguration implements Parcelable {
 
     /**
      * Set user id of the user that created the configuration.
-     *
-     * @hide
      */
+    @Hide
     public void setCreatorUserId(int creatorUserId) {
         mCreatorUserId = creatorUserId;
     }
 
     /**
      * Get user id of the user creating the configuration
-     *
-     * @hide
      */
+    @Hide
     public int getCreatorUserIdInternal() {
         // To make sure backward compatibility, return mCreatorUserId only
         // when we can't identify it from creator uid
@@ -4847,9 +4857,7 @@ public class WifiConfiguration implements Parcelable {
         return userIdFromUid;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public int getStoredCreatorUserId() {
         return mCreatorUserId;
     }
@@ -4893,8 +4901,8 @@ public class WifiConfiguration implements Parcelable {
      * Sets whether this configuration is a managed configuration.
      *
      * @param isManaged {@code true} if managed, {@code false} otherwise.
-     * @hide
      */
+    @Hide
     public void setManaged(boolean isManaged) {
         mIsManaged = isManaged;
     }

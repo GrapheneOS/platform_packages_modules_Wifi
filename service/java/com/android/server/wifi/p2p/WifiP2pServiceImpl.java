@@ -28,6 +28,7 @@ import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_P2P_DEVICE_NA
 import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_P2P_PENDING_FACTORY_RESET;
 import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_VERBOSE_LOGGING_ENABLED;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
@@ -204,8 +205,8 @@ import java.util.stream.Collectors;
  *
  * Note that the term Wifi when used without a p2p suffix refers to the client mode
  * of Wifi operation
- * @hide
  */
+@Hide
 public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     private static final String TAG = "WifiP2pService";
     @VisibleForTesting
@@ -1191,8 +1192,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     /**
      * Get a reference to handler. This is used by a ClientModeImpl to establish
      * an AsyncChannel communication with P2pStateMachine
-     * @hide
      */
+    @Hide
     @Override
     public Messenger getP2pStateMachineMessenger() {
         enforceNetworkStackOrLocationHardwarePermission();

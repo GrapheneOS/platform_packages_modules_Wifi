@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -175,8 +176,8 @@ public enum SupplicantState implements Parcelable {
 
     /**
      * Supplicant associating or authenticating is considered a handshake state
-     * @hide
      */
+    @Hide
     public static boolean isHandshakeState(SupplicantState state) {
         switch(state) {
             case AUTHENTICATING:
@@ -199,7 +200,7 @@ public enum SupplicantState implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     @Keep
     public static boolean isConnecting(SupplicantState state) {
         switch(state) {
@@ -223,7 +224,7 @@ public enum SupplicantState implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     public static boolean isDriverActive(SupplicantState state) {
         switch(state) {
             case DISCONNECTED:
@@ -248,24 +249,24 @@ public enum SupplicantState implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public int describeContents() {
         return 0;
     }
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(name());
     }
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public static final @android.annotation.NonNull Creator<SupplicantState> CREATOR =
         new Creator<SupplicantState>() {
             public SupplicantState createFromParcel(Parcel in) {

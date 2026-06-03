@@ -16,6 +16,7 @@
 
 package android.net.wifi.hotspot2.omadm;
 
+import android.annotation.Hide;
 import android.net.wifi.hotspot2.PasspointConfiguration;
 import android.net.wifi.hotspot2.pps.Credential;
 import android.net.wifi.hotspot2.pps.HomeSp;
@@ -372,9 +373,7 @@ public final class PpsMoParser {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public PpsMoParser() {}
 
     /**

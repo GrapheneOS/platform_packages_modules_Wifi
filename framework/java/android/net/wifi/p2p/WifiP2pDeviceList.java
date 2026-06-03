@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p;
 
+import android.annotation.Hide;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.net.wifi.util.Environment;
 import android.os.Build;
@@ -50,7 +51,7 @@ public class WifiP2pDeviceList implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     public WifiP2pDeviceList(ArrayList<WifiP2pDevice> devices) {
         for (WifiP2pDevice device : devices) {
             if (device.deviceAddress != null) {
@@ -74,8 +75,8 @@ public class WifiP2pDeviceList implements Parcelable {
 
     /**
      * Clear the list
-     * @hide
      */
+    @Hide
     public boolean clear() {
         if (mDevices.isEmpty()) return false;
         mDevices.clear();
@@ -86,8 +87,8 @@ public class WifiP2pDeviceList implements Parcelable {
      * Add/update a device to the list. If the device is not found, a new device entry
      * is created. If the device is already found, the device details are updated
      * @param device to be updated
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public void update(WifiP2pDevice device) {
         updateSupplicantDetails(device);
@@ -96,8 +97,8 @@ public class WifiP2pDeviceList implements Parcelable {
 
     /**
      * Only updates details fetched from the supplicant
-     * @hide
      */
+    @Hide
     public void updateSupplicantDetails(WifiP2pDevice device) {
         validateDevice(device);
         WifiP2pDevice d = mDevices.get(device.deviceAddress);
@@ -119,7 +120,7 @@ public class WifiP2pDeviceList implements Parcelable {
         mDevices.put(device.deviceAddress, device);
     }
 
-    /** @hide */
+    @Hide
     public void updateGroupCapability(String deviceAddress, int groupCapab) {
         validateDeviceAddress(deviceAddress);
         WifiP2pDevice d = mDevices.get(deviceAddress);
@@ -128,7 +129,7 @@ public class WifiP2pDeviceList implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     public void updateStatus(String deviceAddress, int status) {
         validateDeviceAddress(deviceAddress);
         WifiP2pDevice d = mDevices.get(deviceAddress);
@@ -147,7 +148,7 @@ public class WifiP2pDeviceList implements Parcelable {
         return mDevices.get(deviceAddress);
     }
 
-    /** @hide */
+    @Hide
     public boolean remove(WifiP2pDevice device) {
         validateDevice(device);
         return mDevices.remove(device.deviceAddress) != null;
@@ -157,8 +158,8 @@ public class WifiP2pDeviceList implements Parcelable {
      * Remove a device from the list
      * @param deviceAddress is the address of the device
      * @return WifiP2pDevice device removed, or null if none removed
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public WifiP2pDevice remove(String deviceAddress) {
         validateDeviceAddress(deviceAddress);
@@ -167,8 +168,8 @@ public class WifiP2pDeviceList implements Parcelable {
 
     /**
      * Returns true if any device the list was removed
-     * @hide
      */
+    @Hide
     public boolean remove(WifiP2pDeviceList list) {
         boolean ret = false;
         for (WifiP2pDevice d : list.mDevices.values()) {
@@ -182,7 +183,7 @@ public class WifiP2pDeviceList implements Parcelable {
         return Collections.unmodifiableCollection(mDevices.values());
     }
 
-    /** @hide */
+    @Hide
     public boolean isGroupOwner(String deviceAddress) {
         validateDeviceAddress(deviceAddress);
         WifiP2pDevice device = mDevices.get(deviceAddress);

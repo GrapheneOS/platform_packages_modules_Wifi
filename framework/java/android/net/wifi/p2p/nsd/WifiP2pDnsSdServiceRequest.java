@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p.nsd;
 
+import android.annotation.Hide;
 import android.net.wifi.p2p.WifiP2pManager;
 
 /**
@@ -32,16 +33,16 @@ public class WifiP2pDnsSdServiceRequest extends WifiP2pServiceRequest {
      * This constructor is only used in newInstance().
      *
      * @param query The part of service specific query.
-     * @hide
      */
+    @Hide
     private WifiP2pDnsSdServiceRequest(String query) {
         super(WifiP2pServiceInfo.SERVICE_TYPE_BONJOUR, query);
     }
 
     /**
      * This constructor is only used in newInstance().
-     * @hide
      */
+    @Hide
     private WifiP2pDnsSdServiceRequest() {
         super(WifiP2pServiceInfo.SERVICE_TYPE_BONJOUR, null);
     }

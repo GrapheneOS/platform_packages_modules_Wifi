@@ -19,6 +19,7 @@ package android.net.wifi;
 import static com.android.internal.util.Preconditions.checkNotNull;
 import static com.android.internal.util.Preconditions.checkState;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.MacAddress;
@@ -33,8 +34,8 @@ import java.util.Objects;
 
 /**
  * Network specifier object used by wifi's {@link android.net.NetworkAgent}.
- * @hide
  */
+@Hide
 public final class WifiNetworkAgentSpecifier extends NetworkSpecifier implements Parcelable {
     /**
      * Security credentials for the currently connected network.
@@ -68,9 +69,7 @@ public final class WifiNetworkAgentSpecifier extends NetworkSpecifier implements
         mMatchLocalOnlySpecifiers = matchLocalOnlySpecifiers;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public static final @android.annotation.NonNull Creator<WifiNetworkAgentSpecifier> CREATOR =
             new Creator<WifiNetworkAgentSpecifier>() {
                 @Override

@@ -16,6 +16,7 @@
 
 package android.net.wifi.rtt;
 
+import android.annotation.Hide;
 import android.annotation.Nullable;
 import android.location.Address;
 import android.net.wifi.rtt.CivicLocationKeys.CivicLocationKeysType;
@@ -35,9 +36,8 @@ import java.util.Objects;
  * <p>The TLVs each define a key, value pair for a civic address type such as apt, street, city,
  * county, and country. The class provides a general getter method to extract a value for an element
  * key, returning null if not set.
- *
- * @hide
  */
+@Hide
 public final class CivicLocation implements Parcelable {
     // Address (class) line indexes
     private static final int ADDRESS_LINE_0_ROOM_DESK_FLOOR = 0;
@@ -66,9 +66,8 @@ public final class CivicLocation implements Parcelable {
      *
      * @param civicTLVs    a byte buffer containing parameters in the form type, length, value
      * @param countryCode the two letter code defined by the ISO 3166 standard
-     *
-     * @hide
      */
+    @Hide
     public CivicLocation(@Nullable byte[] civicTLVs, @Nullable String countryCode) {
         this.mCountryCode = countryCode;
         if (countryCode == null || countryCode.length() != COUNTRY_CODE_LENGTH) {

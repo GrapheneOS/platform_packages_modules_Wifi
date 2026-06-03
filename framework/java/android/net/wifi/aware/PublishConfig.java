@@ -21,6 +21,7 @@ import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 import static com.android.ranging.flags.Flags.FLAG_RANGING_RTT_ENABLED;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -57,7 +58,8 @@ import java.util.Objects;
  * {@link PublishDiscoverySession#updatePublish(PublishConfig)}.
  */
 public final class PublishConfig implements Parcelable {
-    /** @hide */
+
+    @Hide
     @IntDef({
             PUBLISH_TYPE_UNSOLICITED, PUBLISH_TYPE_SOLICITED })
     @Retention(RetentionPolicy.SOURCE)
@@ -81,25 +83,25 @@ public final class PublishConfig implements Parcelable {
      */
     public static final int PUBLISH_TYPE_SOLICITED = 1;
 
-    /** @hide */
+    @Hide
     public final byte[] mServiceName;
 
-    /** @hide */
+    @Hide
     public final byte[] mServiceSpecificInfo;
 
-    /** @hide */
+    @Hide
     public final byte[] mMatchFilter;
 
-    /** @hide */
+    @Hide
     public final int mPublishType;
 
-    /** @hide */
+    @Hide
     public final int mTtlSec;
 
-    /** @hide */
+    @Hide
     public final boolean mEnableTerminateNotification;
 
-    /** @hide */
+    @Hide
     public final boolean mEnableRanging;
 
     private final boolean mEnableInstantMode;
@@ -116,10 +118,10 @@ public final class PublishConfig implements Parcelable {
 
     private final List<OuiKeyedData> mVendorData;
 
-    /** @hide */
+    @Hide
     public final boolean mEnablePeriodicRangingResults;
 
-    /** @hide */
+    @Hide
     public PublishConfig(byte[] serviceName, byte[] serviceSpecificInfo, byte[] matchFilter,
             int publishType, int ttlSec, boolean enableTerminateNotification,
             boolean enableRanging, boolean enableInstantMode, @WifiScanner.WifiBand int
@@ -265,9 +267,8 @@ public final class PublishConfig implements Parcelable {
     /**
      * Verifies that the contents of the PublishConfig are valid. Otherwise
      * throws an IllegalArgumentException.
-     *
-     * @hide
      */
+    @Hide
     public void assertValid(Characteristics characteristics, boolean rttSupported)
             throws IllegalArgumentException {
         WifiAwareUtils.validateServiceName(mServiceName);
@@ -466,8 +467,8 @@ public final class PublishConfig implements Parcelable {
 
         /**
          * Constructor to build a {@link Builder} based on an existing {@link PublishConfig}.
-         * @hide
          */
+        @Hide
         public Builder(@NonNull PublishConfig config) {
             Objects.requireNonNull(config, "config is null");
             mServiceName = config.mServiceName;

@@ -18,6 +18,7 @@ package com.android.server.wifi;
 
 import static com.android.server.wifi.RunnerHandler.KEY_SIGNATURE;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.os.Handler;
@@ -280,6 +281,7 @@ public class WifiThreadRunner {
     }
 
     // Note: @hide methods copied from android.os.Handler
+
     /**
      * Runs the specified task synchronously.
      * <p>
@@ -315,10 +317,10 @@ public class WifiThreadRunner {
      * @return Returns true if the Runnable was successfully executed.
      * Returns false on failure, usually because the
      * looper processing the message queue is exiting.
-     * @hide This method is prone to abuse and should probably not be in the API.
      * If we ever do make it part of the API, we might want to rename it to something
      * less funny like runUnsafe().
      */
+    @Hide
     private boolean runWithScissors(@NonNull Handler handler, @NonNull Runnable r,
             long timeout, boolean atFront, String taskName) {
         if (r == null) {

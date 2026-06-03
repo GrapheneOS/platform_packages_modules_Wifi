@@ -23,6 +23,7 @@ import static com.android.wifi.flags.Flags.FLAG_MULTI_PEER_AWARE_DATAPATH;
 import static com.android.wifi.flags.Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
@@ -62,13 +63,16 @@ public class DiscoverySession implements AutoCloseable {
 
     private static final int MAX_SEND_RETRY_COUNT = 5;
 
-    /** @hide */
+    @Hide
     protected WeakReference<WifiAwareManager> mMgr;
-    /** @hide */
+
+    @Hide
     protected final int mClientId;
-    /** @hide */
+
+    @Hide
     protected final int mSessionId;
-    /** @hide */
+
+    @Hide
     protected boolean mTerminated = false;
 
     private final CloseGuard mCloseGuard = new CloseGuard();
@@ -78,14 +82,13 @@ public class DiscoverySession implements AutoCloseable {
      * {@link #sendMessage(PeerHandle, int, byte[], int)}.
      *
      * @return Maximum retry count when sending messages.
-     *
-     * @hide
      */
+    @Hide
     public static int getMaxSendRetryCount() {
         return MAX_SEND_RETRY_COUNT;
     }
 
-    /** @hide */
+    @Hide
     public DiscoverySession(WifiAwareManager manager, int clientId, int sessionId) {
         if (VDBG) {
             Log.v(TAG, "New discovery session created: manager=" + manager + ", clientId="
@@ -127,9 +130,8 @@ public class DiscoverySession implements AutoCloseable {
     /**
      * Sets the status of the session to terminated - i.e. an indication that
      * already terminated rather than executing a termination.
-     *
-     * @hide
      */
+    @Hide
     public void setTerminated() {
         if (mTerminated) {
             Log.w(TAG, "terminate: already terminated.");
@@ -141,7 +143,7 @@ public class DiscoverySession implements AutoCloseable {
         mCloseGuard.close();
     }
 
-    /** @hide */
+    @Hide
     @Override
     protected void finalize() throws Throwable {
         try {
@@ -163,9 +165,8 @@ public class DiscoverySession implements AutoCloseable {
      * Note: internal visibility for testing.
      *
      * @return The internal client ID.
-     *
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public int getClientId() {
         return mClientId;
@@ -177,9 +178,8 @@ public class DiscoverySession implements AutoCloseable {
      * Note: internal visibility for testing.
      *
      * @return The internal discovery session ID.
-     *
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public int getSessionId() {
         return mSessionId;
@@ -215,9 +215,8 @@ public class DiscoverySession implements AutoCloseable {
      *            or MAC level) retries should be attempted if there is no ACK from the receiver
      *            (note: no retransmissions are attempted in other failure cases). A value of 0
      *            indicates no retries. Max permitted value is {@link #getMaxSendRetryCount()}.
-     *
-     * @hide
      */
+    @Hide
     public void sendMessage(@NonNull PeerHandle peerHandle, int messageId,
             @Nullable byte[] message, int retryCount) {
         if (mTerminated) {

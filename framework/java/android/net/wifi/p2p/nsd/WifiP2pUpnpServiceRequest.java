@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p.nsd;
 
+import android.annotation.Hide;
 import android.net.wifi.p2p.WifiP2pManager;
 
 import java.util.Locale;
@@ -34,16 +35,16 @@ public class WifiP2pUpnpServiceRequest extends WifiP2pServiceRequest {
      * This constructor is only used in newInstance().
      *
      * @param query The part of service specific query.
-     * @hide
      */
+    @Hide
     protected WifiP2pUpnpServiceRequest(String query) {
         super(WifiP2pServiceInfo.SERVICE_TYPE_UPNP, query);
     }
 
     /**
      * This constructor is only used in newInstance().
-     * @hide
      */
+    @Hide
     protected WifiP2pUpnpServiceRequest() {
         super(WifiP2pServiceInfo.SERVICE_TYPE_UPNP, null);
     }

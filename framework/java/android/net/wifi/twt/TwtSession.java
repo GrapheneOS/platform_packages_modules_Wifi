@@ -18,6 +18,7 @@ package android.net.wifi.twt;
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.StringDef;
 import android.annotation.SystemApi;
@@ -61,7 +62,7 @@ public interface TwtSession {
      */
     String TWT_STATS_KEY_INT_EOSP_COUNT = "key_eosp_count";
 
-    /** @hide */
+    @Hide
     @StringDef(prefix = { "TWT_STATS_KEY_"}, value = {
             TWT_STATS_KEY_INT_AVERAGE_RX_PACKET_COUNT,
             TWT_STATS_KEY_INT_AVERAGE_TX_PACKET_COUNT,

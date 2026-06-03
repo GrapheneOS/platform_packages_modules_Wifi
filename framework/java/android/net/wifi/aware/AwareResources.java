@@ -16,6 +16,7 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.os.Handler;
@@ -104,27 +105,27 @@ public final class AwareResources implements Parcelable {
 
     /**
      * Set the number of the available NDPs.
-     * @hide
      * @param numOfAvailableNdps Number of available NDPs.
      */
+    @Hide
     public void setNumOfAvailableDataPaths(int numOfAvailableNdps) {
         mNumOfAvailableNdps = numOfAvailableNdps;
     }
 
     /**
      * Set the number of the available publish sessions.
-     * @hide
      * @param numOfAvailablePublishSessions Number of available publish sessions.
      */
+    @Hide
     public void setNumOfAvailablePublishSessions(int numOfAvailablePublishSessions) {
         mNumOfAvailablePublishSessions = numOfAvailablePublishSessions;
     }
 
     /**
      * Set the number of the available subscribe sessions.
-     * @hide
      * @param numOfAvailableSubscribeSessions Number of available subscribe sessions.
      */
+    @Hide
     public void setNumOfAvailableSubscribeSessions(int numOfAvailableSubscribeSessions) {
         mNumOfAvailableSubscribeSessions = numOfAvailableSubscribeSessions;
     }

@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -64,9 +65,8 @@ public class WifiP2pGroup implements Parcelable {
 
     /**
      * The temporary network id.
-     *
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public static final int TEMPORARY_NET_ID = NETWORK_ID_TEMPORARY;
 
@@ -103,7 +103,7 @@ public class WifiP2pGroup implements Parcelable {
     @FlaggedApi(Flags.FLAG_WIFI_DIRECT_R2)
     public static final int SECURITY_TYPE_WPA3_SAE = 2;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "SECURITY_TYPE_" }, value = {
             SECURITY_TYPE_UNKNOWN,
@@ -115,8 +115,8 @@ public class WifiP2pGroup implements Parcelable {
 
     /**
      * Group owner P2P interface MAC address.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public byte[] interfaceAddress;
 
@@ -152,8 +152,8 @@ public class WifiP2pGroup implements Parcelable {
 
     /**
      * P2P Client IPV4 address allocated via EAPOL-Key exchange.
-     * @hide
      */
+    @Hide
     public static class P2pGroupClientEapolIpAddressData {
         /*
          * The P2P Client IP address.
@@ -181,8 +181,8 @@ public class WifiP2pGroup implements Parcelable {
 
     /**
      * P2P Client IP address information obtained via EAPOL Handshake.
-     * @hide
      */
+    @Hide
     public P2pGroupClientEapolIpAddressData p2pClientEapolIpInfo;
 
     /**
@@ -220,8 +220,8 @@ public class WifiP2pGroup implements Parcelable {
      *  P2P-INVITATION-RECEIVED sa=b8:f9:34:2a:c7:9d persistent=0
      *
      *  Note: The events formats can be looked up in the wpa_supplicant code
-     *  @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public WifiP2pGroup(String supplicantEvent) throws IllegalArgumentException {
 
@@ -284,7 +284,7 @@ public class WifiP2pGroup implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     public void setNetworkName(String networkName) {
         mNetworkName = networkName;
     }
@@ -297,7 +297,7 @@ public class WifiP2pGroup implements Parcelable {
         return mNetworkName;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setIsGroupOwner(boolean isGo) {
         mIsGroupOwner = isGo;
@@ -308,7 +308,7 @@ public class WifiP2pGroup implements Parcelable {
         return mIsGroupOwner;
     }
 
-    /** @hide */
+    @Hide
     public void setOwner(WifiP2pDevice device) {
         mOwner = device;
     }
@@ -318,12 +318,12 @@ public class WifiP2pGroup implements Parcelable {
         return mOwner;
     }
 
-    /** @hide */
+    @Hide
     public void addClient(String address) {
         addClient(new WifiP2pDevice(address));
     }
 
-    /** @hide */
+    @Hide
     public void addClient(WifiP2pDevice device) {
         for (WifiP2pDevice client : mClients) {
             if (client.equals(device)) return;
@@ -331,7 +331,7 @@ public class WifiP2pGroup implements Parcelable {
         mClients.add(new WifiP2pDevice(device));
     }
 
-    /** @hide */
+    @Hide
     public void setClientInterfaceMacAddress(@NonNull String deviceAddress,
             @NonNull final MacAddress interfaceMacAddress) {
         if (null == interfaceMacAddress) {
@@ -347,7 +347,8 @@ public class WifiP2pGroup implements Parcelable {
             }
         }
     }
-    /** @hide */
+
+    @Hide
     public void setClientIpAddress(@NonNull final MacAddress interfaceMacAddress,
             @NonNull final InetAddress ipAddress) {
         if (null == interfaceMacAddress) {
@@ -369,17 +370,17 @@ public class WifiP2pGroup implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     public boolean removeClient(String address) {
         return mClients.remove(new WifiP2pDevice(address));
     }
 
-    /** @hide */
+    @Hide
     public boolean removeClient(WifiP2pDevice device) {
         return mClients.remove(device);
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public boolean isClientListEmpty() {
         return mClients.size() == 0;
@@ -387,9 +388,8 @@ public class WifiP2pGroup implements Parcelable {
 
     /**
      * Returns {@code true} if the device is part of the group, {@code false} otherwise.
-     *
-     * @hide
      */
+    @Hide
     public boolean contains(@Nullable WifiP2pDevice device) {
         return mOwner.equals(device) || mClients.contains(device);
     }
@@ -399,7 +399,7 @@ public class WifiP2pGroup implements Parcelable {
         return Collections.unmodifiableCollection(mClients);
     }
 
-    /** @hide */
+    @Hide
     public void setPassphrase(String passphrase) {
         mPassphrase = passphrase;
     }
@@ -417,8 +417,8 @@ public class WifiP2pGroup implements Parcelable {
      * Set the security type of the group.
      *
      * @param securityType One of the {@code SECURITY_TYPE_*}.
-     * @hide
      */
+    @Hide
     public void setSecurityType(@SecurityType int securityType) {
         mSecurityType = securityType;
     }
@@ -439,8 +439,8 @@ public class WifiP2pGroup implements Parcelable {
 
     /**
      * Set the ConnectionInfo of the client device.
-     * @hide
      */
+    @Hide
     public void setWifiP2pGroupClientConnectionInfo(WifiP2pConnectionInfo info) {
         if (!Environment.isSdkNewerThanB()) {
             throw new UnsupportedOperationException();
@@ -473,7 +473,7 @@ public class WifiP2pGroup implements Parcelable {
         return mP2pClientConnectionInfo;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setInterface(String intf) {
         mInterface = intf;
@@ -489,7 +489,7 @@ public class WifiP2pGroup implements Parcelable {
         return mNetId;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setNetworkId(int netId) {
         this.mNetId = netId;
@@ -500,7 +500,7 @@ public class WifiP2pGroup implements Parcelable {
         return mFrequency;
     }
 
-    /** @hide */
+    @Hide
     public void setFrequency(int freq) {
         this.mFrequency = freq;
     }
@@ -566,7 +566,7 @@ public class WifiP2pGroup implements Parcelable {
         return null;
     }
 
-    /** @hide */
+    @Hide
     @RequiresApi(37)
     @FlaggedApi(Flags.FLAG_WIFI_P2P_CONNECTION_INFO)
     public void setClientConnectionInfo(@NonNull String deviceAddress,

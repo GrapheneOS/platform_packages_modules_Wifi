@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.app.ActivityManager;
 import android.content.Context;
@@ -39,9 +40,8 @@ import java.util.stream.Collectors;
 /**
  * Wrapper for context to override getResources method. Resources for wifi mainline jar needs to be
  * fetched from the resources APK.
- *
- * @hide
  */
+@Hide
 public class WifiContext extends ContextWrapper {
     private static final String TAG = "WifiContext";
     /** Intent action that is used to identify ServiceWifiResources.apk */

@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -69,7 +70,7 @@ public final class UriParserResults implements Parcelable {
      */
     @Nullable private WifiConfiguration mWifiConfig;
 
-    /** @hide */
+    @Hide
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public UriParserResults(
             int scheme,

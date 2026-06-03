@@ -30,6 +30,7 @@ import static com.android.wifi.flags.Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BO
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -186,7 +187,7 @@ public class WifiAwareManager {
     public static final String EXTRA_AWARE_RESOURCES =
             "android.net.wifi.aware.extra.AWARE_RESOURCES";
 
-    /** @hide */
+    @Hide
     @IntDef({
             WIFI_AWARE_DATA_PATH_ROLE_INITIATOR, WIFI_AWARE_DATA_PATH_ROLE_RESPONDER})
     @Retention(RetentionPolicy.SOURCE)
@@ -211,7 +212,7 @@ public class WifiAwareManager {
      */
     public static final int WIFI_AWARE_DATA_PATH_ROLE_RESPONDER = 1;
 
-    /** @hide */
+    @Hide
     @IntDef({
             WIFI_AWARE_DISCOVERY_LOST_REASON_UNKNOWN,
             WIFI_AWARE_DISCOVERY_LOST_REASON_PEER_NOT_VISIBLE})
@@ -232,7 +233,7 @@ public class WifiAwareManager {
      */
     public static final int WIFI_AWARE_DISCOVERY_LOST_REASON_PEER_NOT_VISIBLE = 1;
 
-    /** @hide */
+    @Hide
     @IntDef({
             WIFI_AWARE_SUSPEND_REDUNDANT_REQUEST,
             WIFI_AWARE_SUSPEND_INVALID_SESSION,
@@ -269,7 +270,7 @@ public class WifiAwareManager {
     @SystemApi
     public static final int WIFI_AWARE_SUSPEND_INTERNAL_ERROR = 3;
 
-    /** @hide */
+    @Hide
     @IntDef({
             WIFI_AWARE_RESUME_REDUNDANT_REQUEST,
             WIFI_AWARE_RESUME_INVALID_SESSION,
@@ -298,7 +299,7 @@ public class WifiAwareManager {
     @SystemApi
     public static final int WIFI_AWARE_RESUME_INTERNAL_ERROR = 2;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(
             prefix = {"WIFI_BAND_"},
@@ -310,7 +311,7 @@ public class WifiAwareManager {
 
     private final Object mLock = new Object(); // lock access to the following vars
 
-    /** @hide */
+    @Hide
     public WifiAwareManager(@NonNull Context context, @NonNull IWifiAwareManager service) {
         mContext = context;
         mService = service;
@@ -559,7 +560,7 @@ public class WifiAwareManager {
         attach(null, configRequest, attachCallback, identityChangedListener, false, executor);
     }
 
-    /** @hide */
+    @Hide
     public void attach(Handler handler, ConfigRequest configRequest,
             AttachCallback attachCallback,
             IdentityChangedListener identityChangedListener, boolean forOffloading,
@@ -605,7 +606,7 @@ public class WifiAwareManager {
                 : mContext.getAttributionSource();
     }
 
-    /** @hide */
+    @Hide
     public void disconnect(int clientId, Binder binder) {
         if (VDBG) Log.v(TAG, "disconnect()");
 
@@ -616,7 +617,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void setMasterPreference(int clientId, Binder binder, int mp) {
         if (VDBG) Log.v(TAG, "setMasterPreference()");
 
@@ -627,9 +628,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void getMasterPreference(int clientId, Binder binder, @NonNull Executor executor,
             @NonNull Consumer<Integer> resultsCallback) {
         Objects.requireNonNull(executor, "executor cannot be null");
@@ -647,7 +646,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void publish(int clientId, Looper looper, PublishConfig publishConfig,
             DiscoverySessionCallback callback) {
         if (VDBG) Log.v(TAG, "publish(): clientId=" + clientId + ", config=" + publishConfig);
@@ -671,7 +670,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void updatePublish(int clientId, int sessionId, PublishConfig publishConfig) {
         if (VDBG) {
             Log.v(TAG, "updatePublish(): clientId=" + clientId + ",sessionId=" + sessionId
@@ -685,7 +684,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void subscribe(int clientId, Looper looper, SubscribeConfig subscribeConfig,
             DiscoverySessionCallback callback) {
         if (VDBG) {
@@ -714,7 +713,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void updateSubscribe(int clientId, int sessionId, SubscribeConfig subscribeConfig) {
         if (VDBG) {
             Log.v(TAG, "updateSubscribe(): clientId=" + clientId + ",sessionId=" + sessionId
@@ -728,7 +727,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void terminateSession(int clientId, int sessionId) {
         if (VDBG) {
             Log.d(TAG,
@@ -742,7 +741,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void sendMessage(int clientId, int sessionId, PeerHandle peerHandle, byte[] message,
             int messageId, int retryCount) {
         if (peerHandle == null) {
@@ -764,9 +763,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void initiateNanPairingSetupRequest(int clientId, int sessionId, PeerHandle peerHandle,
             String password, String pairingDeviceAlias, int cipherSuite) {
         if (peerHandle == null) {
@@ -785,9 +782,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void responseNanPairingSetupRequest(int clientId, int sessionId, PeerHandle peerHandle,
             int requestId, String password, String pairingDeviceAlias, boolean accept,
             int cipherSuite) {
@@ -807,9 +802,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void initiateBootStrappingSetupRequest(int clientId, int sessionId,
             PeerHandle peerHandle, int method, @Nullable byte[] ssi) {
         if (peerHandle == null) {
@@ -828,7 +821,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
     public void requestMacAddresses(int uid, int[] peerIds,
             IWifiAwareMacAddressProvider callback) {
@@ -839,7 +832,7 @@ public class WifiAwareManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public NetworkSpecifier createNetworkSpecifier(int clientId, int role, int sessionId,
             @NonNull PeerHandle peerHandle, @Nullable byte[] pmk, @Nullable String passphrase) {
         if (VDBG) {
@@ -882,7 +875,7 @@ public class WifiAwareManager {
                 -1); // no transport info for deprecated IB APIs
     }
 
-    /** @hide */
+    @Hide
     public NetworkSpecifier createNetworkSpecifier(int clientId, @DataPathRole int role,
             @NonNull byte[] peer, @Nullable byte[] pmk, @Nullable String passphrase) {
         if (VDBG) {
@@ -1476,9 +1469,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void suspend(int clientId, int sessionId) {
         try {
             mService.suspend(clientId, sessionId);
@@ -1487,9 +1478,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void resume(int clientId, int sessionId) {
         try {
             mService.resume(clientId, sessionId);
@@ -1498,9 +1487,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void requestDataPath(int clientId, int sessionId, PeerHandle peerHandle,
             AwareDataPathRequest request) {
         try {
@@ -1510,9 +1497,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void respondToDataPath(int clientId, int sessionId, PeerHandle peerHandle,
             AwareDataPathRequest request, boolean accept) {
         try {
@@ -1522,9 +1507,7 @@ public class WifiAwareManager {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void releaseDataPath(int clientId, int sessionId, PeerHandle peerHandle) {
         try {
             mService.releaseDataPath(clientId, sessionId, peerHandle.peerId);

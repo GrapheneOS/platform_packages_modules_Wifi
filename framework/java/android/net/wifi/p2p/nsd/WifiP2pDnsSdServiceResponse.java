@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p.nsd;
 
+import android.annotation.Hide;
 import android.net.wifi.p2p.WifiP2pDevice;
 
 import java.io.ByteArrayInputStream;
@@ -26,9 +27,8 @@ import java.util.Map;
 
 /**
  * A class for a response of bonjour service discovery.
- *
- * @hide
  */
+@Hide
 public class WifiP2pDnsSdServiceResponse extends WifiP2pServiceResponse {
 
     /**
@@ -147,8 +147,8 @@ public class WifiP2pDnsSdServiceResponse extends WifiP2pServiceResponse {
      * @param status status code.
      * @param dev source device.
      * @param data RDATA.
-     * @hide
      */
+    @Hide
     protected WifiP2pDnsSdServiceResponse(int status,
             int tranId, WifiP2pDevice dev, byte[] data) {
         super(WifiP2pServiceInfo.SERVICE_TYPE_BONJOUR,
@@ -290,8 +290,8 @@ public class WifiP2pDnsSdServiceResponse extends WifiP2pServiceResponse {
      * @param dev source device.
      * @param data DnsSd response data.
      * @return DnsSd service response data.
-     * @hide
      */
+    @Hide
     static WifiP2pDnsSdServiceResponse newInstance(int status,
             int transId, WifiP2pDevice dev, byte[] data) {
         if (status != WifiP2pServiceResponse.Status.SUCCESS) {

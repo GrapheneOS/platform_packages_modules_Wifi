@@ -23,6 +23,7 @@ import static android.Manifest.permission.NEARBY_WIFI_DEVICES;
 import static android.Manifest.permission.OVERRIDE_WIFI_CONFIG;
 
 import android.annotation.CallbackExecutor;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -58,7 +59,7 @@ public class WifiAwareSession implements AutoCloseable {
     private boolean mTerminated = true;
     private final CloseGuard mCloseGuard = new CloseGuard();
 
-    /** @hide */
+    @Hide
     public WifiAwareSession(WifiAwareManager manager, Binder binder, int clientId) {
         if (VDBG) Log.v(TAG, "New session created: manager=" + manager + ", clientId=" + clientId);
 
@@ -94,7 +95,7 @@ public class WifiAwareSession implements AutoCloseable {
         Reference.reachabilityFence(this);
     }
 
-    /** @hide */
+    @Hide
     @Override
     protected void finalize() throws Throwable {
         try {
@@ -116,9 +117,8 @@ public class WifiAwareSession implements AutoCloseable {
      * Note: internal visibility for testing.
      *
      * @return The internal client ID.
-     *
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public int getClientId() {
         return mClientId;

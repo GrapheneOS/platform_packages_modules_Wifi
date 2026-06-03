@@ -17,6 +17,7 @@
 package android.net.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -38,7 +39,10 @@ import com.android.wifi.flags.Flags;
 public final class ProximityDetectionCharacteristics implements Parcelable {
     private final Bundle mCharacteristics;
 
-    /** @hide : should not be created by apps */
+    /**
+     * : should not be created by apps
+     */
+    @Hide
     public ProximityDetectionCharacteristics(Bundle characteristics) {
         mCharacteristics = characteristics;
     }
@@ -61,62 +65,76 @@ public final class ProximityDetectionCharacteristics implements Parcelable {
                 }
             };
 
-    /** @hide */
+    @Hide
     public static final String KEY_INT_MAX_NUM_CONTINUOUS_RANGING_SEEKER_SESSIONS =
             "key_max_num_continuous_ranging_seeker_session";
-    /** @hide */
+
+    @Hide
     public static final String KEY_INT_MAX_NUM_CONTINUOUS_RANGING_ADVERTISER_SESSIONS =
             "key_max_num_continuous_ranging_advertiser_session";
 
-    /** @hide */
+    @Hide
     public static final String KEY_BOOLEAN_CONCURRENT_ISTA_RSTA_OPERATION_SUPPORTED =
             "key_concurrent_ista_rsta_operation_supported";
 
-    /** @hide */
+    @Hide
     public static final String KEY_INT_MIN_ALLOWED_RANGING_INTERVAL_80211MC_MS =
             "key_min_min_allowed_ranging_interval_80211mc";
 
-    /** @hide */
+    @Hide
     public static final String KEY_INT_MIN_ALLOWED_RANGING_INTERVAL_NTB_MS =
             "key_min_min_allowed_ranging_interval_NTB";
 
-    /** @hide */
+    @Hide
     public static final String KEY_STRING_PROXIMITY_DETECTION_DEVICE_NAME =
             "key_proximity_detection_device_name";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_80211MC_BASED_RANGING_SUPPORTED =
             "key_80211mc_based_ranging_supported";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_NTB_SECURE_HE_LTF_RANGING_SUPPORTED =
             "key_ntb_secure_he_ltf_ranging_supported";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_NTB_NON_SECURE_HE_LTF_RANGING_SUPPORTED =
             "key_ntb_non_secure_he_ltf_ranging_supported";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_80211MC_BASED_ISTA_ROLE =
             "key_80211mc_based_ista_role";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_80211MC_BASED_RSTA_ROLE =
             "key_80211mc_based_rsta_role";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_NTB_ISTA_ROLE = "key_ntb_based_ista_role";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_NTB_RSTA_ROLE = "key_ntb_rsta_role";
-    /** @hide */
+
+    @Hide
     public static final String KEY_INT_MAX_SUPPORTED_PACKET_WIDTH_80211MC_BASED =
             "key_max_supported_packet_width_80211mc_based";
-    /** @hide */
+
+    @Hide
     public static final String KEY_INT_MAX_SUPPORTED_PREAMBLE_80211MC_BASED =
             "key_max_supported_preamble_80211mc_based";
-    /** @hide */
+
+    @Hide
     public static final String KEY_INT_MAX_SUPPORTED_PACKET_WIDTH_NTB =
             "key_max_supported_packet_width_ntb";
-    /** @hide */
+
+    @Hide
     public static final String KEY_INT_MAX_SUPPORTED_PREAMBLE_NTB =
             "key_max_supported_preamble_ntb";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_UNAUTHENTICATED_PASN = "key_unauthenticated_pasn";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_AUTHENTICATED_PASN = "key_authenticated_pasn";
 
     /**

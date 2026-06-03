@@ -19,6 +19,7 @@ package android.net.wifi.hotspot2.pps;
 import static android.net.wifi.hotspot2.PasspointConfiguration.MAX_NUMBER_OF_ENTRIES;
 import static android.net.wifi.hotspot2.PasspointConfiguration.MAX_STRING_LENGTH;
 
+import android.annotation.Hide;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.text.TextUtils;
@@ -43,9 +44,8 @@ import java.util.Objects;
  *
  * For more info, refer to Hotspot 2.0 PPS MO defined in section 9.1 of the Hotspot 2.0
  * Release 2 Technical Specification.
- *
- * @hide
  */
+@Hide
 public final class Policy implements Parcelable {
     private static final String TAG = "Policy";
 
@@ -268,8 +268,8 @@ public final class Policy implements Parcelable {
          * Validate RoamingParnter data.
          *
          * @return true on success
-         * @hide
          */
+        @Hide
         public boolean validate() {
             if (TextUtils.isEmpty(mFqdn)) {
                 Log.e(TAG, "Missing FQDN");
@@ -441,8 +441,8 @@ public final class Policy implements Parcelable {
      * Validate Policy data.
      *
      * @return true on success
-     * @hide
      */
+    @Hide
     public boolean validate() {
         if (mPolicyUpdate == null) {
             Log.d(TAG, "PolicyUpdate not specified");

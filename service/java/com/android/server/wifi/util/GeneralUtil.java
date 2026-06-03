@@ -16,12 +16,14 @@
 
 package com.android.server.wifi.util;
 
+import android.annotation.Hide;
+
 import java.util.BitSet;
 
 /**
  * Class for general helper methods and objects for Wifi Framework code.
- * @hide
  */
+@Hide
 public class GeneralUtil {
 
     /**

@@ -16,6 +16,7 @@
 
 package com.android.server.wifi;
 
+import android.annotation.Hide;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -23,7 +24,7 @@ import android.os.Parcelable;
  * A class representing WLAN wake reason accounting.
  */
 
-/** @hide */
+@Hide
 public class WlanWakeReasonAndCounts implements Parcelable {
     private static final String TAG = "WlanWakeReasonAndCounts";
     /**

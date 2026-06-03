@@ -16,6 +16,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -35,17 +36,13 @@ public final class BlockingOption implements Parcelable {
     private final int mDisableTime;
     private final boolean mBSSIDOnly;
 
-    /**
-     * @hide
-     */
+    @Hide
     public BlockingOption(int disableTime, boolean bssidOnly) {
         mDisableTime = disableTime;
         mBSSIDOnly = bssidOnly;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public BlockingOption(Parcel in) {
         mDisableTime = in.readInt();
         mBSSIDOnly = in.readBoolean();

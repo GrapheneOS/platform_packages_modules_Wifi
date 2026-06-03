@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.LongDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -153,7 +154,7 @@ public final class SoftApCapability implements Parcelable {
     @FlaggedApi(Flags.FLAG_MLO_SAP)
     public static final long SOFTAP_FEATURE_MLO = 1 << 12;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @LongDef(flag = true, prefix = { "SOFTAP_FEATURE_" }, value = {
             SOFTAP_FEATURE_ACS_OFFLOAD,
@@ -203,16 +204,16 @@ public final class SoftApCapability implements Parcelable {
 
     /**
      * Set the country code which is used when querying the supported channel list.
-     * @hide
      */
+    @Hide
     public void setCountryCode(String countryCode) {
         mCountryCodeFromDriver = countryCode;
     }
 
     /**
      * Get the country code which is used when querying the supported channel list.
-     * @hide
      */
+    @Hide
     public String getCountryCode() {
         return mCountryCodeFromDriver;
     }
@@ -228,8 +229,8 @@ public final class SoftApCapability implements Parcelable {
      * Set the maximum supported client numbers which AP resides on.
      *
      * @param maxClient maximum supported client numbers for the softap.
-     * @hide
      */
+    @Hide
     public void setMaxSupportedClients(int maxClient) {
         mMaximumSupportedClientNumber = maxClient;
     }
@@ -249,8 +250,8 @@ public final class SoftApCapability implements Parcelable {
      * Set SoftAp Capabilities
      * @param value Boolean to set value 0 or 1
      * @param features @HotspotFeatures represents which feature to access
-     * @hide
      */
+    @Hide
     public void setSupportedFeatures(boolean value, @HotspotFeatures long features) {
         if (value) {
             mSupportedFeatures |= features;
@@ -269,8 +270,8 @@ public final class SoftApCapability implements Parcelable {
      * @return true if band and supportedChannelList are valid, otherwise false.
      *
      * @throws IllegalArgumentException when band type is invalid.
-     * @hide
      */
+    @Hide
     @Keep
     public boolean setSupportedChannelList(@BandType int band,
             @Nullable int[] supportedChannelList) {
@@ -325,9 +326,7 @@ public final class SoftApCapability implements Parcelable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public SoftApCapability(@Nullable SoftApCapability source) {
         if (source != null) {
             mSupportedFeatures = source.mSupportedFeatures;
@@ -347,8 +346,8 @@ public final class SoftApCapability implements Parcelable {
      * @param features One or combination of {@code SOFTAP_FEATURE_}, for instance:
      * {@link #SOFTAP_FEATURE_ACS_OFFLOAD}, {@link #SOFTAP_FEATURE_CLIENT_FORCE_DISCONNECT} or
      * {@link #SOFTAP_FEATURE_WPA3_SAE}.
-     * @hide
      */
+    @Hide
     public SoftApCapability(@HotspotFeatures long features) {
         mSupportedFeatures = features;
     }

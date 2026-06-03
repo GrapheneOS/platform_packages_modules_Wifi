@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.net.wifi.WifiConfiguration.AuthAlgorithm;
@@ -36,8 +37,8 @@ import java.util.Objects;
 
 /**
  * A class representing a security configuration.
- * @hide
  */
+@Hide
 public final class SecurityParams implements Parcelable {
     private static final String TAG = "SecurityParams";
 

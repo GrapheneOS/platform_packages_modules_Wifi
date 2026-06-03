@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p.nsd;
 
+import android.annotation.Hide;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.os.Build;
 import android.text.TextUtils;
@@ -41,20 +42,20 @@ public class WifiP2pDnsSdServiceInfo extends WifiP2pServiceInfo {
 
     /**
      * Bonjour version 1.
-     * @hide
      */
+    @Hide
     public static final int VERSION_1 = 0x01;
 
     /**
      * Pointer record.
-     * @hide
      */
+    @Hide
     public static final int DNS_TYPE_PTR = 12;
 
     /**
      * Text record.
-     * @hide
      */
+    @Hide
     public static final int DNS_TYPE_TXT = 16;
 
     /**
@@ -174,8 +175,8 @@ public class WifiP2pDnsSdServiceInfo extends WifiP2pServiceInfo {
      * @param dnsName dns name
      * @param dnsType dns type
      * @param version version number
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.P, trackingBug = 115609023)
     static String createRequest(String dnsName, int dnsType, int version) {
         StringBuffer sb = new StringBuffer();

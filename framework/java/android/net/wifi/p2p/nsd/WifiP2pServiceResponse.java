@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p.nsd;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.wifi.p2p.WifiP2pDevice;
@@ -35,9 +36,8 @@ import java.util.Objects;
 
 /**
  * The class for a response of service discovery.
- *
- * @hide
  */
+@Hide
 public class WifiP2pServiceResponse implements Parcelable {
 
     private static int MAX_BUF_SIZE = 1024;
@@ -108,7 +108,7 @@ public class WifiP2pServiceResponse implements Parcelable {
         /** bad request */
         public static final int BAD_REQUEST = 3;
 
-        /** @hide */
+        @Hide
         public static String toString(int status) {
             switch(status) {
             case SUCCESS:
@@ -152,8 +152,8 @@ public class WifiP2pServiceResponse implements Parcelable {
      * @param device source device.
      * @param usdResponseData USD based service response data.
      * @param usdSessionId The USD based service discovery request/response session ID.
-     * @hide
      */
+    @Hide
     public WifiP2pServiceResponse(WifiP2pDevice device,
             @NonNull WifiP2pUsdBasedServiceResponse usdResponseData, int usdSessionId) {
         mServiceType = 0;
@@ -169,8 +169,8 @@ public class WifiP2pServiceResponse implements Parcelable {
      * Return the USD based service discovery session ID.
      *
      * @return A nonzero ID in the range of 1 to 255.
-     * @hide
      */
+    @Hide
     public int getUsdSessionId() {
         return mUsdSessionId;
     }
@@ -179,8 +179,8 @@ public class WifiP2pServiceResponse implements Parcelable {
      * Set the USD based service discovery session ID.
      *
      * @param sessionId A nonzero ID in the range of 1 to 255.
-     * @hide
      */
+    @Hide
     public void setUsdSessionId(int sessionId) {
         mUsdSessionId = sessionId;
     }
@@ -209,8 +209,8 @@ public class WifiP2pServiceResponse implements Parcelable {
      * Return the transaction id of service discovery response.
      *
      * @return transaction id.
-     * @hide
      */
+    @Hide
     public int getTransactionId() {
         return mTransId;
     }
@@ -237,7 +237,7 @@ public class WifiP2pServiceResponse implements Parcelable {
         return mDevice;
     }
 
-    /** @hide */
+    @Hide
     public void setSrcDevice(WifiP2pDevice dev) {
         if (dev == null) return;
         this.mDevice = dev;
@@ -250,8 +250,8 @@ public class WifiP2pServiceResponse implements Parcelable {
      * @return A valid or not null {@link WifiP2pUsdBasedServiceResponse} if the service response
      * data is received through un-synchronized service discovery (USD) protocol.
      * Otherwise, it is null.
-     * @hide
      */
+    @Hide
     @Nullable
     public WifiP2pUsdBasedServiceResponse getWifiP2pUsdBasedServiceResponse() {
         return mUsdBasedServiceResponse;
@@ -264,8 +264,8 @@ public class WifiP2pServiceResponse implements Parcelable {
      * @param srcAddr source address of the service response
      * @param tlvsBin byte array containing the binary tlvs data
      * @return if parse failed, return null
-     * @hide
      */
+    @Hide
     public static List<WifiP2pServiceResponse> newInstance(String srcAddr, byte[] tlvsBin) {
         //updateIndicator not used, and not passed up from supplicant
 
@@ -415,16 +415,16 @@ public class WifiP2pServiceResponse implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public int describeContents() {
         return 0;
     }
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mServiceType);
         dest.writeInt(mStatus);
@@ -444,8 +444,8 @@ public class WifiP2pServiceResponse implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public static final @android.annotation.NonNull Creator<WifiP2pServiceResponse> CREATOR =
             new Creator<WifiP2pServiceResponse>() {
                 public WifiP2pServiceResponse createFromParcel(Parcel in) {

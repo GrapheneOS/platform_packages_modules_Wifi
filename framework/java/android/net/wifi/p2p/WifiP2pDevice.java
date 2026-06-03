@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -129,22 +130,22 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * WPS config methods supported
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int wpsConfigMethodsSupported;
 
     /**
      * Device capability
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int deviceCapability;
 
     /**
      * Group capability
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int groupCapability;
 
@@ -157,7 +158,7 @@ public class WifiP2pDevice implements Parcelable {
     /** Device connection status */
     public int status = UNAVAILABLE;
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public WifiP2pWfdInfo wfdInfo;
 
@@ -244,8 +245,8 @@ public class WifiP2pDevice implements Parcelable {
      *  fa:7b:7a:42:02:13
      *
      *  Note: The events formats can be looked up in the wpa_supplicant code
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public WifiP2pDevice(String string) throws IllegalArgumentException {
         String[] tokens = string.split("[ \n]");
@@ -334,16 +335,16 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Returns true if the device is capable of invitation
-     * @hide
      */
+    @Hide
     public boolean isInvitationCapable() {
         return (deviceCapability & DEVICE_CAPAB_INVITATION_PROCEDURE) != 0;
     }
 
     /**
      * Returns true if the device reaches the limit.
-     * @hide
      */
+    @Hide
     public boolean isDeviceLimit() {
         return (deviceCapability & DEVICE_CAPAB_DEVICE_LIMIT) != 0;
     }
@@ -355,8 +356,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Returns true if the group reaches the limit.
-     * @hide
      */
+    @Hide
     public boolean isGroupLimit() {
         return (groupCapability & GROUP_CAPAB_GROUP_LIMIT) != 0;
     }
@@ -375,8 +376,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Updates details obtained from supplicant
-     * @hide
      */
+    @Hide
     public void updateSupplicantDetails(WifiP2pDevice device) {
         if (device == null) {
             throw new IllegalArgumentException("device is null");
@@ -399,8 +400,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Set vendor-specific information elements.
-     * @hide
      */
+    @Hide
     public void setVendorElements(
             List<ScanResult.InformationElement> vendorElements) {
         if (vendorElements == null) {
@@ -447,16 +448,16 @@ public class WifiP2pDevice implements Parcelable {
      * Get the device interface MAC address if the device is a part of the group; otherwise null.
      *
      * @return the interface MAC address if the device is a part of the group; otherwise null.
-     * @hide
      */
+    @Hide
     @Nullable public MacAddress getInterfaceMacAddress() {
         return mInterfaceMacAddress;
     }
 
     /**
      * Set the device interface MAC address.
-     * @hide
      */
+    @Hide
     public void setInterfaceMacAddress(@Nullable MacAddress interfaceAddress) {
         mInterfaceMacAddress = interfaceAddress;
     }
@@ -483,8 +484,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Set the IP address of the device.
-     * @hide
      */
+    @Hide
     public void setIpAddress(InetAddress ipAddress) {
         mIpAddress = ipAddress;
     }
@@ -561,8 +562,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Get the supported pairing bootstrapping methods for framework internal usage.
-     * @hide
      */
+    @Hide
     public int getPairingBootStrappingMethods() {
         if (!Environment.isSdkAtLeastB()) {
             throw new UnsupportedOperationException();
@@ -575,8 +576,8 @@ public class WifiP2pDevice implements Parcelable {
      *
      * @param methods Bitmask of supported
      * {@code WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_*}
-     * @hide
      */
+    @Hide
     public void setPairingBootStrappingMethods(
             @WifiP2pPairingBootstrappingConfig.PairingBootstrappingMethod int methods) {
         if (!Environment.isSdkAtLeastB()) {
@@ -615,8 +616,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Set the ConnectionInfo of the device.
-     * @hide
      */
+    @Hide
     public void setWifiP2pConnectionInfo(WifiP2pConnectionInfo info) {
         if (!Environment.isSdkNewerThanB()) {
             throw new UnsupportedOperationException();
@@ -627,8 +628,8 @@ public class WifiP2pDevice implements Parcelable {
     /**
      * Store the Device Identity Resolution (DIR) Info received in USD frame for framework
      * internal usage.
-     * @hide
      */
+    @Hide
     @Nullable
     public WifiP2pDirInfo dirInfo;
 

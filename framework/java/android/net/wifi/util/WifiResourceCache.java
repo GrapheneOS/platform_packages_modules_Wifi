@@ -16,6 +16,7 @@
 
 package android.net.wifi.util;
 
+import android.annotation.Hide;
 import android.content.Context;
 
 import java.io.PrintWriter;
@@ -26,8 +27,8 @@ import java.util.Map;
 
 /**
  * A class to cache the Wifi resource value and provide override mechanism from shell
- * @hide
  */
+@Hide
 public class WifiResourceCache {
     private static final String TAG = "WifiResourceCache";
     private final Context mContext;

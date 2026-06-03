@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -76,8 +77,8 @@ public final class OuiKeyedData implements Parcelable {
      * Validate the parameters in this instance.
      *
      * @return true if all parameters are valid, false otherwise
-     * @hide
      */
+    @Hide
     public boolean validate() {
         return validateOui(mOui) && (getData() != null);
     }
@@ -116,7 +117,7 @@ public final class OuiKeyedData implements Parcelable {
         dest.writePersistableBundle(mData);
     }
 
-    /** @hide */
+    @Hide
     OuiKeyedData(@NonNull Parcel in) {
         this.mOui = in.readInt();
         this.mData = in.readPersistableBundle();

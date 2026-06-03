@@ -16,13 +16,14 @@
 
 package android.net.wifi.util;
 
+import android.annotation.Hide;
+
 /**
  * Hexadecimal encoding where each byte is represented by two hexadecimal digits.
  *
  * Note: this is copied from {@link libcore.util.HexEncoding}.
- *
- * @hide
  */
+@Hide
 public class HexEncoding {
 
     private static final char[] LOWER_CASE_DIGITS = {

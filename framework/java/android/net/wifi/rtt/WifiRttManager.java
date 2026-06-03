@@ -25,6 +25,7 @@ import static android.annotation.RestrictedForEnvironment.ENVIRONMENT_SDK_RUNTIM
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -160,7 +161,7 @@ public class WifiRttManager {
     public static final String CHARACTERISTICS_KEY_INT_MAX_SUPPORTED_SECURE_HE_LTF_PROTO_VERSION =
             "key_max_supported_secure_he_ltf_proto_ver";
 
-    /** @hide */
+    @Hide
     @StringDef(prefix = { "CHARACTERISTICS_KEY_"}, value = {
             CHARACTERISTICS_KEY_BOOLEAN_ONE_SIDED_RTT,
             CHARACTERISTICS_KEY_BOOLEAN_LCI,
@@ -174,7 +175,7 @@ public class WifiRttManager {
     @Retention(RetentionPolicy.SOURCE)
     public @interface RttCharacteristicsKey {}
 
-    /** @hide */
+    @Hide
     public WifiRttManager(@NonNull Context context, @NonNull IWifiRttManager service) {
         mContext = context;
         mService = service;

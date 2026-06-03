@@ -18,6 +18,7 @@ package android.net.wifi.util;
 
 import static android.net.wifi.ScanResult.FLAG_PASSPOINT_NETWORK;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.MacAddress;
@@ -33,12 +34,13 @@ import com.android.internal.annotations.VisibleForTesting;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
+
 /**
  * Scan result utility for any {@link ScanResult} related operations.
  * Currently contains:
  *   > Helper methods to identify the encryption of a ScanResult.
- * @hide
  */
+@Hide
 public class ScanResultUtil {
     private static final String TAG = "ScanResultUtil";
     private ScanResultUtil() { /* not constructable */ }

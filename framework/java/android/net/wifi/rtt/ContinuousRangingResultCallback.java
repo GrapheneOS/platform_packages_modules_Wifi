@@ -17,6 +17,7 @@
 package android.net.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.RequiresApi;
@@ -42,7 +43,8 @@ import java.util.List;
 @RequiresApi(37)
 @FlaggedApi(Flags.FLAG_PROXIMITY_RANGING)
 public abstract class ContinuousRangingResultCallback {
-    /** @hide */
+
+    @Hide
     @IntDef({FAILURE_REASON_GENERIC, FAILURE_REASON_RTT_NOT_AVAILABLE,
             FAILURE_REASON_RTT_BUSY,
             FAILURE_REASON_RTT_PD_NEGOTIATION_FAILED})
@@ -76,7 +78,7 @@ public abstract class ContinuousRangingResultCallback {
      */
     public static final int FAILURE_REASON_RTT_PD_NEGOTIATION_FAILED = 4;
 
-    /** @hide */
+    @Hide
     @IntDef({TERMINATE_REASON_UNKNOWN, TERMINATE_REASON_TIMEOUT, TERMINATE_REASON_USER_REQUEST,
             TERMINATE_REASON_ABORT_CONCURRENCY, TERMINATE_REASON_RECEIVED_RTT_TERMINATE})
     @Retention(RetentionPolicy.SOURCE)

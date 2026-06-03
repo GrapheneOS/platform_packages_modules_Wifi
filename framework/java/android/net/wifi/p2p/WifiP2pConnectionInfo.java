@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.net.wifi.WifiAnnotations;
@@ -62,7 +63,8 @@ public final class WifiP2pConnectionInfo implements Parcelable {
     }
 
     /** copy constructor */
-    /** @hide */
+
+    @Hide
     public WifiP2pConnectionInfo(@NonNull WifiP2pConnectionInfo source) {
         this.mWifiStandard = source.mWifiStandard;
         this.mChannelWidth = source.mChannelWidth;
@@ -174,8 +176,8 @@ public final class WifiP2pConnectionInfo implements Parcelable {
 
     /**
      * Builder for {@link WifiP2pConnectionInfo}.
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private final int mWifiStandard;
         private final int mChannelWidth;

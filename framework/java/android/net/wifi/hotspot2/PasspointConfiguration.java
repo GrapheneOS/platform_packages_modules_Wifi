@@ -20,6 +20,7 @@ import static android.net.wifi.WifiConfiguration.METERED_OVERRIDE_NONE;
 import static android.net.wifi.WifiConfiguration.MeteredOverride;
 
 import android.annotation.CurrentTimeMillisLong;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -70,41 +71,41 @@ public final class PasspointConfiguration implements Parcelable {
 
     /**
      * Maximum bytes for URL string.
-     * @hide
      */
+    @Hide
     public static final int MAX_URL_BYTES = 2048;
 
     /**
      * Maximum size for match entry, just to limit the size of the Passpoint config.
-     * @hide
      */
+    @Hide
     public static final int MAX_NUMBER_OF_ENTRIES = 16;
 
     /**
      * Maximum size for OI entry.
      * The spec allows a string of up to 255 characters, with comma delimited numbers like
      * 001122,334455. So with minimum OI size of 7, the maximum amount of OIs is 36.
-     * @hide
      */
+    @Hide
     public static final int MAX_NUMBER_OF_OI = 36;
 
 
     /**
      * Maximum bytes for a string entry like FQDN and friendly name.
-     * @hide
      */
+    @Hide
     public static final int MAX_STRING_LENGTH = 255;
 
     /**
      * HESSID is 48 bit.
-     * @hide
      */
+    @Hide
     public static final long MAX_HESSID_VALUE = ((long) 1 << 48)  - 1;
 
     /**
      * Organization Identifiers is 3 or 5 Octets. 24 or 36 bit.
-     * @hide
      */
+    @Hide
     public static final long MAX_OI_VALUE = ((long) 1 << 40)  - 1;
 
     /**
@@ -134,21 +135,23 @@ public final class PasspointConfiguration implements Parcelable {
      * Configurations under AAAServerTrustedNames subtree.
      */
     private String[] mAaaServerTrustedNames = null;
+
     /**
      * Set the AAA server trusted names information.
      *
      * @param aaaServerTrustedNames The AAA server trusted names information to set to
-     * @hide
      */
+    @Hide
     public void setAaaServerTrustedNames(@Nullable String[] aaaServerTrustedNames) {
         mAaaServerTrustedNames = aaaServerTrustedNames;
     }
+
     /**
      * Get the AAA server trusted names information.
      *
      * @return AAA server trusted names information
-     * @hide
      */
+    @Hide
     public @Nullable String[] getAaaServerTrustedNames() {
         return mAaaServerTrustedNames;
     }
@@ -178,15 +181,13 @@ public final class PasspointConfiguration implements Parcelable {
      * Configurations under Policy subtree.
      */
     private Policy mPolicy = null;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setPolicy(Policy policy) {
         mPolicy = policy;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public Policy getPolicy() {
         return mPolicy;
     }
@@ -195,15 +196,13 @@ public final class PasspointConfiguration implements Parcelable {
      * Meta data for performing subscription update.
      */
     private UpdateParameter mSubscriptionUpdate = null;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setSubscriptionUpdate(UpdateParameter subscriptionUpdate) {
         mSubscriptionUpdate = subscriptionUpdate;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public UpdateParameter getSubscriptionUpdate() {
         return mSubscriptionUpdate;
     }
@@ -214,15 +213,13 @@ public final class PasspointConfiguration implements Parcelable {
      * identity during EAP authentication.
      */
     private Map<String, byte[]> mTrustRootCertList = null;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setTrustRootCertList(Map<String, byte[]> trustRootCertList) {
         mTrustRootCertList = trustRootCertList;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public Map<String, byte[]> getTrustRootCertList() {
         return mTrustRootCertList;
     }
@@ -234,15 +231,13 @@ public final class PasspointConfiguration implements Parcelable {
      * Use Integer.MIN_VALUE to indicate unset value.
      */
     private int mUpdateIdentifier = Integer.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setUpdateIdentifier(int updateIdentifier) {
         mUpdateIdentifier = updateIdentifier;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public int getUpdateIdentifier() {
         return mUpdateIdentifier;
     }
@@ -253,15 +248,13 @@ public final class PasspointConfiguration implements Parcelable {
      * Use Integer.MIN_VALUE to indicate unset value.
      */
     private int mCredentialPriority = Integer.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setCredentialPriority(int credentialPriority) {
         mCredentialPriority = credentialPriority;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public int getCredentialPriority() {
         return mCredentialPriority;
     }
@@ -273,15 +266,13 @@ public final class PasspointConfiguration implements Parcelable {
      * Use Long.MIN_VALUE to indicate unset value.
      */
     private long mSubscriptionCreationTimeInMillis = Long.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setSubscriptionCreationTimeInMillis(long subscriptionCreationTimeInMillis) {
         mSubscriptionCreationTimeInMillis = subscriptionCreationTimeInMillis;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public long getSubscriptionCreationTimeInMillis() {
         return mSubscriptionCreationTimeInMillis;
     }
@@ -322,15 +313,13 @@ public final class PasspointConfiguration implements Parcelable {
      * specific.
      */
     private String mSubscriptionType = null;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setSubscriptionType(String subscriptionType) {
         mSubscriptionType = subscriptionType;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public String getSubscriptionType() {
         return mSubscriptionType;
     }
@@ -341,15 +330,13 @@ public final class PasspointConfiguration implements Parcelable {
      * “pay as you go” - PAYG service). A non-zero value specifies the usage interval in minutes.
      */
     private long mUsageLimitUsageTimePeriodInMinutes = Long.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setUsageLimitUsageTimePeriodInMinutes(long usageLimitUsageTimePeriodInMinutes) {
         mUsageLimitUsageTimePeriodInMinutes = usageLimitUsageTimePeriodInMinutes;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public long getUsageLimitUsageTimePeriodInMinutes() {
         return mUsageLimitUsageTimePeriodInMinutes;
     }
@@ -361,15 +348,13 @@ public final class PasspointConfiguration implements Parcelable {
      * Use Long.MIN_VALUE to indicate unset value.
      */
     private long mUsageLimitStartTimeInMillis = Long.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setUsageLimitStartTimeInMillis(long usageLimitStartTimeInMillis) {
         mUsageLimitStartTimeInMillis = usageLimitStartTimeInMillis;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public long getUsageLimitStartTimeInMillis() {
         return mUsageLimitStartTimeInMillis;
     }
@@ -381,15 +366,13 @@ public final class PasspointConfiguration implements Parcelable {
      * Use Long.MIN_VALUE to indicate unset value.
      */
     private long mUsageLimitDataLimit = Long.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setUsageLimitDataLimit(long usageLimitDataLimit) {
         mUsageLimitDataLimit = usageLimitDataLimit;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public long getUsageLimitDataLimit() {
         return mUsageLimitDataLimit;
     }
@@ -399,15 +382,13 @@ public final class PasspointConfiguration implements Parcelable {
      * A value of zero indicate unlimited time usage.
      */
     private long mUsageLimitTimeLimitInMinutes = Long.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setUsageLimitTimeLimitInMinutes(long usageLimitTimeLimitInMinutes) {
         mUsageLimitTimeLimitInMinutes = usageLimitTimeLimitInMinutes;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public long getUsageLimitTimeLimitInMinutes() {
         return mUsageLimitTimeLimitInMinutes;
     }
@@ -419,16 +400,12 @@ public final class PasspointConfiguration implements Parcelable {
      */
     private Map<String, String> mServiceFriendlyNames = null;
 
-    /**
-     * @hide
-     */
+    @Hide
     public void setServiceFriendlyNames(Map<String, String> serviceFriendlyNames) {
         mServiceFriendlyNames = serviceFriendlyNames;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public Map<String, String> getServiceFriendlyNames() {
         return mServiceFriendlyNames;
     }
@@ -440,8 +417,8 @@ public final class PasspointConfiguration implements Parcelable {
      * first string in the list will be returned.  A null will be returned if the list is empty.
      *
      * @return String matching the default locale, null otherwise
-     * @hide
      */
+    @Hide
     public String getServiceFriendlyName() {
         if (mServiceFriendlyNames == null || mServiceFriendlyNames.isEmpty()) return null;
         String lang = Locale.getDefault().getLanguage();
@@ -473,8 +450,8 @@ public final class PasspointConfiguration implements Parcelable {
     /**
      * Set the carrier ID associated with current configuration.
      * @param carrierId {@code mCarrierId}
-     * @hide
      */
+    @Hide
     public void setCarrierId(int carrierId) {
         this.mCarrierId = carrierId;
     }
@@ -482,8 +459,8 @@ public final class PasspointConfiguration implements Parcelable {
     /**
      * Get the carrier ID associated with current configuration.
      * @return {@code mCarrierId}
-     * @hide
      */
+    @Hide
     public int getCarrierId() {
         return mCarrierId;
     }
@@ -491,8 +468,8 @@ public final class PasspointConfiguration implements Parcelable {
     /**
      * Set the subscription ID associated with current configuration.
      * @param subscriptionId {@code mSubscriptionId}
-     * @hide
      */
+    @Hide
     public void setSubscriptionId(int subscriptionId) {
         this.mSubscriptionId = subscriptionId;
     }
@@ -500,24 +477,24 @@ public final class PasspointConfiguration implements Parcelable {
     /**
      * Get the carrier ID associated with current configuration.
      * @return {@code mSubscriptionId}
-     * @hide
      */
+    @Hide
     public int getSubscriptionId() {
         return mSubscriptionId;
     }
 
     /**
      * Set the subscription group uuid associated with current configuration.
-     * @hide
      */
+    @Hide
     public void setSubscriptionGroup(ParcelUuid subscriptionGroup) {
         this.mSubscriptionGroup = subscriptionGroup;
     }
 
     /**
      * Get the subscription group uuid associated with current configuration.
-     * @hide
      */
+    @Hide
     public ParcelUuid getSubscriptionGroup() {
         return this.mSubscriptionGroup;
     }
@@ -545,21 +522,21 @@ public final class PasspointConfiguration implements Parcelable {
     /**
      * Indicate whether the network is oem paid or not. Networks are considered oem paid
      * if the corresponding connection is only available to system apps.
-     * @hide
      */
+    @Hide
     private boolean mIsOemPaid;
 
     /**
      * Indicate whether the network is oem private or not. Networks are considered oem private
      * if the corresponding connection is only available to system apps.
-     * @hide
      */
+    @Hide
     private boolean mIsOemPrivate;
 
     /**
      * Indicate whether or not the network is a carrier merged network.
-     * @hide
      */
+    @Hide
     private boolean mIsCarrierMerged;
 
     /**
@@ -583,8 +560,8 @@ public final class PasspointConfiguration implements Parcelable {
      * this Passpoint network.
      *
      * @param autojoinEnabled true to be considered for framework auto-connection, false otherwise.
-     * @hide
      */
+    @Hide
     public void setAutojoinEnabled(boolean autojoinEnabled) {
         mIsAutojoinEnabled = autojoinEnabled;
     }
@@ -595,8 +572,8 @@ public final class PasspointConfiguration implements Parcelable {
      * network. Otherwise, the framework will use the device MAC address.
      *
      * @param enabled true to use randomized MAC address, false to use device MAC address.
-     * @hide
      */
+    @Hide
     public void setMacRandomizationEnabled(boolean enabled) {
         mIsMacRandomizationEnabled = enabled;
     }
@@ -609,8 +586,8 @@ public final class PasspointConfiguration implements Parcelable {
      * for connections to this passpoint configuration.
      * @param enabled true to use non-persistent MAC randomization, false to use persistent MAC
      *                randomization.
-     * @hide
      */
+    @Hide
     public void setNonPersistentMacRandomizationEnabled(boolean enabled) {
         mIsNonPersistentMacRandomizationEnabled = enabled;
     }
@@ -619,8 +596,8 @@ public final class PasspointConfiguration implements Parcelable {
      * Sets the metered override setting for this Passpoint configuration.
      *
      * @param meteredOverride One of the values in {@link MeteredOverride}
-     * @hide
      */
+    @Hide
     public void setMeteredOverride(@MeteredOverride int meteredOverride) {
         mMeteredOverride = meteredOverride;
     }
@@ -669,56 +646,56 @@ public final class PasspointConfiguration implements Parcelable {
      * locally generated MAC will be used for all connections to this passpoint configuration.
      *
      * @return true for enhanced MAC randomization enabled. False for disabled.
-     * @hide
      */
+    @Hide
     public boolean isNonPersistentMacRandomizationEnabled() {
         return mIsNonPersistentMacRandomizationEnabled;
     }
 
     /**
      * Set whether the network is oem paid or not.
-     * @hide
      */
+    @Hide
     public void setOemPaid(boolean isOemPaid) {
         mIsOemPaid = isOemPaid;
     }
 
     /**
      * Get whether the network is oem paid or not.
-     * @hide
      */
+    @Hide
     public boolean isOemPaid() {
         return mIsOemPaid;
     }
 
     /**
      * Set whether the network is oem private or not.
-     * @hide
      */
+    @Hide
     public void setOemPrivate(boolean isOemPrivate) {
         mIsOemPrivate = isOemPrivate;
     }
 
     /**
      * Get whether the network is oem private or not.
-     * @hide
      */
+    @Hide
     public boolean isOemPrivate() {
         return mIsOemPrivate;
     }
 
     /**
      * Set whether the network is carrier merged or not.
-     * @hide
      */
+    @Hide
     public void setCarrierMerged(boolean isCarrierMerged) {
         mIsCarrierMerged = isCarrierMerged;
     }
 
     /**
      * Get whether the network is carrier merged or not.
-     * @hide
      */
+    @Hide
     public boolean isCarrierMerged() {
         return mIsCarrierMerged;
     }
@@ -940,8 +917,8 @@ public final class PasspointConfiguration implements Parcelable {
      * Validate the R1 configuration data.
      *
      * @return true on success or false on failure
-     * @hide
      */
+    @Hide
     public boolean validate() {
         // Optional: PerProviderSubscription/<X+>/SubscriptionUpdate
         if (mSubscriptionUpdate != null && !mSubscriptionUpdate.validate()) {
@@ -954,8 +931,8 @@ public final class PasspointConfiguration implements Parcelable {
      * Validate the R2 configuration data.
      *
      * @return true on success or false on failure
-     * @hide
      */
+    @Hide
     public boolean validateForR2() {
         // Required: PerProviderSubscription/UpdateIdentifier
         if (mUpdateIdentifier == Integer.MIN_VALUE) {

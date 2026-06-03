@@ -16,6 +16,7 @@
 
 package android.net.wifi.util;
 
+import android.annotation.Hide;
 import android.content.ApexEnvironment;
 import android.content.pm.ApplicationInfo;
 import android.os.Build;
@@ -29,8 +30,8 @@ import java.io.File;
  * Provides access to environment variables.
  *
  * Note: @hide methods copied from android.os.Environment
- * @hide
  */
+@Hide
 public class Environment {
     /**
      * Wifi apex name.

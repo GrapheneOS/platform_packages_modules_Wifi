@@ -17,6 +17,7 @@
 package android.net.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -108,7 +109,7 @@ public final class RangingRequest implements Parcelable {
     @FlaggedApi(Flags.FLAG_SECURE_RANGING)
     public static final int SECURITY_MODE_SECURE_AUTH = 2;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"SECURITY_MODE_"}, value = {SECURITY_MODE_OPEN, SECURITY_MODE_OPPORTUNISTIC,
             SECURITY_MODE_SECURE_AUTH})
     @Retention(RetentionPolicy.SOURCE)
@@ -153,13 +154,13 @@ public final class RangingRequest implements Parcelable {
         return MAX_RTT_BURST_SIZE;
     }
 
-    /** @hide */
+    @Hide
     public final List<ResponderConfig> mRttPeers;
 
-    /** @hide */
+    @Hide
     public final int mRttBurstSize;
 
-    /** @hide */
+    @Hide
     public final int mSecurityMode;
 
     /**
@@ -167,7 +168,7 @@ public final class RangingRequest implements Parcelable {
      */
     private @NonNull List<OuiKeyedData> mVendorData;
 
-    /** @hide */
+    @Hide
     private RangingRequest(List<ResponderConfig> rttPeers, int rttBurstSize,
             @SecurityMode int securityMode, @NonNull List<OuiKeyedData> vendorData) {
         mRttPeers = rttPeers;
@@ -271,7 +272,7 @@ public final class RangingRequest implements Parcelable {
         }
     };
 
-    /** @hide */
+    @Hide
     @Override
     public String toString() {
         StringJoiner sj = new StringJoiner(", ", "RangingRequest: mRttPeers=[", "]");
@@ -284,7 +285,7 @@ public final class RangingRequest implements Parcelable {
         return sj.toString();
     }
 
-    /** @hide */
+    @Hide
     public void enforceValidity(boolean awareSupported) {
         if (mRttPeers.size() > MAX_PEERS) {
             throw new IllegalArgumentException(

@@ -20,6 +20,7 @@ import static android.net.wifi.WifiConfiguration.INVALID_NETWORK_ID;
 
 import android.Manifest;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -151,13 +152,13 @@ public class WifiInfo implements TransportInfo, Parcelable {
     @SystemApi
     public static final int INVALID_RSSI = -127;
 
-    /** @hide **/
+    @Hide
     public static final int UNKNOWN_FREQUENCY = -1;
 
-    /** @hide **/
+    @Hide
     public static final int MIN_RSSI = -126;
 
-    /** @hide **/
+    @Hide
     public static final int MAX_RSSI = 200;
 
     /** Unknown security type. */
@@ -197,8 +198,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Unknown security type that cannot be converted to
      * DevicePolicyManager.WifiSecurity security type.
-     * @hide
      */
+    @Hide
     public static final int DPM_SECURITY_TYPE_UNKNOWN = -1;
 
     /** @see #isPrimary() - No permission to access the field.  */
@@ -208,7 +209,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /** @see #isPrimary() - true */
     private static final int IS_PRIMARY_TRUE = 1;
     /** Tri state to store {@link #isPrimary()} field. */
-    /** @hide */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "IS_PRIMARY_" }, value = {
             IS_PRIMARY_NO_PERMISSION, IS_PRIMARY_FALSE, IS_PRIMARY_TRUE
@@ -336,23 +338,26 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Running total count of lost (not ACKed) transmitted unicast data packets.
-     * @hide
      */
+    @Hide
     public long txBad;
+
     /**
      * Running total count of transmitted unicast data retry packets.
-     * @hide
      */
+    @Hide
     public long txRetries;
+
     /**
      * Running total count of successfully transmitted (ACKed) unicast data packets.
-     * @hide
      */
+    @Hide
     public long txSuccess;
+
     /**
      * Running total count of received unicast data packets.
-     * @hide
      */
+    @Hide
     public long rxSuccess;
 
     private double mLostTxPacketsPerSecond;
@@ -372,7 +377,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mLostTxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     public void setLostTxPacketsPerSecond(double lostTxPacketsPerSecond) {
         mLostTxPacketsPerSecond = lostTxPacketsPerSecond;
     }
@@ -389,7 +394,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mTxRetriedTxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     public void setRetriedTxPacketsRate(double txRetriedTxPacketsPerSecond) {
         mTxRetriedTxPacketsPerSecond = txRetriedTxPacketsPerSecond;
     }
@@ -406,7 +411,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mSuccessfulTxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     public void setSuccessfulTxPacketsPerSecond(double successfulTxPacketsPerSecond) {
         mSuccessfulTxPacketsPerSecond = successfulTxPacketsPerSecond;
     }
@@ -423,12 +428,12 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mSuccessfulRxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     public void setSuccessfulRxPacketsPerSecond(double successfulRxPacketsPerSecond) {
         mSuccessfulRxPacketsPerSecond = successfulRxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public int score;
 
@@ -442,15 +447,15 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return score;
     }
 
-    /** @hide */
+    @Hide
     public void setScore(int score) {
         this.score = score;
     }
 
-    /** @hide */
+    @Hide
     private boolean mIsUsable = true;
 
-    /** @hide */
+    @Hide
     public boolean isUsable() {
         return mIsUsable;
     }
@@ -458,8 +463,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * This could be set to false by the external scorer when the network quality is bad.
      * The wifi module could use this information in network selection.
-     * @hide
      */
+    @Hide
     public void setUsable(boolean isUsable) {
         mIsUsable = isUsable;
     }
@@ -495,7 +500,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /** List of {@link OuiKeyedData} providing vendor-specific configuration data. */
     private @NonNull List<OuiKeyedData> mVendorData;
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public WifiInfo() {
         mWifiSsid = null;
@@ -518,7 +523,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         mMaxSupportedTxLinkSpeed = LINK_SPEED_UNKNOWN;
     }
 
-    /** @hide */
+    @Hide
     public void reset() {
         setInetAddress(null);
         setBSSID(null);
@@ -564,7 +569,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         mVendorData = Collections.emptyList();
     }
 
-    /** @hide */
+    @Hide
     public void resetMultiLinkInfo() {
         setApMldMacAddress(null);
         mApMloLinkId = MloLink.INVALID_MLO_LINK_ID;
@@ -573,16 +578,16 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Copy constructor
-     * @hide
      */
+    @Hide
     public WifiInfo(WifiInfo source) {
         this(source, NetworkCapabilities.REDACT_NONE);
     }
 
     /**
      * Copy constructor
-     * @hide
      */
+    @Hide
     private WifiInfo(WifiInfo source, long redactions) {
         if (source != null) {
             mSupplicantState = source.mSupplicantState;
@@ -686,8 +691,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
         /**
          * Set the AP MLD (Multi-Link Device) MAC Address.
          * @see WifiInfo#getApMldMacAddress()
-         * @hide
          */
+        @Hide
         @Nullable
         public Builder setApMldMacAddress(@Nullable MacAddress address) {
             mWifiInfo.setApMldMacAddress(address);
@@ -697,8 +702,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
         /**
          * Set the access point Multi-Link Operation (MLO) link-id.
          * @see WifiInfo#getApMloLinkId()
-         * @hide
          */
+        @Hide
         public Builder setApMloLinkId(int linkId) {
             mWifiInfo.setApMloLinkId(linkId);
             return this;
@@ -708,8 +713,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
          * Set the Multi-Link Operation (MLO) affiliated Links.
          * Only applicable for Wi-Fi 7 access points.
          * @see WifiInfo#getAffiliatedMloLinks()
-         * @hide
          */
+        @Hide
         public Builder setAffiliatedMloLinks(@NonNull List<MloLink> links) {
             mWifiInfo.setAffiliatedMloLinks(links);
             return this;
@@ -759,8 +764,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
         /**
          * Enable or Disable Peer TID-To-Link Mapping Negotiation Capability.
          * See {@link WifiInfo#isApTidToLinkMappingNegotiationSupported()}
-         * @hide
          */
+        @Hide
         @NonNull
         public Builder enableApTidToLinkMappingNegotiationSupport(boolean enable) {
             mWifiInfo.enableApTidToLinkMappingNegotiationSupport(enable);
@@ -776,7 +781,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     public void setSSID(WifiSsid wifiSsid) {
         mWifiSsid = wifiSsid;
     }
@@ -807,13 +812,13 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return WifiManager.UNKNOWN_SSID;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public WifiSsid getWifiSsid() {
         return mWifiSsid;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setBSSID(String BSSID) {
         mBSSID = BSSID;
@@ -821,16 +826,16 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Set the access point Multi-Link Device (MLD) MAC Address.
-     * @hide
      */
+    @Hide
     public void setApMldMacAddress(@Nullable MacAddress address) {
         mApMldMacAddress = address;
     }
 
     /**
      * Set the access point Multi-Link Operation (MLO) link-id
-     * @hide
      */
+    @Hide
     public void setApMloLinkId(int linkId) {
         mApMloLinkId = linkId;
     }
@@ -845,9 +850,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Set the Multi-Link Operation (MLO) affiliated Links.
      * Only applicable for Wi-Fi 7 access points.
-     *
-     * @hide
      */
+    @Hide
     public void setAffiliatedMloLinks(@NonNull List<MloLink> links) {
         mAffiliatedMloLinks = new ArrayList<MloLink>(links);
         mapAffiliatedMloLinks();
@@ -860,9 +864,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * @param macAddress value to be set in the link.
      *
      * @return true on success, false on failure
-     *
-     * @hide
      */
+    @Hide
     public boolean updateMloLinkStaAddress(int linkId, MacAddress macAddress) {
         for (MloLink link : mAffiliatedMloLinks) {
             if (link.getLinkId() == linkId) {
@@ -880,9 +883,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * @param state value to be set in the link as one of {@link MloLink.MloLinkState}
      *
      * @return true on success, false on failure
-     *
-     * @hide
      */
+    @Hide
     public boolean updateMloLinkState(int linkId, @MloLink.MloLinkState int state) {
         if (!MloLink.isValidState(state)) {
             return false;
@@ -961,7 +963,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return new ArrayList<MloLink>(mAffiliatedMloLinks);
     }
 
-    /** @hide */
+    @Hide
     public MloLink getAffiliatedMloLink(int linkId) {
         return mAffiliatedMloLinksMap.get(linkId);
     }
@@ -1004,7 +1006,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mRssi;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setRssi(int rssi) {
         if (rssi < INVALID_RSSI)
@@ -1015,17 +1017,15 @@ public class WifiInfo implements TransportInfo, Parcelable {
         mLastRssiUpdateMillis = SystemClock.elapsedRealtime();
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public long getLastRssiUpdateMillis() {
         return mLastRssiUpdateMillis;
     }
 
     /**
      * Sets the Wi-Fi standard
-     * @hide
      */
+    @Hide
     public void setWifiStandard(@WifiAnnotations.WifiStandard int wifiStandard) {
         mWifiStandard = wifiStandard;
     }
@@ -1050,7 +1050,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mLinkSpeed;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setLinkSpeed(int linkSpeed) {
         mLinkSpeed = linkSpeed;
@@ -1080,56 +1080,56 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Update the last transmitted packet bit rate in Mbps.
-     * @hide
      */
+    @Hide
     public void setTxLinkSpeedMbps(int txLinkSpeed) {
         mTxLinkSpeed = txLinkSpeed;
     }
 
     /**
      * Set the maximum supported transmit link speed in Mbps
-     * @hide
      */
+    @Hide
     public void setMaxSupportedTxLinkSpeedMbps(int maxSupportedTxLinkSpeed) {
         mMaxSupportedTxLinkSpeed = maxSupportedTxLinkSpeed;
     }
 
     /**
      * Sets the estimated actual TX throughput
-     * @hide
      */
+    @Hide
     public void setCalculatedTxKbps(int calculatedTxKbps) {
         mCalculatedTxKbps = calculatedTxKbps;
     }
 
     /**
      * Gets the estimated TX throughput
-     * @hide
      */
+    @Hide
     public int getCalculatedTxKbps() {
         return mCalculatedTxKbps;
     }
 
     /**
      * Sets the estimated actual RX throughput
-     * @hide
      */
+    @Hide
     public void setCalculatedRxKbps(int calculatedRxKbps) {
         mCalculatedRxKbps = calculatedRxKbps;
     }
 
     /**
      * Gets the estimated RX throughput
-     * @hide
      */
+    @Hide
     public int getCalculatedRxKbps() {
         return mCalculatedRxKbps;
     }
 
     /**
      * Update the maximum supported transmit link speed in Mbps
-     * @hide
      */
+    @Hide
     public boolean updateMaxSupportedMloTxLinkSpeedMbps(int linkId, int maxSupportedTxLinkSpeed) {
         for (MloLink link : mAffiliatedMloLinks) {
             if (link.getLinkId() == linkId) {
@@ -1163,8 +1163,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Update the maximum supported receive link speed in Mbps
-     * @hide
      */
+    @Hide
     public boolean updateMaxSupportedMloRxLinkSpeedMbps(int linkId, int maxSupportedRxLinkSpeed) {
         for (MloLink link : mAffiliatedMloLinks) {
             if (link.getLinkId() == linkId) {
@@ -1177,16 +1177,16 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Update the last received packet bit rate in Mbps.
-     * @hide
      */
+    @Hide
     public void setRxLinkSpeedMbps(int rxLinkSpeed) {
         mRxLinkSpeed = rxLinkSpeed;
     }
 
     /**
      * Set the maximum supported receive link speed in Mbps
-     * @hide
      */
+    @Hide
     public void setMaxSupportedRxLinkSpeedMbps(int maxSupportedRxLinkSpeed) {
         mMaxSupportedRxLinkSpeed = maxSupportedRxLinkSpeed;
     }
@@ -1202,31 +1202,25 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mFrequency;
     }
 
-    /** @hide */
+    @Hide
     public void setFrequency(int frequency) {
         this.mFrequency = frequency;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Keep
     public boolean is24GHz() {
         return ScanResult.is24GHz(mFrequency);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Keep
     @UnsupportedAppUsage
     public boolean is5GHz() {
         return ScanResult.is5GHz(mFrequency);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Keep
     public boolean is6GHz() {
         return ScanResult.is6GHz(mFrequency);
@@ -1235,8 +1229,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Record the MAC address of the WLAN interface
      * @param macAddress the MAC address in {@code XX:XX:XX:XX:XX:XX} form
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public void setMacAddress(String macAddress) {
         this.mMacAddress = macAddress;
@@ -1258,9 +1252,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * @return true if {@link #getMacAddress()} has a real MAC address.
-     *
-     * @hide
      */
+    @Hide
     public boolean hasRealMacAddress() {
         return mMacAddress != null && !DEFAULT_MAC_ADDRESS.equals(mMacAddress);
     }
@@ -1270,20 +1263,20 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * being metered.
      *
      * @see WifiConfiguration#isMetered(WifiConfiguration, WifiInfo)
-     * @hide
      */
+    @Hide
     public void setMeteredHint(boolean meteredHint) {
         mMeteredHint = meteredHint;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     @Keep
     public boolean getMeteredHint() {
         return mMeteredHint;
     }
 
-    /** @hide */
+    @Hide
     public void setEphemeral(boolean ephemeral) {
         mEphemeral = ephemeral;
     }
@@ -1299,7 +1292,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mEphemeral;
     }
 
-    /** @hide */
+    @Hide
     public void setTrusted(boolean trusted) {
         mTrusted = trusted;
     }
@@ -1313,7 +1306,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mTrusted;
     }
 
-    /** @hide */
+    @Hide
     public void setRestricted(boolean restricted) {
         mRestricted = restricted;
     }
@@ -1328,7 +1321,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mRestricted;
     }
 
-    /** @hide */
+    @Hide
     public void setOemPaid(boolean oemPaid) {
         mOemPaid = oemPaid;
     }
@@ -1346,7 +1339,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mOemPaid;
     }
 
-    /** @hide */
+    @Hide
     public void setOemPrivate(boolean oemPrivate) {
         mOemPrivate = oemPrivate;
     }
@@ -1364,9 +1357,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mOemPrivate;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void setCarrierMerged(boolean carrierMerged) {
         mCarrierMerged = carrierMerged;
     }
@@ -1385,7 +1376,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
     }
 
 
-    /** @hide */
+    @Hide
     public void setOsuAp(boolean osuAp) {
         mOsuAp = osuAp;
     }
@@ -1400,7 +1391,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mFqdn != null && mProviderFriendlyName != null;
     }
 
-    /** @hide */
+    @Hide
     public void setFQDN(@Nullable String fqdn) {
         mFqdn = fqdn;
     }
@@ -1417,7 +1408,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mFqdn;
     }
 
-    /** @hide */
+    @Hide
     public void setProviderFriendlyName(@Nullable String providerFriendlyName) {
         mProviderFriendlyName = providerFriendlyName;
     }
@@ -1435,7 +1426,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mProviderFriendlyName;
     }
 
-    /** @hide */
+    @Hide
     public void setRequestingPackageName(@Nullable String packageName) {
         mRequestingPackageName = packageName;
     }
@@ -1450,7 +1441,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mRequestingPackageName;
     }
 
-    /** @hide */
+    @Hide
     public void setSubscriptionId(int subId) {
         mSubscriptionId = subId;
     }
@@ -1472,7 +1463,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
     }
 
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setNetworkId(int id) {
         mNetworkId = id;
@@ -1501,13 +1492,13 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mSupplicantState;
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public void setSupplicantState(SupplicantState state) {
         mSupplicantState = state;
     }
 
-    /** @hide */
+    @Hide
     public void setInetAddress(InetAddress address) {
         mIpAddress = address;
     }
@@ -1537,8 +1528,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Sets whether or not this network is using a hidden SSID. This value should be set from the
      * corresponding {@link WifiConfiguration} of the network.
-     * @hide
      */
+    @Hide
     public void setHiddenSSID(boolean isHiddenSsid) {
         mIsHiddenSsid = isHiddenSsid;
     }
@@ -1585,7 +1576,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return removeDoubleQuotes(string);
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     @Nullable
     @Keep
@@ -1660,8 +1651,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public int describeContents() {
         return 0;
     }
@@ -1680,8 +1671,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mNetworkId);
         dest.writeInt(mRssi);
@@ -1747,8 +1738,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public static final @android.annotation.NonNull Creator<WifiInfo> CREATOR =
         new Creator<WifiInfo>() {
@@ -1824,8 +1815,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * Set the Passpoint unique identifier for the current connection
      *
      * @param passpointUniqueId Unique identifier
-     * @hide
      */
+    @Hide
     public void setPasspointUniqueId(@Nullable String passpointUniqueId) {
         mPasspointUniqueId = passpointUniqueId;
     }
@@ -1842,8 +1833,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Set the information elements found in the becaon of the connected bssid.
-     * @hide
      */
+    @Hide
     public void setInformationElements(@Nullable List<ScanResult.InformationElement> infoElements) {
         if (infoElements == null) {
             mInformationElements = null;
@@ -1870,8 +1861,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * @see #isPrimary()
-     * @hide
      */
+    @Hide
     public void setIsPrimary(boolean isPrimary) {
         mIsPrimary = isPrimary ? IS_PRIMARY_TRUE : IS_PRIMARY_FALSE;
     }
@@ -2068,16 +2059,16 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Set the security type of the current connection
-     * @hide
      */
+    @Hide
     public void setCurrentSecurityType(@WifiConfiguration.SecurityType int securityType) {
         mSecurityType = convertWifiConfigurationSecurityType(securityType);
     }
 
     /**
      * Clear the last set security type
-     * @hide
      */
+    @Hide
     public void clearCurrentSecurityType() {
         mSecurityType = SECURITY_TYPE_UNKNOWN;
     }
@@ -2095,8 +2086,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * Converts the WifiConfiguration.SecurityType to a WifiInfo.SecurityType
      * @param wifiConfigSecurity WifiConfiguration.SecurityType to convert
      * @return security type as a WifiInfo.SecurityType
-     * @hide
      */
+    @Hide
     public static @WifiAnnotations.SecurityType int convertWifiConfigurationSecurityType(
             @WifiConfiguration.SecurityType int wifiConfigSecurity) {
         switch (wifiConfigSecurity) {
@@ -2136,8 +2127,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * @param securityType WifiInfo.SecurityType to convert
      * @return DevicePolicyManager.WifiSecurity security level, or
      * {@link #DPM_SECURITY_TYPE_UNKNOWN} for unknown security types
-     * @hide
      */
+    @Hide
     public static int convertSecurityTypeToDpmWifiSecurity(
             @WifiAnnotations.SecurityType int securityType, boolean isWepExcludedFromPersonal) {
         switch (securityType) {
@@ -2166,8 +2157,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
 
     /**
      * Returns the rank of the security level. Higher rank means more secure.
-     * @hide
      */
+    @Hide
     public static int getSecurityLevelRank(int level) {
         return switch (level) {
             case DevicePolicyManager.WIFI_SECURITY_OPEN -> 0;
@@ -2186,8 +2177,8 @@ public class WifiInfo implements TransportInfo, Parcelable {
      * See: {@link WifiConfiguration#getNetworkKeyFromSecurityType(int)}.
      *
      * @param currentNetworkKey the network key of the current Wi-Fi network.
-     * @hide
      */
+    @Hide
     public void setNetworkKey(@NonNull String currentNetworkKey) {
         mNetworkKey = currentNetworkKey;
     }
@@ -2216,7 +2207,7 @@ public class WifiInfo implements TransportInfo, Parcelable {
         return mApTidToLinkMappingNegotiationSupported;
     }
 
-    /** @hide */
+    @Hide
     public void enableApTidToLinkMappingNegotiationSupport(boolean enable) {
         mApTidToLinkMappingNegotiationSupported = enable;
     }

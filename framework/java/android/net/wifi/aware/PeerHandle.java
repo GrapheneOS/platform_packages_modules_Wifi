@@ -16,6 +16,8 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.Hide;
+
 /**
  * Opaque object used to represent a Wi-Fi Aware peer. Obtained from discovery sessions in
  * {@link DiscoverySessionCallback#onServiceDiscovered(PeerHandle, byte[], java.util.List)} or
@@ -35,12 +37,13 @@ package android.net.wifi.aware;
  * <p>A parcelable handle object is available with {@link ParcelablePeerHandle}.
  */
 public class PeerHandle {
-    /** @hide */
+
+    @Hide
     public PeerHandle(int peerId) {
         this.peerId = peerId;
     }
 
-    /** @hide */
+    @Hide
     public int peerId;
 
     @Override

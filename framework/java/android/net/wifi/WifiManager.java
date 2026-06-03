@@ -30,6 +30,7 @@ import static android.annotation.RestrictedForEnvironment.ENVIRONMENT_SDK_RUNTIM
 import android.Manifest;
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -163,8 +164,8 @@ public class WifiManager {
     /**
      * Local networks should not be modified by B&R since the user may have
      * updated it with the latest configurations.
-     * @hide
      */
+    @Hide
     @ChangeId
     @EnabledAfter(targetSdkVersion = Build.VERSION_CODES.S_V2)
     public static final long NOT_OVERRIDE_EXISTING_NETWORKS_ON_RESTORE = 234793325L;
@@ -182,16 +183,16 @@ public class WifiManager {
      * It could also imply that there no authentication in progress,
      * this reason code also serves as a reset value.
      * @deprecated This is no longer supported.
-     * @hide
      */
+    @Hide
     @Deprecated
     public static final int ERROR_AUTH_FAILURE_NONE = 0;
 
     /**
      * The reason code if there was a timeout authenticating.
      * @deprecated This is no longer supported.
-     * @hide
      */
+    @Hide
     @Deprecated
     public static final int ERROR_AUTH_FAILURE_TIMEOUT = 1;
 
@@ -199,8 +200,8 @@ public class WifiManager {
      * The reason code if there was a wrong password while
      * authenticating.
      * @deprecated This is no longer supported.
-     * @hide
      */
+    @Hide
     @Deprecated
     public static final int ERROR_AUTH_FAILURE_WRONG_PSWD = 2;
 
@@ -208,15 +209,15 @@ public class WifiManager {
      * The reason code if there was EAP failure while
      * authenticating.
      * @deprecated This is no longer supported.
-     * @hide
      */
+    @Hide
     @Deprecated
     public static final int ERROR_AUTH_FAILURE_EAP_FAILURE = 3;
 
-    /** @hide */
+    @Hide
     public static final int NETWORK_SUGGESTIONS_MAX_PER_APP_LOW_RAM = 256;
 
-    /** @hide */
+    @Hide
     public static final int NETWORK_SUGGESTIONS_MAX_PER_APP_HIGH_RAM = 1024;
 
     /**
@@ -287,7 +288,7 @@ public class WifiManager {
      */
     public static final int STATUS_NETWORK_SUGGESTIONS_ERROR_RESTRICTED_BY_ADMIN = 8;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "STATUS_NETWORK_SUGGESTIONS_" }, value = {
             STATUS_NETWORK_SUGGESTIONS_SUCCESS,
             STATUS_NETWORK_SUGGESTIONS_ERROR_INTERNAL,
@@ -319,7 +320,7 @@ public class WifiManager {
      */
     public static final int STATUS_SUGGESTION_CONNECTION_FAILURE_IP_PROVISIONING = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"STATUS_SUGGESTION_CONNECTION_FAILURE_"},
             value = {STATUS_SUGGESTION_CONNECTION_FAILURE_UNKNOWN,
                     STATUS_SUGGESTION_CONNECTION_FAILURE_ASSOCIATION,
@@ -359,7 +360,7 @@ public class WifiManager {
     @FlaggedApi(Flags.FLAG_LOCAL_ONLY_CONNECTION_OPTIMIZATION)
     public static final int STATUS_LOCAL_ONLY_CONNECTION_FAILURE_USER_REJECT = 6;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"STATUS_LOCAL_ONLY_CONNECTION_FAILURE_"},
             value = {STATUS_LOCAL_ONLY_CONNECTION_FAILURE_UNKNOWN,
                     STATUS_LOCAL_ONLY_CONNECTION_FAILURE_ASSOCIATION,
@@ -409,7 +410,7 @@ public class WifiManager {
     @FlaggedApi(Flags.FLAG_LOCAL_ONLY_DISCONNECT_REASON)
     public static final int STATUS_LOCAL_ONLY_DISCONNECTION_AIRPLANE_MODE_ON = 4;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"STATUS_LOCAL_ONLY_DISCONNECTION_"},
             value = {STATUS_LOCAL_ONLY_DISCONNECTION_UNKNOWN,
                     STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API,
@@ -448,7 +449,7 @@ public class WifiManager {
      */
     public static final int STATUS_SUGGESTION_APPROVAL_APPROVED_BY_CARRIER_PRIVILEGE = 4;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"STATUS_SUGGESTION_APPROVAL_"},
             value = {STATUS_SUGGESTION_APPROVAL_UNKNOWN,
                     STATUS_SUGGESTION_APPROVAL_PENDING,
@@ -480,7 +481,7 @@ public class WifiManager {
     @SystemApi
     public static final int PNO_SCAN_STATE_ENABLED = 2;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"PNO_SCAN_STATE_"},
             value = {PNO_SCAN_STATE_DISABLED_UNTIL_REBOOT,
                     PNO_SCAN_STATE_DISABLED_UNTIL_WIFI_TOGGLE,
@@ -503,7 +504,7 @@ public class WifiManager {
      */
     public static final int ACTION_REMOVE_SUGGESTION_DISCONNECT = 2;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"ACTION_REMOVE_SUGGESTION_"},
             value = {ACTION_REMOVE_SUGGESTION_LINGER,
                     ACTION_REMOVE_SUGGESTION_DISCONNECT
@@ -513,8 +514,8 @@ public class WifiManager {
 
     /**
      * Only available on Android S or later.
-     * @hide
-     **/
+     */
+    @Hide
     public static final String EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE =
             "EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE";
 
@@ -561,7 +562,7 @@ public class WifiManager {
     @SystemApi
     public static final int PASSPOINT_ROAMING_NETWORK = 1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             API_SCANNING_ENABLED,
@@ -959,8 +960,8 @@ public class WifiManager {
 
     /**
      * Used internally to keep track of boundary.
-     * @hide
      */
+    @Hide
     public static final int API_MAX = 40;
 
     /**
@@ -975,35 +976,34 @@ public class WifiManager {
      *
      * <p>Note: The broadcast is only delivered to registered receivers - no manifest registered
      * components will be launched.
-     *
-     * @hide
      */
+    @Hide
     public static final String ACTION_PASSPOINT_ICON = "android.net.wifi.action.PASSPOINT_ICON";
+
     /**
      * BSSID of an AP in long representation.  The {@link #EXTRA_BSSID} contains BSSID in
      * String representation.
      *
      * Retrieve with {@link android.content.Intent#getLongExtra(String, long)}.
-     *
-     * @hide
      */
+    @Hide
     public static final String EXTRA_BSSID_LONG = "android.net.wifi.extra.BSSID_LONG";
+
     /**
      * Icon data.
      *
      * Retrieve with {@link android.content.Intent#getParcelableExtra(String)} and cast into
      * {@link android.graphics.drawable.Icon}.
-     *
-     * @hide
      */
+    @Hide
     public static final String EXTRA_ICON = "android.net.wifi.extra.ICON";
+
     /**
      * Name of a file.
      *
      * Retrieve with {@link android.content.Intent#getStringExtra(String)}.
-     *
-     * @hide
      */
+    @Hide
     public static final String EXTRA_FILENAME = "android.net.wifi.extra.FILENAME";
 
     /**
@@ -1017,18 +1017,17 @@ public class WifiManager {
      *
      * <p>Note: The broadcast is only delivered to registered receivers - no manifest registered
      * components will be launched.
-     *
-     * @hide
      */
+    @Hide
     public static final String ACTION_PASSPOINT_OSU_PROVIDERS_LIST =
             "android.net.wifi.action.PASSPOINT_OSU_PROVIDERS_LIST";
+
     /**
      * Raw binary data of an ANQP (Access Network Query Protocol) element.
      *
      * Retrieve with {@link android.content.Intent#getByteArrayExtra(String)}.
-     *
-     * @hide
      */
+    @Hide
     public static final String EXTRA_ANQP_ELEMENT_DATA =
             "android.net.wifi.extra.ANQP_ELEMENT_DATA";
 
@@ -1045,27 +1044,26 @@ public class WifiManager {
      *
      * <p>Note: The broadcast is only delivered to registered receivers - no manifest registered
      * components will be launched.
-     *
-     * @hide
      */
+    @Hide
     public static final String ACTION_PASSPOINT_DEAUTH_IMMINENT =
             "android.net.wifi.action.PASSPOINT_DEAUTH_IMMINENT";
+
     /**
      * Flag indicating BSS (Basic Service Set) or ESS (Extended Service Set). This will be set to
      * {@code true} for ESS.
      *
      * Retrieve with {@link android.content.Intent#getBooleanExtra(String, boolean)}.
-     *
-     * @hide
      */
+    @Hide
     public static final String EXTRA_ESS = "android.net.wifi.extra.ESS";
+
     /**
      * Delay in seconds.
      *
      * Retrieve with {@link android.content.Intent#getIntExtra(String, int)}.
-     *
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DELAY = "android.net.wifi.extra.DELAY";
 
     /**
@@ -1081,20 +1079,19 @@ public class WifiManager {
      *
      * <p>Note: The broadcast is only delivered to registered receivers - no manifest registered
      * components will be launched.
-     *
-     * @hide
      */
+    @Hide
     public static final String ACTION_PASSPOINT_SUBSCRIPTION_REMEDIATION =
             "android.net.wifi.action.PASSPOINT_SUBSCRIPTION_REMEDIATION";
+
     /**
      * The protocol supported by the subscription remediation server. The possible values are:
      * 0 - OMA DM
      * 1 - SOAP XML SPP
      *
      * Retrieve with {@link android.content.Intent#getIntExtra(String, int)}.
-     *
-     * @hide
      */
+    @Hide
     public static final String EXTRA_SUBSCRIPTION_REMEDIATION_METHOD =
             "android.net.wifi.extra.SUBSCRIPTION_REMEDIATION_METHOD";
 
@@ -1162,7 +1159,7 @@ public class WifiManager {
      */
     public static final String EXTRA_PREVIOUS_WIFI_STATE = "previous_wifi_state";
 
-    /** @hide */
+    @Hide
     @IntDef(flag = false, prefix = { "WIFI_STATE_" }, value = {
             WIFI_STATE_DISABLING,
             WIFI_STATE_DISABLED,
@@ -1278,7 +1275,7 @@ public class WifiManager {
     @SystemApi
     public static final String EXTRA_WIFI_AP_MODE = "android.net.wifi.extra.WIFI_AP_MODE";
 
-    /** @hide */
+    @Hide
     @IntDef(flag = false, prefix = { "WIFI_AP_STATE_" }, value = {
         WIFI_AP_STATE_DISABLING,
         WIFI_AP_STATE_DISABLED,
@@ -1337,7 +1334,7 @@ public class WifiManager {
     @SystemApi
     public static final int WIFI_AP_STATE_FAILED = 14;
 
-    /** @hide */
+    @Hide
     @IntDef(flag = false, prefix = { "SAP_START_FAILURE_" }, value = {
         SAP_START_FAILURE_GENERAL,
         SAP_START_FAILURE_NO_CHANNEL,
@@ -1376,7 +1373,7 @@ public class WifiManager {
     @SystemApi
     public static final int SAP_START_FAILURE_USER_REJECTED = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(flag = false, prefix = { "SAP_CLIENT_BLOCKED_REASON_" }, value = {
         SAP_CLIENT_BLOCK_REASON_CODE_BLOCKED_BY_USER,
         SAP_CLIENT_BLOCK_REASON_CODE_NO_MORE_STAS,
@@ -1407,11 +1404,11 @@ public class WifiManager {
     /**
      * Client disconnected for unspecified reason. This could for example be because the AP is being
      * shut down.
-     * @hide
      */
+    @Hide
     public static final int SAP_CLIENT_DISCONNECT_REASON_CODE_UNSPECIFIED = 2;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"IFACE_IP_MODE_"}, value = {
             IFACE_IP_MODE_UNSPECIFIED,
@@ -1571,8 +1568,8 @@ public class WifiManager {
      * {@link android.content.Intent#getIntExtra(String, int)}.
      * @see #ERROR_AUTH_FAILURE_#REASON_CODE
      * @deprecated This is no longer supported.
-     * @hide
      */
+    @Hide
     @Deprecated
     public static final String EXTRA_SUPPLICANT_ERROR_REASON = "supplicantErrorReason";
 
@@ -1678,8 +1675,8 @@ public class WifiManager {
      * Call {@link #getBatchedScanResults()} to obtain the results.
      * @deprecated This API is nolonger supported.
      * Use {@link WifiScanner} API
-     * @hide
      */
+    @Hide
     @Deprecated
     @SdkConstant(SdkConstantType.BROADCAST_INTENT_ACTION)
     public static final String BATCHED_SCAN_RESULTS_AVAILABLE_ACTION =
@@ -1700,8 +1697,8 @@ public class WifiManager {
 
     /**
      * @see #ACTION_LINK_CONFIGURATION_CHANGED
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public static final String LINK_CONFIGURATION_CHANGED_ACTION =
             "android.net.wifi.LINK_CONFIGURATION_CHANGED";
@@ -1733,8 +1730,8 @@ public class WifiManager {
      * The lookup key for a {@link android.net.NetworkCapabilities} object associated with the
      * Wi-Fi network. Retrieve with
      * {@link android.content.Intent#getParcelableExtra(String)}.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_NETWORK_CAPABILITIES = "networkCapabilities";
 
     /**
@@ -1812,8 +1809,8 @@ public class WifiManager {
 
     /**
      * Internally used Wi-Fi lock mode representing the case were no locks are held.
-     * @hide
      */
+    @Hide
     public static final int WIFI_MODE_NO_LOCKS_HELD = 0;
 
     /**
@@ -1914,35 +1911,36 @@ public class WifiManager {
      * broadcast, where each level corresponds to a range of RSSI values.
      * The {@link #RSSI_CHANGED_ACTION} broadcast will only fire if the RSSI
      * change is significant enough to change the RSSI signal level.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public static final int RSSI_LEVELS = 5;
 
     //TODO (b/146346676): This needs to be removed, not used in the code.
+
     /**
      * Auto settings in the driver. The driver could choose to operate on both
      * 2.4 GHz and 5 GHz or make a dynamic decision on selecting the band.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public static final int WIFI_FREQUENCY_BAND_AUTO = 0;
 
     /**
      * Operation on 5 GHz alone
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public static final int WIFI_FREQUENCY_BAND_5GHZ = 1;
 
     /**
      * Operation on 2.4 GHz alone
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public static final int WIFI_FREQUENCY_BAND_2GHZ = 2;
 
-    /** @hide */
+    @Hide
     public static final boolean DEFAULT_POOR_NETWORK_AVOIDANCE_ENABLED = false;
 
     /**
@@ -1954,18 +1952,18 @@ public class WifiManager {
 
     /**
      * Maximum length for the WifiLock or MulticastLock tag.
-     * @hide
      */
+    @Hide
     public static final int MAX_LOCK_TAG_LENGTH = 255;
 
     /** Indicates an invalid SSID. */
     public static final String UNKNOWN_SSID = "<unknown ssid>";
 
-    /** @hide */
+    @Hide
     public static final MacAddress ALL_ZEROS_MAC_ADDRESS =
             MacAddress.fromString("00:00:00:00:00:00");
 
-    /** @hide */
+    @Hide
     @IntDef(flag = false, prefix = { "WIFI_MULTI_INTERNET_MODE_" }, value = {
         WIFI_MULTI_INTERNET_MODE_DISABLED,
         WIFI_MULTI_INTERNET_MODE_DBS_AP,
@@ -2043,7 +2041,7 @@ public class WifiManager {
     @SystemApi
     public static final int QOS_REQUEST_STATUS_FAILURE_UNKNOWN = 4;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"QOS_REQUEST_STATUS_"}, value = {
             QOS_REQUEST_STATUS_TRACKING,
@@ -2149,7 +2147,7 @@ public class WifiManager {
     @SystemApi
     public static final int MLO_MODE_LOW_POWER = 3;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"MLO_MODE_"}, value = {
             MLO_MODE_DEFAULT,
@@ -2180,9 +2178,7 @@ public class WifiManager {
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public static final int ROAMING_MODE_AGGRESSIVE = 2;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"ROAMING_MODE_"}, value = {
             ROAMING_MODE_NONE,
@@ -2199,9 +2195,9 @@ public class WifiManager {
      *
      * @param context the application context
      * @param service the Binder interface
-     * @hide - hide this because it takes in a parameter of type IWifiManager, which
      * is a system private class.
      */
+    @Hide
     public WifiManager(@NonNull Context context, @NonNull IWifiManager service) {
         mContext = context;
         mService = service;
@@ -3127,7 +3123,7 @@ public class WifiManager {
          */
         public static final int STATUS_INVALID_CONFIGURATION_ENTERPRISE = 10;
 
-        /** @hide */
+        @Hide
         @IntDef(prefix = { "STATUS_" }, value = {
                 STATUS_SUCCESS,
                 STATUS_FAILURE_UNKNOWN,
@@ -3334,8 +3330,8 @@ public class WifiManager {
 
     /**
      * Callback proxy for NetworkRequestUserSelectionCallback objects.
-     * @hide
      */
+    @Hide
     private class NetworkRequestUserSelectionCallbackProxy implements
             NetworkRequestUserSelectionCallback {
         private final INetworkRequestUserSelectionCallback mCallback;
@@ -3375,8 +3371,8 @@ public class WifiManager {
 
     /**
      * Callback proxy for NetworkRequestMatchCallback objects.
-     * @hide
      */
+    @Hide
     private class NetworkRequestMatchCallbackProxy extends INetworkRequestMatchCallback.Stub {
         private final Executor mExecutor;
         private final NetworkRequestMatchCallback mCallback;
@@ -3673,7 +3669,7 @@ public class WifiManager {
                 mContext.getSystemService(ActivityManager.class).isLowRamDevice());
     }
 
-    /** @hide */
+    @Hide
     public static int getMaxNumberOfNetworkSuggestionsPerApp(boolean isLowRamDevice) {
         return isLowRamDevice
                 ? NETWORK_SUGGESTIONS_MAX_PER_APP_LOW_RAM
@@ -3772,8 +3768,8 @@ public class WifiManager {
      * @param fileName Name of the icon file (remote file) to query from the AP
      *
      * @throws UnsupportedOperationException if Passpoint is not enabled on the device.
-     * @hide
      */
+    @Hide
     public void queryPasspointIcon(long bssid, String fileName) {
         try {
             mService.queryPasspointIcon(bssid, fileName);
@@ -3786,8 +3782,8 @@ public class WifiManager {
      * Match the currently associated network against the SP matching the given FQDN
      * @param fqdn FQDN of the SP
      * @return ordinal [HomeProvider, RoamingProvider, Incomplete, None, Declined]
-     * @hide
      */
+    @Hide
     public int matchProviderWithCurrentNetwork(String fqdn) {
         try {
             return mService.matchProviderWithCurrentNetwork(fqdn);
@@ -4027,207 +4023,239 @@ public class WifiManager {
         return isWifiEnabled();
     }
 
-    /** @hide */
+    @Hide
     public static final int WIFI_FEATURE_INFRA            = 0;  // Basic infrastructure mode
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_PASSPOINT        = 2;  // Support for GAS/ANQP
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_P2P              = 3;  // Wifi-Direct
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_MOBILE_HOTSPOT   = 4;  // Soft AP
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_SCANNER          = 5;  // WifiScanner APIs
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_AWARE            = 6;  // Wi-Fi Aware networking
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_D2D_RTT          = 7;  // Device-to-device RTT
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_D2AP_RTT         = 8;  // Device-to-AP RTT
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_PNO              = 10;  // Preferred network offload
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_TDLS             = 12; // Tunnel directed link setup
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_TDLS_OFFCHANNEL  = 13; // TDLS off channel
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_AP_STA           = 15; // AP STA Concurrency
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_LINK_LAYER_STATS = 16; // Link layer stats
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_LOGGER           = 17; // WiFi Logger
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_RSSI_MONITOR     = 19; // RSSI Monitor
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_MKEEP_ALIVE      = 20; // mkeep_alive
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_CONFIG_NDO       = 21; // ND offload
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_CONTROL_ROAMING  = 23; // Control firmware roaming
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_IE_WHITELIST     = 24; // Probe IE white listing
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_SCAN_RAND        = 25; // Random MAC & Probe seq
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_TX_POWER_LIMIT   = 26; // Set Tx power limit
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_WPA3_SAE         = 27; // WPA3-Personal SAE
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_WPA3_SUITE_B     = 28; // WPA3-Enterprise Suite-B
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_OWE              = 29; // Enhanced Open
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_LOW_LATENCY      = 30; // Low Latency modes
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_DPP              = 31; // DPP (Easy-Connect)
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_P2P_RAND_MAC     = 32; // Random P2P MAC
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_CONNECTED_RAND_MAC    = 33; // Random STA MAC
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_AP_RAND_MAC      = 34; // Random AP MAC
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_MBO              = 35; // MBO Support
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_OCE              = 36; // OCE Support
-    /** @hide */
+
+    @Hide
     public static final int WIFI_FEATURE_WAPI             = 37; // WAPI
 
-    /** @hide */
+    @Hide
     public static final int WIFI_FEATURE_FILS_SHA256      = 38; // FILS-SHA256
 
-    /** @hide */
+    @Hide
     public static final int WIFI_FEATURE_FILS_SHA384      = 39; // FILS-SHA384
 
-    /** @hide */
+    @Hide
     public static final int WIFI_FEATURE_SAE_PK           = 40; // SAE-PK
 
-    /** @hide */
+    @Hide
     public static final int WIFI_FEATURE_STA_BRIDGED_AP   = 41; // STA + Bridged AP
 
-    /** @hide */
+    @Hide
     public static final int WIFI_FEATURE_BRIDGED_AP       = 42; // Bridged AP
 
-    /** @hide */
+    @Hide
     public static final int WIFI_FEATURE_INFRA_60G        = 43; // 60 GHz Band Support
 
     /**
      * Support for 2 STA's for the local-only (peer to peer) connection + internet connection
      * concurrency.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_ADDITIONAL_STA_LOCAL_ONLY = 44;
 
     /**
      * Support for 2 STA's for the make before break concurrency.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_ADDITIONAL_STA_MBB = 45;
 
     /**
      * Support for 2 STA's for the restricted connection + internet connection concurrency.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_ADDITIONAL_STA_RESTRICTED = 46;
 
     /**
      * DPP (Easy-Connect) Enrollee Responder mode support
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_DPP_ENROLLEE_RESPONDER = 47;
 
     /**
      * Passpoint Terms and Conditions feature support
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_PASSPOINT_TERMS_AND_CONDITIONS = 48;
 
-     /** @hide */
+     @Hide
     public static final int WIFI_FEATURE_SAE_H2E          = 49; // Hash-to-Element
 
-     /** @hide */
+     @Hide
     public static final int WIFI_FEATURE_WFD_R2           = 50; // Wi-Fi Display R2
 
     /**
      * RFC 7542 decorated identity support
-     * @hide */
+     */
+    @Hide
     public static final int WIFI_FEATURE_DECORATED_IDENTITY = 51;
 
     /**
      * Trust On First Use support for WPA Enterprise network
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_TRUST_ON_FIRST_USE = 52;
 
     /**
      * Support for 2 STA's multi internet concurrency.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_ADDITIONAL_STA_MULTI_INTERNET = 53;
 
     /**
      * Support for DPP (Easy-Connect) AKM.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_DPP_AKM = 54;
 
     /**
      * Support for setting TLS minimum version.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_SET_TLS_MINIMUM_VERSION = 55;
 
     /**
      * Support for TLS v.13.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_TLS_V1_3 = 56;
 
     /**
      * Support for Dual Band Simultaneous (DBS) operation.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_DUAL_BAND_SIMULTANEOUS = 57;
 
     /**
      * Support for TID-To-Link Mapping negotiation.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_T2LM_NEGOTIATION = 58;
 
     /**
      * Support for WEP Wi-Fi Network
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_WEP = 59;
 
     /**
      * Support for WPA PERSONAL Wi-Fi Network
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_WPA_PERSONAL = 60;
 
     /**
      * Support for Roaming Mode
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_AGGRESSIVE_ROAMING_MODE_SUPPORT = 61;
 
     /**
      * Supports device-to-device connections when infra STA is disabled.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_D2D_WHEN_INFRA_STA_DISABLED = 62;
 
     /**
      * Support for Soft AP multi-links operation.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_SOFTAP_MLO = 63;
 
     /**
      * Supports multiple Wi-Fi 7 multi-link devices (MLD) on SoftAp.
-     * @hide
      */
+    @Hide
     public static final int WIFI_FEATURE_MULTIPLE_MLD_ON_SAP = 64;
 
     /**
@@ -4245,8 +4273,8 @@ public class WifiManager {
 
     /**
      * @return true if this adapter supports Passpoint
-     * @hide
      */
+    @Hide
     public boolean isPasspointSupported() {
         // Both OEM and chip support are required
         return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_PASSPOINT)
@@ -4280,8 +4308,8 @@ public class WifiManager {
 
     /**
      * @return true if this adapter supports Neighbour Awareness Network APIs
-     * @hide
      */
+    @Hide
     public boolean isWifiAwareSupported() {
         // Both OEM and chip support are required
         return mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WIFI_AWARE)
@@ -4390,8 +4418,8 @@ public class WifiManager {
 
     /**
      * @return true if this adapter supports Off Channel Tunnel Directed Link Setup
-     * @hide
      */
+    @Hide
     public boolean isOffChannelTdlsSupported() {
         return isFeatureSupported(WIFI_FEATURE_TDLS_OFFCHANNEL);
     }
@@ -4638,9 +4666,9 @@ public class WifiManager {
      * WPS has been deprecated from Client mode operation.
      *
      * @return null
-     * @hide
      * @deprecated This API is deprecated
      */
+    @Hide
     public String getCurrentNetworkWpsNfcConfigurationToken() {
         return null;
     }
@@ -5025,7 +5053,8 @@ public class WifiManager {
      */
     @SystemApi
     public interface WifiNetworkStateChangedListener {
-        /** @hide */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(prefix = {"WIFI_ROLE_CLIENT_"}, value = {
                 WIFI_ROLE_CLIENT_PRIMARY,
@@ -5051,7 +5080,7 @@ public class WifiManager {
          **/
         int WIFI_ROLE_CLIENT_SECONDARY_LOCAL_ONLY = 3;
 
-        /** @hide */
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(prefix = {"WIFI_NETWORK_STATUS_"}, value = {
                 WIFI_NETWORK_STATUS_IDLE,
@@ -5770,7 +5799,7 @@ public class WifiManager {
     @RequiresApi(Build.VERSION_CODES.S)
     public static final int COEX_RESTRICTION_WIFI_AWARE = 0x1 << 2;
 
-    /** @hide */
+    @Hide
     @RequiresApi(Build.VERSION_CODES.S)
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(flag = true, prefix = {"COEX_RESTRICTION_"}, value = {
@@ -5782,9 +5811,8 @@ public class WifiManager {
 
     /**
      * @return {@code true} if the default coex algorithm is enabled. {@code false} otherwise.
-     *
-     * @hide
      */
+    @Hide
     public boolean isDefaultCoexAlgorithmEnabled() {
         try {
             return mService.isDefaultCoexAlgorithmEnabled();
@@ -5955,9 +5983,8 @@ public class WifiManager {
      *                   use the persisted Soft AP configuration that was previously set using
      *                   {@link #setWifiApConfiguration(WifiConfiguration)}.
      * @return {@code true} if the operation succeeded, {@code false} otherwise
-     *
-     * @hide
      */
+    @Hide
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_STACK,
             NetworkStack.PERMISSION_MAINLINE_NETWORK_STACK
@@ -6251,9 +6278,8 @@ public class WifiManager {
      * outstanding local only hotspot requests and the hotspot may still start, or continue running.
      * Additionally, if a callback was registered, it will no longer be triggered after calling
      * cancel.
-     *
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public void cancelLocalOnlyHotspotRequest() {
         synchronized (mLock) {
@@ -6394,9 +6420,8 @@ public class WifiManager {
      * <p>
      * @param observer LocalOnlyHotspotObserver callback.
      * @param handler Handler to use for callbacks
-     *
-     * @hide
      */
+    @Hide
     public void watchLocalOnlyHotspot(LocalOnlyHotspotObserver observer,
             @Nullable Handler handler) {
         Executor executor = handler == null ? mContext.getMainExecutor()
@@ -6417,9 +6442,8 @@ public class WifiManager {
     /**
      * Allow callers to stop watching LocalOnlyHotspot state changes.  After calling this method,
      * applications will no longer receive callbacks.
-     *
-     * @hide
      */
+    @Hide
     public void unregisterLocalOnlyHotspotObserver() {
         synchronized (mLock) {
             if (mLOHSObserverProxy == null) {
@@ -6814,7 +6838,7 @@ public class WifiManager {
         }
     }
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({ActionListener.FAILURE_INTERNAL_ERROR,
             ActionListener.FAILURE_IN_PROGRESS,
@@ -7072,9 +7096,8 @@ public class WifiManager {
 
     /**
      * Callback proxy for SoftApCallback objects.
-     *
-     * @hide
      */
+    @Hide
     private static class SoftApCallbackProxy extends ISoftApCallback.Stub {
         private final Executor mExecutor;
         private final SoftApCallback mCallback;
@@ -7368,7 +7391,7 @@ public class WifiManager {
         private final WifiConfiguration mWifiConfig;
         private boolean mClosed = false;
 
-        /** @hide */
+        @Hide
         @VisibleForTesting
         public LocalOnlyHotspotReservation(SoftApConfiguration config) {
             mSoftApConfig = config;
@@ -7432,7 +7455,8 @@ public class WifiManager {
      * Callback class for applications to receive updates about the LocalOnlyHotspot status.
      */
     public static class LocalOnlyHotspotCallback {
-        /** @hide */
+
+        @Hide
         public static final int REQUEST_REGISTERED = 0;
 
         public static final int ERROR_NO_CHANNEL = 1;
@@ -7532,13 +7556,12 @@ public class WifiManager {
     /**
      * LocalOnlyHotspotSubscription that is an AutoCloseable object for tracking applications
      * watching for LocalOnlyHotspot changes.
-     *
-     * @hide
      */
+    @Hide
     public class LocalOnlyHotspotSubscription implements AutoCloseable {
         private final CloseGuard mCloseGuard = new CloseGuard();
 
-        /** @hide */
+        @Hide
         @VisibleForTesting
         public LocalOnlyHotspotSubscription() {
             mCloseGuard.open("close");
@@ -7571,9 +7594,8 @@ public class WifiManager {
 
     /**
      * Class to notify calling applications that watch for changes in LocalOnlyHotspot of updates.
-     *
-     * @hide
      */
+    @Hide
     public static class LocalOnlyHotspotObserver {
         /**
          * Confirm registration for LocalOnlyHotspotChanges by returning a
@@ -8837,9 +8859,8 @@ public class WifiManager {
      * Check multicast filter status.
      *
      * @return true if multicast packets are allowed.
-     *
-     * @hide pending API council approval
      */
+    @Hide
     public boolean isMulticastEnabled() {
         try {
             return mService.isMulticastEnabled();
@@ -8850,8 +8871,8 @@ public class WifiManager {
 
     /**
      * Initialize the multicast filtering to 'on'
-     * @hide no intent to publish
      */
+    @Hide
     @UnsupportedAppUsage
     public boolean initializeMulticastFiltering() {
         try {
@@ -8893,7 +8914,7 @@ public class WifiManager {
         enableVerboseLogging(verbose);
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage(
             maxTargetSdk = Build.VERSION_CODES.Q,
             publicAlternatives = "Use {@code #setVerboseLoggingEnabled(boolean)} instead."
@@ -8980,9 +9001,9 @@ public class WifiManager {
     /**
      * Deprecated
      * returns false
-     * @hide
      * @deprecated
      */
+    @Hide
     public boolean setEnableAutoJoinWhenAssociated(boolean enabled) {
         return false;
     }
@@ -8990,9 +9011,9 @@ public class WifiManager {
     /**
      * Deprecated
      * returns false
-     * @hide
      * @deprecated
      */
+    @Hide
     public boolean getEnableAutoJoinWhenAssociated() {
         return false;
     }
@@ -9192,7 +9213,8 @@ public class WifiManager {
      */
     @SystemApi
     public interface TrafficStateCallback {
-        /** @hide */
+
+        @Hide
         @Retention(RetentionPolicy.SOURCE)
         @IntDef(prefix = {"DATA_ACTIVITY_"}, value = {
                 DATA_ACTIVITY_NONE,
@@ -9222,9 +9244,8 @@ public class WifiManager {
 
     /**
      * Callback proxy for TrafficStateCallback objects.
-     *
-     * @hide
      */
+    @Hide
     private class TrafficStateCallbackProxy extends ITrafficStateCallback.Stub {
         private final Executor mExecutor;
         private final TrafficStateCallback mCallback;
@@ -9494,7 +9515,7 @@ public class WifiManager {
         }
     }
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"DEVICE_MOBILITY_STATE_"}, value = {
             DEVICE_MOBILITY_STATE_UNKNOWN,
@@ -9568,7 +9589,7 @@ public class WifiManager {
     @SystemApi
     public static final int EASY_CONNECT_NETWORK_ROLE_AP = 1;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"EASY_CONNECT_NETWORK_ROLE_"}, value = {
             EASY_CONNECT_NETWORK_ROLE_STA,
             EASY_CONNECT_NETWORK_ROLE_AP,
@@ -9619,7 +9640,7 @@ public class WifiManager {
     @SystemApi
     public static final int EASY_CONNECT_CRYPTOGRAPHY_CURVE_BRAINPOOLP512R1 = 5;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"EASY_CONNECT_CRYPTOGRAPHY_CURVE_"}, value = {
             EASY_CONNECT_CRYPTOGRAPHY_CURVE_PRIME256V1,
             EASY_CONNECT_CRYPTOGRAPHY_CURVE_SECP384R1,
@@ -9660,7 +9681,7 @@ public class WifiManager {
     @SystemApi
     public static final int VERBOSE_LOGGING_LEVEL_WIFI_AWARE_ENABLED_ONLY = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"VERBOSE_LOGGING_LEVEL_"}, value = {
             VERBOSE_LOGGING_LEVEL_DISABLED,
             VERBOSE_LOGGING_LEVEL_ENABLED,
@@ -9802,9 +9823,8 @@ public class WifiManager {
 
     /**
      * Helper class to support Easy Connect (DPP) callbacks
-     *
-     * @hide
      */
+    @Hide
     private static class EasyConnectCallbackProxy extends IDppCallback.Stub {
         private final Executor mExecutor;
         private final EasyConnectStatusCallback mEasyConnectStatusCallback;
@@ -10561,8 +10581,8 @@ public class WifiManager {
      *
      * @param channelList List of channels in the format defined in the DPP specification.
      * @return A parsed sparse array, where the operating class is the key.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static SparseArray<int[]> parseDppChannelList(String channelList) {
         SparseArray<int[]> channelListArray = new SparseArray<>();
@@ -10645,8 +10665,8 @@ public class WifiManager {
      * @param isFullCapture if we do full capture on ring buffer or not
      * @param triggerStartTimeMillis data capture start timestamp, elapsed time since boot
      * @param triggerStopTimeMillis data capture stop timestamp, elapsed time since boot
-     * @hide
      */
+    @Hide
     @RequiresPermission(android.Manifest.permission.WIFI_UPDATE_USABILITY_STATS_SCORE)
     public void storeCapturedData(@NonNull @CallbackExecutor Executor executor,
             @NonNull IntConsumer resultsCallback, int triggerType, boolean isFullCapture,
@@ -10780,9 +10800,8 @@ public class WifiManager {
 
     /**
      * Callback proxy for {@link ScoreUpdateObserver} objects.
-     *
-     * @hide
      */
+    @Hide
     private class ScoreUpdateObserverProxy implements ScoreUpdateObserver {
         private final IScoreUpdateObserver mScoreUpdateObserver;
 
@@ -10971,7 +10990,7 @@ public class WifiManager {
          */
         int REGISTER_PNO_CALLBACK_PNO_NOT_SUPPORTED = 3;
 
-        /** @hide */
+        @Hide
         @IntDef(prefix = { "REGISTER_PNO_CALLBACK_" }, value = {
                 REGISTER_PNO_CALLBACK_UNKNOWN,
                 REGISTER_PNO_CALLBACK_ALREADY_REGISTERED,
@@ -10999,7 +11018,7 @@ public class WifiManager {
          */
         int REMOVE_PNO_CALLBACK_UNREGISTERED = 2;
 
-        /** @hide */
+        @Hide
         @IntDef(prefix = { "REMOVE_PNO_CALLBACK_" }, value = {
                 REMOVE_PNO_CALLBACK_UNKNOWN,
                 REMOVE_PNO_CALLBACK_RESULTS_DELIVERED,
@@ -11082,9 +11101,8 @@ public class WifiManager {
 
     /**
      * Callback proxy for {@link WifiConnectedNetworkScorer} objects.
-     *
-     * @hide
      */
+    @Hide
     private class WifiConnectedNetworkScorerProxy extends IWifiConnectedNetworkScorer.Stub {
         private Executor mExecutor;
         private WifiConnectedNetworkScorer mScorer;
@@ -11288,8 +11306,8 @@ public class WifiManager {
      *                                     scanning.
      *
      * @throws SecurityException if the caller does not have permission.
-     * @hide
      */
+    @Hide
     @RequiresPermission(
             anyOf = {MANAGE_WIFI_NETWORK_SELECTION, NETWORK_SETTINGS, NETWORK_SETUP_WIZARD})
     public void setPnoScanEnabled(boolean enabled, boolean enablePnoScanAfterWifiToggle) {
@@ -11647,9 +11665,8 @@ public class WifiManager {
      * is off, only scan with
      * {@link WifiScanner.ScanSettings#ignoreLocationSettings} flag set will be
      * allowed to be processed for this duration.
-     *
-     * @hide
      */
+    @Hide
     @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
     public void setEmergencyScanRequestInProgress(boolean inProgress) {
         try {
@@ -11944,47 +11961,47 @@ public class WifiManager {
     /**
      * Intent action to launch a dialog from the WifiDialog app.
      * Must include EXTRA_DIALOG_ID, EXTRA_DIALOG_TYPE, and appropriate extras for the dialog type.
-     * @hide
      */
+    @Hide
     public static final String ACTION_LAUNCH_DIALOG =
             "android.net.wifi.action.LAUNCH_DIALOG";
 
     /**
      * Intent action to dismiss an existing dialog from the WifiDialog app.
      * Must include EXTRA_DIALOG_ID.
-     * @hide
      */
+    @Hide
     public static final String ACTION_DISMISS_DIALOG =
             "android.net.wifi.action.DISMISS_DIALOG";
 
     /**
      * Unknown DialogType.
-     * @hide
      */
+    @Hide
     public static final int DIALOG_TYPE_UNKNOWN = 0;
 
     /**
      * DialogType for a simple dialog.
      * @see com.android.server.wifi.WifiDialogManager#createSimpleDialogBuilder
-     * @hide
      */
+    @Hide
     public static final int DIALOG_TYPE_SIMPLE = 1;
 
     /**
      * DialogType for a P2P Invitation Sent dialog.
      * @see com.android.server.wifi.WifiDialogManager#createP2pInvitationSentDialog
-     * @hide
      */
+    @Hide
     public static final int DIALOG_TYPE_P2P_INVITATION_SENT = 2;
 
     /**
      * DialogType for a P2P Invitation Received dialog.
      * @see com.android.server.wifi.WifiDialogManager#createP2pInvitationReceivedDialog
-     * @hide
      */
+    @Hide
     public static final int DIALOG_TYPE_P2P_INVITATION_RECEIVED = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "DIALOG_TYPE_" }, value = {
             DIALOG_TYPE_UNKNOWN,
             DIALOG_TYPE_SIMPLE,
@@ -11996,33 +12013,33 @@ public class WifiManager {
 
     /**
      * Dialog positive button was clicked.
-     * @hide
      */
+    @Hide
     public static final int DIALOG_REPLY_POSITIVE = 0;
 
     /**
      * Dialog negative button was clicked.
-     * @hide
      */
+    @Hide
     public static final int DIALOG_REPLY_NEGATIVE = 1;
 
     /**
      * Dialog neutral button was clicked.
-     * @hide
      */
+    @Hide
     public static final int DIALOG_REPLY_NEUTRAL = 2;
 
     /**
      * Dialog was cancelled.
-     * @hide
      */
+    @Hide
     public static final int DIALOG_REPLY_CANCELLED = 3;
 
     /**
      * Indication of a reply to a dialog.
      * See {@link WifiManager#replyToSimpleDialog(int, int)}
-     * @hide
      */
+    @Hide
     @IntDef(prefix = { "DIALOG_TYPE_" }, value = {
             DIALOG_REPLY_POSITIVE,
             DIALOG_REPLY_NEGATIVE,
@@ -12034,141 +12051,141 @@ public class WifiManager {
 
     /**
      * Invalid dialog id for dialogs that are not currently active.
-     * @hide
      */
+    @Hide
     public static final int INVALID_DIALOG_ID = -1;
 
     /**
      * Extra int indicating the type of dialog to display.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_TYPE = "android.net.wifi.extra.DIALOG_TYPE";
 
     /**
      * Extra int indicating the ID of a dialog. The value must not be {@link #INVALID_DIALOG_ID}.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_ID = "android.net.wifi.extra.DIALOG_ID";
 
     /**
      * Extra string indicating the name of a custom id to set the positive button view to.
      * Used for UI test scripts.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_POSITIVE_BUTTON_ID =
             "android.net.wifi.extra.DIALOG_POSITIVE_BUTTON_ID";
 
     /**
      * Extra String indicating the title of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_TITLE = "android.net.wifi.extra.DIALOG_TITLE";
 
     /**
      * Extra String indicating the message of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_MESSAGE = "android.net.wifi.extra.DIALOG_MESSAGE";
 
     /**
      * Extra String indicating the message URL of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_MESSAGE_URL =
             "android.net.wifi.extra.DIALOG_MESSAGE_URL";
 
     /**
      * Extra String indicating the start index of a message URL span of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_MESSAGE_URL_START =
             "android.net.wifi.extra.DIALOG_MESSAGE_URL_START";
 
     /**
      * Extra String indicating the end index of a message URL span of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_MESSAGE_URL_END =
             "android.net.wifi.extra.DIALOG_MESSAGE_URL_END";
 
     /**
      * Extra String indicating the labels for the list items of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_LIST_LABELS =
             "android.net.wifi.extra.EXTRA_DIALOG_LIST_LABELS";
 
     /**
      * Extra String indicating the contents for the list items of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_LIST_CONTENTS =
             "android.net.wifi.extra.EXTRA_DIALOG_LIST_CONTENTS";
 
     /**
      * Extra String indicating the positive button text of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_POSITIVE_BUTTON_TEXT =
             "android.net.wifi.extra.DIALOG_POSITIVE_BUTTON_TEXT";
 
     /**
      * Extra String indicating the negative button text of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_NEGATIVE_BUTTON_TEXT =
             "android.net.wifi.extra.DIALOG_NEGATIVE_BUTTON_TEXT";
 
     /**
      * Extra String indicating the neutral button text of a simple dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_NEUTRAL_BUTTON_TEXT =
             "android.net.wifi.extra.DIALOG_NEUTRAL_BUTTON_TEXT";
 
     /**
      * Extra long indicating the timeout in milliseconds of a dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_DIALOG_TIMEOUT_MS = "android.net.wifi.extra.DIALOG_TIMEOUT_MS";
 
     /**
      * Extra String indicating a P2P device name for a P2P Invitation Sent/Received dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_P2P_DEVICE_NAME = "android.net.wifi.extra.P2P_DEVICE_NAME";
 
     /**
      * Extra boolean indicating that a PIN is requested for a P2P Invitation Received dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_P2P_PIN_REQUESTED = "android.net.wifi.extra.P2P_PIN_REQUESTED";
 
     /**
      * Extra boolean indicating that a Password is requested for a P2P Invitation Received dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_P2P_PASSWORD_REQUESTED =
             "android.net.wifi.extra.P2P_PASSWORD_REQUESTED";
 
     /**
      * Extra String indicating the PIN to be displayed for a P2P Invitation Sent/Received dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_P2P_DISPLAY_PIN = "android.net.wifi.extra.P2P_DISPLAY_PIN";
 
     /**
      * Extra String indicating the Password to be displayed for a P2P Invitation
      * Sent/Received dialog.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_P2P_DISPLAY_PASSWORD =
             "android.net.wifi.extra.P2P_DISPLAY_PASSWORD";
 
     /**
      * Extra boolean indicating ACTION_CLOSE_SYSTEM_DIALOGS should not close the Wi-Fi dialogs.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_CLOSE_SYSTEM_DIALOGS_EXCEPT_WIFI =
             "android.net.wifi.extra.CLOSE_SYSTEM_DIALOGS_EXCEPT_WIFI";
 
@@ -12190,8 +12207,8 @@ public class WifiManager {
      * Method for WifiDialog to notify the framework of a reply to a simple dialog.
      * @param dialogId id of the replying dialog.
      * @param reply reply of the dialog.
-     * @hide
      */
+    @Hide
     public void replyToSimpleDialog(int dialogId, @DialogReply int reply) {
         if (sVerboseLoggingEnabled) {
             Log.v(TAG, "replyToWifiEnableRequestDialog: dialogId=" + dialogId
@@ -12209,8 +12226,8 @@ public class WifiManager {
      * @param dialogId id of the replying dialog.
      * @param accepted Whether the invitation was accepted.
      * @param optionalPin PIN of the reply, or {@code null} if none was supplied.
-     * @hide
      */
+    @Hide
     public void replyToP2pInvitationReceivedDialog(
             int dialogId, boolean accepted, @Nullable String optionalPin) {
         if (sVerboseLoggingEnabled) {
@@ -12297,7 +12314,7 @@ public class WifiManager {
      */
     public static final int WIFI_INTERFACE_TYPE_DIRECT = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "WIFI_INTERFACE_TYPE_" }, value = {
             WIFI_INTERFACE_TYPE_STA,
             WIFI_INTERFACE_TYPE_AP,
@@ -12965,7 +12982,7 @@ public class WifiManager {
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public static final int FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_SECURE = 1 << 1;
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = { "FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_" }, value = {
             FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_OPEN,
             FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_SECURE,
@@ -13173,7 +13190,7 @@ public class WifiManager {
     public static final String TWT_CAPABILITIES_KEY_LONG_MAX_WAKE_INTERVAL_MICROS =
             "key_max_wake_interval";
 
-    /** @hide */
+    @Hide
     @StringDef(prefix = { "TWT_CAPABILITIES_KEY_"}, value = {
             TWT_CAPABILITIES_KEY_BOOLEAN_TWT_REQUESTER,
             TWT_CAPABILITIES_KEY_INT_MIN_WAKE_DURATION_MICROS,
@@ -13331,8 +13348,8 @@ public class WifiManager {
      * @throws NullPointerException if the caller provided null inputs.
      * @throws UnsupportedOperationException if the API is not supported or primary station is
      * not connected.
-     * @hide
      */
+    @Hide
     public void getStatsTwtSession(@NonNull int sessionId, @NonNull Executor executor,
             @NonNull Consumer<Bundle> resultCallback) {
         Objects.requireNonNull(executor, "executor cannot be null");
@@ -13369,8 +13386,8 @@ public class WifiManager {
      * @throws SecurityException if the caller does not have permission.
      * @throws UnsupportedOperationException if the API is not supported or primary station is not
      * connected.
-     * @hide
      */
+    @Hide
     public void teardownTwtSession(int sessionId) {
         if (!SdkLevel.isAtLeastV()) {
             throw new UnsupportedOperationException();

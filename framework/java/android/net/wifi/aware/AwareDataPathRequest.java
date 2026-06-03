@@ -19,6 +19,7 @@ package android.net.wifi.aware;
 import static com.android.wifi.flags.Flags.FLAG_MULTI_PEER_AWARE_DATAPATH;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.Nullable;
@@ -66,7 +67,7 @@ public final class AwareDataPathRequest implements Parcelable {
      */
     public static final int DATA_PATH_CONNECTION_FAILURE_REASON_INTERNAL_FAILURE = 5;
 
-    /** @hide */
+    @Hide
     @IntDef({
             DATA_PATH_CONNECTION_FAILURE_REASON_NO_RESOURCE,
             DATA_PATH_CONNECTION_FAILURE_REASON_PEER_NOT_FOUND,
@@ -94,9 +95,7 @@ public final class AwareDataPathRequest implements Parcelable {
 
     private final WifiAwareDataPathSecurityConfig mSecurityConfig;
 
-    /**
-     * @hide
-     */
+    @Hide
     public AwareDataPathRequest(int port, int transportProtocol,
             WifiAwareDataPathSecurityConfig securityConfig) {
         mPort = port;

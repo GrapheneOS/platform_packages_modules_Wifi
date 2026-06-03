@@ -16,6 +16,7 @@
 
 package com.android.server.wifi.scanner;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.wifi.IWifiScannerListener;
@@ -34,9 +35,8 @@ import java.util.List;
 
 /**
  * WifiScanner manager local system service interface.
- *
- * @hide Only for use within the system server.
  */
+@Hide
 public abstract class WifiScannerInternal {
 
     /**
@@ -59,8 +59,8 @@ public abstract class WifiScannerInternal {
 
         /**
          * Get the WifiScanner listener
-         * @hide
          */
+        @Hide
         @VisibleForTesting
         public WifiScanner.ScanListener getWifiScannerListener() {
             return mScanListener;

@@ -20,6 +20,7 @@ import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -74,13 +75,13 @@ public class UsdManager {
     private static final boolean IS_PROXIMITY_RANGING_IMPL =
             com.android.wifi.flags.Flags.proximityRangingImpl();
 
-    /** @hide */
+    @Hide
     public UsdManager(@NonNull Context context, @NonNull IUsdManager service) {
         mContext = context;
         mService = service;
     }
 
-    /** @hide */
+    @Hide
     public void sendMessage(int sessionId, int peerId, @NonNull byte[] message,
             @NonNull Executor executor, @NonNull Consumer<Boolean> resultCallback) {
         try {
@@ -96,7 +97,7 @@ public class UsdManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void cancelSubscribe(int sessionId) {
         try {
             mService.cancelSubscribe(sessionId);
@@ -105,7 +106,7 @@ public class UsdManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void cancelPublish(int sessionId) {
         try {
             mService.cancelPublish(sessionId);
@@ -114,7 +115,7 @@ public class UsdManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void updatePublish(int sessionId, byte[] serviceSpecificInfo) {
         try {
             mService.updatePublish(sessionId, serviceSpecificInfo);
