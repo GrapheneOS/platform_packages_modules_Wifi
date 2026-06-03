@@ -72,9 +72,11 @@ import android.app.test.TestAlarmManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import com.android.modules.utils.ParceledListSlice;
 import android.net.wifi.IWifiScannerListener;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
+import java.util.Arrays;
 import android.net.wifi.WifiScanner;
 import android.os.BatteryStatsManager;
 import android.os.Binder;
@@ -2404,6 +2406,39 @@ public class WifiScanningServiceTest extends WifiBaseTest {
     }
 
     /**
+     * Do a background scan for a band and verify onFullResults behavior.
+     */
+    @Test
+    public void sendBackgroundScanBandRequestWithFullScanResults() throws Exception {
+        WifiScanner.ScanSettings requestSettings = createRequest(WifiScanner.WIFI_BAND_BOTH, 30000,
+                0, 20, WifiScanner.REPORT_EVENT_AFTER_EACH_SCAN);
+        WifiNative.ScanSettings nativeSettings = new NativeScanSettingsBuilder()
+                .withBasePeriod(30000)
+                .withMaxApPerScan(MAX_AP_PER_SCAN)
+                .withMaxScansToCache(BackgroundScanScheduler.DEFAULT_MAX_SCANS_TO_BATCH)
+                .addBucketWithBand(30000, WifiScanner.REPORT_EVENT_AFTER_EACH_SCAN,
+                        WifiScanner.WIFI_BAND_BOTH)
+                .build();
+        startServiceAndLoadDriver();
+
+        TestClient client = new TestClient();
+        InOrder order = inOrder(client.listener, mWifiScannerImpl0);
+
+        when(mWifiScannerImpl0.startBatchedScan(any(WifiNative.ScanSettings.class),
+                        any(WifiNative.ScanEventHandler.class))).thenReturn(true);
+
+        client.sendBackgroundScanRequest(requestSettings, null);
+        client.verifyLinkedToDeath();
+        mLooper.dispatchAll();
+
+        expectSuccessfulBackgroundScanWithFullScanResults(order, nativeSettings,
+                ScanResults.create(0, WifiScanner.WIFI_BAND_BOTH, 2412, 2450, 5160, 5175),
+                client.listener);
+        client.verifySuccessfulResponse();
+        verifyNoMoreInteractions(client.listener);
+    }
+
+    /**
      * Do a background scan for a list of channels and verify that it is successful.
      */
     @Test
@@ -2493,6 +2528,26 @@ public class WifiScanningServiceTest extends WifiBaseTest {
         when(mWifiScannerImpl0.getLatestBatchedScanResults(anyBoolean())).thenReturn(scanDatas);
         eventHandler.onScanStatus(WifiNative.WIFI_SCAN_RESULTS_AVAILABLE);
         mLooper.dispatchAll();
+    }
+
+    private void expectSuccessfulBackgroundScanWithFullScanResults(InOrder order,
+            WifiNative.ScanSettings nativeSettings, ScanResults results,
+            IWifiScannerListener.Stub listener) throws Exception {
+        WifiNative.ScanEventHandler eventHandler = verifyStartBackgroundScan(order, nativeSettings);
+        WifiScanner.ScanData[] scanDatas = new WifiScanner.ScanData[1];
+        scanDatas[0] = results.getScanData();
+        eventHandler.onFullScanResults(Arrays.asList(results.getRawScanResults()), 1);
+        mLooper.dispatchAll();
+        // Verify onFullResults is called exactly once with all results
+        ArgumentCaptor<ParceledListSlice<ScanResult>> captor =
+                ArgumentCaptor.forClass(ParceledListSlice.class);
+        verify(listener, times(1)).onFullResults(captor.capture());
+        assertEquals(results.getRawScanResults().length, captor.getValue().getList().size());
+
+        when(mWifiScannerImpl0.getLatestBatchedScanResults(anyBoolean())).thenReturn(scanDatas);
+        eventHandler.onScanStatus(WifiNative.WIFI_SCAN_RESULTS_AVAILABLE);
+        mLooper.dispatchAll();
+        verify(listener).onResults(any());
     }
 
     private void expectHwPnoScan(InOrder order, IWifiScannerListener.Stub listener,
