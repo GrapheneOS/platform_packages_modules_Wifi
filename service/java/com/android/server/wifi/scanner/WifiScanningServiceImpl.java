@@ -2329,21 +2329,21 @@ public class WifiScanningServiceImpl extends IWifiScanner.Stub {
                 ClientInfo ci = entry.clientInfo;
                 ScanSettings settings = entry.settings;
 
-                for (ScanResult result : results) {
+                for (ScanResult result : copyResults) {
                     if (mBackgroundScheduler.shouldReportFullScanResultForSettings(
                             result, bucketsScanned, settings)) {
 
                         matchedResults.add(result);
                     }
-                    entry.clientInfo.reportEvent((listener) -> {
-                        try {
-                            listener.onFullResults(
-                                    new ParceledListSlice<>(new ArrayList<>(matchedResults)));
-                        } catch (RemoteException e) {
-                            loge("Failed to call onFullResults: " + ci);
-                        }
-                    });
                 }
+                entry.clientInfo.reportEvent((listener) -> {
+                    try {
+                        listener.onFullResults(
+                                new ParceledListSlice<>(new ArrayList<>(matchedResults)));
+                    } catch (RemoteException e) {
+                        loge("Failed to call onFullResults: " + ci);
+                    }
+                });
                 matchedResults.clear();
             }
         }
