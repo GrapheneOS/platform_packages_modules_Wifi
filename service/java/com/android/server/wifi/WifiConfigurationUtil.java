@@ -477,6 +477,9 @@ public class WifiConfigurationUtil {
         if (existingConfig.carrierId != newConfig.carrierId) {
             return true;
         }
+        if (existingConfig.subscriptionId != newConfig.subscriptionId) {
+            return true;
+        }
         if (hasEnterpriseConfigChanged(existingConfig.enterpriseConfig,
                 newConfig.enterpriseConfig)) {
             return true;
