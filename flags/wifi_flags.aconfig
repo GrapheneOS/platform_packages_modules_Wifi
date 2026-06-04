@@ -481,13 +481,6 @@ flag {
 }
 
 flag {
-    name: "upgrade_single_6ghz_hotspot_to_dual_band"
-    namespace: "wifi"
-    description: "Add option to temporarily upgrade single 6ghz hotspot config to dual band if available"
-    bug: "394409845"
-}
-
-flag {
     name: "multi_peer_aware_datapath"
     namespace: "wifi"
     is_exported: true
