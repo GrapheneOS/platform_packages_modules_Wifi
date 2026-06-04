@@ -25,6 +25,18 @@ import java.util.List;
  */
 public class WifiChipStats {
 
+    /**
+     * Represents the support status of getting chip statistics.
+     */
+    public enum SupportStatus {
+        /** Wi-Fi is in disabled state or not powered on. */
+        UNKNOWN,
+        /** Chip supports getting statistics. */
+        SUPPORTED,
+        /** Chip does not support getting statistics. */
+        NOT_SUPPORTED,
+    }
+
     public static final int STATS_SOURCE_LEGACY = 0;
     public static final int STATS_SOURCE_NEW_POWER_STATS = 1;
 

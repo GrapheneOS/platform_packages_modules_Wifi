@@ -183,6 +183,7 @@ public class Nl80211Utils {
         public final boolean supportsHighAccuracyOneShotScan;
         public final boolean supportsTxMgmtFrameMcs;
         public final boolean supportsExtSchedScanRelativeRssi;
+        public final boolean supportsGetChipStats;
 
         private WiphyFeatures(Builder builder) {
             this.supportsRandomMacOneShotScan = builder.mSupportsRandomMacOneShotScan;
@@ -192,6 +193,7 @@ public class Nl80211Utils {
             this.supportsHighAccuracyOneShotScan = builder.mSupportsHighAccuracyOneShotScan;
             this.supportsTxMgmtFrameMcs = builder.mSupportsTxMgmtFrameMcs;
             this.supportsExtSchedScanRelativeRssi = builder.mSupportsExtSchedScanRelativeRssi;
+            this.supportsGetChipStats = builder.mSupportsGetChipStats;
         }
 
         @Override
@@ -205,7 +207,8 @@ public class Nl80211Utils {
                     && supportsLowPowerOneShotScan == that.supportsLowPowerOneShotScan
                     && supportsHighAccuracyOneShotScan == that.supportsHighAccuracyOneShotScan
                     && supportsTxMgmtFrameMcs == that.supportsTxMgmtFrameMcs
-                    && supportsExtSchedScanRelativeRssi == that.supportsExtSchedScanRelativeRssi;
+                    && supportsExtSchedScanRelativeRssi == that.supportsExtSchedScanRelativeRssi
+                    && supportsGetChipStats == that.supportsGetChipStats;
         }
 
         @Override
@@ -213,7 +216,7 @@ public class Nl80211Utils {
             return Objects.hash(supportsRandomMacOneShotScan, supportsRandomMacSchedScan,
                     supportsLowSpanOneShotScan, supportsLowPowerOneShotScan,
                     supportsHighAccuracyOneShotScan, supportsTxMgmtFrameMcs,
-                    supportsExtSchedScanRelativeRssi);
+                    supportsExtSchedScanRelativeRssi, supportsGetChipStats);
         }
 
         @Override
@@ -226,6 +229,7 @@ public class Nl80211Utils {
                     + "\n  supportsHighAccuracyOneShotScan: " + supportsHighAccuracyOneShotScan
                     + "\n  supportsTxMgmtFrameMcs: " + supportsTxMgmtFrameMcs
                     + "\n  supportsExtSchedScanRelativeRssi: " + supportsExtSchedScanRelativeRssi
+                    + "\n  supportsGetChipStats: " + supportsGetChipStats
                     + "\n}";
         }
 
@@ -237,6 +241,7 @@ public class Nl80211Utils {
             private boolean mSupportsHighAccuracyOneShotScan = false;
             private boolean mSupportsTxMgmtFrameMcs = false;
             private boolean mSupportsExtSchedScanRelativeRssi = false;
+            private boolean mSupportsGetChipStats = false;
 
             /**
              * Sets whether the wiphy supports MAC randomization for one-shot scans.
@@ -291,6 +296,14 @@ public class Nl80211Utils {
              */
             public Builder setSupportsExtSchedScanRelativeRssi(boolean val) {
                 mSupportsExtSchedScanRelativeRssi = val;
+                return this;
+            }
+
+            /**
+             * Sets whether the wiphy supports getting chip statistics.
+             */
+            public Builder setSupportsGetChipStats(boolean val) {
+                mSupportsGetChipStats = val;
                 return this;
             }
 
@@ -1763,6 +1776,7 @@ public class Nl80211Utils {
         Integer availRx = null;
         Integer confTx = null;
         Integer confRx = null;
+        StructNlAttr vendorDataAttr = null;
 
         for (GenericNetlinkMsg packet : packets) {
             if (featureFlags == null) {
@@ -1791,6 +1805,9 @@ public class Nl80211Utils {
             if (confRx == null) {
                 confRx = packet.getAttributeValueAsInteger(NL80211_ATTR_WIPHY_ANTENNA_RX);
             }
+            if (vendorDataAttr == null) {
+                vendorDataAttr = packet.getAttribute(NL80211_ATTR_VENDOR_DATA);
+            }
         }
 
         if (featureFlags == null) {
@@ -1801,7 +1818,8 @@ public class Nl80211Utils {
         if (extFeatureFlagsBytes == null) {
             extFeatureFlagsBytes = new byte[0];
         }
-        WiphyFeatures wiphyFeatures = createWiphyFeatures(featureFlags, extFeatureFlagsBytes);
+        WiphyFeatures wiphyFeatures = createWiphyFeatures(featureFlags, extFeatureFlagsBytes,
+                vendorDataAttr);
 
         if (maxNumAkms == null) {
             maxNumAkms = 1; // Default value
@@ -2264,7 +2282,8 @@ public class Nl80211Utils {
         return response.getMessage().getAttributeValueAsInteger(NL80211_ATTR_PROTOCOL_FEATURES);
     }
 
-    private WiphyFeatures createWiphyFeatures(int featureFlags, byte[] extFeatureFlagsBytes) {
+    private WiphyFeatures createWiphyFeatures(int featureFlags, byte[] extFeatureFlagsBytes,
+            StructNlAttr vendorDataAttr) {
         boolean supportsRandomMacOneShotScan =
                 (featureFlags & NL80211_FEATURE_SCAN_RANDOM_MAC_ADDR) != 0;
         boolean supportsRandomMacSchedScan =
@@ -2280,6 +2299,30 @@ public class Nl80211Utils {
                 NL80211_EXT_FEATURE_SCHED_SCAN_RELATIVE_RSSI);
         boolean supportsTxMgmtFrameMcs = false;
 
+        boolean supportsGetChipStats = false;
+        if (vendorDataAttr != null) {
+            Map<Short, StructNlAttr> nestedAttrs =
+                    GenericNetlinkMsg.getInnerNestedAttributes(vendorDataAttr);
+            if (nestedAttrs != null) {
+                for (StructNlAttr attr : nestedAttrs.values()) {
+                    ByteBuffer buffer = attr.getValueAsByteBuffer();
+                    if (buffer == null || buffer.remaining() != 8) {
+                        continue;
+                    }
+                    buffer.order(ByteOrder.LITTLE_ENDIAN);
+
+                    int vendorId = buffer.getInt();
+                    int subCmd = buffer.getInt();
+
+                    if (vendorId == ANDROID_OUI) {
+                        if (subCmd == ANDROID_NL80211_SUBCMD_GET_PWRSTATS) {
+                            supportsGetChipStats = true;
+                        }
+                    }
+                }
+            }
+        }
+
         return new WiphyFeatures.Builder()
                 .setSupportsRandomMacOneShotScan(supportsRandomMacOneShotScan)
                 .setSupportsRandomMacSchedScan(supportsRandomMacSchedScan)
@@ -2288,6 +2331,7 @@ public class Nl80211Utils {
                 .setSupportsHighAccuracyOneShotScan(supportsHighAccuracyOneShotScan)
                 .setSupportsExtSchedScanRelativeRssi(supportsExtSchedScanRelativeRssi)
                 .setSupportsTxMgmtFrameMcs(supportsTxMgmtFrameMcs)
+                .setSupportsGetChipStats(supportsGetChipStats)
                 .build();
     }
 

@@ -74,6 +74,8 @@ public class WifiPowerStatsManagerTest {
         when(Flags.powerStatsApi()).thenReturn(true);
         when(mActiveModeWarden.getPrimaryClientModeManager()).thenReturn(mClientModeManager);
         when(mClientModeManager.getInterfaceName()).thenReturn(TEST_INTERFACE_NAME);
+        when(mNl80211Native.isGetChipStatsSupported(TEST_INTERFACE_NAME))
+                .thenReturn(WifiChipStats.SupportStatus.SUPPORTED);
         mWifiPowerStatsManager = new WifiPowerStatsManager(mNl80211Native, mActiveModeWarden);
     }
 
@@ -132,6 +134,12 @@ public class WifiPowerStatsManagerTest {
     @Test
     public void testGetWlanPwrStats_NativeFailure() {
         when(mNl80211Native.getWifiChipStats(TEST_INTERFACE_NAME)).thenReturn(null);
+        assertNull(mWifiPowerStatsManager.getWlanPwrStats());
+    }
+
+    @Test
+    public void testGetWlanPwrStats_NullNative() {
+        mWifiPowerStatsManager = new WifiPowerStatsManager(null, mActiveModeWarden);
         assertNull(mWifiPowerStatsManager.getWlanPwrStats());
     }
 
@@ -228,6 +236,63 @@ public class WifiPowerStatsManagerTest {
     }
 
     @Test
+    public void testGetWlanPwrStats_ChipStatsNotSupported() {
+        when(mNl80211Native.isGetChipStatsSupported(TEST_INTERFACE_NAME))
+                .thenReturn(WifiChipStats.SupportStatus.NOT_SUPPORTED);
+
+        WifiChipStats stats = mWifiPowerStatsManager.getWlanPwrStats();
+
+        assertNotNull(stats);
+        assertEquals(WifiChipStats.STATS_SOURCE_NEW_POWER_STATS, stats.statsSource);
+        assertEquals(0, stats.numWifiCore);
+        assertEquals(0, stats.coreStats.length);
+        assertEquals(0, stats.txRateStats.length);
+        assertEquals(0, stats.rxRateStats.length);
+        assertNotNull(stats.chipPowerState);
+        assertEquals(0, stats.chipPowerState.wlanPwrOnTimeMs);
+    }
+
+    @Test
+    public void testGetPowerStatsForMetrics_ChipStatsNotSupported_FallbackToLegacy() {
+        when(Flags.powerStatsApi()).thenReturn(true);
+        when(mNl80211Native.isGetChipStatsSupported(TEST_INTERFACE_NAME))
+                .thenReturn(WifiChipStats.SupportStatus.NOT_SUPPORTED);
+
+        WifiLinkLayerStats legacyStats = new WifiLinkLayerStats();
+        legacyStats.on_time = 1000;
+        legacyStats.tx_time = 200;
+        legacyStats.rx_time = 300;
+        legacyStats.on_time_scan = 50;
+
+        legacyStats.radioStats = new WifiLinkLayerStats.RadioStat[1];
+        legacyStats.radioStats[0] = new WifiLinkLayerStats.RadioStat();
+        legacyStats.radioStats[0].radio_id = 0;
+        legacyStats.radioStats[0].on_time = 1000;
+        legacyStats.radioStats[0].tx_time = 200;
+        legacyStats.radioStats[0].rx_time = 300;
+
+        mWifiPowerStatsManager.updateLatestLinkLayerStats(legacyStats);
+
+        WifiChipStats stats = mWifiPowerStatsManager.getPowerStatsForMetrics();
+
+        assertNotNull(stats);
+        assertEquals(WifiChipStats.STATS_SOURCE_LEGACY, stats.statsSource);
+        assertEquals(1, stats.numWifiCore);
+        assertEquals(1000, stats.coreStats[0].radioOnTimeMs);
+    }
+
+    @Test
+    public void testGetPowerStatsForMetrics_NotReady_ReturnsNull() {
+        when(Flags.powerStatsApi()).thenReturn(true);
+        when(mNl80211Native.isGetChipStatsSupported(TEST_INTERFACE_NAME))
+                .thenReturn(WifiChipStats.SupportStatus.UNKNOWN);
+
+        WifiChipStats stats = mWifiPowerStatsManager.getPowerStatsForMetrics();
+
+        assertNull(stats);
+    }
+
+    @Test
     public void testGetPowerStatsForMetrics_FallbackToLegacy() {
         when(Flags.powerStatsApi()).thenReturn(false);
 
@@ -302,6 +367,8 @@ public class WifiPowerStatsManagerTest {
         // Setup a different interface name to verify dynamic retrieval
         String dynamicInterfaceName = "wlan1";
         when(mClientModeManager.getInterfaceName()).thenReturn(dynamicInterfaceName);
+        when(mNl80211Native.isGetChipStatsSupported(dynamicInterfaceName))
+                .thenReturn(WifiChipStats.SupportStatus.SUPPORTED);
         when(mNl80211Native.getWifiChipStats(dynamicInterfaceName))
                 .thenReturn(createTestPowerStatsBuffer());
 
@@ -321,6 +388,8 @@ public class WifiPowerStatsManagerTest {
         when(softApManager.getInterfaceName()).thenReturn(softApInterfaceName);
         when(mActiveModeWarden.getTetheredSoftApManager()).thenReturn(softApManager);
 
+        when(mNl80211Native.isGetChipStatsSupported(softApInterfaceName))
+                .thenReturn(WifiChipStats.SupportStatus.SUPPORTED);
         when(mNl80211Native.getWifiChipStats(softApInterfaceName))
                 .thenReturn(createTestPowerStatsBuffer());
 

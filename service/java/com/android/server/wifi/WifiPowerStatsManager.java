@@ -134,8 +134,17 @@ public class WifiPowerStatsManager {
             return null;
         }
 
-        if (!isPowerStatsApiSupported()) {
-            Log.e(TAG, "Power stats API is not enabled, returning empty stats.");
+        if (mNl80211Native == null) {
+            Log.e(TAG, "Nl80211Native dependency is null. Cannot proceed.");
+            return null;
+        }
+
+        WifiChipStats.SupportStatus chipSupportStatus =
+                mNl80211Native.isGetChipStatsSupported(interfaceName);
+        if (!isPowerStatsApiSupported()
+                || chipSupportStatus != WifiChipStats.SupportStatus.SUPPORTED) {
+            Log.e(TAG, "Power stats API is not enabled or chip stats not supported, "
+                    + "returning empty stats.");
             return WifiChipStats.makeWifiChipStats(
                     WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
                     0, new WifiChipStats.CoreRadioStats[0],
@@ -143,11 +152,6 @@ public class WifiPowerStatsManager {
                     new WifiChipStats.ChipPowerState(0, 0, new int[0]));
         }
         Log.i(TAG, "Executing getWlanPwrStats() via Nl80211poxy for iface: " + interfaceName);
-
-        if (mNl80211Native == null) {
-            Log.e(TAG, "Nl80211Native dependency is null. Cannot proceed.");
-            return null;
-        }
 
         ByteBuffer rawDataBuffer = mNl80211Native.getWifiChipStats(interfaceName);
 
@@ -198,11 +202,10 @@ public class WifiPowerStatsManager {
 
     private WifiChipStats transformBufferToStats(ByteBuffer rawDataBuffer) {
         try {
-            Log.i(TAG, "Parsing Vendor Data (Length: " + rawDataBuffer.limit() + " bytes):");
-
             rawDataBuffer.order(java.nio.ByteOrder.LITTLE_ENDIAN);
             rawDataBuffer.rewind();
             if (mVerboseLoggingEnabled) {
+                Log.d(TAG, "Parsing Vendor Data (Length: " + rawDataBuffer.limit() + " bytes).");
                 Log.d(TAG, "transformBufferToStats: limit=" + rawDataBuffer.limit());
                 byte[] bytesForDump = new byte[rawDataBuffer.limit()];
                 rawDataBuffer.mark();
@@ -477,14 +480,23 @@ public class WifiPowerStatsManager {
      */
     @Nullable
     public synchronized WifiChipStats getPowerStatsForMetrics() {
+        String interfaceName = getInterfaceName();
         WifiChipStats stats = null;
 
-        if (isPowerStatsApiSupported()) {
+        WifiChipStats.SupportStatus chipSupportStatus = mNl80211Native != null
+                ? mNl80211Native.isGetChipStatsSupported(interfaceName)
+                : WifiChipStats.SupportStatus.UNKNOWN;
+        if (chipSupportStatus == WifiChipStats.SupportStatus.UNKNOWN) {
+            // Wi-Fi interface or capability not ready, returning null.
+            return null;
+        } else if (isPowerStatsApiSupported()
+                && chipSupportStatus == WifiChipStats.SupportStatus.SUPPORTED) {
             stats = getWlanPwrStats();
             if (stats == null) {
                 Log.e(TAG, "Failed to get power stats via new API.");
             }
         } else {
+            // Power stats API or chip stats not supported, fall back to LinkLayerStats.
             stats = LinkLayerToChipStatsConverter.convert(mLatestLinkLayerStats);
         }
 

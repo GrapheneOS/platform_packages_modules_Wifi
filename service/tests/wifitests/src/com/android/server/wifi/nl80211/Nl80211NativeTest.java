@@ -96,6 +96,7 @@ import com.android.net.module.util.netlink.StructNlAttr;
 import com.android.net.module.util.netlink.StructNlMsgHdr;
 import com.android.server.wifi.Clock;
 import com.android.server.wifi.SelfRecovery;
+import com.android.server.wifi.WifiChipStats;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.WifiThreadRunner;
 import com.android.server.wifi.util.NetdWrapper;
@@ -869,6 +870,72 @@ public class Nl80211NativeTest {
         assertTrue(mDut.tearDownClientInterface(CLIENT_IFACE_NAME));
         assertEquals(0, mDut.getClientInterfaceInfos().size());
         assertNull(mDut.getClientInterfaceInfos().get(CLIENT_IFACE_NAME));
+    }
+
+    @Test
+    public void testIsGetChipStatsSupported_FailureCases_ReturnsUnknown() {
+        mDut = new Nl80211Native(mNl80211Proxy, mNl80211Utils, mNetdWrapper,
+                mWificondManager, mWifiInjector, false);
+        assertEquals(WifiChipStats.SupportStatus.UNKNOWN,
+                mDut.isGetChipStatsSupported(CLIENT_IFACE_NAME));
+
+        mDut = initNl80211Native(false);
+        assertEquals(WifiChipStats.SupportStatus.UNKNOWN, mDut.isGetChipStatsSupported(null));
+
+        when(mNl80211Utils.getWiphyIndex(CLIENT_IFACE_NAME)).thenReturn(-1);
+        assertEquals(WifiChipStats.SupportStatus.UNKNOWN,
+                mDut.isGetChipStatsSupported(CLIENT_IFACE_NAME));
+
+        when(mNl80211Utils.getWiphyIndex(CLIENT_IFACE_NAME)).thenReturn(WIPHY_INDEX_0);
+        when(mNl80211Utils.getWiphyInfo(WIPHY_INDEX_0)).thenReturn(null);
+        assertEquals(WifiChipStats.SupportStatus.UNKNOWN,
+                mDut.isGetChipStatsSupported(CLIENT_IFACE_NAME));
+    }
+
+    @Test
+    public void testIsGetChipStatsSupported_Supported_ReturnsSupported() {
+        mDut = initNl80211Native(false);
+        when(mNl80211Utils.getWiphyIndex(CLIENT_IFACE_NAME)).thenReturn(WIPHY_INDEX_0);
+        Nl80211Utils.WiphyFeatures features = new Nl80211Utils.WiphyFeatures.Builder()
+                .setSupportsGetChipStats(true)
+                .build();
+        Nl80211Utils.WiphyInfo wiphyInfo = new Nl80211Utils.WiphyInfo.Builder()
+                .setBandInfo(new Nl80211Utils.BandInfo.Builder().build())
+                .setScanCapabilities(mock(Nl80211Utils.ScanCapabilities.class))
+                .setWiphyFeatures(features)
+                .setDriverCapabilities(mock(Nl80211Utils.DriverCapabilities.class))
+                .build();
+        when(mNl80211Utils.getWiphyInfo(WIPHY_INDEX_0)).thenReturn(wiphyInfo);
+
+        assertEquals(WifiChipStats.SupportStatus.SUPPORTED,
+                mDut.isGetChipStatsSupported(CLIENT_IFACE_NAME));
+        // Second call should return from cache
+        assertEquals(WifiChipStats.SupportStatus.SUPPORTED,
+                mDut.isGetChipStatsSupported(CLIENT_IFACE_NAME));
+        verify(mNl80211Utils, times(1)).getWiphyInfo(WIPHY_INDEX_0);
+    }
+
+    @Test
+    public void testIsGetChipStatsSupported_NotSupported_ReturnsNotSupported() {
+        mDut = initNl80211Native(false);
+        when(mNl80211Utils.getWiphyIndex(CLIENT_IFACE_NAME)).thenReturn(WIPHY_INDEX_0);
+        Nl80211Utils.WiphyFeatures features = new Nl80211Utils.WiphyFeatures.Builder()
+                .setSupportsGetChipStats(false)
+                .build();
+        Nl80211Utils.WiphyInfo wiphyInfo = new Nl80211Utils.WiphyInfo.Builder()
+                .setBandInfo(new Nl80211Utils.BandInfo.Builder().build())
+                .setScanCapabilities(mock(Nl80211Utils.ScanCapabilities.class))
+                .setWiphyFeatures(features)
+                .setDriverCapabilities(mock(Nl80211Utils.DriverCapabilities.class))
+                .build();
+        when(mNl80211Utils.getWiphyInfo(WIPHY_INDEX_0)).thenReturn(wiphyInfo);
+
+        assertEquals(WifiChipStats.SupportStatus.NOT_SUPPORTED,
+                mDut.isGetChipStatsSupported(CLIENT_IFACE_NAME));
+        // Second call should return from cache
+        assertEquals(WifiChipStats.SupportStatus.NOT_SUPPORTED,
+                mDut.isGetChipStatsSupported(CLIENT_IFACE_NAME));
+        verify(mNl80211Utils, times(1)).getWiphyInfo(WIPHY_INDEX_0);
     }
 
     @Test

@@ -87,6 +87,7 @@ import android.util.SparseIntArray;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.wifi.SelfRecovery;
+import com.android.server.wifi.WifiChipStats;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.util.NetdWrapper;
 import com.android.wifi.resources.R;
@@ -199,7 +200,7 @@ public class Nl80211Native {
     private @Nullable Executor mSendMgmtFrameExecutor;
     private @Nullable WifiNl80211Manager.SendMgmtFrameCallback mSendMgmtFrameCallback;
     private final @NonNull Runnable mSendMgmtFrameTimeoutRunnable;
-
+    private WifiChipStats.SupportStatus mIsChipStatsSupported = WifiChipStats.SupportStatus.UNKNOWN;
 
     // Called on the main Wifi thread.
     private Nl80211BroadcastMonitor.Nl80211BroadcastCallback mNewScanResultsCallback =
@@ -958,6 +959,36 @@ public class Nl80211Native {
             return null;
         }
         return mNl80211Utils.getWifiChipStats(interfaceName);
+    }
+
+    /**
+     * Returns whether the driver supports getting chip statistics.
+     */
+    public synchronized WifiChipStats.SupportStatus isGetChipStatsSupported(
+            @Nullable String ifaceName) {
+        // Always keep this condition first to avoid wifi interface is enabled/disabled
+        // during use cases to accidiently return UNKNOWN instead of cached status.
+        if (mIsChipStatsSupported != WifiChipStats.SupportStatus.UNKNOWN) {
+            return mIsChipStatsSupported;
+        }
+
+        if (mIsInitialized && ifaceName != null) {
+            int wiphyIndex = mNl80211Utils.getWiphyIndex(ifaceName);
+
+            if (wiphyIndex == -1) {
+                Log.e(TAG, "Failed to get wiphy index for iface " + ifaceName
+                        + ", returning UNKNOWN for isGetChipStatsSupported.");
+            } else {
+                Nl80211Utils.WiphyInfo wiphyInfo = mNl80211Utils.getWiphyInfo(wiphyIndex);
+                if (wiphyInfo != null) {
+                    mIsChipStatsSupported = wiphyInfo.wiphyFeatures.supportsGetChipStats
+                        ? WifiChipStats.SupportStatus.SUPPORTED
+                        : WifiChipStats.SupportStatus.NOT_SUPPORTED;
+                    Log.d(TAG, "update mIsChipStatsSupported: " + mIsChipStatsSupported);
+                }
+            }
+        }
+        return mIsChipStatsSupported;
     }
 
     /**
