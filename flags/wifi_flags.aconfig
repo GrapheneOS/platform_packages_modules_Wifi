@@ -435,13 +435,6 @@ flag {
 }
 
 flag {
-    name: "wificond_to_nl80211_migration"
-    namespace: "wifi"
-    description: "Migrate wificond functionality to direct nl80211 commands"
-    bug: "394409845"
-}
-
-flag {
     name: "wifi_p2p_connection_info"
     is_exported: true
     namespace: "wifi"
