@@ -97,6 +97,101 @@ public class WifiChipStats {
     }
 
     /**
+     * Formats the chip statistics into a clean and user-friendly string.
+     */
+    public String toVerboseString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Wi-Fi Power Stats:\n");
+        sb.append("  Number of Wi-Fi Cores: ").append(numWifiCore).append("\n");
+
+        if (coreStats != null && coreStats.length > 0) {
+            sb.append("  Core Radio Usage Statistics:\n");
+            for (CoreRadioStats core : coreStats) {
+                if (core == null) continue;
+                sb.append("    Core [").append(core.coreIndex).append("]:\n");
+                sb.append("      Radio On Time: ").append(core.radioOnTimeMs).append(" ms\n");
+                sb.append("      TX Time:       ").append(core.txTimeMs).append(" ms\n");
+                sb.append("      RX Time:       ").append(core.rxTimeMs).append(" ms\n");
+                sb.append("      RX Idle/Listening Levels: ")
+                        .append(core.rxListeningLevelsNum).append("\n");
+                sb.append("      RX Idle/Listening Durations: ");
+                if (core.rxListeningTimeMsPerLevels != null) {
+                    sb.append(Arrays.toString(core.rxListeningTimeMsPerLevels)).append(" ms\n");
+                } else {
+                    sb.append("[] ms\n");
+                }
+            }
+        }
+
+        if (txRateStats != null && txRateStats.length > 0) {
+            sb.append("  TX Rate Statistics:\n");
+            for (TxRateStats coreTx : txRateStats) {
+                if (coreTx == null) continue;
+                sb.append("    Core [").append(coreTx.coreIndex).append("]:\n");
+                if (coreTx.rates == null || coreTx.rates.isEmpty()) {
+                    sb.append("      No TX rates reported.\n");
+                } else {
+                    for (RateInfo rate : coreTx.rates) {
+                        sb.append("      - ").append(describeRateInfo(rate)).append("\n");
+                    }
+                }
+            }
+        }
+
+        if (rxRateStats != null && rxRateStats.length > 0) {
+            sb.append("  RX Rate Statistics:\n");
+            for (RxRateStats coreRx : rxRateStats) {
+                if (coreRx == null) continue;
+                sb.append("    Core [").append(coreRx.coreIndex).append("]:\n");
+                if (coreRx.rates == null || coreRx.rates.isEmpty()) {
+                    sb.append("      No RX rates reported.\n");
+                } else {
+                    for (RateInfo rate : coreRx.rates) {
+                        sb.append("      - ").append(describeRateInfo(rate)).append("\n");
+                    }
+                }
+            }
+        }
+
+        if (chipPowerState != null) {
+            sb.append("  Overall Chip Power State:\n");
+            sb.append("    Total Power-on Time: ")
+                    .append(chipPowerState.wlanPwrOnTimeMs).append(" ms\n");
+            sb.append("    Sleep Levels Count:  ")
+                    .append(chipPowerState.sleepLevelsNum).append("\n");
+            sb.append("    Sleep Level Durations: ");
+            if (chipPowerState.sleepTimeMsPerLevels != null) {
+                sb.append(Arrays.toString(chipPowerState.sleepTimeMsPerLevels)).append(" ms\n");
+            } else {
+                sb.append("[] ms\n");
+            }
+        }
+
+        return sb.toString().trim();
+    }
+
+    private static String describeRateInfo(RateInfo rate) {
+        if (rate == null) return "null";
+        String bandStr = switch (rate.band) {
+            case 0 -> "2.4 GHz";
+            case 1 -> "5 GHz";
+            case 2 -> "6 GHz";
+            default -> "Unknown (" + rate.band + ")";
+        };
+        String bwStr = switch (rate.bw) {
+            case 0 -> "20 MHz";
+            case 1 -> "40 MHz";
+            case 2 -> "80 MHz";
+            case 3 -> "160 MHz";
+            case 4 -> "320 MHz";
+            default -> "Unknown (" + rate.bw + ")";
+        };
+        String nssStr = "NSS" + (rate.nss + 1);
+        return "Rate index " + rate.rateIndex
+                + " [" + bandStr + ", " + bwStr + ", " + nssStr + "]: count " + rate.count;
+    }
+
+    /**
      * This class defines radio statistics for a single Wi-Fi core.
      */
     public static class CoreRadioStats {

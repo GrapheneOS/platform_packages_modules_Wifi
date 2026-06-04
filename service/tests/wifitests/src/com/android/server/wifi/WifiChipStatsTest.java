@@ -79,5 +79,21 @@ public class WifiChipStatsTest {
         assertEquals(rxRateStats, wifiChipStatsNew.rxRateStats[0]);
         assertEquals(chipPowerState, wifiChipStatsNew.chipPowerState);
         assertTrue(wifiChipStatsNew.toString().contains("numWifiCore=1"));
+
+        // Test toVerboseString
+        String verboseStr = wifiChipStatsNew.toVerboseString();
+        assertTrue(verboseStr.contains("Wi-Fi Power Stats:"));
+        assertTrue(verboseStr.contains("Number of Wi-Fi Cores: 1"));
+        assertTrue(verboseStr.contains("Core Radio Usage Statistics:"));
+        assertTrue(verboseStr.contains("Core [0]:"));
+        assertTrue(verboseStr.contains("Radio On Time: 100 ms"));
+        assertTrue(verboseStr.contains("TX Time:       20 ms"));
+        assertTrue(verboseStr.contains("RX Time:       30 ms"));
+        assertTrue(verboseStr.contains("TX Rate Statistics:"));
+        assertTrue(verboseStr.contains("RX Rate Statistics:"));
+        assertTrue(verboseStr.contains("Rate index 1 [6 GHz, 160 MHz, NSS5]: count 5"));
+        assertTrue(verboseStr.contains("Overall Chip Power State:"));
+        assertTrue(verboseStr.contains("Total Power-on Time: 1000 ms"));
+        assertTrue(verboseStr.contains("Sleep Level Durations: [100, 200] ms"));
     }
 }

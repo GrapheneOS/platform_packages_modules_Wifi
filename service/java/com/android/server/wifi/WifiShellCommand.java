@@ -3487,20 +3487,21 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                         return -1;
                     }
 
-                    if (pwrManager.isPowerStatsApiSupported()) {
-                        pw.println("Source: New Power Stats API");
-                    } else {
-                        pw.println("Source: Legacy Link Layer Stats");
-                    }
-
                     WifiChipStats stats = pwrManager.getPowerStatsForMetrics();
 
                     if (stats != null) {
                         pw.println("SUCCESS: Wi-Fi Power Stats:");
-                        pw.println(stats.toString());
+                        String sourceStr = "Unknown (" + stats.statsSource + ")";
+                        if (stats.statsSource == WifiChipStats.STATS_SOURCE_NEW_POWER_STATS) {
+                            sourceStr = "New Power Stats API";
+                        } else if (stats.statsSource == WifiChipStats.STATS_SOURCE_LEGACY) {
+                            sourceStr = "Legacy Link Layer Stats";
+                        }
+                        pw.println("Source: " + sourceStr);
+                        pw.println(stats.toVerboseString());
                     } else {
-                        pw.println("FAILURE: Could not retrieve stats."
-                                + "(Native layer returned null)");
+                        pw.println("FAILURE: Could not retrieve stats. "
+                                + "Wi-Fi might be OFF, or the native layer returned null.");
                         return -1;
                     }
                     return 0;
