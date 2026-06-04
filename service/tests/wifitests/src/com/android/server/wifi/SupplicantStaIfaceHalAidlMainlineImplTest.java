@@ -50,7 +50,6 @@ import android.system.wifi.mainline_supplicant.IMainlineSupplicant;
 import androidx.test.filters.SmallTest;
 
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
-import com.android.wifi.flags.Flags;
 
 import org.junit.After;
 import org.junit.Before;
@@ -115,7 +114,6 @@ public class SupplicantStaIfaceHalAidlMainlineImplTest extends WifiBaseTest {
     public void setUp() throws Exception {
         MockitoAnnotations.initMocks(this);
         mSession = ExtendedMockito.mockitoSession()
-                .mockStatic(Flags.class, withSettings().lenient())
                 .mockStatic(Environment.class, withSettings().lenient())
                 .startMocking();
 
@@ -222,7 +220,6 @@ public class SupplicantStaIfaceHalAidlMainlineImplTest extends WifiBaseTest {
                 com.android.wifi.resources.R.bool.config_wifiMainlineSupplicantEnabled))
                 .thenReturn(true);
         ExtendedMockito.doReturn(true).when(() -> Environment.isSdkAtLeastC());
-        ExtendedMockito.doReturn(true).when(() -> Flags.mainlineSupplicant());
         ExtendedMockito.doReturn(true).when(() -> Environment
                                                   .isMainlineSupplicantBinaryInWifiApex());
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)).thenReturn(false);
@@ -250,13 +247,6 @@ public class SupplicantStaIfaceHalAidlMainlineImplTest extends WifiBaseTest {
     public void testIsServiceAvailable_returnsFalseWhenDeviceIsWatch() {
         setupIsServiceAvailableHappyPath();
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)).thenReturn(true);
-        assertFalse(SupplicantStaIfaceHalAidlMainlineImpl.isServiceAvailable(mContext));
-    }
-
-    @Test
-    public void testIsServiceAvailable_returnsFalseWhenFlagIsDisabled() {
-        setupIsServiceAvailableHappyPath();
-        ExtendedMockito.doReturn(false).when(() -> Flags.mainlineSupplicant());
         assertFalse(SupplicantStaIfaceHalAidlMainlineImpl.isServiceAvailable(mContext));
     }
 
