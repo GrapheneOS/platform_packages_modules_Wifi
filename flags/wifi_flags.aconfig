@@ -355,13 +355,6 @@ flag {
 }
 
 flag {
-    name: "nl80211_proxy_enabled"
-    namespace: "wifi"
-    description: "Allow the Nl80211 proxy to be initialized"
-    bug: "344891670"
-}
-
-flag {
     name: "get_supported_interface_names"
     is_exported: true
     namespace: "wifi"

@@ -57,7 +57,6 @@ import com.android.net.module.util.netlink.StructNlMsgErr;
 import com.android.net.module.util.netlink.StructNlMsgHdr;
 import com.android.server.wifi.WifiMetrics;
 import com.android.server.wifi.proto.WifiStatsLog;
-import com.android.wifi.flags.Flags;
 
 import java.io.FileDescriptor;
 import java.io.InterruptedIOException;
@@ -261,10 +260,6 @@ public class Nl80211Proxy {
      * @return true if initialization was successful, false otherwise
      */
     public boolean initialize() {
-        if (!Flags.nl80211ProxyEnabled()) {
-            Log.i(TAG, "Feature is not enabled");
-            return false;
-        }
         if (mIsInitialized) {
             Log.i(TAG, "Instance is already initialized");
             return true;

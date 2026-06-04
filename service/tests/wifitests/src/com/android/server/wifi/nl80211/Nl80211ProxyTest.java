@@ -120,7 +120,6 @@ public class Nl80211ProxyTest {
                 .mockStatic(WifiStatsLog.class)
                 .startMocking();
         when(Os.socket(anyInt(), anyInt(), anyInt())).thenReturn(mFileDescriptor);
-        when(Flags.nl80211ProxyEnabled()).thenReturn(true);
 
         // Use a test looper to dispatch events in the tests.
         mWifiLooper = new TestLooper();
