@@ -1025,6 +1025,10 @@ public class WifiBlocklistMonitorTest extends WifiBaseTest {
     public void testHandleNetworkRemovedResetsState() {
         verifyAddMultipleBssidsToBlocklist();
 
+        // Verify that handleNetworkRemoved does not crash for null SSID.
+        mWifiBlocklistMonitor.handleNetworkRemoved(null);
+        verify(mWifiScoreCard, never()).resetBssidBlocklistStreakForSsid(anyString());
+
         // Clear the blocklist for SSID 1.
         mWifiBlocklistMonitor.handleNetworkRemoved(TEST_SSID_1);
 
