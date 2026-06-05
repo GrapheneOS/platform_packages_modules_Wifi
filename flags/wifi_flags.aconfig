@@ -435,13 +435,6 @@ flag {
 }
 
 flag {
-    name: "wificond_to_nl80211_migration"
-    namespace: "wifi"
-    description: "Migrate wificond functionality to direct nl80211 commands"
-    bug: "394409845"
-}
-
-flag {
     name: "wifi_p2p_connection_info"
     is_exported: true
     namespace: "wifi"
@@ -485,13 +478,6 @@ flag {
     namespace: "wifi"
     description: "API to get max supported Tx/Rx link speed for MLO links"
     bug: "385329999"
-}
-
-flag {
-    name: "upgrade_single_6ghz_hotspot_to_dual_band"
-    namespace: "wifi"
-    description: "Add option to temporarily upgrade single 6ghz hotspot config to dual band if available"
-    bug: "394409845"
 }
 
 flag {

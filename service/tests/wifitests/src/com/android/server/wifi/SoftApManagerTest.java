@@ -4567,7 +4567,6 @@ public class SoftApManagerTest extends WifiBaseTest {
 
     @Test
     public void testStartSoftApAutoUpgradeTo2g6gDbs() throws Exception {
-        when(mFeatureFlags.upgradeSingle6ghzHotspotToDualBand()).thenReturn(true);
         assumeTrue(SdkLevel.isAtLeastS());
         when(mResourceCache.getBoolean(
                 R.bool.config_wifiSoftapUpgradeTetheredTo2g6gBridgedIfBandIs6g))
@@ -4595,32 +4594,7 @@ public class SoftApManagerTest extends WifiBaseTest {
     }
 
     @Test
-    public void testStartSoftApDoesNotAutoUpgradeTo2g6gDbsWhenFlagDisabled() throws Exception {
-        when(mFeatureFlags.upgradeSingle6ghzHotspotToDualBand()).thenReturn(false);
-        assumeTrue(SdkLevel.isAtLeastS());
-        when(mResourceCache.getBoolean(
-                R.bool.config_wifiSoftapUpgradeTetheredTo2g6gBridgedIfBandIs6g))
-                .thenReturn(true);
-
-        mPersistentApConfig = new SoftApConfiguration.Builder(mPersistentApConfig)
-                .setBand(SoftApConfiguration.BAND_6GHZ)
-                .setPassphrase(TEST_PASSWORD, SoftApConfiguration.SECURITY_TYPE_WPA3_SAE)
-                .build();
-        when(mWifiApConfigStore.getApConfiguration()).thenReturn(mPersistentApConfig);
-
-        SoftApCapability with6GhzCapability = new SoftApCapability(mTestSoftApCapability);
-        with6GhzCapability.setSupportedChannelList(
-                SoftApConfiguration.BAND_6GHZ, new int[]{5, 21});
-        SoftApModeConfiguration apConfig = new SoftApModeConfiguration(
-                WifiManager.IFACE_IP_MODE_TETHERED, null,
-                with6GhzCapability, TEST_COUNTRY_CODE, TEST_TETHERING_REQUEST);
-        // Expect no upgrade, so the config should remain single-band 6GHz.
-        startSoftApAndVerifyEnabled(apConfig, mPersistentApConfig, false);
-    }
-
-    @Test
     public void testStartSoftApDoesNotAutoUpgradeTo2g6gDbsWhenOverlayIsFalse() throws Exception {
-        when(mFeatureFlags.upgradeSingle6ghzHotspotToDualBand()).thenReturn(true);
         assumeTrue(SdkLevel.isAtLeastS());
         when(mResourceCache.getBoolean(
                 R.bool.config_wifiSoftapUpgradeTetheredTo2g6gBridgedIfBandIs6g))
@@ -4812,7 +4786,6 @@ public class SoftApManagerTest extends WifiBaseTest {
     @Test
     public void testStartSoftApDoesNotAutoUpgradeTo2g6gDbsAndFallsBackWhen6ghzNotAvailable()
             throws Exception {
-        when(mFeatureFlags.upgradeSingle6ghzHotspotToDualBand()).thenReturn(true);
         assumeTrue(SdkLevel.isAtLeastS());
         // Enable both overlays to test fallback behavior.
         when(mResourceCache.getBoolean(
