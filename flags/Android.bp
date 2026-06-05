@@ -67,3 +67,18 @@ cc_aconfig_library {
     aconfig_declarations: "wifi_aconfig_flags",
     vendor_available: true,
 }
+
+aconfig_declarations_group {
+    name: "wifi-flags-group",
+    java_aconfig_libraries: [
+        "wifi_aconfig_flags_lib",
+    ],
+}
+
+python_library_host {
+    name: "wifi-flags-py-lib",
+    device_common_data: [
+        ":wifi-flags-group{.combined_proto}",
+    ],
+    visibility: ["//packages/modules/Wifi:__subpackages__"],
+}

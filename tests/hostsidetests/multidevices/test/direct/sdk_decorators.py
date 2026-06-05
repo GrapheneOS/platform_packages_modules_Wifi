@@ -37,27 +37,26 @@ def _check_sdk_full(devices, min_sdk_full: float) -> None:
 
 
 def requires_sdk_full(min_sdk_full: float):
-    """Decorator to skip test method or class if devices do not meet min full SDK int.
+    """Decorator to skip test method if devices do not meet min full SDK int.
 
     Compares against ro.build.version.sdk_full (e.g., 37.1 for CINNAMON_BUN_1).
+
+    Note: Class-level decoration is not supported because raising TestSkip in
+    setup_class (or during setup_class via _setup_device) causes TradeFed's
+    Mobly parser to treat it as a run failure (b/519864838). Use method-level
+    decoration instead.
     """
     def decorator(target):
         if isinstance(target, type):
-            orig_setup_device = getattr(target, '_setup_device', None)
+            raise TypeError(
+                '@requires_sdk_full cannot be applied to a class. '
+                'Use it on test methods instead to avoid TradeFed run failures.'
+            )
+        @functools.wraps(target)
+        def wrapper(self, *args, **kwargs):
+            _check_sdk_full(getattr(self, 'ads', []), min_sdk_full)
+            return target(self, *args, **kwargs)
 
-            def wrapped_setup_device(self, ad):
-                _check_sdk_full([ad], min_sdk_full)
-                if orig_setup_device:
-                    orig_setup_device(self, ad)
-
-            target._setup_device = wrapped_setup_device
-            return target
-        else:
-            @functools.wraps(target)
-            def wrapper(self, *args, **kwargs):
-                _check_sdk_full(getattr(self, 'ads', []), min_sdk_full)
-                return target(self, *args, **kwargs)
-
-            return wrapper
+        return wrapper
 
     return decorator

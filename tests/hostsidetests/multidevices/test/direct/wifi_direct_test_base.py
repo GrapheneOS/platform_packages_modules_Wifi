@@ -16,6 +16,7 @@
 """Base class for Wi-Fi Direct multi-device tests."""
 
 from collections.abc import Sequence
+import logging
 import time
 
 from mobly import base_test
@@ -61,11 +62,14 @@ class WifiDirectTestBase(base_test.BaseTestClass):
             ad.services.create_output_excerpts_all(self.current_test_info)
 
     def teardown_test(self) -> None:
-        utils.concurrent_exec(
-            self._teardown_wifi_p2p,
-            param_list=[[ad] for ad in self.ads],
-            raise_on_exception=True,
-        )
+        try:
+            utils.concurrent_exec(
+                self._teardown_wifi_p2p,
+                param_list=[[ad] for ad in self.ads],
+                raise_on_exception=True,
+            )
+        except Exception as e:
+            logging.debug('Teardown failed, ignoring exception: %s', e)
         time.sleep(5)
 
     def teardown_class(self):

@@ -39,9 +39,7 @@ TRANSPORT_WIFI = 1
 # Copied from android.net.connectivity.ConnectivityCompatChanges.ENABLE_MATCH_NON_THREAD_LOCAL_NETWORKS
 ENABLE_MATCH_NON_THREAD_LOCAL_NETWORKS = 349487600
 
-@requires_sdk_full(37.1)
 @enable_compat_flag(ENABLE_MATCH_NON_THREAD_LOCAL_NETWORKS, constants.WIFI_SNIPPET_PACKAGE_NAME)
-@requires_aconfig_flag('com.android.wifi.flags.p2p_gc_network_agent')
 class GroupClientNetworkAgentTest(WifiDirectTestBase):
     """Tests for verifying GC network agent capabilities."""
 
@@ -81,6 +79,8 @@ class GroupClientNetworkAgentTest(WifiDirectTestBase):
     @ApiTest([
         'android.net.wifi.p2p.WifiP2pManager#requestGroupInfo(android.net.wifi.p2p.WifiP2pManager.Channel, android.net.wifi.p2p.WifiP2pManager.GroupInfoListener)',
     ])
+    @requires_sdk_full(37.1)
+    @requires_aconfig_flag('com.android.wifi.flags.p2p_gc_network_agent')
     def test_gc_network_agent_local_network(self) -> None:
         """Verifies GC network agent has LOCAL_NETWORK capability."""
         # Step 1: Initialize Wi-Fi P2P on both devices.
