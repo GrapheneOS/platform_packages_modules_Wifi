@@ -282,8 +282,9 @@ public class WifiNetworkSuggestionsManagerTest extends WifiBaseTest {
         when(mContext.getSystemService(Context.APP_OPS_SERVICE)).thenReturn(mAppOpsManager);
         when(mContext.getSystemService(ActivityManager.class)).thenReturn(mActivityManager);
         when(mContext.getSystemService(PackageManager.class)).thenReturn(mPackageManager);
+        LayoutInflater layoutInflater = mock(LayoutInflater.class);
         when(mContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE))
-                .thenReturn(mock(LayoutInflater.class));
+                .thenReturn(layoutInflater);
         when(mContext.getWifiOverlayApkPkgName()).thenReturn("test.com.android.wifi.resources");
         when(mActivityManager.isLowRamDevice()).thenReturn(false);
         when(mActivityManager.getPackageImportance(any())).thenReturn(
