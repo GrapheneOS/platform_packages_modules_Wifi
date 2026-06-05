@@ -9905,6 +9905,28 @@ public class WifiManager {
         void onWifiVerboseLoggingStatusChanged(boolean enabled);
     }
 
+    private static class WifiVerboseLoggingStatusChangedListenerProxy
+            extends IWifiVerboseLoggingStatusChangedListener.Stub {
+        private final Executor mExecutor;
+        private final WifiVerboseLoggingStatusChangedListener mListener;
+
+        WifiVerboseLoggingStatusChangedListenerProxy(@NonNull Executor executor,
+                @NonNull WifiVerboseLoggingStatusChangedListener listener) {
+            mExecutor = executor;
+            mListener = listener;
+        }
+
+        @Override
+        public void onStatusChanged(boolean enabled) {
+            if (sVerboseLoggingEnabled) {
+                Log.v(TAG, "WifiVerboseLoggingStatusListener: "
+                        + "onVerboseLoggingStatusChanged: enabled=" + enabled);
+            }
+            Binder.clearCallingIdentity();
+            mExecutor.execute(() -> mListener.onWifiVerboseLoggingStatusChanged(enabled));
+        }
+    }
+
     /**
      * Adds a listener for Wi-Fi usability statistics. See {@link OnWifiUsabilityStatsListener}.
      * Multiple listeners can be added. Callers will be invoked periodically by framework to
@@ -10300,18 +10322,7 @@ public class WifiManager {
         try {
             synchronized (sWifiVerboseLoggingStatusChangedListenerMap) {
                 IWifiVerboseLoggingStatusChangedListener.Stub binderCallback =
-                        new IWifiVerboseLoggingStatusChangedListener.Stub() {
-                            @Override
-                            public void onStatusChanged(boolean enabled) {
-                                if (sVerboseLoggingEnabled) {
-                                    Log.v(TAG, "WifiVerboseLoggingStatusListener: "
-                                            + "onVerboseLoggingStatusChanged: enabled=" + enabled);
-                                }
-                                Binder.clearCallingIdentity();
-                                executor.execute(() -> listener.onWifiVerboseLoggingStatusChanged(
-                                        enabled));
-                            }
-                        };
+                        new WifiVerboseLoggingStatusChangedListenerProxy(executor, listener);
                 sWifiVerboseLoggingStatusChangedListenerMap.put(System.identityHashCode(listener),
                         binderCallback);
                 mService.addWifiVerboseLoggingStatusChangedListener(binderCallback);
