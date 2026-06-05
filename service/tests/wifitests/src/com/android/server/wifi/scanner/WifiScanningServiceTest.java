@@ -2439,6 +2439,53 @@ public class WifiScanningServiceTest extends WifiBaseTest {
     }
 
     /**
+     * Do multiple background scans and verify onFullResults behavior for multiple clients.
+     * This ensures that each client receives exactly one callback with their respective filtered results.
+     */
+    @Test
+    public void sendMultipleBackgroundScanRequestsWithFullScanResults() throws Exception {
+        WifiScanner.ScanSettings requestSettings1 = createRequest(WifiScanner.WIFI_BAND_BOTH, 30000,
+                0, 20, WifiScanner.REPORT_EVENT_AFTER_EACH_SCAN | WifiScanner.REPORT_EVENT_FULL_SCAN_RESULT);
+        WifiScanner.ScanSettings requestSettings2 = createRequest(WifiScanner.WIFI_BAND_5_GHZ, 30000,
+                0, 20, WifiScanner.REPORT_EVENT_AFTER_EACH_SCAN | WifiScanner.REPORT_EVENT_FULL_SCAN_RESULT);
+
+        startServiceAndLoadDriver();
+
+        TestClient client1 = new TestClient();
+        TestClient client2 = new TestClient();
+
+        when(mWifiScannerImpl0.startBatchedScan(any(WifiNative.ScanSettings.class),
+                        any(WifiNative.ScanEventHandler.class))).thenReturn(true);
+
+        client1.sendBackgroundScanRequest(requestSettings1, null);
+        client2.sendBackgroundScanRequest(requestSettings2, null);
+        mLooper.dispatchAll();
+
+        ArgumentCaptor<WifiNative.ScanEventHandler> scanEventHandlerCaptor =
+                ArgumentCaptor.forClass(WifiNative.ScanEventHandler.class);
+        verify(mWifiScannerImpl0, atLeastOnce()).startBatchedScan(any(), scanEventHandlerCaptor.capture());
+        WifiNative.ScanEventHandler eventHandler = scanEventHandlerCaptor.getValue();
+
+        ScanResults results = ScanResults.create(0, WifiScanner.WIFI_BAND_BOTH, 2412, 2450, 5160, 5175);
+
+        eventHandler.onFullScanResults(Arrays.asList(results.getRawScanResults()), 1);
+        mLooper.dispatchAll();
+
+        // Verify onFullResults is called exactly once for each client
+        ArgumentCaptor<ParceledListSlice<ScanResult>> captor1 =
+                ArgumentCaptor.forClass(ParceledListSlice.class);
+        verify(client1.listener, times(1)).onFullResults(captor1.capture());
+        // client1 requested WIFI_BAND_BOTH, so it should get all 4 results
+        assertEquals(4, captor1.getValue().getList().size());
+
+        ArgumentCaptor<ParceledListSlice<ScanResult>> captor2 =
+                ArgumentCaptor.forClass(ParceledListSlice.class);
+        verify(client2.listener, times(1)).onFullResults(captor2.capture());
+        // client2 requested WIFI_BAND_5_GHZ, so it should get only 5160 and 5175 (2 results)
+        assertEquals(2, captor2.getValue().getList().size());
+    }
+
+    /**
      * Do a background scan for a list of channels and verify that it is successful.
      */
     @Test
