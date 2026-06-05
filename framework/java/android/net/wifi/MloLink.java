@@ -21,6 +21,7 @@ import static android.net.wifi.WifiScanner.WIFI_BAND_5_GHZ;
 import static android.net.wifi.WifiScanner.WIFI_BAND_6_GHZ;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -50,17 +51,15 @@ public final class MloLink implements Parcelable {
     /**
      * Lower limit for MLO link id
      * As described in IEEE 802.11be Specification, section 9.4.2.295b.2.
-     *
-     * @hide
      */
+    @Hide
     public static final int MIN_MLO_LINK_ID = 0;
 
     /**
      * Upper limit for MLO link id
      * As described in IEEE 802.11be Specification, section 9.4.2.295b.2.
-     *
-     * @hide
      */
+    @Hide
     public static final int MAX_MLO_LINK_ID = 15;
 
     /**
@@ -83,9 +82,7 @@ public final class MloLink implements Parcelable {
      */
     public static final int MLO_LINK_STATE_ACTIVE = 3;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"MLO_LINK_STATE_"}, value = {
             MLO_LINK_STATE_INVALID,
@@ -145,9 +142,8 @@ public final class MloLink implements Parcelable {
 
     /**
      * Copy Constructor
-     *
-     * @hide
      */
+    @Hide
     public MloLink(MloLink source, long redactions) {
         mBand = source.mBand;
         mChannel = source.mChannel;
@@ -237,62 +233,56 @@ public final class MloLink implements Parcelable {
 
     /**
      * Sets the channel number of this link.
-     *
-     * @hide
      */
+    @Hide
     public void setChannel(int channel) {
         mChannel = channel;
     }
 
     /**
      * Sets the band for this link
-     *
-     * @hide
      */
+    @Hide
     public void setBand(@WifiAnnotations.WifiBandBasic int band) {
         mBand = band;
     }
 
     /**
      * Sets the linkId of this link
-     *
-     * @hide
      */
+    @Hide
     public void setLinkId(int linkId) {
         mLinkId = linkId;
     }
 
     /**
      * Sets the state of this link
-     *
-     * @hide
      */
+    @Hide
     public void setState(@MloLinkState int state) {
         mState = state;
     }
 
     /**
      * set the AP MAC Address for this link
-     *
-     * @hide
      */
+    @Hide
     public void setApMacAddress(MacAddress address) {
         mApMacAddress = address;
     }
 
     /**
      * set the STA MAC Address for this link
-     *
-     * @hide
      */
+    @Hide
     public void setStaMacAddress(MacAddress address) {
         mStaMacAddress = address;
     }
 
     /**
      * Update the last received packet bit rate in Mbps.
-     * @hide
      */
+    @Hide
     public void setRxLinkSpeedMbps(int rxLinkSpeed) {
         mRxLinkSpeed = rxLinkSpeed;
     }
@@ -309,8 +299,8 @@ public final class MloLink implements Parcelable {
 
     /**
      * Update the maximum supported receive link speed in Mbps.
-     * @hide
      */
+    @Hide
     public void setMaxSupportedRxLinkSpeedMbps(int linkSpeed) {
         mMaxSupportedRxLinkSpeed = linkSpeed;
     }
@@ -329,8 +319,8 @@ public final class MloLink implements Parcelable {
 
     /**
      * Update the last transmitted packet bit rate in Mbps.
-     * @hide
      */
+    @Hide
     public void setTxLinkSpeedMbps(int txLinkSpeed) {
         mTxLinkSpeed = txLinkSpeed;
     }
@@ -347,8 +337,8 @@ public final class MloLink implements Parcelable {
 
     /**
      * Update the maximum supported transmit link speed in Mbps.
-     * @hide
      */
+    @Hide
     public void setMaxSupportedTxLinkSpeedMbps(int linkSpeed) {
         mMaxSupportedTxLinkSpeed = linkSpeed;
     }
@@ -369,8 +359,8 @@ public final class MloLink implements Parcelable {
      * Sets the RSSI of the link.
      *
      * @param rssi RSSI in dBM.
-     * @hide
      */
+    @Hide
     public void setRssi(int rssi) {
         if (rssi < WifiInfo.INVALID_RSSI) rssi = WifiInfo.INVALID_RSSI;
         if (rssi > WifiInfo.MAX_RSSI) rssi = WifiInfo.MAX_RSSI;
@@ -391,47 +381,45 @@ public final class MloLink implements Parcelable {
 
     /**
      * Running total count of lost (not ACKed) transmitted unicast data packets.
-     *
-     * @hide
      */
+    @Hide
     public long txBad;
+
     /**
      * Running total count of transmitted unicast data retry packets.
-     *
-     * @hide
      */
+    @Hide
     public long txRetries;
+
     /**
      * Running total count of successfully transmitted (ACKed) unicast data packets.
-     *
-     * @hide
      */
+    @Hide
     public long txSuccess;
+
     /**
      * Running total count of received unicast data packets.
-     *
-     * @hide
      */
+    @Hide
     public long rxSuccess;
+
     /**
      * Time stamp when packet counts are last updated.
-     *
-     * @hide
      */
+    @Hide
     public long lastPacketCountUpdateTimeStamp = Long.MIN_VALUE;
 
     private double mLostTxPacketsPerSecond;
 
     /**
      * Average rate of lost transmitted packets, in units of packets per second.
-     *
-     * @hide
      */
+    @Hide
     public double getLostTxPacketsPerSecond() {
         return mLostTxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     public void setLostTxPacketsPerSecond(double lostTxPacketsPerSecond) {
         mLostTxPacketsPerSecond = lostTxPacketsPerSecond;
     }
@@ -440,14 +428,13 @@ public final class MloLink implements Parcelable {
 
     /**
      * Average rate of transmitted retry packets, in units of packets per second.
-     *
-     * @hide
      */
+    @Hide
     public double getRetriedTxPacketsPerSecond() {
         return mTxRetriedTxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     public void setRetriedTxPacketsRate(double txRetriedTxPacketsPerSecond) {
         mTxRetriedTxPacketsPerSecond = txRetriedTxPacketsPerSecond;
     }
@@ -456,14 +443,13 @@ public final class MloLink implements Parcelable {
 
     /**
      * Average rate of successfully transmitted unicast packets, in units of packets per second.
-     *
-     * @hide
      */
+    @Hide
     public double getSuccessfulTxPacketsPerSecond() {
         return mSuccessfulTxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     public void setSuccessfulTxPacketsPerSecond(double successfulTxPacketsPerSecond) {
         mSuccessfulTxPacketsPerSecond = successfulTxPacketsPerSecond;
     }
@@ -472,14 +458,13 @@ public final class MloLink implements Parcelable {
 
     /**
      * Average rate of received unicast data packets, in units of packets per second.
-     *
-     * @hide
      */
+    @Hide
     public double getSuccessfulRxPacketsPerSecond() {
         return mSuccessfulRxPacketsPerSecond;
     }
 
-    /** @hide */
+    @Hide
     public void setSuccessfulRxPacketsPerSecond(double successfulRxPacketsPerSecond) {
         mSuccessfulRxPacketsPerSecond = successfulRxPacketsPerSecond;
     }
@@ -534,7 +519,7 @@ public final class MloLink implements Parcelable {
                 rxSuccess);
     }
 
-    /** @hide */
+    @Hide
     public static String getStateString(@MloLinkState int state) {
         switch(state) {
             case MLO_LINK_STATE_INVALID:
@@ -550,9 +535,7 @@ public final class MloLink implements Parcelable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public static boolean isValidState(@MloLinkState int state) {
         switch(state) {
             case MLO_LINK_STATE_INVALID:

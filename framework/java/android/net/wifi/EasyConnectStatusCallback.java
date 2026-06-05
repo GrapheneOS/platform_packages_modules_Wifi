@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -54,7 +55,7 @@ public abstract class EasyConnectStatusCallback {
     @SystemApi
     public static final int EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_APPLIED = 1;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"EASY_CONNECT_EVENT_SUCCESS_"}, value = {
             EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_SENT,
             EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_APPLIED,
@@ -87,7 +88,7 @@ public abstract class EasyConnectStatusCallback {
     @SystemApi
     public static final int EASY_CONNECT_EVENT_PROGRESS_CONFIGURATION_ACCEPTED = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"EASY_CONNECT_EVENT_PROGRESS_"}, value = {
             EASY_CONNECT_EVENT_PROGRESS_AUTHENTICATION_SUCCESS,
             EASY_CONNECT_EVENT_PROGRESS_RESPONSE_PENDING,
@@ -174,7 +175,7 @@ public abstract class EasyConnectStatusCallback {
     public static final int EASY_CONNECT_EVENT_FAILURE_ENROLLEE_FAILED_TO_SCAN_NETWORK_CHANNEL =
             -14;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"EASY_CONNECT_EVENT_FAILURE_"}, value = {
             EASY_CONNECT_EVENT_FAILURE_INVALID_URI,
             EASY_CONNECT_EVENT_FAILURE_AUTHENTICATION,

@@ -17,6 +17,7 @@
 package android.net.wifi.usd;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -36,11 +37,11 @@ import java.lang.annotation.RetentionPolicy;
 @SystemApi
 @FlaggedApi(Flags.FLAG_USD)
 public abstract class SessionCallback {
+
     /**
      * Failure code
-     *
-     * @hide
      */
+    @Hide
     @IntDef({FAILURE_UNKNOWN, FAILURE_TIMEOUT, FAILURE_NOT_AVAILABLE, FAILURE_MAX_SESSIONS_REACHED})
     @Retention(RetentionPolicy.SOURCE)
     public @interface FailureCode {
@@ -70,9 +71,8 @@ public abstract class SessionCallback {
 
     /**
      * Termination reason code
-     *
-     * @hide
      */
+    @Hide
     @IntDef({TERMINATION_REASON_UNKNOWN, TERMINATION_REASON_NOT_AVAILABLE,
             TERMINATION_REASON_USER_INITIATED})
     @Retention(RetentionPolicy.SOURCE)

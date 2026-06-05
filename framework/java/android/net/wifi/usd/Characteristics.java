@@ -17,6 +17,7 @@
 package android.net.wifi.usd;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.SystemApi;
 import android.net.wifi.flags.Flags;
 import android.net.wifi.util.Environment;
@@ -38,23 +39,32 @@ import java.util.function.Consumer;
 @FlaggedApi(Flags.FLAG_USD)
 public final class Characteristics implements Parcelable {
     private final Bundle mCharacteristics;
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_SERVICE_NAME_LENGTH = "key_max_service_name_length";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_SERVICE_SPECIFIC_INFO_LENGTH =
             "key_max_service_specific_info_length";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_MATCH_FILTER_LENGTH = "key_max_match_filter_length";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_NUM_PUBLISH_SESSIONS = "key_max_num_publish_session";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_NUM_SUBSCRIBE_SESSIONS = "key_max_num_subscribe_session";
-    /** @hide */
+
+    @Hide
     public static final String KEY_BOOLEAN_FINDING_PROXIMITY_DETECTION_DEVICES_SUPPORTED =
             "key_finding_proximity_detection_devices_supported";
 
 
-    /** @hide : should not be created by apps */
+    /**
+     * : should not be created by apps
+     */
+    @Hide
     public Characteristics(Bundle characteristics) {
         mCharacteristics = characteristics;
     }

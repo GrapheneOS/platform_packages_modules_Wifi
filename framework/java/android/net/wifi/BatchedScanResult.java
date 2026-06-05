@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -64,16 +65,16 @@ public class BatchedScanResult implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public int describeContents() {
         return 0;
     }
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(truncated ? 1 : 0);
         dest.writeInt(scanResults.size());
@@ -84,8 +85,8 @@ public class BatchedScanResult implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public static final @android.annotation.NonNull Creator<BatchedScanResult> CREATOR =
         new Creator<BatchedScanResult>() {
             public BatchedScanResult createFromParcel(Parcel in) {

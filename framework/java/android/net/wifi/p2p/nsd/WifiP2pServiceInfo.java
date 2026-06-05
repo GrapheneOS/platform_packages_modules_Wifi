@@ -17,6 +17,7 @@
 package android.net.wifi.p2p.nsd;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -58,8 +59,8 @@ public class WifiP2pServiceInfo implements Parcelable {
 
     /**
      * WS-Discovery protocol
-     * @hide
      */
+    @Hide
     public static final int SERVICE_TYPE_WS_DISCOVERY    = 3;
 
     /**
@@ -122,8 +123,8 @@ public class WifiP2pServiceInfo implements Parcelable {
      * This is only used in subclass.
      *
      * @param queryList query string for wpa_supplicant
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.P, trackingBug = 115609023)
     protected WifiP2pServiceInfo(List<String> queryList) {
         if (queryList == null) {
@@ -169,8 +170,8 @@ public class WifiP2pServiceInfo implements Parcelable {
     * Return the list of the query string for wpa_supplicant.
     *
     * @return the list of the query string for wpa_supplicant.
-    * @hide
     */
+   @Hide
    public List<String> getSupplicantQueryList() {
        return mQueryList;
    }
@@ -196,17 +197,11 @@ public class WifiP2pServiceInfo implements Parcelable {
 
     /**
      * Return the Service advertisement session ID for USD based service advertisement.
-     *
-     * @return session id
-     * @hide
-     */
-    /**
-     * Return the Service advertisement session ID for USD based service advertisement.
      * This ID is used to identify a service advertisement session.
      *
      * @return A nonzero ID in the range of 1 to 255 when the session is running.
-     * @hide
      */
+    @Hide
     public int getUsdSessionId() {
         return mUsdSessionId;
     }
@@ -216,8 +211,8 @@ public class WifiP2pServiceInfo implements Parcelable {
      * Default value is zero.
      *
      * @param sessionId nonzero session ID is set when the USD session for this service is started.
-     * @hide
      */
+    @Hide
     public void setUsdSessionId(int sessionId) {
         mUsdSessionId = sessionId;
     }
@@ -227,8 +222,8 @@ public class WifiP2pServiceInfo implements Parcelable {
     *
     * @param data
     * @return hex string.
-    * @hide
     */
+   @Hide
    static String bin2HexStr(byte[] data) {
        StringBuffer sb = new StringBuffer();
 
@@ -284,16 +279,16 @@ public class WifiP2pServiceInfo implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public int describeContents() {
         return 0;
     }
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeStringList(mQueryList);
         if (Environment.isSdkAtLeastB() && Flags.wifiDirectR2()) {
@@ -304,8 +299,8 @@ public class WifiP2pServiceInfo implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public static final @android.annotation.NonNull Creator<WifiP2pServiceInfo> CREATOR =
             new Creator<WifiP2pServiceInfo>() {

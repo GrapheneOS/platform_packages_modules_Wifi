@@ -20,6 +20,7 @@ import static android.net.wifi.ScanResult.UNSPECIFIED;
 
 import static com.android.internal.util.Preconditions.checkNotNull;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.compat.annotation.UnsupportedAppUsage;
@@ -69,8 +70,8 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
 
     /**
      * Returns the band for a given frequency in MHz.
-     * @hide
      */
+    @Hide
     @WifiBand public static int getBand(final int freqMHz) {
         if (ScanResult.is24GHz(freqMHz)) {
             return ScanResult.WIFI_BAND_24_GHZ;
@@ -86,8 +87,8 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
 
     /**
      * Check the channel in the array is valid.
-     * @hide
      */
+    @Hide
     public static boolean validateChannelFrequencyInMhz(@NonNull int[] channels) {
         if (channels == null) {
             return false;
@@ -104,8 +105,8 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
      * Validates that the passed band is a valid band
      * @param band the band to check
      * @return true if the band is valid, false otherwise
-     * @hide
      */
+    @Hide
     public static boolean validateBand(@WifiBand int band) {
         switch (band) {
             case UNSPECIFIED:
@@ -489,8 +490,8 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
          * @param value - true to prefer this connection to be started on a secondary STA.
          *                false to let the wifi framework decide
          * @return Instance of {@link Builder} to enable chaining of the builder method.
-         * @hide
          */
+        @Hide
         @NonNull @UnsupportedAppUsage public Builder setPreferSecondarySta(boolean value) {
             mPreferSecondarySta = value;
             return this;
@@ -707,15 +708,15 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
 
     /**
      * SSID pattern match specified by the app.
-     * @hide
      */
+    @Hide
     public final PatternMatcher ssidPatternMatcher;
 
     /**
      * BSSID pattern match specified by the app.
      * Pair of <BaseAddress, Mask>.
-     * @hide
      */
+    @Hide
     public final Pair<MacAddress, MacAddress> bssidPatternMatcher;
 
     /**
@@ -733,16 +734,16 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
      * WifiConfiguration are not used. Instead we use the {@link #ssidPatternMatcher} &
      * {@link #bssidPatternMatcher} fields embedded directly
      * within {@link WifiNetworkSpecifier}.
-     * @hide
      */
+    @Hide
     public final WifiConfiguration wifiConfiguration;
 
-    /** @hide */
+    @Hide
     public WifiNetworkSpecifier() throws IllegalAccessException {
         throw new IllegalAccessException("Use the builder to create an instance");
     }
 
-    /** @hide */
+    @Hide
     public WifiNetworkSpecifier(@NonNull PatternMatcher ssidPatternMatcher,
             @NonNull Pair<MacAddress, MacAddress> bssidPatternMatcher,
             @WifiBand int band,
@@ -778,8 +779,8 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
 
     /**
      * @see Builder#setPreferSecondarySta(boolean)
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage public boolean isPreferSecondarySta() {
         return mPreferSecondarySta;
     }
@@ -868,7 +869,7 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
                 .toString();
     }
 
-    /** @hide */
+    @Hide
     @Override
     public boolean canBeSatisfiedBy(NetworkSpecifier other) {
         if (other instanceof WifiNetworkAgentSpecifier) {
@@ -879,7 +880,7 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
         return equals(other);
     }
 
-    /** @hide */
+    @Hide
     @Override
     @Nullable
     public NetworkSpecifier redact() {

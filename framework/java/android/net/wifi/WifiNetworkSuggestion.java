@@ -19,6 +19,7 @@ package android.net.wifi;
 import static com.android.internal.util.Preconditions.checkNotNull;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -60,7 +61,8 @@ import java.util.Objects;
  * {@link WifiManager#addNetworkSuggestions(List)}.
  */
 public final class WifiNetworkSuggestion implements Parcelable {
-    /** @hide */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"RANDOMIZATION_"}, value = {
             RANDOMIZATION_PERSISTENT,
@@ -1306,50 +1308,50 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * Network configuration for the provided network.
-     * @hide
      */
+    @Hide
     @NonNull
     public final WifiConfiguration wifiConfiguration;
 
     /**
      * Passpoint configuration for the provided network.
-     * @hide
      */
+    @Hide
     @Nullable
     public final PasspointConfiguration passpointConfiguration;
 
     /**
      * Whether app needs to log in to captive portal to obtain Internet access.
-     * @hide
      */
+    @Hide
     public final boolean isAppInteractionRequired;
 
     /**
      * Whether user needs to log in to captive portal to obtain Internet access.
-     * @hide
      */
+    @Hide
     public final boolean isUserInteractionRequired;
 
     /**
      * Whether app share credential with the user, allow user use provided credential to
      * connect network manually.
-     * @hide
      */
+    @Hide
     public final boolean isUserAllowedToManuallyConnect;
 
     /**
      * Whether the suggestion will be initialized as auto-joined or not.
-     * @hide
      */
+    @Hide
     public final boolean isInitialAutoJoinEnabled;
 
     /**
      * Priority group ID.
-     * @hide
      */
+    @Hide
     public final int priorityGroup;
 
-    /** @hide */
+    @Hide
     public WifiNetworkSuggestion() {
         this.wifiConfiguration = new WifiConfiguration();
         this.passpointConfiguration = null;
@@ -1360,7 +1362,7 @@ public final class WifiNetworkSuggestion implements Parcelable {
         this.priorityGroup = 0;
     }
 
-    /** @hide */
+    @Hide
     public WifiNetworkSuggestion(@NonNull WifiConfiguration networkConfiguration,
                                  @Nullable PasspointConfiguration passpointConfiguration,
                                  boolean isAppInteractionRequired,

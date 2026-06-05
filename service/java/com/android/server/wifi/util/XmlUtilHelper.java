@@ -16,6 +16,7 @@
 
 package com.android.server.wifi.util;
 
+import android.annotation.Hide;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.graphics.Bitmap;
 import android.graphics.Bitmap.CompressFormat;
@@ -265,9 +266,8 @@ import java.util.Set;
      * @see #writeListXml
      * @see #writeValueXml
      * @see #readMapXml
-     *
-     * @hide
      */
+    @Hide
     public static final void writeMapXml(Map val, String name, XmlSerializer out,
             WriteMapCallback callback) throws XmlPullParserException, IOException {
 
@@ -299,9 +299,8 @@ import java.util.Set;
      * @see #writeListXml
      * @see #writeValueXml
      * @see #readMapXml
-     *
-     * @hide
      */
+    @Hide
     public static final void writeMapXml(Map val, XmlSerializer out,
             WriteMapCallback callback) throws XmlPullParserException, IOException {
         if (val == null) {
@@ -824,8 +823,8 @@ import java.util.Set;
      * @return HashMap The newly generated map.
      *
      * @see #readMapXml
-     * @hide
      */
+    @Hide
     public static final HashMap<String, ?> readThisMapXml(XmlPullParser parser, String endTag,
             String[] name, ReadMapCallback callback)
             throws XmlPullParserException, IOException
@@ -853,8 +852,8 @@ import java.util.Set;
 
     /**
      * Like {@link #readThisMapXml}, but returns an ArrayMap instead of HashMap.
-     * @hide
      */
+    @Hide
     public static final ArrayMap<String, ?> readThisArrayMapXml(XmlPullParser parser, String endTag,
             String[] name, ReadMapCallback callback)
             throws XmlPullParserException, IOException
@@ -976,8 +975,8 @@ import java.util.Set;
      * @throws IOException
      *
      * @see #readSetXml
-     * @hide
      */
+    @Hide
     private static final HashSet readThisSetXml(XmlPullParser parser, String endTag, String[] name,
             ReadMapCallback callback, boolean arrayMap)
             throws XmlPullParserException, IOException {
@@ -1739,8 +1738,9 @@ import java.util.Set;
         }
     }
 
-    /** @hide */
+    @Hide
     public interface WriteMapCallback {
+
         /**
          * Called from writeMapXml when an Object type is not recognized. The implementer
          * must write out the entire element including start and end tags.
@@ -1751,14 +1751,15 @@ import java.util.Set;
          * @param out The XML output stream.
          * @throws XmlPullParserException on unrecognized Object type.
          * @throws IOException on XmlSerializer serialization errors.
-         * @hide
          */
+        @Hide
          public void writeUnknownObject(Object v, String name, XmlSerializer out)
                  throws XmlPullParserException, IOException;
     }
 
-    /** @hide */
+    @Hide
     public interface ReadMapCallback {
+
         /**
          * Called from readThisMapXml when a START_TAG is not recognized. The input stream
          * is positioned within the start tag so that attributes can be read using in.getAttribute.
@@ -1768,8 +1769,8 @@ import java.util.Set;
          * @return the Object parsed from the stream which will be put into the map.
          * @throws XmlPullParserException if the START_TAG is not recognized.
          * @throws IOException on XmlPullParser serialization errors.
-         * @hide
          */
+        @Hide
         public Object readThisUnknownObjectXml(XmlPullParser in, String tag)
                 throws XmlPullParserException, IOException;
     }

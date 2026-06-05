@@ -17,6 +17,7 @@
 package android.net.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.RequiresApi;
@@ -79,10 +80,11 @@ public final class ProximityDetectionConfig implements Parcelable {
      * The device which is advertising ranging service
      */
     public static final int RANGING_SERVICE_ROLE_ADVERTISER = 2;
+
     /**
      * Ranging Service role
-     * @hide
      */
+    @Hide
     @IntDef(prefix = {"RANGING_SERVICE_ROLE_"}, value = {
             RANGING_SERVICE_ROLE_SEEKER,
             RANGING_SERVICE_ROLE_ADVERTISER})
@@ -98,10 +100,11 @@ public final class ProximityDetectionConfig implements Parcelable {
      * The device prefer to take Ranging role as RSTA
      */
     public static final int RANGING_MEASUREMENT_ROLE_RSTA = 2;
+
     /**
      * Ranging measurement role
-     * @hide
      */
+    @Hide
     @IntDef(prefix = {"RANGING_MEASUREMENT_ROLE"}, value = {
             RANGING_MEASUREMENT_ROLE_ISTA,
             RANGING_MEASUREMENT_ROLE_RSTA})

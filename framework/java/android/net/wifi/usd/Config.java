@@ -17,6 +17,7 @@
 package android.net.wifi.usd;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -42,14 +43,14 @@ import java.util.Objects;
 @SystemApi
 @FlaggedApi(Flags.FLAG_USD)
 public abstract class Config {
-    /** @hide */
+
+    @Hide
     public static final int MAX_NUM_OF_OPERATING_FREQUENCIES = 32;
 
     /**
      * Transmission type.
-     *
-     * @hide
      */
+    @Hide
     @IntDef({TRANSMISSION_TYPE_UNICAST, TRANSMISSION_TYPE_MULTICAST})
     @Retention(RetentionPolicy.SOURCE)
     public @interface TransmissionType {
@@ -68,9 +69,8 @@ public abstract class Config {
 
     /**
      * Subscribe type.
-     *
-     * @hide
      */
+    @Hide
     @IntDef({SUBSCRIBE_TYPE_PASSIVE, SUBSCRIBE_TYPE_ACTIVE})
     @Retention(RetentionPolicy.SOURCE)
     public @interface SubscribeType {
@@ -90,9 +90,8 @@ public abstract class Config {
 
     /**
      * Publish type.
-     *
-     * @hide
      */
+    @Hide
     @IntDef({PUBLISH_TYPE_DEFAULT_SOLICITED_AND_UNSOLICITED,
             PUBLISH_TYPE_SOLICITED_AND_UNSOLICITED,
             PUBLISH_TYPE_UNSOLICITED,
@@ -103,9 +102,8 @@ public abstract class Config {
 
     /**
      * Default publish type used internally.
-     *
-     * @hide
      */
+    @Hide
     public static final int PUBLISH_TYPE_DEFAULT_SOLICITED_AND_UNSOLICITED = 0;
 
     /**
@@ -137,9 +135,8 @@ public abstract class Config {
 
     /**
      * Service Protocol Type.
-     *
-     * @hide
      */
+    @Hide
     @IntDef({SERVICE_PROTO_TYPE_GENERIC, SERVICE_PROTO_TYPE_CSA_MATTER})
     @Retention(RetentionPolicy.SOURCE)
     public @interface ServiceProtoType {
@@ -192,9 +189,7 @@ public abstract class Config {
     private final byte[] mSelfDevIk;
     private final List<byte[]> mPeerDevIks;
 
-    /**
-     * @hide
-     */
+    @Hide
     public Config(@NonNull byte[] serviceName, int ttlSeconds, int serviceProtoType,
             @Nullable byte[] txMatchFilterTlv, @Nullable byte[] rxMatchFilterTlv,
             @Nullable byte[] serviceSpecificInfo, @Nullable int[] operatingFrequencies,
@@ -261,8 +256,8 @@ public abstract class Config {
 
     /**
      * @return tx match filter in TLV format
-     * @hide
      */
+    @Hide
     @Nullable
     public byte[] getTxMatchFilterTlv() {
         return mTxMatchFilterTlv;
@@ -281,8 +276,8 @@ public abstract class Config {
 
     /**
      * @return receive match filter in TLV format.
-     * @hide
      */
+    @Hide
     @Nullable
     public byte[] getRxMatchFilterTlv() {
         return mRxMatchFilterTlv;
@@ -384,14 +379,14 @@ public abstract class Config {
 
     /**
      * @return The list of peer device identity keys, which may be null.
-     * @hide
      */
+    @Hide
     @Nullable
     List<byte[]> getPeerDeviceIdentityKeysInternal() {
         return mPeerDevIks;
     }
 
-    /** @hide */
+    @Hide
     protected static void writePeerDevIksToParcel(@NonNull Parcel dest,
             @Nullable List<byte[]> peerDevIks) {
         if (peerDevIks == null) {
@@ -404,7 +399,7 @@ public abstract class Config {
         }
     }
 
-    /** @hide */
+    @Hide
     protected static List<byte[]> readPeerDevIksFromParcel(@NonNull Parcel in) {
         int size = in.readInt();
         if (size < 0) {

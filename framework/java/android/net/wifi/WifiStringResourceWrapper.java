@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.content.Context;
 import android.content.res.Resources;
 import android.telephony.SubscriptionManager;
@@ -41,9 +42,8 @@ import com.android.internal.annotations.VisibleForTesting;
  *
  * The WiFi-stack specific solution is to store the strings in the general name-space with a known
  * prefix.
- *
- * @hide
  */
+@Hide
 public class WifiStringResourceWrapper {
     private static final String TAG = "WifiStringResourceWrapper";
 

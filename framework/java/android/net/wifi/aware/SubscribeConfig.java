@@ -21,6 +21,7 @@ import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 import static com.android.ranging.flags.Flags.FLAG_RANGING_RTT_ENABLED;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -61,7 +62,8 @@ import java.util.Objects;
  * {@link SubscribeDiscoverySession#updateSubscribe(SubscribeConfig)}.
  */
 public final class SubscribeConfig implements Parcelable {
-    /** @hide */
+
+    @Hide
     @IntDef({
             SUBSCRIBE_TYPE_PASSIVE, SUBSCRIBE_TYPE_ACTIVE })
     @Retention(RetentionPolicy.SOURCE)
@@ -90,9 +92,8 @@ public final class SubscribeConfig implements Parcelable {
     /**
      * Ranging Interval's are in binary Time Unit (TU). As per IEEE 802.11-1999 1 TU equals
      * 1024 microseconds.
-     *
-     * @hide
      */
+    @Hide
     @IntDef({
             PERIODIC_RANGING_INTERVAL_NONE, PERIODIC_RANGING_INTERVAL_128TU,
             PERIODIC_RANGING_INTERVAL_256TU, PERIODIC_RANGING_INTERVAL_512TU,
@@ -158,34 +159,34 @@ public final class SubscribeConfig implements Parcelable {
     @SystemApi
     public static final int PERIODIC_RANGING_INTERVAL_8192TU = 8192;
 
-    /** @hide */
+    @Hide
     public final byte[] mServiceName;
 
-    /** @hide */
+    @Hide
     public final byte[] mServiceSpecificInfo;
 
-    /** @hide */
+    @Hide
     public final byte[] mMatchFilter;
 
-    /** @hide */
+    @Hide
     public final int mSubscribeType;
 
-    /** @hide */
+    @Hide
     public final int mTtlSec;
 
-    /** @hide */
+    @Hide
     public final boolean mEnableTerminateNotification;
 
-    /** @hide */
+    @Hide
     public final boolean mEgressDistanceMmSet;
 
-    /** @hide */
+    @Hide
     public final int mEgressDistanceMm;
 
-    /** @hide */
+    @Hide
     public final boolean mIngressDistanceMmSet;
 
-    /** @hide */
+    @Hide
     public final int mIngressDistanceMm;
 
     private final boolean mEnableInstantMode;
@@ -198,31 +199,31 @@ public final class SubscribeConfig implements Parcelable {
     private final List<OuiKeyedData> mVendorData;
     private final boolean mOffloadPairingEnabled;
 
-    /** @hide */
+    @Hide
     public final int mPeriodicRangingInterval;
 
-    /** @hide */
+    @Hide
     public final boolean mPeriodicRangingEnabled;
 
-    /** @hide */
+    @Hide
     public final int mRttBurstSize;
 
-    /** @hide */
+    @Hide
     public final int mFrequencyMhz;
 
-    /** @hide */
+    @Hide
     public final int mCenterFrequency0Mhz;
 
-    /** @hide */
+    @Hide
     public final int mCenterFrequency1Mhz;
 
-    /** @hide */
+    @Hide
     public final int mPreamble;
 
-    /** @hide */
+    @Hide
     public final int mChannelWidth;
 
-    /** @hide */
+    @Hide
     public SubscribeConfig(byte[] serviceName, byte[] serviceSpecificInfo, byte[] matchFilter,
             int subscribeType, int ttlSec, boolean enableTerminateNotification,
             boolean egressDistanceMmSet, int egressDistanceMm, boolean ingressDistanceMmSet,
@@ -440,9 +441,8 @@ public final class SubscribeConfig implements Parcelable {
     /**
      * Verifies that the contents of the SubscribeConfig are valid. Otherwise
      * throws an IllegalArgumentException.
-     *
-     * @hide
      */
+    @Hide
     public void assertValid(Characteristics characteristics, boolean rttSupported)
             throws IllegalArgumentException {
         WifiAwareUtils.validateServiceName(mServiceName);
@@ -776,8 +776,8 @@ public final class SubscribeConfig implements Parcelable {
 
         /**
          * Constructor to build a {@link Builder} based on an existing {@link SubscribeConfig}.
-         * @hide
          */
+        @Hide
         public Builder(@NonNull SubscribeConfig config) {
             Objects.requireNonNull(config, "config is null");
             mServiceName = config.mServiceName;

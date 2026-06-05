@@ -16,6 +16,7 @@
 
 package com.android.server.wifi;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
@@ -160,8 +161,8 @@ public class ScanDetailCache {
     /**
      * Returns the list of sorted ScanDetails in descending order of timestamp, followed by
      * descending order of RSSI.
-     * @hide
-     **/
+     */
+    @Hide
     private ArrayList<ScanDetail> sort() {
         ArrayList<ScanDetail> list = new ArrayList<ScanDetail>(mMap.values());
         if (list.size() != 0) {

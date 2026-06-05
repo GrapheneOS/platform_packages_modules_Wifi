@@ -20,6 +20,7 @@ import static android.net.wifi.WifiScanner.WIFI_BAND_24_GHZ;
 import static android.net.wifi.WifiScanner.WIFI_BAND_5_GHZ;
 import static android.net.wifi.WifiScanner.WIFI_BAND_6_GHZ;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -131,8 +132,8 @@ public final class CoexUnsafeChannel implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     @Override
     public int describeContents() {
         return 0;
@@ -140,8 +141,8 @@ public final class CoexUnsafeChannel implements Parcelable {
 
     /**
      * Implement the Parcelable interface
-     * @hide
      */
+    @Hide
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mBand);

@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -47,7 +48,7 @@ import java.util.NoSuchElementException;
 public final class WifiUsabilityStatsEntry implements Parcelable {
     private static final String TAG = "WifiUsabilityStatsEntry";
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"LINK_STATE_"}, value = {
             LINK_STATE_UNKNOWN,
@@ -55,7 +56,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
             LINK_STATE_IN_USE})
     public @interface LinkState {}
 
-    /** @hide */
+    @Hide
     public static String getLinkStateString(@LinkState int state) {
         switch (state) {
             case LINK_STATE_NOT_IN_USE:
@@ -82,7 +83,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      */
     public static final int LINK_STATE_IN_USE = 2;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"PROBE_STATUS_"}, value = {
             PROBE_STATUS_UNKNOWN,
@@ -189,7 +190,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
     private int mInternalScore;
     private int mInternalScorerType;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"WME_ACCESS_CATEGORY_"}, value = {
         WME_ACCESS_CATEGORY_BE,
@@ -221,7 +222,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
     /** Number of WME Access Categories */
     public static final int NUM_WME_ACCESS_CATEGORIES = 4;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "SCORER_TYPE_" }, value = {
         SCORER_TYPE_INVALID,
         SCORER_TYPE_VELOCITY,
@@ -249,7 +250,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
         private long mContentionTimeAvgMicros;
         private long mContentionNumSamples;
 
-        /** @hide */
+        @Hide
         public ContentionTimeStats() {
         }
 
@@ -324,7 +325,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
     /**
      * Packet statistics.
      */
-    /** @hide */
+
+    @Hide
     public static final class PacketStats implements Parcelable {
         private long mTxSuccess;
         private long mTxRetries;
@@ -398,7 +400,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"WIFI_PREAMBLE_"}, value = {
         WIFI_PREAMBLE_OFDM,
@@ -425,7 +427,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
     /** Invalid */
     public static final int WIFI_PREAMBLE_INVALID = -1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"WIFI_SPATIAL_STREAMS_"}, value = {
         WIFI_SPATIAL_STREAMS_ONE,
@@ -446,7 +448,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
     /** Invalid */
     public static final int WIFI_SPATIAL_STREAMS_INVALID = -1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"WIFI_BANDWIDTH_"}, value = {
         WIFI_BANDWIDTH_20_MHZ,
@@ -494,7 +496,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
         private int mMpduLost;
         private int mRetries;
 
-        /** @hide */
+        @Hide
         public RateStats() {
         }
 
@@ -616,7 +618,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
     /**
      * Per peer statistics for WiFi the link
      */
-    /** @hide */
+
+    @Hide
     public static final class PeerInfo implements Parcelable {
         private int mStaCount;
         private int mChanUtil;
@@ -685,7 +688,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
     /**
      * Scan Results who have the same freq with current WiFi link
      */
-    /** @hide */
+
+    @Hide
     public static final class ScanResultWithSameFreq implements Parcelable {
         private long mScanResultTimestampMicros;
         private int mRssi;
@@ -756,10 +760,11 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * Wifi link layer radio stats.
      */
     public static final class RadioStats implements Parcelable {
+
         /**
          * Invalid radio id.
-         * @hide
          */
+        @Hide
         public static final int INVALID_RADIO_ID = -1;
         private int mRadioId;
         private long mTotalRadioOnTimeMillis;
@@ -773,7 +778,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
         private long mTotalHotspot2ScanTimeMillis;
         private int[] mTxTimeMsPerLevel;
 
-        /** @hide */
+        @Hide
         public RadioStats() {
         }
 
@@ -839,7 +844,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
          *                       counted from the last radio chip reset
          * @param txTimeMsPerLevel Time for which the radio is in active tranmission per tx level
          */
-        /** @hide */
+
+        @Hide
         public RadioStats(int radioId, long onTime, long txTime, long rxTime, long onTimeScan,
                 long onTimeNanScan, long onTimeBackgroundScan, long onTimeRoamScan,
                 long onTimePnoScan, long onTimeHs20Scan, int[] txTimeMsPerLevel) {
@@ -964,7 +970,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
         /**
          * Time for which the radio is in active tranmission per tx level
          */
-        /** @hide */
+
+        @Hide
         public int[] getTxTimeMsPerLevel() {
             return mTxTimeMsPerLevel;
         }
@@ -981,9 +988,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
 
     /**
      * Link specific statistics.
-     *
-     * @hide
      */
+    @Hide
     public static final class LinkStats implements Parcelable {
         /** Link identifier (0 to 14) */
         private final int mLinkId;
@@ -1037,7 +1043,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
         /** Scan results who have the same frequency with this WiFi link */
         private final ScanResultWithSameFreq[] mScanResultsWithSameFreq;
 
-        /** @hide */
+        @Hide
         public LinkStats() {
             mLinkId = MloLink.INVALID_MLO_LINK_ID;
             mState = LINK_STATE_UNKNOWN;
@@ -1065,7 +1071,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
             mScanResultsWithSameFreq = null;
         }
 
-        /** @hide
+        /**
          * Constructor function
          *
          * @param linkId                      Identifier of the link.
@@ -1096,6 +1102,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
          * @param scanResultsWithSameFreq     Scan results who have the same frequency with this
          *                                    WiFi link.
          */
+        @Hide
         public LinkStats(int linkId, int state, int radioId, int rssi, int frequencyMhz,
                 int rssiMgmt, @WifiChannelBandwidth int channelWidth, int centerFreqFirstSegment,
                 int centerFreqSecondSegment, int txLinkSpeedMpbs, int rxLinkSpeedMpbs,
@@ -1192,8 +1199,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
 
     /**
      * Constructor function
-     * @hide
      */
+    @Hide
     public WifiUsabilityStatsEntry(long timeStampMillis, int rssi, int linkSpeedMbps,
             long totalTxSuccess, long totalTxRetries, long totalTxBad, long totalRxSuccess,
             long totalRadioOnTimeMillis, long totalRadioTxTimeMillis, long totalRadioRxTimeMillis,
@@ -1446,7 +1453,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * @return Frequency in Mhz
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     public int getFrequencyMhz(int linkId) {
         if (mLinkStats.contains(linkId)) return mLinkStats.get(linkId).mFrequencyMhz;
         throw new NoSuchElementException("linkId is invalid - " + linkId);
@@ -1459,7 +1467,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * @return RSSI of management frames on this WiFi link
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     public int getRssiMgmt(int linkId) {
         if (mLinkStats.contains(linkId)) return mLinkStats.get(linkId).mRssiMgmt;
         throw new NoSuchElementException("linkId is invalid - " + linkId);
@@ -1472,7 +1481,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * @return channel width of this WiFi link
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     public int getChannelWidth(int linkId) {
         if (mLinkStats.contains(linkId)) {
             return mLinkStats.get(linkId).mChannelWidth;
@@ -1487,7 +1497,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * @return center frequency (MHz) of first segment of this WiFi link
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     public int getCenterFreqFirstSegment(int linkId) {
         if (mLinkStats.contains(linkId)) {
             return mLinkStats.get(linkId).mCenterFreqFirstSegment;
@@ -1502,7 +1513,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * @return center frequency (MHz) of second segment of this WiFi link
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     public int getCenterFreqSecondSegment(int linkId) {
         if (mLinkStats.contains(linkId)) {
             return mLinkStats.get(linkId).mCenterFreqSecondSegment;
@@ -1870,7 +1882,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * @return The packet statistics, see {@link PacketStats}.
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     @NonNull
     public PacketStats getPacketStats(int linkId, @WmeAccessCategory int ac) {
         if (!mLinkStats.contains(linkId)) {
@@ -1955,7 +1968,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      *           EHT MSC0/NSS1, ..., EHT MCS14/NSS1, EHT MCS0/NSS2, ..., EHT MCS14/NSS2.
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     @NonNull
     public List<RateStats> getRateStats(int linkId, int peerIndex) {
         if (mLinkStats.contains(linkId)) {
@@ -1975,7 +1989,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * @return A list of peer statistics in the form of a list of {@link PeerInfo} objects.
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     @NonNull
     public List<PeerInfo> getPeerInfo(int linkId) {
         if (mLinkStats.contains(linkId)) {
@@ -1993,7 +2008,8 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * @return An array of Scan results who have the same frequency with this WiFi link
      * @throws NoSuchElementException if linkId is invalid.
      */
-    /** @hide */
+
+    @Hide
     @NonNull
     public ScanResultWithSameFreq[] getScanResultsWithSameFreq(int linkId) {
         if (mLinkStats.contains(linkId)) {
@@ -2094,7 +2110,7 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
         return mInternalScore;
     }
 
-    /** @hide */
+    @Hide
     public void setInternalScore(int score) {
         mInternalScore = score;
     }
@@ -2109,106 +2125,105 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
         return mInternalScorerType;
     }
 
-    /** @hide */
+    @Hide
     public void setInternalScorerType(@ScorerType int scorerType) {
         mInternalScorerType = scorerType;
     }
 
-    /** @hide */
+    @Hide
     public int getWifiLinkCount() {
         return mWifiLinkCount;
     }
 
-    /** @hide */
+    @Hide
     public int getMloMode() {
         return mMloMode;
     }
 
-    /** @hide */
+    @Hide
     public long getTxTransmittedBytes() {
         return mTxTransmittedBytes;
     }
 
-    /** @hide */
+    @Hide
     public long getRxTransmittedBytes() {
         return mRxTransmittedBytes;
     }
 
-    /** @hide */
+    @Hide
     public long getLabelBadEventCount() {
         return mLabelBadEventCount;
     }
 
-    /** @hide */
+    @Hide
     public int getWifiFrameworkState() {
         return mWifiFrameworkState;
     }
 
-    /** @hide */
+    @Hide
     public int isNetworkCapabilitiesDownstreamSufficient() {
         return mIsNetworkCapabilitiesDownstreamSufficient;
     }
 
-    /** @hide */
+    @Hide
     public int isNetworkCapabilitiesUpstreamSufficient() {
         return mIsNetworkCapabilitiesUpstreamSufficient;
     }
 
-    /** @hide */
+    @Hide
     public int isThroughputPredictorDownstreamSufficient() {
         return mIsThroughputPredictorDownstreamSufficient;
     }
 
-    /** @hide */
+    @Hide
     public int isThroughputPredictorUpstreamSufficient() {
         return mIsThroughputPredictorUpstreamSufficient;
     }
 
-    /** @hide */
+    @Hide
     public boolean isBluetoothConnected() {
         return mIsBluetoothConnected;
     }
 
-    /** @hide */
+    @Hide
     public int getUwbAdapterState() {
         return mUwbAdapterState;
     }
 
-    /** @hide */
+    @Hide
     public boolean getLowLatencyModeState() {
         return mIsLowLatencyActivated;
     }
 
-    /** @hide */
+    @Hide
     public int getMaxSupportedTxLinkSpeed() {
         return mMaxSupportedTxLinkSpeed;
     }
 
-    /** @hide */
+    @Hide
     public int getMaxSupportedRxLinkSpeed() {
         return mMaxSupportedRxLinkSpeed;
     }
 
-    /** @hide */
+    @Hide
     public int getVoipMode() {
         return mVoipMode;
     }
 
-    /** @hide */
+    @Hide
     public int getThreadDeviceRole() {
         return mThreadDeviceRole;
     }
 
-    /** @hide */
+    @Hide
     public int getStatusDataStall() {
         return mStatusDataStall;
     }
 
     /**
      * A Builder for WifiUsabilityStatsEntry for tests.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private long mTimeStampMillis = 0;
         private int mRssi = WifiInfo.INVALID_RSSI;

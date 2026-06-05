@@ -17,6 +17,7 @@
 package android.net.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -62,9 +63,8 @@ public final class PasnConfig implements Parcelable {
 
     /**
      * Various base Authentication and Key Management (AKM) protocol supported by the PASN.
-     *
-     * @hide
      */
+    @Hide
     @IntDef(prefix = {"AKM_"}, flag = true, value = {
             AKM_NONE,
             AKM_PASN,
@@ -116,9 +116,7 @@ public final class PasnConfig implements Parcelable {
      */
     public static final int AKM_FILS_EAP_SHA384 = 1 << 7;
 
-    /**
-     * @hide
-     */
+    @Hide
     private static final Map<String, Integer> sStringToAkm = new HashMap<>();
 
     static {
@@ -135,9 +133,8 @@ public final class PasnConfig implements Parcelable {
 
     /**
      * Pairwise cipher used for encryption.
-     *
-     * @hide
      */
+    @Hide
     @IntDef(prefix = {"CIPHER_"}, flag = true, value = {
             CIPHER_NONE,
             CIPHER_CCMP_128,
@@ -214,9 +211,7 @@ public final class PasnConfig implements Parcelable {
         return mPassword;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void setPassword(String password) {
         mPassword = password;
     }
@@ -315,9 +310,8 @@ public final class PasnConfig implements Parcelable {
     /**
      * Convert capability string from {@link ScanResult} to a set of
      * {@code AKM_*} supported by the PASN.
-     *
-     * @hide
      */
+    @Hide
     public @AkmType static int getBaseAkmsFromCapabilities(String capabilities) {
         @AkmType int akms = AKM_NONE;
         if (capabilities == null) return akms;
@@ -332,9 +326,8 @@ public final class PasnConfig implements Parcelable {
     /**
      * Convert capability string from {@link ScanResult} to a set of
      * {@code CIPHER_*}.
-     *
-     * @hide
      */
+    @Hide
     public @Cipher static int getCiphersFromCapabilities(String capabilities) {
         @Cipher int ciphers = CIPHER_NONE;
         if (capabilities == null) return ciphers;
@@ -357,9 +350,7 @@ public final class PasnConfig implements Parcelable {
         mPmk = builder.mPmk;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public static boolean isAkmRequiresPassword(int akms) {
         return (akms & AKM_SAE) != 0;
     }

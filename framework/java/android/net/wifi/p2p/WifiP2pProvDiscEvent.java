@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.net.wifi.OuiKeyedData;
@@ -31,9 +32,8 @@ import java.util.List;
 /**
  * A class representing a Wi-Fi p2p provisional discovery request/response
  * See {@link #WifiP2pProvDiscEvent} for supported types
- *
- * @hide
  */
+@Hide
 public class WifiP2pProvDiscEvent {
 
     private static final String TAG = "WifiP2pProvDiscEvent";
@@ -124,8 +124,8 @@ public class WifiP2pProvDiscEvent {
      *  P2P-PROV-DISC-SHOW-PIN 42:fc:89:e1:e2:27 44490607
      *
      *  Note: The events formats can be looked up in the wpa_supplicant code
-     * @hide
      */
+    @Hide
     public WifiP2pProvDiscEvent(String string) throws IllegalArgumentException {
         String[] tokens = string.split(" ");
 

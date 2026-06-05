@@ -17,6 +17,7 @@
 package android.net.wifi.aware;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -46,9 +47,7 @@ public final class ServiceDiscoveryInfo {
     private final AwarePairingConfig mPairingConfig;
     private final List<OuiKeyedData> mVendorData;
 
-    /**
-     * @hide
-     */
+    @Hide
     public ServiceDiscoveryInfo(PeerHandle peerHandle, int peerCipherSuite,
             @Nullable byte[] serviceSpecificInfo,
             @NonNull List<byte[]> matchFilter, @Nullable byte[] scid, String pairingAlias,

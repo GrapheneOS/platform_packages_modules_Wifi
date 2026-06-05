@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -74,7 +75,7 @@ public class WifiP2pConfig implements Parcelable {
         return networkName;
     }
 
-    /** @hide */
+    @Hide
     public String networkName = "";
 
     /** Get the passphrase of this P2P configuration, or null if unset. */
@@ -83,7 +84,7 @@ public class WifiP2pConfig implements Parcelable {
         return passphrase;
     }
 
-    /** @hide */
+    @Hide
     public String passphrase = "";
 
     /**
@@ -99,11 +100,11 @@ public class WifiP2pConfig implements Parcelable {
         return groupOwnerBand;
     }
 
-    /** @hide */
+    @Hide
     @GroupOperatingBandType
     public int groupOwnerBand = GROUP_OWNER_BAND_AUTO;
 
-    /** @hide */
+    @Hide
     @IntDef(flag = false, prefix = { "GROUP_OWNER_BAND_" }, value = {
             GROUP_OWNER_BAND_AUTO,
             GROUP_OWNER_BAND_2GHZ,
@@ -173,7 +174,7 @@ public class WifiP2pConfig implements Parcelable {
     @IntRange(from = 0, to = 15)
     public int groupOwnerIntent = GROUP_OWNER_INTENT_AUTO;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "GROUP_CLIENT_IP_PROVISIONING_MODE_" }, value = {
             GROUP_CLIENT_IP_PROVISIONING_MODE_IPV4_DHCP,
             GROUP_CLIENT_IP_PROVISIONING_MODE_IPV6_LINK_LOCAL
@@ -200,7 +201,7 @@ public class WifiP2pConfig implements Parcelable {
      */
     private boolean mJoinExistingGroup = false;
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public int netId = WifiP2pGroup.NETWORK_ID_PERSISTENT;
 
@@ -255,9 +256,8 @@ public class WifiP2pConfig implements Parcelable {
 
     /**
      * Default connection type used internally by the P2P service.
-     *
-     * @hide
      */
+    @Hide
     public static final int PCC_MODE_DEFAULT_CONNECTION_TYPE_LEGACY_ONLY = 0;
 
     /**
@@ -287,7 +287,7 @@ public class WifiP2pConfig implements Parcelable {
     @FlaggedApi(Flags.FLAG_WIFI_DIRECT_R2)
     public static final int PCC_MODE_CONNECTION_TYPE_R2_ONLY = 2;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "PCC_MODE_CONNECTION_TYPE_" }, value = {
             PCC_MODE_DEFAULT_CONNECTION_TYPE_LEGACY_ONLY,
@@ -316,9 +316,8 @@ public class WifiP2pConfig implements Parcelable {
 
     /**
      * Default P2P version used internally by the P2P service.
-     *
-     * @hide
      */
+    @Hide
     public static final int P2P_DEFAULT_VERSION_1 = 0;
 
     /**
@@ -334,7 +333,7 @@ public class WifiP2pConfig implements Parcelable {
     public static final int P2P_VERSION_2 = 1;
 
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(flag = false, prefix = { "P2P_VERSION_" }, value = {
             P2P_DEFAULT_VERSION_1,
@@ -433,15 +432,15 @@ public class WifiP2pConfig implements Parcelable {
         wps.setup = WpsInfo.PBC;
     }
 
-    /** @hide */
+    @Hide
     public void invalidate() {
         deviceAddress = "";
     }
 
     /**
      * P2P-GO-NEG-REQUEST 42:fc:89:a8:96:09 dev_passwd_id=4
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public WifiP2pConfig(String supplicantEvent) throws IllegalArgumentException {
         String[] tokens = supplicantEvent.split(" ");

@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -73,7 +74,7 @@ public final class QosPolicyParams implements Parcelable {
      */
     public static final int PROTOCOL_ESP = 50;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "PROTOCOL_" }, value = {
             PROTOCOL_ANY,
             PROTOCOL_TCP,
@@ -94,7 +95,7 @@ public final class QosPolicyParams implements Parcelable {
     public static final int DIRECTION_DOWNLINK = 1;
 
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "DIRECTION_" }, value = {
             DIRECTION_UPLINK,
             DIRECTION_DOWNLINK,
@@ -147,7 +148,7 @@ public final class QosPolicyParams implements Parcelable {
      */
     public static final int USER_PRIORITY_VOICE_HIGH = 7;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "USER_PRIORITY_" }, value = {
             USER_PRIORITY_ANY,
             USER_PRIORITY_BACKGROUND_LOW,
@@ -177,7 +178,7 @@ public final class QosPolicyParams implements Parcelable {
      */
     public static final int IP_VERSION_6 = 6;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "IP_VERSION_" }, value = {
             IP_VERSION_ANY,
             IP_VERSION_4,
@@ -198,8 +199,8 @@ public final class QosPolicyParams implements Parcelable {
 
     /**
      * Translated policy ID. Should only be set by the Wi-Fi service.
-     * @hide
      */
+    @Hide
     private int mTranslatedPolicyId;
 
     // QoS DSCP marking. See {@link Builder#setDscp(int)} for more information.
@@ -262,8 +263,8 @@ public final class QosPolicyParams implements Parcelable {
      * Validate the parameters in this instance.
      *
      * @return true if all parameters are valid, false otherwise
-     * @hide
      */
+    @Hide
     public boolean validate() {
         if (mPolicyId < 1 || mPolicyId > 255) {
             Log.e(TAG, "Policy ID not in valid range: " + mPolicyId);
@@ -375,8 +376,8 @@ public final class QosPolicyParams implements Parcelable {
      * Set the translated policy ID for this policy.
      *
      * Note: Translated policy IDs should only be set by the Wi-Fi service.
-     * @hide
      */
+    @Hide
     public void setTranslatedPolicyId(int translatedPolicyId) {
         mTranslatedPolicyId = translatedPolicyId;
     }
@@ -395,8 +396,8 @@ public final class QosPolicyParams implements Parcelable {
      * Get the translated ID for this policy.
      *
      * See {@link #setTranslatedPolicyId} for more information.
-     * @hide
      */
+    @Hide
     public int getTranslatedPolicyId() {
         return mTranslatedPolicyId;
     }
@@ -584,7 +585,7 @@ public final class QosPolicyParams implements Parcelable {
                 + "qosCharacteristics=" + mQosCharacteristics + "}";
     }
 
-    /** @hide */
+    @Hide
     @Override
     public int describeContents() {
         return 0;
@@ -599,7 +600,7 @@ public final class QosPolicyParams implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeInt(mPolicyId);
@@ -619,7 +620,7 @@ public final class QosPolicyParams implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     QosPolicyParams(@NonNull Parcel in) {
         this.mPolicyId = in.readInt();
         this.mDscp = in.readInt();

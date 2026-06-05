@@ -19,6 +19,7 @@ package android.net.wifi.aware;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -103,14 +104,15 @@ public final class AwarePairingConfig implements Parcelable {
      */
     @FlaggedApi(Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
     public static final int PAIRING_BOOTSTRAPPING_SKIPPED = 1 << 15;
+
     /**
      * This is used for the boundary check and should be the max value of the bitmap + 1.
-     * @hide
      */
+    @Hide
     public static final int PAIRING_BOOTSTRAPPING_MAX = 1 << 16;
 
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = {"PAIRING_BOOTSTRAPPING_"}, value = {
             PAIRING_BOOTSTRAPPING_OPPORTUNISTIC,
             PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY,
@@ -129,7 +131,7 @@ public final class AwarePairingConfig implements Parcelable {
     public @interface BootstrappingMethod {
     }
 
-    /** @hide */
+    @Hide
     @IntDef(
             flag = true,
             prefix = {"PAIRING_BOOTSTRAPPING_"},
@@ -191,8 +193,8 @@ public final class AwarePairingConfig implements Parcelable {
 
     /**
      * Verifies that the contents of the AwarePairingConfig are valid
-     * @hide
      */
+    @Hide
     public boolean assertValid(Characteristics characteristics) {
         if (mBootstrappingMethods < 0 || mBootstrappingMethods >= PAIRING_BOOTSTRAPPING_MAX) {
             return false;
@@ -230,7 +232,7 @@ public final class AwarePairingConfig implements Parcelable {
                 + ", mCipherSuites=" + mCipherSuites + "]";
     }
 
-    /** @hide */
+    @Hide
     public AwarePairingConfig(boolean setup, boolean cache, boolean verification, int method,
             int cipherSuites) {
         mPairingSetup = setup;
@@ -240,7 +242,7 @@ public final class AwarePairingConfig implements Parcelable {
         mCipherSuites = cipherSuites;
     }
 
-    /** @hide */
+    @Hide
     protected AwarePairingConfig(@NonNull Parcel in) {
         mPairingSetup = in.readBoolean();
         mPairingCache = in.readBoolean();

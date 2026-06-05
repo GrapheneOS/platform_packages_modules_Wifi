@@ -18,6 +18,7 @@ package android.net.wifi.hotspot2.pps;
 
 import static android.net.wifi.hotspot2.PasspointConfiguration.MAX_STRING_LENGTH;
 
+import android.annotation.Hide;
 import android.net.wifi.EAPConstants;
 import android.net.wifi.ParcelUtil;
 import android.net.wifi.WifiEnterpriseConfig;
@@ -62,15 +63,13 @@ public final class Credential implements Parcelable {
      * Using Long.MIN_VALUE to indicate unset value.
      */
     private long mCreationTimeInMillis = Long.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setCreationTimeInMillis(long creationTimeInMillis) {
         mCreationTimeInMillis = creationTimeInMillis;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public long getCreationTimeInMillis() {
         return mCreationTimeInMillis;
     }
@@ -81,15 +80,13 @@ public final class Credential implements Parcelable {
     * Using Long.MIN_VALUE to indicate unset value.
      */
     private long mExpirationTimeInMillis = Long.MIN_VALUE;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setExpirationTimeInMillis(long expirationTimeInMillis) {
         mExpirationTimeInMillis = expirationTimeInMillis;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public long getExpirationTimeInMillis() {
         return mExpirationTimeInMillis;
     }
@@ -123,15 +120,13 @@ public final class Credential implements Parcelable {
      * Protocol) authentication.
      */
     private boolean mCheckAaaServerCertStatus = false;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setCheckAaaServerCertStatus(boolean checkAaaServerCertStatus) {
         mCheckAaaServerCertStatus = checkAaaServerCertStatus;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public boolean getCheckAaaServerCertStatus() {
         return mCheckAaaServerCertStatus;
     }
@@ -155,12 +150,14 @@ public final class Credential implements Parcelable {
 
         /**
          * Supported authentication methods.
-         * @hide
          */
+        @Hide
         public static final String AUTH_METHOD_PAP = "PAP";
-        /** @hide */
+
+        @Hide
         public static final String AUTH_METHOD_MSCHAP = "MS-CHAP";
-        /** @hide */
+
+        @Hide
         public static final String AUTH_METHOD_MSCHAPV2 = "MS-CHAP-V2";
 
         /**
@@ -217,15 +214,13 @@ public final class Credential implements Parcelable {
          * Flag indicating if the password is machine managed.
          */
         private boolean mMachineManaged = false;
-        /**
-         * @hide
-         */
+
+        @Hide
         public void setMachineManaged(boolean machineManaged) {
             mMachineManaged = machineManaged;
         }
-        /**
-         * @hide
-         */
+
+        @Hide
         public boolean getMachineManaged() {
             return mMachineManaged;
         }
@@ -234,15 +229,13 @@ public final class Credential implements Parcelable {
          * The name of the application used to generate the password.
          */
         private String mSoftTokenApp = null;
-        /**
-         * @hide
-         */
+
+        @Hide
         public void setSoftTokenApp(String softTokenApp) {
             mSoftTokenApp = softTokenApp;
         }
-        /**
-         * @hide
-         */
+
+        @Hide
         public String getSoftTokenApp() {
             return mSoftTokenApp;
         }
@@ -251,15 +244,13 @@ public final class Credential implements Parcelable {
          * Flag indicating if this credential is usable on other mobile devices as well.
          */
         private boolean mAbleToShare = false;
-        /**
-         * @hide
-         */
+
+        @Hide
         public void setAbleToShare(boolean ableToShare) {
             mAbleToShare = ableToShare;
         }
-        /**
-         * @hide
-         */
+
+        @Hide
         public boolean getAbleToShare() {
             return mAbleToShare;
         }
@@ -394,8 +385,8 @@ public final class Credential implements Parcelable {
          * Validate the configuration data.
          *
          * @return true on success or false on failure
-         * @hide
          */
+        @Hide
         public boolean validate() {
             if (TextUtils.isEmpty(mUsername)) {
                 Log.d(TAG, "Missing username");
@@ -461,10 +452,9 @@ public final class Credential implements Parcelable {
 
         /**
          * Get a unique identifier for UserCredential.
-         *
-         * @hide
          * @return a Unique identifier for a UserCredential object
          */
+        @Hide
         public int getUniqueId() {
             return Objects.hash(mUsername);
         }
@@ -492,10 +482,11 @@ public final class Credential implements Parcelable {
      * Contains fields under PerProviderSubscription/Credential/DigitalCertificate subtree.
      */
     public static final class CertificateCredential implements Parcelable {
+
         /**
          * Supported certificate types.
-         * @hide
          */
+        @Hide
         public static final String CERT_TYPE_X509V3 = "x509v3";
 
         /**
@@ -604,8 +595,8 @@ public final class Credential implements Parcelable {
          * Validate the configuration data.
          *
          * @return true on success or false on failure
-         * @hide
          */
+        @Hide
         public boolean validate() {
             if (!TextUtils.equals(CERT_TYPE_X509V3, mCertType)) {
                 Log.d(TAG, "Unsupported certificate type: " + mCertType);
@@ -782,8 +773,8 @@ public final class Credential implements Parcelable {
          * Validate the configuration data.
          *
          * @return true on success or false on failure
-         * @hide
          */
+        @Hide
         public boolean validate() {
             // Note: this only validate the format of IMSI string itself.  Additional verification
             // will be done by WifiService at the time of provisioning to verify against the IMSI
@@ -891,8 +882,8 @@ public final class Credential implements Parcelable {
      * Set the CA (Certification Authority) certificates associated with this credential.
      *
      * @param caCertificates The list of CA certificates to set to
-     * @hide
      */
+    @Hide
     public void setCaCertificates(X509Certificate[] caCertificates) {
         mCaCertificates = caCertificates;
     }
@@ -911,8 +902,8 @@ public final class Credential implements Parcelable {
      * Get the CA (Certification Authority) certificates associated with this credential.
      *
      * @return The list of CA certificates associated with this credential
-     * @hide
      */
+    @Hide
     public X509Certificate[] getCaCertificates() {
         return mCaCertificates;
     }
@@ -1092,10 +1083,9 @@ public final class Credential implements Parcelable {
     /**
      * Get a unique identifier for Credential. This identifier depends only on items that remain
      * constant throughout the lifetime of a subscription's credentials.
-     *
-     * @hide
      * @return a Unique identifier for a Credential object
      */
+    @Hide
     public int getUniqueId() {
         return Objects.hash(mUserCredential != null ? mUserCredential.getUniqueId() : 0,
                 mCertCredential, mSimCredential, mRealm);
@@ -1133,8 +1123,8 @@ public final class Credential implements Parcelable {
      * Validate the configuration data.
      *
      * @return true on success or false on failure
-     * @hide
      */
+    @Hide
     public boolean validate() {
         if (TextUtils.isEmpty(mRealm)) {
             Log.d(TAG, "Missing realm");
@@ -1291,8 +1281,8 @@ public final class Credential implements Parcelable {
      * @param cert1 a certificate to compare
      * @param cert2 a certificate to compare
      * @return {@code true} if given certificates are the same each other, {@code false} otherwise.
-     * @hide
      */
+    @Hide
     public static boolean isX509CertificateEquals(X509Certificate cert1, X509Certificate cert2) {
         if (cert1 == null && cert2 == null) {
             return true;

@@ -16,13 +16,15 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
+
 /**
  * This object contains the payload of an ANQP element.
  * Vendor id is the vendor ID for the element, or 0 if it is an 802.11(u) element.
  * Hotspot 2.0 uses the WFA Vendor ID which is 0x506f9a
  * The payload contains the bytes of the payload, starting after the length octet(s).
- * @hide
  */
+@Hide
 public class AnqpInformationElement {
     public static final int HOTSPOT20_VENDOR_ID = 0x506f9a;
 

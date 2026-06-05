@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.RequiresApi;
 import android.annotation.SystemApi;
@@ -82,7 +83,7 @@ public final class WifiP2pExtListenParams implements Parcelable {
         dest.writeList(mVendorData);
     }
 
-    /** @hide */
+    @Hide
     WifiP2pExtListenParams(@NonNull Parcel in) {
         this.mVendorData = ParcelUtil.readOuiKeyedDataList(in);
     }

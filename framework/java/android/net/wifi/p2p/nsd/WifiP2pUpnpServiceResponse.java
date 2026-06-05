@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p.nsd;
 
+import android.annotation.Hide;
 import android.net.wifi.p2p.WifiP2pDevice;
 
 import java.util.ArrayList;
@@ -23,9 +24,8 @@ import java.util.List;
 
 /**
  * A class for a response of upnp service discovery.
- *
- * @hide
  */
+@Hide
 public class WifiP2pUpnpServiceResponse extends WifiP2pServiceResponse {
 
     /**
@@ -141,8 +141,8 @@ public class WifiP2pUpnpServiceResponse extends WifiP2pServiceResponse {
      * @param device source device.
      * @param data UPnP response data.
      * @return UPnP service response data.
-     * @hide
      */
+    @Hide
     static WifiP2pUpnpServiceResponse newInstance(int status,
             int transId, WifiP2pDevice device, byte[] data) {
         if (status != WifiP2pServiceResponse.Status.SUCCESS) {

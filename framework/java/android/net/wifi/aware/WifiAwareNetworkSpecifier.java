@@ -19,6 +19,7 @@ package android.net.wifi.aware;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_SK_128;
 import static android.net.wifi.aware.WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_INITIATOR;
 
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -42,86 +43,87 @@ import java.util.Objects;
  * {@link WifiAwareNetworkSpecifier.Builder} class to create an instance.
  */
 public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements Parcelable {
+
     /**
      * TYPE: in band, specific peer: role, client_id, session_id, peer_id, pmk/passphrase optional
-     * @hide
      */
+    @Hide
     public static final int NETWORK_SPECIFIER_TYPE_IB = 0;
 
     /**
      * TYPE: in band, any peer: role, client_id, session_id, pmk/passphrase optional
      * [only permitted for RESPONDER]
-     * @hide
      */
+    @Hide
     public static final int NETWORK_SPECIFIER_TYPE_IB_ANY_PEER = 1;
 
     /**
      * TYPE: out-of-band: role, client_id, peer_mac, pmk/passphrase optional
-     * @hide
      */
+    @Hide
     public static final int NETWORK_SPECIFIER_TYPE_OOB = 2;
 
     /**
      * TYPE: out-of-band, any peer: role, client_id, pmk/passphrase optional
      * [only permitted for RESPONDER]
-     * @hide
      */
+    @Hide
     public static final int NETWORK_SPECIFIER_TYPE_OOB_ANY_PEER = 3;
 
-    /** @hide */
+    @Hide
     public static final int NETWORK_SPECIFIER_TYPE_MAX_VALID = NETWORK_SPECIFIER_TYPE_OOB_ANY_PEER;
 
     /**
      * One of the NETWORK_SPECIFIER_TYPE_* constants. The type of the network specifier object.
-     * @hide
      */
+    @Hide
     public final int type;
 
     /**
      * The role of the device: WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_INITIATOR or
      * WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_RESPONDER.
-     * @hide
      */
+    @Hide
     public final int role;
 
     /**
      * The client ID of the device.
-     * @hide
      */
+    @Hide
     public final int clientId;
 
     /**
      * The session ID in which context to request a data-path. Only relevant for IB requests.
-     * @hide
      */
+    @Hide
     public final int sessionId;
 
     /**
      * The peer ID of the device which the data-path should be connected to. Only relevant for
      * IB requests (i.e. not IB_ANY_PEER or OOB*).
-     * @hide
      */
+    @Hide
     public final int peerId;
 
     /**
      * The peer MAC address of the device which the data-path should be connected to. Only relevant
      * for OB requests (i.e. not OOB_ANY_PEER or IB*).
-     * @hide
      */
+    @Hide
     public final byte[] peerMac;
 
     /**
      * The PMK of the requested data-path. Can be null. Only one or none of pmk or passphrase should
      * be specified.
-     * @hide
      */
+    @Hide
     public final byte[] pmk;
 
     /**
      * The Passphrase of the requested data-path. Can be null. Only one or none of the pmk or
      * passphrase should be specified.
-     * @hide
      */
+    @Hide
     public final String passphrase;
 
     /**
@@ -133,9 +135,8 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
      * device they all get the same link. However, the link is only set up on the first request -
      * hence only the first can transmit the port information. But we don't want to expose that
      * information to other apps. Limiting to secure links would (usually) imply single app usage.
-     *
-     * @hide
      */
+    @Hide
     public final int port;
 
     /**
@@ -147,9 +148,8 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
      * device they all get the same link. However, the link is only set up on the first request -
      * hence only the first can transmit the port information. But we don't want to expose that
      * information to other apps. Limiting to secure links would (usually) imply single app usage.
-     *
-     * @hide
      */
+    @Hide
     public final int transportProtocol;
 
     /**
@@ -167,16 +167,12 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
     private final WifiAwareDataPathSecurityConfig mSecurityConfig;
     private int index = 0;
 
-    /**
-     * @hide
-     */
+    @Hide
     public int getIndex() {
         return index;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void setIndex(int index) {
         this.index = index;
     }
@@ -208,7 +204,7 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
         return mSecurityConfig;
     }
 
-    /** @hide */
+    @Hide
     public WifiAwareNetworkSpecifier(int type, int role, int clientId, int sessionId, int peerId,
             byte[] peerMac, int port, int transportProtocol,
             int channel, boolean forcedChannel, WifiAwareDataPathSecurityConfig securityConfig) {
@@ -229,8 +225,8 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
 
     /**
      * TODO(b/214311843): remove this when make SL4A using the public APIs
-     * @hide
      */
+    @Hide
     public WifiAwareNetworkSpecifier(int type, int role, int clientId, int sessionId, int peerId,
             byte[] peerMac, byte[] pmk, String passphrase, int port, int transportProtocol) {
         this.type = type;
@@ -282,9 +278,8 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
     /**
      * Indicates whether the network specifier specifies an OOB (out-of-band) data-path - i.e. a
      * data-path created without a corresponding Aware discovery session.
-     *
-     * @hide
      */
+    @Hide
     public boolean isOutOfBand() {
         return type == NETWORK_SPECIFIER_TYPE_OOB || type == NETWORK_SPECIFIER_TYPE_OOB_ANY_PEER;
     }
@@ -309,7 +304,7 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
         dest.writeParcelable(mSecurityConfig, flags);
     }
 
-    /** @hide */
+    @Hide
     @Override
     public boolean canBeSatisfiedBy(NetworkSpecifier other) {
         // MatchAllNetworkSpecifier is taken care in NetworkCapabilities#satisfiedBySpecifier.
@@ -319,14 +314,14 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
         return equals(other);
     }
 
-    /** @hide */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(type, role, clientId, sessionId, peerId, Arrays.hashCode(peerMac),
                 port, transportProtocol, mChannelInMhz, mForcedChannel, mSecurityConfig);
     }
 
-    /** @hide */
+    @Hide
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {
@@ -352,7 +347,7 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
                 && Objects.equals(mSecurityConfig, lhs.mSecurityConfig);
     }
 
-    /** @hide */
+    @Hide
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder("WifiAwareNetworkSpecifier [");

@@ -16,15 +16,15 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.Hide;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.hardware.wifi.V1_0.Constants;
 
 /**
  * Provides utilities for the Wifi Aware manager/service.
- *
- * @hide
  */
+@Hide
 public class WifiAwareUtils {
     /**
      * Per spec: The Service Name is a UTF-8 encoded string from 1 to 255 bytes in length. The

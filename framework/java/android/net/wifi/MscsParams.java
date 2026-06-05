@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -70,7 +71,7 @@ public final class MscsParams implements Parcelable {
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public static final int FRAME_CLASSIFIER_FLOW_LABEL = 1 << 7;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(flag = true, prefix = { "FRAME_CLASSIFIER_" }, value = {
             FRAME_CLASSIFIER_IP_VERSION,
@@ -84,7 +85,7 @@ public final class MscsParams implements Parcelable {
     })
     public @interface FrameClassifierField {}
 
-    /** @hide */
+    @Hide
     public static final int DEFAULT_FRAME_CLASSIFIER_FIELDS =
             FRAME_CLASSIFIER_IP_VERSION
                 | FRAME_CLASSIFIER_SRC_IP_ADDR
@@ -92,11 +93,14 @@ public final class MscsParams implements Parcelable {
                 | FRAME_CLASSIFIER_SRC_PORT
                 | FRAME_CLASSIFIER_DST_PORT
                 | FRAME_CLASSIFIER_PROTOCOL_NEXT_HDR;
-    /** @hide */
+
+    @Hide
     public static final int DEFAULT_USER_PRIORITY_BITMAP = (1 << 6) | (1 << 7);
-    /** @hide */
+
+    @Hide
     public static final int DEFAULT_USER_PRIORITY_LIMIT = 7;   // keep the original priority
-    /** @hide */
+
+    @Hide
     public static final int MAX_STREAM_TIMEOUT_US = 60_000_000;    // 60 seconds
 
     private final int mFrameClassifierFields;
@@ -180,7 +184,7 @@ public final class MscsParams implements Parcelable {
         return 0;
     }
 
-    /** @hide */
+    @Hide
     @Override
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public void writeToParcel(@NonNull Parcel dest, int flags) {
@@ -190,7 +194,7 @@ public final class MscsParams implements Parcelable {
         dest.writeInt(mStreamTimeoutUs);
     }
 
-    /** @hide */
+    @Hide
     MscsParams(@NonNull Parcel in) {
         this.mFrameClassifierFields = in.readInt();
         this.mUserPriorityBitmap = in.readInt();

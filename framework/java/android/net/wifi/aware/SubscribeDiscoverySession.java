@@ -19,6 +19,7 @@ package android.net.wifi.aware;
 import static com.android.wifi.flags.Flags.FLAG_MULTI_PEER_AWARE_DATAPATH;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.util.Log;
 
@@ -35,9 +36,7 @@ import android.util.Log;
 public class SubscribeDiscoverySession extends DiscoverySession {
     private static final String TAG = "SubscribeDiscSession";
 
-    /**
-     * @hide
-     */
+    @Hide
     public SubscribeDiscoverySession(WifiAwareManager manager, int clientId,
             int sessionId) {
         super(manager, clientId, sessionId);

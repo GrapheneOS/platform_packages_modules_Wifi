@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.RequiresApi;
@@ -122,7 +123,7 @@ public final class WifiP2pDiscoveryConfig implements Parcelable {
         return dataList;
     }
 
-    /** @hide */
+    @Hide
     WifiP2pDiscoveryConfig(@NonNull Parcel in) {
         this.mScanType = in.readInt();
         this.mFrequencyMhz = in.readInt();

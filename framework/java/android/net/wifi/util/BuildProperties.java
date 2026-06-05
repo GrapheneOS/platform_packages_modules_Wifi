@@ -16,12 +16,13 @@
 
 package android.net.wifi.util;
 
+import android.annotation.Hide;
 import android.os.Build;
 
 /**
  * A proxy of android.os.Build for easy testing.
- * @hide
  */
+@Hide
 public final class BuildProperties {
     /** Returns true iff this is an eng build. */
     public boolean isEngBuild() {

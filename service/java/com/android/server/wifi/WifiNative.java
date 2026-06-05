@@ -30,6 +30,7 @@ import static com.android.server.wifi.p2p.WifiP2pNative.P2P_INTERFACE_PROPERTY;
 import static com.android.server.wifi.util.GeneralUtil.longToBitset;
 import static com.android.wifi.flags.Flags.rsnOverriding;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -127,9 +128,8 @@ import java.util.TimeZone;
 /**
  * Native calls for bring up/shut down of the supplicant daemon and for
  * sending requests to the supplicant daemon
- *
- * @hide
  */
+@Hide
 public class WifiNative {
     private static final String TAG = "WifiNative";
 

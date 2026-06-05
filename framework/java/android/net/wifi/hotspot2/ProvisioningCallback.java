@@ -16,6 +16,7 @@
 
 package android.net.wifi.hotspot2;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.SystemApi;
 import android.net.wifi.WifiManager;
@@ -33,8 +34,8 @@ public abstract class ProvisioningCallback {
 
     /**
      * OSU Failure error codes
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "OSU_FAILURE_" }, value = {
             OSU_FAILURE_AP_CONNECTION,
@@ -192,8 +193,8 @@ public abstract class ProvisioningCallback {
 
     /**
      * OSU Status error codes
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "OSU_FAILURE_" }, value = {
             OSU_STATUS_AP_CONNECTING,

@@ -20,6 +20,7 @@ import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.RequiresApi;
 import android.annotation.RequiresPermission;
@@ -45,13 +46,13 @@ public class SubscribeSession {
     private final WeakReference<UsdManager> mUsdManager;
     private final int mSessionId;
 
-    /** @hide */
+    @Hide
     public SubscribeSession(@NonNull UsdManager usdManager, int sessionId) {
         mUsdManager = new WeakReference<>(usdManager);
         mSessionId = sessionId;
     }
 
-    /** @hide */
+    @Hide
     public int getSessionId() {
         return mSessionId;
     }

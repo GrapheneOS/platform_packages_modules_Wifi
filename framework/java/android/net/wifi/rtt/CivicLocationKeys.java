@@ -18,6 +18,7 @@ package android.net.wifi.rtt;
 
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 
 import java.lang.annotation.Retention;
@@ -32,9 +33,8 @@ public class CivicLocationKeys {
 
     /**
      * An enumeration of all civic location keys.
-     *
-     * @hide
      */
+    @Hide
     @Retention(SOURCE)
     @IntDef({LANGUAGE, STATE, COUNTY, CITY, BOROUGH, NEIGHBORHOOD, GROUP_OF_STREETS, PRD, POD, STS,
             HNO, HNS, LMK, LOC, NAM, POSTAL_CODE, BUILDING, APT, FLOOR, ROOM, TYPE_OF_PLACE, PCN,

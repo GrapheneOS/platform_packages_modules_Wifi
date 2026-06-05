@@ -18,6 +18,7 @@ package com.android.server.wifi;
 
 import static com.android.server.wifi.util.InformationElementUtil.BssLoad.CHANNEL_UTILIZATION_SCALE;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -97,7 +98,7 @@ public class WifiDataStall {
     @VisibleForTesting
     WifiLinkLayerStats mOldStats;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "CELLULAR_DATA_" }, value = {
             CELLULAR_DATA_UNKNOWN,
             CELLULAR_DATA_AVAILABLE,

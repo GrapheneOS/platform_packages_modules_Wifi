@@ -20,6 +20,7 @@ import static com.android.wifi.flags.Flags.FLAG_AWARE_PERIODIC_RANGING_INTERVALS
 import static com.android.ranging.flags.Flags.FLAG_RANGING_RTT_ENABLED;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.SystemApi;
@@ -41,56 +42,76 @@ import java.lang.annotation.RetentionPolicy;
  * The characteristics of the Wi-Fi Aware implementation.
  */
 public final class Characteristics implements Parcelable {
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_SERVICE_NAME_LENGTH = "key_max_service_name_length";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_SERVICE_SPECIFIC_INFO_LENGTH =
             "key_max_service_specific_info_length";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_MATCH_FILTER_LENGTH = "key_max_match_filter_length";
-    /** @hide */
+
+    @Hide
     public static final String KEY_SUPPORTED_DATA_PATH_CIPHER_SUITES =
             "key_supported_data_path_cipher_suites";
-    /** @hide */
+
+    @Hide
     public static final String KEY_SUPPORTED_PAIRING_CIPHER_SUITES =
             "key_supported_pairing_cipher_suites";
-    /** @hide */
+
+    @Hide
     public static final String KEY_IS_INSTANT_COMMUNICATION_MODE_SUPPORTED =
             "key_is_instant_communication_mode_supported";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_NDP_NUMBER = "key_max_ndp_number";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_PUBLISH_NUMBER = "key_max_publish_number";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_SUBSCRIBE_NUMBER = "key_max_subscribe_number";
-    /** @hide */
+
+    @Hide
     public static final String KEY_MAX_NDI_NUMBER = "key_max_ndi_number";
-    /** @hide */
+
+    @Hide
     public static final String KEY_SUPPORT_NAN_PAIRING = "key_support_nan_pairing";
-    /** @hide */
+
+    @Hide
     public static final String KEY_SUPPORT_SUSPENSION = "key_support_suspension";
-    /** @hide */
+
+    @Hide
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     public static final String KEY_SUPPORT_PERIODIC_RANGING = "key_support_periodic_ranging";
-    /** @hide */
+
+    @Hide
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     public static final String KEY_MAX_SUPPORTED_RANGING_PKT_BANDWIDTH =
             "key_max_supported_ranging_pkt_bandwidth";
-    /** @hide */
+
+    @Hide
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     public static final String KEY_MAX_SUPPORTED_RX_CHAINS = "key_max_supported_rx_chains";
-    /** @hide */
+
+    @Hide
     @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     public static final String KEY_SUPPORTED_PERIODIC_RANGING_INTERVALS =
             "key_supported_periodic_ranging_intervals";
-    /** @hide */
+
+    @Hide
     @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
     public static final String KEY_SUPPORTED_OFFLOAD_BOOTSTRAPPING_METHODS =
             "key_supported_offload_bootstrapping_methods";
 
     private final Bundle mCharacteristics;
 
-    /** @hide : should not be created by apps */
+    /**
+     * : should not be created by apps
+     */
+    @Hide
     public Characteristics(Bundle characteristics) {
         mCharacteristics = characteristics;
     }
@@ -252,7 +273,7 @@ public final class Characteristics implements Parcelable {
         return mCharacteristics.getBoolean(KEY_SUPPORT_PERIODIC_RANGING);
     }
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = { "SUPPORTED_PERIODIC_RANGING_INTERVAL_" }, value = {
             SUPPORTED_PERIODIC_RANGING_INTERVAL_NONE,
             SUPPORTED_PERIODIC_RANGING_INTERVAL_128TU,
@@ -315,7 +336,7 @@ public final class Characteristics implements Parcelable {
         return mCharacteristics.getInt(KEY_SUPPORTED_PERIODIC_RANGING_INTERVALS);
     }
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = { "SUPPORTED_RX_CHAINS_" }, value = {
             SUPPORTED_RX_CHAINS_UNSPECIFIED,
             SUPPORTED_RX_CHAINS_1,
@@ -371,7 +392,7 @@ public final class Characteristics implements Parcelable {
         return mCharacteristics.getInt(KEY_MAX_SUPPORTED_RANGING_PKT_BANDWIDTH);
     }
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = { "WIFI_AWARE_CIPHER_SUITE_" }, value = {
             WIFI_AWARE_CIPHER_SUITE_NONE,
             WIFI_AWARE_CIPHER_SUITE_NCS_SK_128,
@@ -418,17 +439,17 @@ public final class Characteristics implements Parcelable {
 
     /**
      * Wi-Fi Aware supported cipher suite representing GTK 128: 128 bit group key.
-     * @hide
      */
+    @Hide
     public static final int WIFI_AWARE_CIPHER_SUITE_GTK_128 = 1 << 6;
 
     /**
      * Wi-Fi Aware supported cipher suite representing GTK 256: 256 bit group key.
-     * @hide
      */
+    @Hide
     public static final int WIFI_AWARE_CIPHER_SUITE_GTK_256 = 1 << 7;
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = { "WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_" }, value = {
             WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128,
             WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_256

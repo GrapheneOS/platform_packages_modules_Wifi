@@ -16,6 +16,7 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.Hide;
 import android.annotation.Nullable;
 
 import java.nio.BufferOverflowException;
@@ -31,9 +32,8 @@ import java.util.NoSuchElementException;
  * Type/Length/Value format. The utilities accept a configuration of the size of
  * the Type field and the Length field. A Type field size of 0 is allowed -
  * allowing usage for LV (no T) array formats.
- *
- * @hide
  */
+@Hide
 public class TlvBufferUtils {
     private TlvBufferUtils() {
         // no reason to ever create this class

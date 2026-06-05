@@ -16,6 +16,7 @@
 
 package com.android.server.wifi;
 
+import android.annotation.Hide;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiUsabilityStatsEntry.LinkState;
 import android.net.wifi.WifiUsabilityStatsEntry.WifiChannelBandwidth;
@@ -30,9 +31,7 @@ import java.util.List;
  * A class representing link layer statistics collected over a Wifi Interface.
  */
 
-/**
- * @hide
- */
+@Hide
 public class WifiLinkLayerStats {
     public static final String V1_0 = "V1_0";
     public static final String V1_3 = "V1_3";

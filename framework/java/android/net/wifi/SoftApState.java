@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -55,8 +56,8 @@ public final class SoftApState implements Parcelable {
      * @param tetheringRequest TetheringRequest if one was specified when Soft AP was requested,
      *                         else {@code null}.
      * @param iface Interface name if an interface was created, else {@code null}.
-     * @hide
      */
+    @Hide
     public SoftApState(@WifiManager.WifiApState int state,
             @WifiManager.SapStartFailure int failureReason,
             @Nullable TetheringManager.TetheringRequest tetheringRequest,
@@ -143,9 +144,7 @@ public final class SoftApState implements Parcelable {
         return getFailureReasonInternal();
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @WifiManager.SapStartFailure
     public int getFailureReasonInternal() {
         return mFailureReason;

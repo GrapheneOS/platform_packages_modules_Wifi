@@ -18,6 +18,7 @@ package android.net.wifi.rtt;
 
 import android.annotation.ElapsedRealtimeLong;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -60,7 +61,7 @@ public final class RangingResult implements Parcelable {
     private static final String TAG = "RangingResult";
     private static final byte[] EMPTY_BYTE_ARRAY = new byte[0];
 
-    /** @hide */
+    @Hide
     @IntDef({STATUS_SUCCESS, STATUS_FAIL, STATUS_RESPONDER_DOES_NOT_SUPPORT_IEEE80211MC,
             STATUS_BUSY_TRY_LATER})
     @Retention(RetentionPolicy.SOURCE)
@@ -189,9 +190,8 @@ public final class RangingResult implements Parcelable {
 
         /**
          * Constructs a Builder initialized from an existing {@link RangingResult} instance.
-         *
-         * @hide
          */
+        @Hide
         public Builder(@NonNull RangingResult other) {
             if (other == null) {
                 Log.e(TAG, "Cannot provide a null RangingResult");
@@ -821,7 +821,7 @@ public final class RangingResult implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     private RangingResult(Builder builder) {
         mStatus = builder.mStatus;
         mMac = builder.mMac;
@@ -1494,7 +1494,7 @@ public final class RangingResult implements Parcelable {
                 }
             };
 
-    /** @hide */
+    @Hide
     @Override
     public String toString() {
         return new StringBuilder("RangingResult: [status=").append(mStatus)
