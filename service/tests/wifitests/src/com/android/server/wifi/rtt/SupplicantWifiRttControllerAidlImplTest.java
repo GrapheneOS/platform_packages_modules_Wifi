@@ -108,7 +108,7 @@ public class SupplicantWifiRttControllerAidlImplTest {
     private static final int TEST_CONTINUOUS_RANGING_INTERVAL_MS = 500;
     private static final int TEST_EGRESS_DISTANCE_MM = 1000;
     private static final int TEST_INGRESS_DISTANCE_MM = 500;
-    private static final int DEFAULT_CONTINUOUS_RANGING_SESSION_TIME_MS = 120000;
+    private static final int DEFAULT_CONTINUOUS_RANGING_SESSION_TIME_MS = 0;
 
     @Mock
     private ISupplicantWifiRttController mMockHalRttController;

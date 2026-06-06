@@ -3083,28 +3083,7 @@ public class RttServiceImplTest extends WifiBaseTest {
 
     }
 
-    @Test
-    public void testContinuousRangingTimeout() throws Exception {
-        setupRttServiceForProximityRanging();
-        IContinuousRangingResultCallback callback = mock(IContinuousRangingResultCallback.class);
-        IBinder binder = mock(IBinder.class);
-        when(callback.asBinder()).thenReturn(binder);
-        when(mMockSupplicantRttController.rangeRequest(anyInt(), any(RangingRequest.class)))
-                .thenReturn(true);
 
-        RangingRequest request = RttTestUtils.getDummyContinuousRangingRequest();
-        mDut.startContinuousRanging(binder, mPackageName, mFeatureId, mDefaultWs, request,
-                callback);
-        mMockLooper.dispatchAll();
-
-        // Simulate timeout
-        mAlarmManager.dispatch(RttServiceImpl.HAL_RANGING_TIMEOUT_TAG + " Continuous");
-        mMockLooper.dispatchAll();
-
-        verify(mMockSupplicantRttController).rangeCancel(anyInt(), any());
-        verify(callback).onRangingStopped(
-                ContinuousRangingResultCallback.TERMINATE_REASON_TIMEOUT);
-    }
 
     @Test
     public void testContinuousRangingCleanupOnWifiDisabled() throws Exception {

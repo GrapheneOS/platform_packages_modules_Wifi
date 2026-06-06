@@ -166,9 +166,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
     @VisibleForTesting
     public static final long HAL_AWARE_RANGING_TIMEOUT_MS = 10_000; // 10 sec
 
-    @VisibleForTesting
-    public static final long HAL_PROXIMITY_RANGING_TIMEOUT_MS = 120_000; // 120 sec
-
     // arbitrary, larger than anything reasonable
     /* package */ static final int MAX_QUEUED_PER_UID = 20;
     private WifiConfigManager mWifiConfigManager;
@@ -1540,7 +1537,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
         private Map<Integer, ContinuousRangingRequestInfo> mContinuousRangingSessions =
                 new HashMap<>();
         private WakeupMessage mRangingTimeoutMessage = null;
-        private WakeupMessage mContinuousRangingTimeoutMessage = null;
 
         RttServiceSynchronized(Looper looper) {
             mHandler = new Handler(looper);
@@ -1548,9 +1544,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
                     HAL_RANGING_TIMEOUT_TAG, () -> {
                 timeoutRangingRequest();
             });
-            mContinuousRangingTimeoutMessage = new WakeupMessage(mContext, mHandler,
-                    HAL_RANGING_TIMEOUT_TAG + " Continuous",
-                    this::timeoutContinuousRangingRequest);
         }
 
         private void cancelRanging(RttRequestInfo rri) {
@@ -1592,7 +1585,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             if (isProximityRangingFeatureSupported()) {
                 cleanUpContinuousRangingSessions(0, null,
                         ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
-                mContinuousRangingTimeoutMessage.cancel();
             }
         }
 
@@ -2355,9 +2347,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             if (mSupplicantWifiRttController.rangeRequest(newRequest.mCmdId, newRequest.mRequest)) {
                 mRttMetrics.recordContinuousRangingStartStatus(0, newRequest.mRequest);
                 mContinuousRangingSessions.put(newRequest.mCmdId, newRequest);
-                // TODO: Send the same session timeout to HAL
-                mContinuousRangingTimeoutMessage.schedule(
-                        mClock.getElapsedSinceBootMillis() + HAL_PROXIMITY_RANGING_TIMEOUT_MS);
             } else {
                 Log.e(TAG, "queueContinuousRangingRequest: rangeRequest call failed");
                 mRttMetrics.recordContinuousRangingStartStatus(
@@ -2366,24 +2355,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
                 handleContinuousRangingRequestFailure(callback, binder, dr,
                         ContinuousRangingResultCallback.FAILURE_REASON_GENERIC);
             }
-        }
-
-        private void timeoutContinuousRangingRequest() {
-            if (mSupplicantWifiRttController == null) {
-                Log.e(TAG, "timeoutContinuousRangingRequest: SupplicantWifiRttController is null.");
-                return;
-            }
-            // For simplicity, timeout the oldest session. A better implementation might track
-            // timeouts per session.
-            if (mContinuousRangingSessions.isEmpty()) {
-                Log.w(TAG, "timeoutContinuousRangingRequest: but no sessions active!?");
-                return;
-            }
-            int cmdIdToTimeout = mContinuousRangingSessions.keySet().iterator().next();
-            Log.i(TAG, "timeoutContinuousRangingRequest: cmdId=" + cmdIdToTimeout);
-            mSupplicantWifiRttController.rangeCancel(cmdIdToTimeout, new ArrayList<>());
-            removeContinuousRangingSession(cmdIdToTimeout,
-                    ContinuousRangingResultCallback.TERMINATE_REASON_TIMEOUT);
         }
 
         private void onContinuousRangingResults(int cmdId, List<RangingResult> results) {
@@ -2441,7 +2412,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
 
         @SuppressLint("NewApi")
         private void removeContinuousRangingSession(int cmdId, int reason) {
-            mContinuousRangingTimeoutMessage.cancel();
             ContinuousRangingRequestInfo session = mContinuousRangingSessions.remove(cmdId);
             if (session == null) {
                 if (mVerboseLoggingEnabled) {
@@ -2589,7 +2559,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             pw.println("  mRttRequestQueue: " + mRttRequestQueue);
             pw.println("  mRangingTimeoutMessage: " + mRangingTimeoutMessage);
             pw.println("  mContinuousRangingSessions: " + mContinuousRangingSessions);
-            pw.println("  mContinuousRangingTimeoutMessage: " + mContinuousRangingTimeoutMessage);
             pw.println("  mWifiRttController: " + mWifiRttController);
             pw.println("  mHalDeviceManager: " + mHalDeviceManager);
             mRttMetrics.dump(fd, pw, args);

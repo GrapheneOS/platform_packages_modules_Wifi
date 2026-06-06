@@ -660,7 +660,7 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
                 pdConfig.getPreferredRangingChannelFrequencyMhz();
         halRttConfig.pdConfig.continuousRangingIntervalMillis =
                 pdConfig.getContinuousRangingIntervalMillis();
-        halRttConfig.pdConfig.continuousRangingSessionTimeMillis = 120000;
+        halRttConfig.pdConfig.continuousRangingSessionTimeMillis = 0; // Infinite
         halRttConfig.pdConfig.advertiserRequiresRangeReport =
                 pdConfig.isAdvertiserRequireRangeResult();
 
