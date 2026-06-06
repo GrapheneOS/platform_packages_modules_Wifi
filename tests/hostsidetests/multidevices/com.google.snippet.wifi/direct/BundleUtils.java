@@ -15,12 +15,16 @@
  */
 package com.google.snippet.wifi.direct;
 
+import android.net.wifi.p2p.WifiP2pConfig;
+import android.net.wifi.p2p.WifiP2pConnectionInfo;
 import android.net.wifi.p2p.WifiP2pDevice;
 import android.net.wifi.p2p.WifiP2pDeviceList;
 import android.net.wifi.p2p.WifiP2pGroup;
 import android.net.wifi.p2p.WifiP2pGroupList;
 import android.net.wifi.p2p.WifiP2pInfo;
 import android.os.Bundle;
+
+import com.android.modules.utils.build.SdkLevel;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -32,6 +36,23 @@ import java.util.Iterator;
  * This is for passing them to Mobly snippet events.
  */
 public class BundleUtils {
+
+    /**
+     * Convert a WifiP2pConnectionInfo object to a bundle.
+     * @param info The object to be converted.
+     * @return The bundle.
+     */
+    public static Bundle fromWifiP2pConnectionInfo(WifiP2pConnectionInfo info) {
+        if (info == null) {
+            return null;
+        }
+        Bundle bundle = new Bundle();
+        bundle.putInt("wifiStandard", info.getWifiStandard());
+        bundle.putInt("channelWidth", info.getChannelWidth());
+        bundle.putInt("txNss", info.getTxNss());
+        bundle.putInt("rxNss", info.getRxNss());
+        return bundle;
+    }
 
     /**
      * Convert a WifiP2pDevice obeject to a bundle.
@@ -46,6 +67,10 @@ public class BundleUtils {
         bundle.putString("secondaryDeviceType", device.secondaryDeviceType);
         bundle.putInt("status", device.status);
         bundle.putBoolean("isGroupOwner", device.isGroupOwner());
+        if (SdkLevel.isAtLeastC()) {
+            bundle.putBundle("connectionInfo",
+                    fromWifiP2pConnectionInfo(device.getWifiP2pConnectionInfo()));
+        }
         return bundle;
     }
 
@@ -101,6 +126,16 @@ public class BundleUtils {
         bundle.putBundle("owner", fromWifiP2pDevice(group.getOwner()));
         bundle.putString("passphrase", group.getPassphrase());
         bundle.putBoolean("isGroupOwner", group.isGroupOwner());
+        if (SdkLevel.isAtLeastC()) {
+            bundle.putBundle("clientConnectionInfo",
+                    fromWifiP2pConnectionInfo(
+                            group.getWifiP2pGroupClientConnectionInfo()));
+            ArrayList<Bundle> clientList = new ArrayList<>();
+            for (WifiP2pDevice client : group.getClientList()) {
+                clientList.add(fromWifiP2pDevice(client));
+            }
+            bundle.putParcelableArrayList("clientList", clientList);
+        }
         return bundle;
     }
 
@@ -117,5 +152,23 @@ public class BundleUtils {
             bundles.add(BundleUtils.fromWifiP2pGroup(i.next()));
         }
         return bundles;
+    }
+
+    /**
+     * Convert a WifiP2pConfig object to a bundle.
+     * @param config The object to be converted.
+     * @return The bundle.
+     */
+    public static Bundle fromWifiP2pConfig(WifiP2pConfig config) {
+        if (config == null) {
+            return null;
+        }
+        Bundle bundle = new Bundle();
+        bundle.putString("deviceAddress", config.deviceAddress);
+        if (config.wps != null) {
+            bundle.putInt("wpsSetup", config.wps.setup);
+            bundle.putString("wpsPin", config.wps.pin);
+        }
+        return bundle;
     }
 }

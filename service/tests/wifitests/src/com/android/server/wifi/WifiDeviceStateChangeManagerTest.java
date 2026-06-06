@@ -20,9 +20,12 @@ import static android.content.Intent.ACTION_SCREEN_OFF;
 import static android.content.Intent.ACTION_SCREEN_ON;
 
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -42,6 +45,7 @@ import android.net.wifi.util.Environment;
 import android.os.Handler;
 import android.os.PowerManager;
 import android.os.test.TestLooper;
+import android.security.advancedprotection.AdvancedProtectionFeature;
 import android.security.advancedprotection.AdvancedProtectionManager;
 
 import androidx.test.filters.SmallTest;
@@ -56,8 +60,11 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import java.util.Arrays;
+
 @SmallTest
 public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
+
     @Mock Context mContext;
     @Mock WifiDeviceStateChangeManager.StateChangeCallback mStateChangeCallback;
     @Mock PowerManager mPowerManager;
@@ -69,6 +76,7 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
     private TestLooper mLooper;
     private WifiDeviceStateChangeManagerSpy mWifiDeviceStateChangeManager;
     private boolean mIsAapmApiFlagEnabled = false;
+    private boolean mIsAapmApiV2FlagEnabled = false;
     private WifiThreadRunner mWifiTheadRunner;
 
     class WifiDeviceStateChangeManagerSpy extends WifiDeviceStateChangeManager {
@@ -79,6 +87,11 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
         @Override
         public boolean isAapmApiFlagEnabled() {
             return mIsAapmApiFlagEnabled;
+        }
+
+        @Override
+        public boolean isAapmApiV2FlagEnabled() {
+            return mIsAapmApiV2FlagEnabled;
         }
     }
 
@@ -191,7 +204,6 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
         mIsAapmApiFlagEnabled = true;
         ArgumentCaptor<AdvancedProtectionManager.Callback> apmCallbackCaptor =
                 ArgumentCaptor.forClass(AdvancedProtectionManager.Callback.class);
-        when(mFeatureFlags.wepDisabledInApm()).thenReturn(true);
         AdvancedProtectionManager mockAdvancedProtectionManager =
                 mock(AdvancedProtectionManager.class);
         when(mContext.getSystemService(AdvancedProtectionManager.class))
@@ -221,12 +233,99 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
 
     @Test
     public void testUsingRegisterReceiverForAllUsersWhenFlagEnabled() throws Exception {
+        assumeTrue(Environment.isSdkAtLeastC());
         when(mFeatureFlags.monitorIntentForAllUsers()).thenReturn(true);
         mWifiDeviceStateChangeManager.handleBootCompleted();
         verify(mContext).registerReceiverForAllUsers(any(BroadcastReceiver.class),
                 argThat(filter -> filter.hasAction(Intent.ACTION_SCREEN_ON)
                         && filter.hasAction(Intent.ACTION_SCREEN_OFF)),
-                eq(null), any(Handler.class));
+                eq(null), eq(null));
         verify(mContext, never()).registerReceiver(any(), any());
+    }
+
+    @Test
+    public void testIsDisableInsecureWifiAutojoinEnabled_aapmApiV2Disabled() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        mIsAapmApiFlagEnabled = true;
+        mIsAapmApiV2FlagEnabled = false;
+
+        AdvancedProtectionManager mockAdvancedProtectionManager =
+                mock(AdvancedProtectionManager.class);
+        when(mContext.getSystemService(AdvancedProtectionManager.class))
+                .thenReturn(mockAdvancedProtectionManager);
+
+        mWifiDeviceStateChangeManager.handleBootCompleted();
+
+        assertFalse(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled());
+        verify(mockAdvancedProtectionManager, never()).getAdvancedProtectionFeatures(any());
+    }
+
+    @Test
+    public void testIsDisableInsecureWifiAutojoinEnabled_flagDisabled() {
+        assertFalse(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled());
+    }
+
+    @Test
+    public void testIsDisableInsecureWifiAutojoinEnabled_featureEnabled() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        mIsAapmApiFlagEnabled = true;
+        mIsAapmApiV2FlagEnabled = true;
+
+        AdvancedProtectionManager mockAdvancedProtectionManager =
+                mock(AdvancedProtectionManager.class);
+        when(mContext.getSystemService(AdvancedProtectionManager.class))
+                .thenReturn(mockAdvancedProtectionManager);
+
+        AdvancedProtectionFeature feature = new AdvancedProtectionFeature(
+                AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSECURE_WIFI_AUTOJOIN,
+                true,
+                AdvancedProtectionFeature.PROVISIONING_MODE_PROVISIONED_BY_DEFAULT);
+        when(mockAdvancedProtectionManager.getAdvancedProtectionFeatures(any()))
+                .thenReturn(Arrays.asList(feature));
+
+        mWifiDeviceStateChangeManager.handleBootCompleted();
+
+        assertTrue(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled());
+    }
+
+    @Test
+    public void testIsDisableInsecureWifiAutojoinEnabled_featureDisabled() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        mIsAapmApiFlagEnabled = true;
+        mIsAapmApiV2FlagEnabled = true;
+
+        AdvancedProtectionManager mockAdvancedProtectionManager =
+                mock(AdvancedProtectionManager.class);
+        when(mContext.getSystemService(AdvancedProtectionManager.class))
+                .thenReturn(mockAdvancedProtectionManager);
+
+        AdvancedProtectionFeature feature = new AdvancedProtectionFeature(
+                AdvancedProtectionManager.FEATURE_ID_DISALLOW_INSECURE_WIFI_AUTOJOIN,
+                false,
+                AdvancedProtectionFeature.PROVISIONING_MODE_PROVISIONED_BY_DEFAULT);
+        when(mockAdvancedProtectionManager.getAdvancedProtectionFeatures(any()))
+                .thenReturn(Arrays.asList(feature));
+
+        mWifiDeviceStateChangeManager.handleBootCompleted();
+
+        assertFalse(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled());
+    }
+
+    @Test
+    public void testStaConnectionStateChanged() {
+        final InOrder inOrder = inOrder(mStateChangeCallback);
+        mWifiDeviceStateChangeManager.registerStateChangeCallback(mStateChangeCallback);
+        inOrder.verify(mStateChangeCallback, never())
+                .onStaConnectionStateChanged(anyBoolean(), anyInt());
+
+        mWifiDeviceStateChangeManager.handleBootCompleted();
+        // When boot completed, the STA is not connected.
+        inOrder.verify(mStateChangeCallback).onStaConnectionStateChanged(false, 0);
+
+        mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(true, 2437);
+        inOrder.verify(mStateChangeCallback).onStaConnectionStateChanged(true, 2437);
+
+        mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(false, 0);
+        inOrder.verify(mStateChangeCallback).onStaConnectionStateChanged(false, 0);
     }
 }

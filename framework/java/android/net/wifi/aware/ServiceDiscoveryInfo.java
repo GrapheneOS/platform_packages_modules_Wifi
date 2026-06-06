@@ -17,6 +17,7 @@
 package android.net.wifi.aware;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -46,9 +47,7 @@ public final class ServiceDiscoveryInfo {
     private final AwarePairingConfig mPairingConfig;
     private final List<OuiKeyedData> mVendorData;
 
-    /**
-     * @hide
-     */
+    @Hide
     public ServiceDiscoveryInfo(PeerHandle peerHandle, int peerCipherSuite,
             @Nullable byte[] serviceSpecificInfo,
             @NonNull List<byte[]> matchFilter, @Nullable byte[] scid, String pairingAlias,
@@ -147,7 +146,6 @@ public final class ServiceDiscoveryInfo {
      * Get the vendor-provided configuration data, if it exists.
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

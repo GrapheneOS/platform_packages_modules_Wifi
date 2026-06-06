@@ -45,6 +45,7 @@ import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiEnterpriseConfig;
 import android.net.wifi.WifiNetworkSuggestion;
 import android.net.wifi.WifiSsid;
+import android.net.wifi.util.Environment;
 import android.os.Process;
 import android.telephony.SubscriptionManager;
 import android.util.LocalLog;
@@ -99,6 +100,7 @@ public class NetworkSuggestionNominatorTest extends WifiBaseTest {
     private @Mock WifiCarrierInfoManager mWifiCarrierInfoManager;
     private @Mock WifiPseudonymManager mWifiPseudonymManager;
     private @Mock WifiMetrics mWifiMetrics;
+    private @Mock WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
     private NetworkSuggestionNominator mNetworkSuggestionNominator;
     private List<Pair<ScanDetail, WifiConfiguration>> mPasspointCandidates =
             Collections.emptyList();
@@ -115,15 +117,17 @@ public class NetworkSuggestionNominatorTest extends WifiBaseTest {
                 .strictness(Strictness.LENIENT)
                 .startMocking();
         // Mock necessary method and enable flag by default to make sure test won't be broken.
+        when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(false);
         when(Flags.multiUserWifiEnhancement()).thenReturn(true);
         when(ActivityManager.getCurrentUser()).thenReturn(0);
         mNetworkSuggestionNominator = new NetworkSuggestionNominator(
                 mWifiNetworkSuggestionsManager, mWifiConfigManager,
                 new LocalLog(100), mWifiCarrierInfoManager, mWifiPseudonymManager,
-                mWifiMetrics);
+                mWifiMetrics, mWifiDeviceStateChangeManager);
         when(mWifiCarrierInfoManager.getBestMatchSubscriptionId(any())).thenReturn(
                 SubscriptionManager.INVALID_SUBSCRIPTION_ID);
         when(mWifiConfigManager.isNetworkTemporarilyDisabledByUser(anyString())).thenReturn(false);
+        when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(false);
     }
 
 
@@ -614,6 +618,11 @@ public class NetworkSuggestionNominatorTest extends WifiBaseTest {
         // check for any saved networks.
         verify(mWifiConfigManager, times(suggestionSsids.length))
                 .isNetworkTemporarilyDisabledByUser(anyString());
+        if (Environment.isSdkAtLeastC()
+                && Flags.disableInsecureWifiAutojoinWhenAapmOn()) {
+            verify(mWifiDeviceStateChangeManager, times(suggestionSsids.length))
+                    .isAapmEnabled();
+        }
         verify(mWifiConfigManager).getConfiguredNetwork(suggestions[0]
                 .createInternalWifiConfiguration(mWifiCarrierInfoManager).getProfileKey());
         verify(mWifiConfigManager).isNonCarrierMergedNetworkTemporarilyDisabled(any());
@@ -807,6 +816,11 @@ public class NetworkSuggestionNominatorTest extends WifiBaseTest {
 
         verify(mWifiConfigManager, times(suggestionSsids.length))
                 .isNetworkTemporarilyDisabledByUser(anyString());
+        if (Environment.isSdkAtLeastC()
+                && Flags.disableInsecureWifiAutojoinWhenAapmOn()) {
+            verify(mWifiDeviceStateChangeManager, times(suggestionSsids.length))
+                    .isAapmEnabled();
+        }
         verify(mWifiConfigManager).getConfiguredNetwork(eq(suggestions[0]
                 .createInternalWifiConfiguration(mWifiCarrierInfoManager).getProfileKey()));
         verify(mWifiConfigManager).tryEnableNetwork(eq(
@@ -2052,4 +2066,5 @@ public class NetworkSuggestionNominatorTest extends WifiBaseTest {
         // Verify actual matches the expected.
         assertTrue(actualSsids.containsAll(Arrays.asList(expectedSsids)));
     }
+
 }

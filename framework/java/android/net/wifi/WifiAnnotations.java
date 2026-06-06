@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.StringDef;
 
@@ -27,9 +28,8 @@ import java.lang.annotation.RetentionPolicy;
  * exposed as @SystemApi.
  *
  * e.g. {@link IntDef}, {@link StringDef}
- *
- * @hide
  */
+@Hide
 public final class WifiAnnotations {
     private WifiAnnotations() {}
 
@@ -146,8 +146,8 @@ public final class WifiAnnotations {
 
     /**
      * Security type of current connection.
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "SECURITY_TYPE_" }, value = {
             WifiInfo.SECURITY_TYPE_UNKNOWN,

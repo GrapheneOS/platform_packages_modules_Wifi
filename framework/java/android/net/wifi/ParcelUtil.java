@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Parcel;
 
@@ -37,9 +38,8 @@ import java.util.List;
 /**
  * Provides utilities for writing/reading a non-Parcelable objects to/from
  * a Parcel object.
- *
- * @hide
  */
+@Hide
 public class ParcelUtil {
     /**
      * Write a PrivateKey object |key| to the specified Parcel |dest|.

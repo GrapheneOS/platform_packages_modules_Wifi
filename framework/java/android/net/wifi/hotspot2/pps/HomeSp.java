@@ -23,6 +23,7 @@ import static android.net.wifi.hotspot2.PasspointConfiguration.MAX_OI_VALUE;
 import static android.net.wifi.hotspot2.PasspointConfiguration.MAX_STRING_LENGTH;
 import static android.net.wifi.hotspot2.PasspointConfiguration.MAX_URL_BYTES;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.os.Parcel;
@@ -104,15 +105,13 @@ public final class HomeSp implements Parcelable {
      * Icon URL of this home service provider.
      */
     private String mIconUrl = null;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setIconUrl(String iconUrl) {
         mIconUrl = iconUrl;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public String getIconUrl() {
         return mIconUrl;
     }
@@ -125,15 +124,13 @@ public final class HomeSp implements Parcelable {
      * string is assumed to be encoded using UTF-8.
      */
     private Map<String, Long> mHomeNetworkIds = null;
-    /**
-     * @hide
-     */
+
+    @Hide
     public void setHomeNetworkIds(Map<String, Long> homeNetworkIds) {
         mHomeNetworkIds = homeNetworkIds;
     }
-    /**
-     * @hide
-     */
+
+    @Hide
     public Map<String, Long> getHomeNetworkIds() {
         return mHomeNetworkIds;
     }
@@ -223,8 +220,8 @@ public final class HomeSp implements Parcelable {
      *
      * @param otherHomePartners Array of Strings containing the FQDNs of other Home partner
      *                         providers
-     * @hide
      */
+    @Hide
     public void setOtherHomePartners(@Nullable String[] otherHomePartners) {
         mOtherHomePartners = otherHomePartners;
     }
@@ -248,8 +245,8 @@ public final class HomeSp implements Parcelable {
      *
      * @return Array of Strings containing the FQDNs of other Home partner providers set in the
      * profile
-     * @hide
      */
+    @Hide
     public @Nullable String[] getOtherHomePartners() {
         return mOtherHomePartners;
     }
@@ -377,10 +374,9 @@ public final class HomeSp implements Parcelable {
     /**
      * Get a unique identifier for HomeSp. This identifier depends only on items that remain
      * constant throughout the lifetime of a subscription.
-     *
-     * @hide
      * @return a Unique identifier for a HomeSp object
      */
+    @Hide
     public int getUniqueId() {
         return Objects.hash(mFqdn);
     }
@@ -406,8 +402,8 @@ public final class HomeSp implements Parcelable {
      * Validate HomeSp data.
      *
      * @return true on success or false on failure
-     * @hide
      */
+    @Hide
     public boolean validate() {
         if (TextUtils.isEmpty(mFqdn)) {
             Log.d(TAG, "Missing FQDN");

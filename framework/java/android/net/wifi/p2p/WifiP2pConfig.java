@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -50,7 +51,7 @@ import java.util.regex.PatternSyntaxException;
 /**
  * A class representing a Wi-Fi P2p configuration for setting up a connection
  *
- * {@see WifiP2pManager}
+ * @see WifiP2pManager
  */
 public class WifiP2pConfig implements Parcelable {
 
@@ -74,7 +75,7 @@ public class WifiP2pConfig implements Parcelable {
         return networkName;
     }
 
-    /** @hide */
+    @Hide
     public String networkName = "";
 
     /** Get the passphrase of this P2P configuration, or null if unset. */
@@ -83,7 +84,7 @@ public class WifiP2pConfig implements Parcelable {
         return passphrase;
     }
 
-    /** @hide */
+    @Hide
     public String passphrase = "";
 
     /**
@@ -99,11 +100,11 @@ public class WifiP2pConfig implements Parcelable {
         return groupOwnerBand;
     }
 
-    /** @hide */
+    @Hide
     @GroupOperatingBandType
     public int groupOwnerBand = GROUP_OWNER_BAND_AUTO;
 
-    /** @hide */
+    @Hide
     @IntDef(flag = false, prefix = { "GROUP_OWNER_BAND_" }, value = {
             GROUP_OWNER_BAND_AUTO,
             GROUP_OWNER_BAND_2GHZ,
@@ -173,7 +174,7 @@ public class WifiP2pConfig implements Parcelable {
     @IntRange(from = 0, to = 15)
     public int groupOwnerIntent = GROUP_OWNER_INTENT_AUTO;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "GROUP_CLIENT_IP_PROVISIONING_MODE_" }, value = {
             GROUP_CLIENT_IP_PROVISIONING_MODE_IPV4_DHCP,
             GROUP_CLIENT_IP_PROVISIONING_MODE_IPV6_LINK_LOCAL
@@ -189,7 +190,6 @@ public class WifiP2pConfig implements Parcelable {
      * @see #setJoinExistingGroup(boolean)
      *
      * @return true if configured to trigger the join existing group logic. False otherwise.
-     * @hide
      */
     @SystemApi
     public boolean isJoinExistingGroup() {
@@ -201,7 +201,7 @@ public class WifiP2pConfig implements Parcelable {
      */
     private boolean mJoinExistingGroup = false;
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public int netId = WifiP2pGroup.NETWORK_ID_PERSISTENT;
 
@@ -223,7 +223,6 @@ public class WifiP2pConfig implements Parcelable {
      * @param vendorData List of {@link android.net.wifi.OuiKeyedData} containing the
      *                   vendor-provided configuration data. Note that multiple elements with
      *                   the same OUI are allowed.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -243,7 +242,6 @@ public class WifiP2pConfig implements Parcelable {
      * #setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -258,9 +256,8 @@ public class WifiP2pConfig implements Parcelable {
 
     /**
      * Default connection type used internally by the P2P service.
-     *
-     * @hide
      */
+    @Hide
     public static final int PCC_MODE_DEFAULT_CONNECTION_TYPE_LEGACY_ONLY = 0;
 
     /**
@@ -290,7 +287,7 @@ public class WifiP2pConfig implements Parcelable {
     @FlaggedApi(Flags.FLAG_WIFI_DIRECT_R2)
     public static final int PCC_MODE_CONNECTION_TYPE_R2_ONLY = 2;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "PCC_MODE_CONNECTION_TYPE_" }, value = {
             PCC_MODE_DEFAULT_CONNECTION_TYPE_LEGACY_ONLY,
@@ -319,9 +316,8 @@ public class WifiP2pConfig implements Parcelable {
 
     /**
      * Default P2P version used internally by the P2P service.
-     *
-     * @hide
      */
+    @Hide
     public static final int P2P_DEFAULT_VERSION_1 = 0;
 
     /**
@@ -337,7 +333,7 @@ public class WifiP2pConfig implements Parcelable {
     public static final int P2P_VERSION_2 = 1;
 
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(flag = false, prefix = { "P2P_VERSION_" }, value = {
             P2P_DEFAULT_VERSION_1,
@@ -381,6 +377,8 @@ public class WifiP2pConfig implements Parcelable {
 
     private @Nullable WifiP2pPairingBootstrappingConfig mPairingBootstrappingConfig;
 
+    private int mPairingDiscoveryChannelFrequencyMhz = 0;
+
     /**
      * Get the pairing bootstrapping configuration , or null if unset.
      */
@@ -393,6 +391,19 @@ public class WifiP2pConfig implements Parcelable {
         }
         return mPairingBootstrappingConfig;
     }
+
+    /**
+     * Get the discovery channel frequency in MHz for pairing, or 0 if unset.
+     */
+    @RequiresApi(37)
+    @FlaggedApi(Flags.FLAG_SET_PAIRING_DISCOVERY_CHANNEL_FREQUENCY)
+    public int getPairingDiscoveryChannelFrequencyMhz() {
+        if (!Environment.isSdkNewerThanB()) {
+            throw new UnsupportedOperationException();
+        }
+        return mPairingDiscoveryChannelFrequencyMhz;
+    }
+
 
     /**
      * Used to authorize a connection request from the peer device.
@@ -421,12 +432,15 @@ public class WifiP2pConfig implements Parcelable {
         wps.setup = WpsInfo.PBC;
     }
 
-    /** @hide */
+    @Hide
     public void invalidate() {
         deviceAddress = "";
     }
 
-    /** P2P-GO-NEG-REQUEST 42:fc:89:a8:96:09 dev_passwd_id=4 {@hide}*/
+    /**
+     * P2P-GO-NEG-REQUEST 42:fc:89:a8:96:09 dev_passwd_id=4
+     */
+    @Hide
     @UnsupportedAppUsage
     public WifiP2pConfig(String supplicantEvent) throws IllegalArgumentException {
         String[] tokens = supplicantEvent.split(" ");
@@ -500,6 +514,8 @@ public class WifiP2pConfig implements Parcelable {
                     .append((mPairingBootstrappingConfig == null)
                             ? "<null>" : mPairingBootstrappingConfig.toString());
         }
+        sbuf.append("\n Pairing discovery channel frequency : ")
+                .append(mPairingDiscoveryChannelFrequencyMhz);
         return sbuf.toString();
     }
 
@@ -525,6 +541,7 @@ public class WifiP2pConfig implements Parcelable {
             mIsAuthorizeConnectionFromPeerEnabled = source.mIsAuthorizeConnectionFromPeerEnabled;
             mPccModeConnectionType = source.mPccModeConnectionType;
             mPairingBootstrappingConfig = source.mPairingBootstrappingConfig;
+            mPairingDiscoveryChannelFrequencyMhz = source.mPairingDiscoveryChannelFrequencyMhz;
         }
     }
 
@@ -546,6 +563,7 @@ public class WifiP2pConfig implements Parcelable {
         if (Environment.isSdkAtLeastB() && Flags.wifiDirectR2()) {
             dest.writeParcelable(mPairingBootstrappingConfig, flags);
         }
+        dest.writeInt(mPairingDiscoveryChannelFrequencyMhz);
     }
 
     /** Implement the Parcelable interface */
@@ -571,6 +589,7 @@ public class WifiP2pConfig implements Parcelable {
                         config.mPairingBootstrappingConfig = in.readParcelable(
                             WifiP2pPairingBootstrappingConfig.class.getClassLoader());
                     }
+                    config.mPairingDiscoveryChannelFrequencyMhz = in.readInt();
                     return config;
             }
 
@@ -612,6 +631,7 @@ public class WifiP2pConfig implements Parcelable {
         private int mPccModeConnectionType = PCC_MODE_DEFAULT_CONNECTION_TYPE_LEGACY_ONLY;
         private @Nullable WifiP2pPairingBootstrappingConfig mPairingBootstrappingConfig;
         private boolean mIsAuthorizeConnectionFromPeerEnabled = false;
+        private int mPairingDiscoveryChannelFrequencyMhz = 0;
 
         /**
          * Specify the peer's MAC address. If not set, the device will
@@ -910,7 +930,6 @@ public class WifiP2pConfig implements Parcelable {
          *             device decide whether to join a group or form a group.
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @SystemApi
         @NonNull
@@ -936,6 +955,24 @@ public class WifiP2pConfig implements Parcelable {
             }
             Objects.requireNonNull(config, "config cannot be null");
             mPairingBootstrappingConfig = config;
+            return this;
+        }
+
+        /**
+         * Set the discovery channel frequency in MHz for pairing bootstrapping config method
+         * {@link WifiP2pPairingBootstrappingConfig#PAIRING_BOOTSTRAPPING_METHOD_OUT_OF_BAND}.
+         *
+         * @param frequencyMhz The channel frequency in MHz.
+         * @return The builder to facilitate chaining {@code builder.setXXX(..).setXXX(..)}.
+         */
+        @RequiresApi(37)
+        @FlaggedApi(Flags.FLAG_SET_PAIRING_DISCOVERY_CHANNEL_FREQUENCY)
+        @NonNull
+        public Builder setPairingDiscoveryChannelFrequencyMhz(int frequencyMhz) {
+            if (!Environment.isSdkNewerThanB()) {
+                throw new UnsupportedOperationException();
+            }
+            mPairingDiscoveryChannelFrequencyMhz = frequencyMhz;
             return this;
         }
 
@@ -1003,6 +1040,18 @@ public class WifiP2pConfig implements Parcelable {
                         "Preferred frequency and band are mutually exclusive.");
             }
 
+            if (Environment.isSdkNewerThanB()) {
+                if (mPairingDiscoveryChannelFrequencyMhz != 0
+                        && (mPairingBootstrappingConfig == null
+                        || mPairingBootstrappingConfig.getPairingBootstrappingMethod()
+                        != WifiP2pPairingBootstrappingConfig
+                        .PAIRING_BOOTSTRAPPING_METHOD_OUT_OF_BAND)) {
+                    throw new IllegalStateException(
+                            "Discovery channel can only be set for "
+                            + "OOB pairing bootstrapping method");
+                }
+            }
+
             WifiP2pConfig config = new WifiP2pConfig();
             config.deviceAddress = mDeviceAddress.toString();
             config.networkName = mNetworkName;
@@ -1022,6 +1071,8 @@ public class WifiP2pConfig implements Parcelable {
                 config.mPairingBootstrappingConfig = mPairingBootstrappingConfig;
                 config.mGroupClientIpProvisioningMode =
                         GROUP_CLIENT_IP_PROVISIONING_MODE_IPV6_LINK_LOCAL;
+                config.mPairingDiscoveryChannelFrequencyMhz =
+                        mPairingDiscoveryChannelFrequencyMhz;
                 config.wps.setup = WpsInfo.INVALID;
             }
             return config;

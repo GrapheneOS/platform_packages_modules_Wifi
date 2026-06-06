@@ -24,10 +24,12 @@ from mobly.snippet import errors
 from mobly.controllers.android_device_lib import callback_handler_v2
 from mobly.controllers import android_device
 
+import wifi_test_utils
 from direct import constants
 
 _DEFAULT_TIMEOUT = datetime.timedelta(seconds=45)
 _GROUP_OWNER_DISCOVERY_TIMEOUT = datetime.timedelta(seconds=60)
+_DEFAULT_DISCOVERY_TIMEOUT_SEC = 15
 
 @dataclasses.dataclass
 class DeviceState:
@@ -147,6 +149,68 @@ def _request_persistent_group_info(
     return groups
 
 
+def request_group_info(
+    ad: android_device.AndroidDevice,
+) -> constants.WifiP2pGroup:
+    """Requests p2p group information."""
+    callback_handler = ad.wifi.wifiP2pRequestGroupInfo()
+    event = callback_handler.waitAndGet(
+        event_name=constants.ON_GROUP_INFO_AVAILABLE,
+        timeout=_DEFAULT_TIMEOUT.total_seconds(),
+    )
+    return constants.WifiP2pGroup.from_dict(
+        event.data[constants.EVENT_KEY_P2P_GROUP]
+    )
+
+
+def verify_p2p_connection_info(
+    ad: android_device.AndroidDevice,
+    info: constants.WifiP2pConnectionInfo,
+    check_nss: bool = False,
+) -> None:
+    """Verifies p2p connection info is valid.
+
+    Reference to WifiP2pConnectionInfo.
+    """
+    ad.log.info('Verifying p2p connection info: %s', info)
+
+    # wifi_standard corresponds to ScanResult#WIFI_STANDARD_*.
+    # 11AX and above are not supported in WFD-R1.
+    asserts.assert_in(
+        info.wifi_standard,
+        (
+            constants.WifiStandard.WIFI_STANDARD_LEGACY,
+            constants.WifiStandard.WIFI_STANDARD_11N,
+            constants.WifiStandard.WIFI_STANDARD_11AC,
+        ),
+        f'{ad} expected wifi standard to be LEGACY, 11N, or 11AC, got {info.wifi_standard}',
+    )
+
+    # channel_width corresponds to ScanResult#CHANNEL_WIDTH_*.
+    asserts.assert_in(
+        info.channel_width,
+        (
+            constants.ChannelWidth.CHANNEL_WIDTH_20MHZ,
+            constants.ChannelWidth.CHANNEL_WIDTH_40MHZ,
+            constants.ChannelWidth.CHANNEL_WIDTH_80MHZ,
+        ),
+        f'{ad} expected channel width to be 20MHZ, 40MHZ, or 80MHZ, got {info.channel_width}',
+    )
+
+    if check_nss:
+        # 0 is unspecified. If specified, the framework ensures it is between 1 and 4.
+        asserts.assert_in(
+            info.tx_nss,
+            range(1, 5),
+            f'{ad} expected tx_nss to be between 1 and 4, got {info.tx_nss}',
+        )
+        asserts.assert_in(
+            info.rx_nss,
+            range(1, 5),
+            f'{ad} expected rx_nss to be between 1 and 4, got {info.rx_nss}',
+        )
+
+
 def _get_p2p_device(
     ad: android_device.AndroidDevice,
 ) -> constants.WifiP2pDevice:
@@ -230,6 +294,7 @@ def discover_p2p_peer(
 def discover_group_owner(
     client: DeviceState,
     group_owner_address: str,
+    frequency: int | None = None,
 ) -> constants.WifiP2pDevice:
     """Initiates p2p peer discovery for the client to find expected group owner.
 
@@ -239,6 +304,7 @@ def discover_group_owner(
     Args:
         client: The device acts as p2p client.
         group_owner_address: The expected MAC address of the group owner.
+        frequency: The expected operating frequency of the group owner.
 
     Returns:
         The peer p2p device discovered on the client.
@@ -246,7 +312,8 @@ def discover_group_owner(
     client.ad.log.debug(
         'Discovering Wi-Fi p2p group owner %s.', group_owner_address
     )
-    client.ad.wifi.wifiP2pDiscoverPeers()
+    # Clear events in broadcast receiver before initiating peer discovery.
+    _clear_events(client, constants.WIFI_P2P_PEERS_CHANGED_ACTION)
 
     # Wait until found the p2p peer device with expected MAC address. It must
     # be a group owner.
@@ -262,17 +329,40 @@ def discover_group_owner(
         ]
         return filtered_peers
 
-    try:
-        event = client.broadcast_receiver.waitForEvent(
-            event_name=constants.WIFI_P2P_PEERS_CHANGED_ACTION,
-            predicate=lambda event: len(_filter_target_group_owner(event)) > 0,
-            timeout=_GROUP_OWNER_DISCOVERY_TIMEOUT.total_seconds(),
-        )
-    except errors.CallbackHandlerTimeoutError as e:
-        asserts.fail(
-            f'{client.ad} did not find the group owner device. Expected group '
-            f'owner MAC: {group_owner_address}.'
-        )
+    max_retries = 3 if frequency is None else 1  # Scanning a single frequency is likely faster and less prone to missing the target on a full sweep
+    timeout = _DEFAULT_DISCOVERY_TIMEOUT_SEC if frequency is None else _GROUP_OWNER_DISCOVERY_TIMEOUT.total_seconds()
+
+    event = None
+    for attempt in range(max_retries):
+        if frequency:
+            client.ad.wifi.wifiP2pDiscoverPeersOnSpecificFrequency(frequency)
+        else:
+            client.ad.wifi.wifiP2pDiscoverPeers()
+
+        try:
+            event = client.broadcast_receiver.waitForEvent(
+                event_name=constants.WIFI_P2P_PEERS_CHANGED_ACTION,
+                predicate=lambda event: len(_filter_target_group_owner(event)) > 0,
+                timeout=timeout,
+            )
+            break
+        except errors.CallbackHandlerTimeoutError as e:
+            if attempt < max_retries - 1:
+                client.ad.log.debug(
+                    'Discovery timed out. Stopping peer discovery and retrying '
+                    f'({attempt + 1}/{max_retries}).'
+                )
+                try:
+                    client.ad.wifi.wifiP2pStopPeerDiscovery()
+                except errors.ApiError as ex:
+                    client.ad.log.warning(f'Failed to stop peer discovery: {ex}')
+                time.sleep(1)
+                _clear_events(client, constants.WIFI_P2P_PEERS_CHANGED_ACTION)
+            else:
+                asserts.fail(
+                    f'{client.ad} did not find the group owner device. Expected group '
+                    f'owner MAC: {group_owner_address}.'
+                )
 
     # There should be only one expected p2p peer.
     peers = _filter_target_group_owner(event)
@@ -291,21 +381,33 @@ def discover_group_owner(
 
 def create_group(
     device: DeviceState, config: constants.WifiP2pConfig | None = None
-):
-    """Creates a Wi-Fi p2p group on the given device."""
+) -> int | None:
+    """Creates a Wi-Fi p2p group on the given device.
+
+    Returns:
+        The frequency of the created group.
+    """
     _clear_events(device, constants.WIFI_P2P_CONNECTION_CHANGED_ACTION)
 
     config = config.to_dict() if config else None
     device.ad.wifi.wifiP2pCreateGroup(config)
 
     # Wait until groupFormed=True
-    _wait_connection_notice(device.broadcast_receiver)
+    event = _wait_connection_notice(device.broadcast_receiver)
+    try:
+        p2p_group = constants.WifiP2pGroup.from_dict(
+            event.data[constants.EVENT_KEY_P2P_GROUP]
+        )
+        return p2p_group.frequency
+    except KeyError:
+        return None
 
 
 def p2p_connect(
     requester: DeviceState,
     responder: DeviceState,
     config: constants.WifiP2pConfig,
+    hsv_output_path: str | None = None,
 ) -> None:
     """Establishes Wi-Fi p2p connection with WPS configuration.
 
@@ -317,6 +419,10 @@ def p2p_connect(
         requester: The requester device.
         responder: The responder device.
         config: The Wi-Fi p2p configuration.
+        hsv_output_path: The path of the directory to save screenshot and HSV.
+            Use device output folder if not set. It's recommended to use
+            `self.current_test_info.output_path` so artifacts will be saved in
+            the test case specific directory.
     """
     logging.info(
         'Establishing a p2p connection through p2p configuration %s.', config
@@ -331,27 +437,40 @@ def p2p_connect(
     requester.ad.wifi.wifiP2pConnect(config.to_dict())
     requester.ad.log.info('Sent P2P connect invitation to responder.')
     # Connect with WPS config requires user inetraction through UI.
-    if config.wps_setup == constants.WpsInfo.PBC:
-        responder.ad.wifi.wifiP2pAcceptInvitation(
-            requester.p2p_device.device_name
+    try:
+        if config.wps_setup == constants.WpsInfo.PBC:
+            responder.ad.wifi.wifiP2pAcceptInvitation(
+                requester.p2p_device.device_name
+            )
+            responder.ad.log.info('Accepted connect invitation.')
+        elif config.wps_setup == constants.WpsInfo.DISPLAY:
+            pin = requester.ad.wifi.wifiP2pGetPinCode(
+                responder.p2p_device.device_name
+            )
+            requester.ad.log.info('p2p connection PIN code: %s', pin)
+            responder.ad.wifi.wifiP2pEnterPin(pin, requester.p2p_device.device_name)
+            responder.ad.log.info('Enetered PIN code.')
+        elif config.wps_setup == constants.WpsInfo.KEYPAD:
+            pin = responder.ad.wifi.wifiP2pGetKeypadPinCode(
+                requester.p2p_device.device_name
+            )
+            responder.ad.log.info('p2p connection Keypad PIN code: %s', pin)
+            requester.ad.wifi.wifiP2pEnterPin(pin, responder.p2p_device.device_name)
+            requester.ad.log.info('Enetered Keypad PIN code.')
+        elif config.wps_setup is not None:
+            asserts.fail(f'Unsupported WPS configuration: {config.wps_setup}')
+    except errors.ApiError:
+        wifi_test_utils.capture_hsv_snapshot(
+            requester.ad,
+            prefix='p2p_connect_failure_requester',
+            output_path=hsv_output_path,
         )
-        responder.ad.log.info('Accepted connect invitation.')
-    elif config.wps_setup == constants.WpsInfo.DISPLAY:
-        pin = requester.ad.wifi.wifiP2pGetPinCode(
-            responder.p2p_device.device_name
+        wifi_test_utils.capture_hsv_snapshot(
+            responder.ad,
+            prefix='p2p_connect_failure_responder',
+            output_path=hsv_output_path,
         )
-        requester.ad.log.info('p2p connection PIN code: %s', pin)
-        responder.ad.wifi.wifiP2pEnterPin(pin, requester.p2p_device.device_name)
-        responder.ad.log.info('Enetered PIN code.')
-    elif config.wps_setup == constants.WpsInfo.KEYPAD:
-        pin = responder.ad.wifi.wifiP2pGetKeypadPinCode(
-            requester.p2p_device.device_name
-        )
-        responder.ad.log.info('p2p connection Keypad PIN code: %s', pin)
-        requester.ad.wifi.wifiP2pEnterPin(pin, responder.p2p_device.device_name)
-        requester.ad.log.info('Enetered Keypad PIN code.')
-    elif config.wps_setup is not None:
-        asserts.fail(f'Unsupported WPS configuration: {config.wps_setup}')
+        raise
 
     # Check p2p status on requester.
     _wait_connection_notice(requester.broadcast_receiver)
@@ -471,6 +590,7 @@ def _wait_connection_notice(
         predicate=_is_group_formed,
         timeout=_DEFAULT_TIMEOUT.total_seconds(),
     )
+    return event
 
 
 def remove_group_and_verify_disconnected(
@@ -483,9 +603,9 @@ def remove_group_and_verify_disconnected(
 
     # Clear events in broadcast receiver.
     _clear_events(requester, constants.WIFI_P2P_CONNECTION_CHANGED_ACTION)
-    _clear_events(requester, constants.ON_DEVICE_INFO_AVAILABLE)
+    _clear_events(requester, constants.WIFI_P2P_PEERS_CHANGED_ACTION)
     _clear_events(responder, constants.WIFI_P2P_CONNECTION_CHANGED_ACTION)
-    _clear_events(responder, constants.ON_DEVICE_INFO_AVAILABLE)
+    _clear_events(responder, constants.WIFI_P2P_PEERS_CHANGED_ACTION)
 
     # Requester initiates p2p group removal.
     requester.ad.wifi.wifiP2pRemoveGroup()
@@ -690,7 +810,7 @@ def check_discovered_upnp_services(
         timeout: The wait timeout.
     """
     channel_id = channel_id or device.channel_ids[0]
-    callback_handler = device.upnp_response_listeners[channel_id]
+    callback_handler = device.upnp_response_listeners.get(channel_id)
     if len(expected_services) == 0:
         _check_no_discovered_service(
             ad=device.ad,
@@ -753,7 +873,7 @@ def check_discovered_dns_sd_response(
         timeout: The wait timeout.
     """
     channel_id = channel_id or device.channel_ids[0]
-    callback_handler = device.dns_sd_response_listeners[channel_id]
+    callback_handler = device.dns_sd_response_listeners.get(channel_id)
     if not expected_responses:
         _check_no_discovered_service(
             device.ad,
@@ -821,7 +941,7 @@ def check_discovered_dns_sd_txt_record(
     """
     channel_id = channel_id or device.channel_ids[0]
     idx = device.channel_ids.index(channel_id)
-    callback_handler = device.dns_sd_response_listeners[idx]
+    callback_handler = device.dns_sd_response_listeners.get(idx)
     if not expected_records:
         _check_no_discovered_service(
             device.ad,
@@ -872,6 +992,9 @@ def _check_no_discovered_service(
     timeout: datetime.timedelta = _DEFAULT_TIMEOUT,
 ):
     """Checks that no service is received from the specified source device."""
+    if not callback_handler:
+        return
+
     def _is_expected_event(event):
         src_device = constants.WifiP2pDevice.from_dict(
             event.data['sourceDevice']

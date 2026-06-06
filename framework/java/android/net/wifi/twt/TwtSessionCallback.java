@@ -17,6 +17,7 @@
 package android.net.wifi.twt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
@@ -28,8 +29,6 @@ import java.lang.annotation.RetentionPolicy;
 
 /**
  * API interface for target wake time (TWT) session Callback.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -71,9 +70,7 @@ public interface TwtSessionCallback {
      */
     int TWT_ERROR_CODE_TIMEOUT = 8;
 
-    /**
-     * @hide
-     */
+    @Hide
     @IntDef(prefix = {"TWT_ERROR_CODE_"}, value = {TWT_ERROR_CODE_FAIL,
             TWT_ERROR_CODE_AP_NOT_SUPPORTED, TWT_ERROR_CODE_AP_OUI_BLOCKLISTED,
             TWT_ERROR_CODE_AP_REJECTED, TWT_ERROR_CODE_INVALID_PARAMS,
@@ -100,9 +97,7 @@ public interface TwtSessionCallback {
      */
     int TWT_REASON_CODE_PEER_INITIATED = 3;
 
-    /**
-     * @hide
-     */
+    @Hide
     @IntDef(prefix = {"TWT_REASON_CODE_"}, value = {TWT_REASON_CODE_UNKNOWN,
             TWT_REASON_CODE_LOCALLY_REQUESTED, TWT_REASON_CODE_INTERNALLY_INITIATED,
             TWT_REASON_CODE_PEER_INITIATED})

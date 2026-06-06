@@ -18,6 +18,7 @@ package com.android.server.wifi;
 
 import static com.android.server.wifi.util.InformationElementUtil.BssLoad.CHANNEL_UTILIZATION_SCALE;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -32,11 +33,14 @@ import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.util.Log;
 
+import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.HandlerExecutor;
+import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ActiveModeWarden.PrimaryClientModeManagerChangedCallback;
 import com.android.server.wifi.WifiNative.ConnectionCapabilities;
 import com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent;
 import com.android.server.wifi.util.InformationElementUtil.BssLoad;
+import com.android.wifi.flags.FeatureFlags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -52,15 +56,11 @@ public class WifiDataStall {
     public static final int MAX_MS_DELTA_FOR_DATA_STALL = 60 * 1000; // 1 minute
     // Maximum time that a data stall start time stays valid.
     public static final long VALIDITY_PERIOD_OF_DATA_STALL_START_MS = 30 * 1000; // 0.5 minutes
-    // Default Tx packet error rate when there is no Tx attempt
-    public static final int DEFAULT_TX_PACKET_ERROR_RATE = 5;
-    // Default CCA level when CCA stats are not available
-    public static final int DEFAULT_CCA_LEVEL_2G = CHANNEL_UTILIZATION_SCALE * 16 / 100;
-    public static final int DEFAULT_CCA_LEVEL_ABOVE_2G = CHANNEL_UTILIZATION_SCALE * 6 / 100;
     // Minimum time interval in ms between two link layer stats cache updates
     private static final int LLSTATS_CACHE_UPDATE_INTERVAL_MIN_MS = 30_000;
     // Maximum time margin between two link layer stats for connection duration update
     public static final int MAX_TIME_MARGIN_LAST_TWO_POLLS_MS = 200;
+    private static final int INVALID_PER = -1;
 
     private final DeviceConfigFacade mDeviceConfigFacade;
     private final WifiMetrics mWifiMetrics;
@@ -71,6 +71,9 @@ public class WifiDataStall {
     private final ActiveModeWarden mActiveModeWarden;
     private final ClientModeImplMonitor mClientModeImplMonitor;
     private final WifiGlobals mWifiGlobals;
+    private final WifiDataStallHelper mWifiDataStallHelper;
+    private final WifiVoipDetector mWifiVoipDetector;
+    private final FeatureFlags mFeatureFlags;
 
     private int mLastFrequency = -1;
     private String mLastBssid;
@@ -87,8 +90,15 @@ public class WifiDataStall {
     private int mTxTputKbps = INVALID_THROUGHPUT;
     private int mRxTputKbps = INVALID_THROUGHPUT;
     private @WifiAnnotations.ChannelWidth int mChannelBandwidth = ScanResult.UNSPECIFIED;
+    /**
+     * Maintain a private copy of the old link layer stats.
+     * If the newStats is ignored, we don't update mOldStats.
+     * If the newStats is used, we update mOldStats to newStats.
+     */
+    @VisibleForTesting
+    WifiLinkLayerStats mOldStats;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = { "CELLULAR_DATA_" }, value = {
             CELLULAR_DATA_UNKNOWN,
             CELLULAR_DATA_AVAILABLE,
@@ -133,6 +143,7 @@ public class WifiDataStall {
                 @Nullable ConcreteClientModeManager newPrimaryClientModeManager) {
             // This is needed to reset state on an MBB switch or wifi toggle.
             if (prevPrimaryClientModeManager != null) {
+                logd("reset due to wifi off or MBB switch");
                 reset();
             }
             if (newPrimaryClientModeManager != null) {
@@ -154,7 +165,8 @@ public class WifiDataStall {
             DeviceConfigFacade deviceConfigFacade, WifiChannelUtilization wifiChannelUtilization,
             Clock clock, Handler handler, ThroughputPredictor throughputPredictor,
             ActiveModeWarden activeModeWarden, ClientModeImplMonitor clientModeImplMonitor,
-            WifiGlobals wifiGlobals) {
+            WifiGlobals wifiGlobals, WifiDataStallHelper wifiDataStallHelper,
+            WifiVoipDetector wifiVoipDetector, FeatureFlags featureFlags) {
         mDeviceConfigFacade = deviceConfigFacade;
         mWifiMetrics = wifiMetrics;
         mContext = context;
@@ -165,6 +177,9 @@ public class WifiDataStall {
         mActiveModeWarden = activeModeWarden;
         mClientModeImplMonitor = clientModeImplMonitor;
         mWifiGlobals = wifiGlobals;
+        mWifiVoipDetector = wifiVoipDetector;
+        mWifiDataStallHelper = wifiDataStallHelper;
+        mFeatureFlags = featureFlags;
         mPhoneStateListener = new PhoneStateListener(new HandlerExecutor(handler)) {
             @Override
             public void onDataConnectionStateChanged(int state, int networkType) {
@@ -209,6 +224,8 @@ public class WifiDataStall {
         mTxTputKbps = INVALID_THROUGHPUT;
         mRxTputKbps = INVALID_THROUGHPUT;
         mChannelBandwidth = ScanResult.UNSPECIFIED;
+        mOldStats = null;
+        mWifiMetrics.resetWifiIsUnusableLinkLayerStats();
     }
 
     private void createTelephonyManagerForDefaultDataSubIfNeeded() {
@@ -263,6 +280,7 @@ public class WifiDataStall {
     public void enableVerboseLogging(boolean verbose) {
         mVerboseLoggingEnabled = verbose;
         mWifiChannelUtilization.enableVerboseLogging(verbose);
+        mWifiDataStallHelper.enableVerboseLogging(verbose);
     }
 
     /**
@@ -364,10 +382,152 @@ public class WifiDataStall {
     }
 
     /**
+     * Link layer stats deltas for data stall detection.
+     */
+    static class LinkLayerStatsDeltas {
+        // Default Tx packet error rate when there is no Tx attempt
+        private static final int DEFAULT_TX_PACKET_ERROR_RATE = 5;
+
+        private final long mTxSuccessDelta;
+        private final long mTxRetriesDelta;
+        private final long mTxBadDelta;
+        private final long mRxSuccessDelta;
+        // The time stamp difference between the last two polled stats
+        private final int mTimeStampDeltaMs;
+        private final int mTxPktPerSecondThr;
+        private final int mRxPktPerSecondThr;
+
+        LinkLayerStatsDeltas(long txSuccessDelta, long txRetriesDelta, long txBadDelta,
+                long rxSuccessDelta, int timeStampDeltaMs, int txPktPerSecondThr,
+                int rxPktPerSecondThr) {
+            mTxSuccessDelta = txSuccessDelta;
+            mTxRetriesDelta = txRetriesDelta;
+            mTxBadDelta = txBadDelta;
+            mRxSuccessDelta = rxSuccessDelta;
+            mTimeStampDeltaMs = timeStampDeltaMs;
+            mTxPktPerSecondThr = txPktPerSecondThr;
+            mRxPktPerSecondThr = rxPktPerSecondThr;
+        }
+
+        LinkLayerStatsDeltas() {
+            mTxSuccessDelta = 0;
+            mTxRetriesDelta = 0;
+            mTxBadDelta = 0;
+            mRxSuccessDelta = 0;
+            mTimeStampDeltaMs = 0;
+            mTxPktPerSecondThr = 0;
+            mRxPktPerSecondThr = 0;
+        }
+
+        public long getTxSuccessDelta() {
+            return mTxSuccessDelta;
+        }
+
+        public long getTxRetriesDelta() {
+            return mTxRetriesDelta;
+        }
+
+        public long getTxBadDelta() {
+            return mTxBadDelta;
+        }
+
+        public long getRxSuccessDelta() {
+            return mRxSuccessDelta;
+        }
+
+        public int getTimeStampDeltaMs() {
+            return mTimeStampDeltaMs;
+        }
+
+        public long getTotalTxDelta() {
+            return mTxSuccessDelta + mTxRetriesDelta;
+        }
+
+        public boolean isTxTrafficHigh() {
+            return (getTotalTxDelta() * 1000)
+                    > (mTxPktPerSecondThr * ((long) mTimeStampDeltaMs));
+        }
+
+        public boolean isRxTrafficHigh() {
+            return (mRxSuccessDelta * 1000)
+                    > (mRxPktPerSecondThr * ((long) mTimeStampDeltaMs));
+        }
+
+        public boolean isInvalid() {
+            return mTimeStampDeltaMs < 0
+                    || mTxSuccessDelta < 0
+                    || mTxRetriesDelta < 0
+                    || mTxBadDelta < 0
+                    || mRxSuccessDelta < 0;
+        }
+
+        /**
+         * Get the Tx packet error rate from the link layer stats deltas.
+         * @param isSameBssidAndFreq true if the bssid and frequency are the same
+         * @return the Tx packet error rate
+         */
+        int getTxPer(boolean isSameBssidAndFreq) {
+            if (!isSameBssidAndFreq) {
+                return DEFAULT_TX_PACKET_ERROR_RATE;
+            }
+            long txAttempts = mTxSuccessDelta + mTxRetriesDelta;
+            if (txAttempts <= 0 || !isTxTrafficHigh()) {
+                return DEFAULT_TX_PACKET_ERROR_RATE;
+            }
+            return (int) (mTxRetriesDelta * 100 / txAttempts);
+        }
+    }
+
+    /**
+     * Throughput for data stall detection.
+     */
+
+    static class Throughput {
+        private final DeviceConfigFacade mDeviceConfigFacade;
+        private final int mTputKbps;
+        private final int mCcaLevel;
+        private final int mPer;
+
+        Throughput(DeviceConfigFacade deviceConfigFacade, int tputKbps,
+                int ccaLevel, int per) {
+            mDeviceConfigFacade = deviceConfigFacade;
+            mTputKbps = tputKbps;
+            mCcaLevel = ccaLevel;
+            mPer = per;
+        }
+
+        Throughput(DeviceConfigFacade deviceConfigFacade, int tputKbps,
+                int ccaLevel) {
+            // Calls the main constructor with INVALID_PER value to indicate Rx throughput.
+            this(deviceConfigFacade, tputKbps, ccaLevel, INVALID_PER);
+        }
+
+        int getTputKbps() {
+            return mTputKbps;
+        }
+
+        boolean getDataStall(boolean isWifiVoipOn) {
+            final int tputThrKbps;
+            if (mPer == INVALID_PER) { // Rx data stall detection.
+                tputThrKbps = isWifiVoipOn ? mDeviceConfigFacade.getDataStallRxTputThrVoipKbps()
+                        : mDeviceConfigFacade.getDataStallRxTputThrKbps();
+                return mTputKbps < tputThrKbps
+                        || mCcaLevel >= mDeviceConfigFacade.getDataStallCcaLevelThr();
+            }
+            // Tx data stall detection.
+            tputThrKbps = isWifiVoipOn
+                    ? mDeviceConfigFacade.getDataStallTxTputThrVoipKbps()
+                    : mDeviceConfigFacade.getDataStallTxTputThrKbps();
+            return mTputKbps < tputThrKbps
+                    || mCcaLevel >= mDeviceConfigFacade.getDataStallCcaLevelThr()
+                    || mPer >= mDeviceConfigFacade.getDataStallTxPerThr();
+        }
+    }
+
+    /**
      * Update data stall detection, check throughput sufficiency and report wifi health stat
      * with the latest link layer stats
      * @param connectionCapabilities Connection capabilities.
-     * @param oldStats second most recent WifiLinkLayerStats
      * @param newStats most recent WifiLinkLayerStats
      * @param wifiInfo WifiInfo for current connection
      * @return trigger type of WifiIsUnusableEvent
@@ -378,113 +538,101 @@ public class WifiDataStall {
     public int checkDataStallAndThroughputSufficiency(
             @NonNull String ifaceName,
             @NonNull ConnectionCapabilities connectionCapabilities,
-            @Nullable WifiLinkLayerStats oldStats,
             @Nullable WifiLinkLayerStats newStats,
             @NonNull WifiInfo wifiInfo,
             long txBytes, long rxBytes) {
-        int currFrequency = wifiInfo.getFrequency();
-        mWifiChannelUtilization.refreshChannelStatsAndChannelUtilization(newStats, currFrequency);
-        int ccaLevel = mWifiChannelUtilization.getUtilizationRatio(currFrequency);
-        mWifiMetrics.incrementChannelUtilizationCount(ccaLevel, currFrequency);
-        if (oldStats == null || newStats == null) {
-            // First poll after new association
-            // Update throughput with prediction
-            if (wifiInfo.getRssi() != WifiInfo.INVALID_RSSI && connectionCapabilities != null) {
-                mTxTputKbps = mThroughputPredictor.predictTxThroughput(connectionCapabilities,
-                        wifiInfo.getRssi(), currFrequency, ccaLevel) * 1000;
-                mRxTputKbps = mThroughputPredictor.predictRxThroughput(connectionCapabilities,
-                        wifiInfo.getRssi(), currFrequency, ccaLevel) * 1000;
-            }
-            mIsThroughputSufficient = true;
-            mWifiMetrics.resetWifiIsUnusableLinkLayerStats();
-            mWifiMetrics.incrementThroughputKbpsCount(mTxTputKbps, mRxTputKbps, currFrequency);
+        int txLinkSpeedMbps = wifiInfo.getLinkSpeed();
+        int rxLinkSpeedMbps = wifiInfo.getRxLinkSpeedMbps();
+        if (newStats == null || txLinkSpeedMbps < 0 || rxLinkSpeedMbps < 0
+                || wifiInfo.getRssi() == WifiInfo.INVALID_RSSI || connectionCapabilities == null) {
+            Log.e(TAG, "Ignore this poll. newStats: " + newStats
+                    + " txLinkSpeedMbps: " + txLinkSpeedMbps
+                    + " rxLinkSpeedMbps: " + rxLinkSpeedMbps
+                    + " rssi: " + wifiInfo.getRssi()
+                    + " connectionCapabilities: " + connectionCapabilities);
             return WifiIsUnusableEvent.TYPE_UNKNOWN;
         }
 
-        long txSuccessDelta = (newStats.txmpdu_be + newStats.txmpdu_bk
-                + newStats.txmpdu_vi + newStats.txmpdu_vo)
-                - (oldStats.txmpdu_be + oldStats.txmpdu_bk
-                + oldStats.txmpdu_vi + oldStats.txmpdu_vo);
-        long txRetriesDelta = (newStats.retries_be + newStats.retries_bk
-                + newStats.retries_vi + newStats.retries_vo)
-                - (oldStats.retries_be + oldStats.retries_bk
-                + oldStats.retries_vi + oldStats.retries_vo);
-        long txBadDelta = (newStats.lostmpdu_be + newStats.lostmpdu_bk
-                + newStats.lostmpdu_vi + newStats.lostmpdu_vo)
-                - (oldStats.lostmpdu_be + oldStats.lostmpdu_bk
-                + oldStats.lostmpdu_vi + oldStats.lostmpdu_vo);
-        long rxSuccessDelta = (newStats.rxmpdu_be + newStats.rxmpdu_bk
-                + newStats.rxmpdu_vi + newStats.rxmpdu_vo)
-                - (oldStats.rxmpdu_be + oldStats.rxmpdu_bk
-                + oldStats.rxmpdu_vi + oldStats.rxmpdu_vo);
-        int timeDeltaLastTwoPollsMs = (int) (newStats.timeStampInMs - oldStats.timeStampInMs);
+        int currFrequency = wifiInfo.getFrequency();
+        int ccaLevel = mWifiDataStallHelper.getCcaLevel(mWifiChannelUtilization, newStats,
+                currFrequency);
+        mWifiMetrics.incrementChannelUtilizationCount(ccaLevel, currFrequency);
 
-        long totalTxDelta = txSuccessDelta + txRetriesDelta;
-        boolean isTxTrafficHigh = (totalTxDelta * 1000)
-                > (mDeviceConfigFacade.getTxPktPerSecondThr() * timeDeltaLastTwoPollsMs);
-        boolean isRxTrafficHigh = (rxSuccessDelta * 1000)
-                > (mDeviceConfigFacade.getRxPktPerSecondThr() * timeDeltaLastTwoPollsMs);
-        if (timeDeltaLastTwoPollsMs < 0
-                || txSuccessDelta < 0
-                || txRetriesDelta < 0
-                || txBadDelta < 0
-                || rxSuccessDelta < 0) {
+        if (mOldStats == null) {
+            Log.i(TAG, "First poll after new association.");
+            mTxTputKbps = mThroughputPredictor.predictTxThroughput(connectionCapabilities,
+                    wifiInfo.getRssi(), currFrequency, ccaLevel) * 1000;
+            mRxTputKbps = mThroughputPredictor.predictRxThroughput(connectionCapabilities,
+                    wifiInfo.getRssi(), currFrequency, ccaLevel) * 1000;
+            mIsThroughputSufficient = true;
+            mWifiMetrics.resetWifiIsUnusableLinkLayerStats();
+            mWifiMetrics.incrementThroughputKbpsCount(mTxTputKbps, mRxTputKbps, currFrequency);
+            wifiInfo.setCalculatedTxKbps(mTxTputKbps);
+            wifiInfo.setCalculatedRxKbps(mRxTputKbps);
+            mOldStats = newStats;
+            return WifiIsUnusableEvent.TYPE_UNKNOWN;
+        }
+
+        LinkLayerStatsDeltas deltas =
+                mWifiDataStallHelper.getLinkLayerStatsDeltas(mOldStats, newStats);
+        if (deltas.getTimeStampDeltaMs() < mDeviceConfigFacade.getDataStallDurationMs()) {
+            /*
+             * Some OEMs may set the polling interval to be very small, e.g., 1 second. We should
+             * skip some polls to make sure that the time stamp delta is big enough to avoid false
+             * positives. We don't set the newStats to mOldStats here to avoid the same small delta
+             * time stamp for the next poll.
+             */
+            Log.d(TAG, "Time stamp delta is too small(" + deltas.getTimeStampDeltaMs()
+                    + " ms). Ignore this poll.");
+            return WifiIsUnusableEvent.TYPE_UNKNOWN;
+        }
+        mOldStats = newStats;
+        if (deltas.isInvalid()) {
+            Log.e(TAG, "Link layer stats deltas are invalid. Wait for next poll.");
             mIsThroughputSufficient = true;
             // There was a reset in WifiLinkLayerStats
             mWifiMetrics.resetWifiIsUnusableLinkLayerStats();
             return WifiIsUnusableEvent.TYPE_UNKNOWN;
         }
 
-        mWifiMetrics.updateWifiIsUnusableLinkLayerStats(txSuccessDelta, txRetriesDelta,
-                txBadDelta, rxSuccessDelta, timeDeltaLastTwoPollsMs);
+        mWifiMetrics.updateWifiIsUnusableLinkLayerStats(deltas);
 
-        int txLinkSpeedMbps = wifiInfo.getLinkSpeed();
-        int rxLinkSpeedMbps = wifiInfo.getRxLinkSpeedMbps();
         boolean isSameBssidAndFreq = mLastBssid == null || mLastFrequency == -1
                 || (mLastBssid.equals(wifiInfo.getBSSID())
                 && mLastFrequency == currFrequency);
         mLastFrequency = currFrequency;
         mLastBssid = wifiInfo.getBSSID();
 
-        if (ccaLevel == BssLoad.INVALID) {
-            ccaLevel = wifiInfo.is24GHz() ? DEFAULT_CCA_LEVEL_2G : DEFAULT_CCA_LEVEL_ABOVE_2G;
-            logd(" use default cca Level");
-        }
-        logd(" ccaLevel = " + ccaLevel);
+        int txPer = deltas.getTxPer(isSameBssidAndFreq);
 
-        int txPer = updateTxPer(txSuccessDelta, txRetriesDelta, isSameBssidAndFreq,
-                isTxTrafficHigh);
-
-        boolean isTxTputLow = false;
-        boolean isRxTputLow = false;
-
-        if (txLinkSpeedMbps > 0) {
-            // Exclude update with low rate management frames
-            if (isTxTrafficHigh
-                    || txLinkSpeedMbps > mDeviceConfigFacade.getTxLinkSpeedLowThresholdMbps()) {
-                mTxTputKbps = (int) ((long) txLinkSpeedMbps * 1000 * (100 - txPer) / 100
-                        * (CHANNEL_UTILIZATION_SCALE  - ccaLevel) / CHANNEL_UTILIZATION_SCALE);
-            }
-            isTxTputLow =  mTxTputKbps < mDeviceConfigFacade.getDataStallTxTputThrKbps();
-        } else {
-            mTxTputKbps = INVALID_THROUGHPUT;
+        boolean dataStallTx = false;
+        boolean dataStallRx = false;
+        boolean isTxTrafficHigh = deltas.isTxTrafficHigh();
+        boolean isRxTrafficHigh = deltas.isRxTrafficHigh();
+        boolean isWifiVoipOn = SdkLevel.isAtLeastV()
+                && mWifiVoipDetector != null
+                && mFeatureFlags.handleL2DataStallInMlScorer()
+                && mWifiVoipDetector.isWifiVoipOn();
+        Throughput txThroughput =
+                mWifiDataStallHelper.getThroughput(txLinkSpeedMbps, ccaLevel, txPer);
+        mTxTputKbps = txThroughput.getTputKbps();
+        wifiInfo.setCalculatedTxKbps(mTxTputKbps);
+        if (isTxTrafficHigh) {
+            dataStallTx = txThroughput.getDataStall(isWifiVoipOn);
         }
 
-        if (rxLinkSpeedMbps > 0) {
-            // Exclude update with low rate management frames
-            if (isRxTrafficHigh
-                    || rxLinkSpeedMbps > mDeviceConfigFacade.getRxLinkSpeedLowThresholdMbps()) {
-                mRxTputKbps = (int) ((long) rxLinkSpeedMbps * 1000
-                        * (CHANNEL_UTILIZATION_SCALE  - ccaLevel) / CHANNEL_UTILIZATION_SCALE);
-            }
-            isRxTputLow = mRxTputKbps < mDeviceConfigFacade.getDataStallRxTputThrKbps();
-        } else {
-            mRxTputKbps = INVALID_THROUGHPUT;
+        Throughput rxThroughput =
+                mWifiDataStallHelper.getThroughput(rxLinkSpeedMbps, ccaLevel);
+        mRxTputKbps = rxThroughput.getTputKbps();
+        wifiInfo.setCalculatedRxKbps(mRxTputKbps);
+        if (isRxTrafficHigh) {
+            dataStallRx = rxThroughput.getDataStall(isWifiVoipOn);
         }
         mWifiMetrics.incrementThroughputKbpsCount(mTxTputKbps, mRxTputKbps, currFrequency);
 
+        int timeStampDeltaMs = deltas.getTimeStampDeltaMs();
         mIsThroughputSufficient = isThroughputSufficientInternal(mTxTputKbps, mRxTputKbps,
-                isTxTrafficHigh, isRxTrafficHigh, timeDeltaLastTwoPollsMs, txBytes, rxBytes);
+                isTxTrafficHigh, isRxTrafficHigh, timeStampDeltaMs, txBytes, rxBytes);
 
         mChannelBandwidth = connectionCapabilities != null
                 ? mChannelBandwidth = connectionCapabilities.channelBandwidth
@@ -492,110 +640,83 @@ public class WifiDataStall {
 
         int maxTimeDeltaMs = mWifiGlobals.getPollRssiIntervalMillis()
                 + MAX_TIME_MARGIN_LAST_TWO_POLLS_MS;
-        if (timeDeltaLastTwoPollsMs > 0 && timeDeltaLastTwoPollsMs <= maxTimeDeltaMs) {
-            mWifiMetrics.incrementConnectionDuration(ifaceName, timeDeltaLastTwoPollsMs,
+        if (timeStampDeltaMs > 0 && timeStampDeltaMs <= maxTimeDeltaMs)
+        {
+            mWifiMetrics.incrementConnectionDuration(ifaceName, timeStampDeltaMs,
                     mIsThroughputSufficient, mIsCellularDataAvailable, wifiInfo.getRssi(),
                     mTxTputKbps, mRxTputKbps, txLinkSpeedMbps, rxLinkSpeedMbps, mChannelBandwidth);
         }
 
-        boolean possibleDataStallTx = isTxTputLow
-                || ccaLevel >= mDeviceConfigFacade.getDataStallCcaLevelThr()
-                || txPer >= mDeviceConfigFacade.getDataStallTxPerThr();
-        boolean possibleDataStallRx = isRxTputLow
-                || ccaLevel >= mDeviceConfigFacade.getDataStallCcaLevelThr();
+        if (timeStampDeltaMs > MAX_MS_DELTA_FOR_DATA_STALL) {
+            Log.e(TAG, "Time stamp delta is too large. Reset data stall state.");
+            resetDataStallVariables();
+            return WifiIsUnusableEvent.TYPE_UNKNOWN;
+        }
+        return detectConsecutiveTwoDataStalls(ifaceName, dataStallTx, dataStallRx, isWifiVoipOn);
+    }
 
-        boolean dataStallTx = isTxTrafficHigh ? possibleDataStallTx : mDataStallTx;
-        boolean dataStallRx = isRxTrafficHigh ? possibleDataStallRx : mDataStallRx;
-
-        return detectConsecutiveTwoDataStalls(ifaceName, timeDeltaLastTwoPollsMs, dataStallTx,
-                dataStallRx);
+    private void resetDataStallVariables() {
+        mDataStallStartTimeMs = -1;
+        mDataStallTx = false;
+        mDataStallRx = false;
     }
 
     // Data stall event is triggered if there are consecutive Tx and/or Rx data stalls
     // 1st data stall should be preceded by no data stall
     // Reset mDataStallStartTimeMs to -1 if currently there is no Tx or Rx data stall
-    private int detectConsecutiveTwoDataStalls(String ifaceName, int timeDeltaLastTwoPollsMs,
-            boolean dataStallTx, boolean dataStallRx) {
-        if (timeDeltaLastTwoPollsMs >= MAX_MS_DELTA_FOR_DATA_STALL) {
-            return WifiIsUnusableEvent.TYPE_UNKNOWN;
+    private int detectConsecutiveTwoDataStalls(String ifaceName, boolean dataStallTx,
+            boolean dataStallRx, boolean isWifiVoipOn) {
+        int result = WifiIsUnusableEvent.TYPE_UNKNOWN;
+        if (!dataStallTx && !dataStallRx) {
+            resetDataStallVariables();
+            return result;
         }
 
-        if (dataStallTx || dataStallRx) {
-            mDataStallTx = mDataStallTx || dataStallTx;
-            mDataStallRx = mDataStallRx || dataStallRx;
-            if (mDataStallStartTimeMs == -1) {
-                mDataStallStartTimeMs = mClock.getElapsedSinceBootMillis();
-                if (mDeviceConfigFacade.getDataStallDurationMs() == 0) {
-                    mDataStallStartTimeMs = -1;
-                    int result = calculateUsabilityEventType(ifaceName, mDataStallTx,
-                            mDataStallRx);
-                    mDataStallRx = false;
-                    mDataStallTx = false;
-                    return result;
-                }
-            } else {
-                long elapsedTime = mClock.getElapsedSinceBootMillis() - mDataStallStartTimeMs;
-                if (elapsedTime >= mDeviceConfigFacade.getDataStallDurationMs()) {
-                    mDataStallStartTimeMs = -1;
-                    if (elapsedTime <= VALIDITY_PERIOD_OF_DATA_STALL_START_MS) {
-                        int result = calculateUsabilityEventType(ifaceName, mDataStallTx,
-                                mDataStallRx);
-                        mDataStallRx = false;
-                        mDataStallTx = false;
-                        return result;
-                    } else {
-                        mDataStallTx = false;
-                        mDataStallRx = false;
-                    }
-                } else {
-                    // No need to do anything.
-                }
-            }
+        mDataStallTx = mDataStallTx || dataStallTx;
+        mDataStallRx = mDataStallRx || dataStallRx;
+        if (mDataStallStartTimeMs == -1) {
+            mDataStallStartTimeMs = mClock.getElapsedSinceBootMillis();
+            return result;
         } else {
-            mDataStallStartTimeMs = -1;
-            mDataStallTx = false;
-            mDataStallRx = false;
+            long elapsedTimeMs = mClock.getElapsedSinceBootMillis() - mDataStallStartTimeMs;
+            if (elapsedTimeMs <= VALIDITY_PERIOD_OF_DATA_STALL_START_MS) {
+                result = calculateUsabilityEventType(ifaceName, mDataStallTx, mDataStallRx,
+                        isWifiVoipOn);
+            } // otherwise, just reset the data stall state.
+            resetDataStallVariables();
         }
-        return WifiIsUnusableEvent.TYPE_UNKNOWN;
+        return result;
     }
 
-    private int updateTxPer(long txSuccessDelta, long txRetriesDelta, boolean isSameBssidAndFreq,
-            boolean isTxTrafficHigh) {
-        if (!isSameBssidAndFreq) {
-            return DEFAULT_TX_PACKET_ERROR_RATE;
-        }
-        long txAttempts = txSuccessDelta + txRetriesDelta;
-        if (txAttempts <= 0 || !isTxTrafficHigh) {
-            return DEFAULT_TX_PACKET_ERROR_RATE;
-        }
-        return (int) (txRetriesDelta * 100 / txAttempts);
-    }
     private int calculateUsabilityEventType(String ifaceName, boolean dataStallTx,
-            boolean dataStallRx) {
+            boolean dataStallRx, boolean isWifiVoipOn) {
         int result = WifiIsUnusableEvent.TYPE_UNKNOWN;
         if (dataStallTx && dataStallRx) {
-            result = WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH;
+            result = isWifiVoipOn ? WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP
+                    : WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH;
         } else if (dataStallTx) {
-            result = WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX;
+            result = isWifiVoipOn ? WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP
+                    : WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX;
         } else if (dataStallRx) {
-            result = WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX;
+            result = isWifiVoipOn ? WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP
+                    : WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX;
         }
         mWifiMetrics.logWifiIsUnusableEvent(ifaceName, result);
         return result;
     }
 
     private boolean isThroughputSufficientInternal(int l2TxTputKbps, int l2RxTputKbps,
-            boolean isTxTrafficHigh, boolean isRxTrafficHigh, int timeDeltaLastTwoPollsMs,
+            boolean isTxTrafficHigh, boolean isRxTrafficHigh, int timeStampDeltaMs,
             long txBytes, long rxBytes) {
-        if (timeDeltaLastTwoPollsMs > MAX_MS_DELTA_FOR_DATA_STALL
+        if (timeStampDeltaMs > MAX_MS_DELTA_FOR_DATA_STALL
                 || mLastTxBytes == 0 || mLastRxBytes == 0) {
             mLastTxBytes = txBytes;
             mLastRxBytes = rxBytes;
             return true;
         }
 
-        int l3TxTputKbps = (int) ((txBytes - mLastTxBytes) * 8 / timeDeltaLastTwoPollsMs);
-        int l3RxTputKbps = (int) ((rxBytes - mLastRxBytes) * 8 / timeDeltaLastTwoPollsMs);
+        int l3TxTputKbps = (int) ((txBytes - mLastTxBytes) * 8 / timeStampDeltaMs);
+        int l3RxTputKbps = (int) ((rxBytes - mLastRxBytes) * 8 / timeStampDeltaMs);
 
         mLastTxBytes = txBytes;
         mLastRxBytes = rxBytes;

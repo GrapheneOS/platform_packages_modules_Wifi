@@ -28,6 +28,7 @@ import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_P2P_DEVICE_NA
 import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_P2P_PENDING_FACTORY_RESET;
 import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_VERBOSE_LOGGING_ENABLED;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
@@ -46,16 +47,24 @@ import android.location.LocationManager;
 import android.net.ConnectivityManager;
 import android.net.DhcpResultsParcelable;
 import android.net.InetAddresses;
+import android.net.IpPrefix;
+import android.net.KeepalivePacketData;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.MacAddress;
+import android.net.NetworkAgent;
+import android.net.NetworkAgentConfig;
+import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
+import android.net.NetworkScore;
 import android.net.NetworkStack;
+import android.net.RouteInfo;
 import android.net.StaticIpConfiguration;
 import android.net.TetheredClient;
 import android.net.TetheringInterface;
 import android.net.TetheringManager;
 import android.net.TetheringManager.TetheringEventCallback;
+import android.net.Uri;
 import android.net.ip.IIpClient;
 import android.net.ip.IpClientCallbacks;
 import android.net.ip.IpClientUtil;
@@ -139,6 +148,7 @@ import com.android.server.wifi.RunnerState;
 import com.android.server.wifi.WifiDialogManager;
 import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
+import com.android.server.wifi.WifiNetworkAgent;
 import com.android.server.wifi.WifiSettingsConfigStore;
 import com.android.server.wifi.WifiThreadRunner;
 import com.android.server.wifi.coex.CoexManager;
@@ -170,6 +180,7 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -194,8 +205,8 @@ import java.util.stream.Collectors;
  *
  * Note that the term Wifi when used without a p2p suffix refers to the client mode
  * of Wifi operation
- * @hide
  */
+@Hide
 public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     private static final String TAG = "WifiP2pService";
     @VisibleForTesting
@@ -354,8 +365,10 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     // Messages for interaction with IpClient.
     private static final int IPC_PRE_DHCP_ACTION            =   BASE + 30;
     private static final int IPC_POST_DHCP_ACTION           =   BASE + 31;
-    private static final int IPC_DHCP_RESULTS               =   BASE + 32;
-    private static final int IPC_PROVISIONING_SUCCESS       =   BASE + 33;
+    @VisibleForTesting
+    static final int IPC_DHCP_RESULTS                       =   BASE + 32;
+    @VisibleForTesting
+    static final int IPC_PROVISIONING_SUCCESS               =   BASE + 33;
     private static final int IPC_PROVISIONING_FAILURE       =   BASE + 34;
     @VisibleForTesting
     static final int TETHER_INTERFACE_STATE_CHANGED         =   BASE + 35;
@@ -473,6 +486,16 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
     private final RemoteCallbackList<IWifiP2pListener> mWifiP2pListeners =
             new RemoteCallbackList<>();
+
+    /**
+     * Check if P2P GC NetworkAgent is supported.
+     *
+     * @return true if supported, false otherwise.
+     */
+    @SuppressLint("NewApi")
+    private boolean isP2pGcNetworkAgentEnabled() {
+        return mFeatureFlags.p2pGcNetworkAgent() && SdkLevel.isAtLeastC();
+    }
 
     /**
      * Error code definition.
@@ -712,8 +735,10 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     }
 
     private static class DeathHandlerData {
-        DeathHandlerData(int uid, DeathRecipient dr, Messenger m, WorkSource ws, int displayId) {
+        DeathHandlerData(int uid, String packageName, DeathRecipient dr, Messenger m,
+                WorkSource ws, int displayId) {
             mUid = uid;
+            mPackageName = packageName;
             mDeathRecipient = dr;
             mMessenger = m;
             mWorkSource = ws;
@@ -722,11 +747,13 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         @Override
         public String toString() {
-            return "mUid=" + mUid + ", deathRecipient=" + mDeathRecipient + ", messenger="
+            return "mUid=" + mUid + ", mPackageName=" + mPackageName
+                    + ", deathRecipient=" + mDeathRecipient + ", messenger="
                     + mMessenger + ", worksource=" + mWorkSource + ", displayId=" + mDisplayId;
         }
 
         final int mUid;
+        final String mPackageName;
         final DeathRecipient mDeathRecipient;
         final Messenger mMessenger;
         final WorkSource mWorkSource;
@@ -736,7 +763,37 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     private final Map<IBinder, DeathHandlerData> mDeathDataByBinder = new ConcurrentHashMap<>();
     private final Map<Integer, WorkSource> mActiveClients = new ConcurrentHashMap<>();
 
+    private static final int REGISTRATION_THRESHOLD_PER_UID = 100;
+
+
+
+    /**
+     * Get the client count for a given package.
+     *
+     * Note on null package names:
+     * - packageName (parameter): Can be null if the caller didn't provide one, or if
+     *   checkPackage failed resulting in a fallback to null.
+     * - dhd.mPackageName: Can be null if the client was registered with a null package name
+     *   (due to the reasons above).
+     *
+     * If either is null, it is treated as a match to be conservative and avoid undercounting.
+     */
+    private int getClientCountForPackage(int uid, @Nullable String packageName) {
+        int count = 0;
+        for (DeathHandlerData dhd : mDeathDataByBinder.values()) {
+            if (dhd.mUid == uid) {
+                if (packageName == null || dhd.mPackageName == null) {
+                    count++;
+                } else if (packageName.equals(dhd.mPackageName)) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
     private final Clock mClock;
+    private int mCurrentUserId = UserHandle.SYSTEM.getIdentifier();
 
     private class D2DAllowWhenInfraStaDisabledValueListener
             implements WifiSettingsConfigStore.OnSettingsChangedListener<Boolean> {
@@ -746,8 +803,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             if (!mP2pStateMachine.isWifiP2pAvailable()) {
                 Log.i(TAG, "D2d isn't allowed anymore when infra sta is disabled");
                 mP2pStateMachine.sendMessage(DISABLE_P2P);
-                mP2pStateMachine.checkAndSendP2pStateChangedBroadcast();
             }
+            mP2pStateMachine.checkAndSendP2pStateChangedBroadcast();
         }
     }
 
@@ -781,6 +838,39 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         mP2pStateMachine = new P2pStateMachine(TAG, wifiP2pThread.getLooper(), mP2pSupported);
         mP2pStateMachine.setDbg(false); // can enable for very verbose logs
         mP2pStateMachine.start();
+    }
+
+    /**
+     * Handles user switching.
+     * @param userId the new user id
+     */
+    public void onUserSwitching(int userId) {
+        mP2pStateMachine.getHandler().post(() -> {
+            if (mCurrentUserId == userId) {
+                return;
+            }
+            Log.i(TAG, "User switching to " + userId);
+            mCurrentUserId = userId;
+            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
+                mP2pStateMachine.sendMessage(DISABLE_P2P);
+            }
+        });
+    }
+
+    /**
+     * Handles user stopping.
+     * @param userId the user id
+     */
+    public void onUserStop(int userId) {
+        mP2pStateMachine.getHandler().post(() -> {
+            if (userId != mCurrentUserId) {
+                return;
+            }
+            Log.i(TAG, "User " + userId + " stopping");
+            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
+                mP2pStateMachine.sendMessage(DISABLE_P2P);
+            }
+        });
     }
 
     /**
@@ -1039,14 +1129,39 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             }
         }
 
+        if (mFeatureFlags.validateCallerPackage()) {
+            mWifiPermissionsUtil.checkPackage(uidToUse, packageNameToUse);
+        }
+
         // get the DisplayId of the caller (if available)
         int displayId = Display.DEFAULT_DISPLAY;
-        if (mWifiPermissionsUtil.isSystem(packageName, callerUid)) {
+        boolean isSystem = mFeatureFlags.validateCallerPackage()
+                ? mWifiPermissionsUtil.isSystem(packageNameToUse, uidToUse)
+                : mWifiPermissionsUtil.isSystem(packageName, callerUid);
+        if (isSystem) {
             displayId = extras.getInt(WifiP2pManager.EXTRA_PARAM_KEY_DISPLAY_ID,
                     Display.DEFAULT_DISPLAY);
         }
 
         synchronized (mLock) {
+            // If the caller is not the system server, validate that the package name belongs
+            // to the calling UID.
+            if (packageNameToUse != null && UserHandle.getAppId(callerUid) != Process.SYSTEM_UID) {
+                try {
+                    mWifiPermissionsUtil.checkPackage(callerUid, packageNameToUse);
+                } catch (SecurityException se) {
+                    packageNameToUse = null;
+                }
+            }
+            // TODO: Reject any request with null package name.
+            int clientCount = getClientCountForPackage(callerUid, packageNameToUse);
+            if (clientCount > 0 && clientCount % REGISTRATION_THRESHOLD_PER_UID == 0) {
+                Log.wtf(TAG, "Client " + callerUid + "/"
+                        + (packageNameToUse != null ? packageNameToUse : "")
+                        + " exceeded registration threshold: " + clientCount
+                        + " (threshold: " + REGISTRATION_THRESHOLD_PER_UID + ")");
+            }
+            // TODO: Limit requests per uid for app built with new target SDK.
             final Messenger messenger = new Messenger(mClientHandler);
             if (mVerboseLoggingEnabled) {
                 Log.d(TAG, "getMessenger: uid=" + getCallingUid() + ", binder=" + binder
@@ -1064,7 +1179,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             try {
                 binder.linkToDeath(dr, 0);
                 mDeathDataByBinder.put(binder,
-                        new DeathHandlerData(callerUid, dr, messenger, ws, displayId));
+                        new DeathHandlerData(callerUid, packageNameToUse, dr, messenger, ws,
+                                displayId));
             } catch (RemoteException e) {
                 Log.e(TAG, "Error on linkToDeath: e=" + e);
                 // fall-through here - won't clean up
@@ -1076,8 +1192,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
     /**
      * Get a reference to handler. This is used by a ClientModeImpl to establish
      * an AsyncChannel communication with P2pStateMachine
-     * @hide
      */
+    @Hide
     @Override
     public Messenger getP2pStateMachineMessenger() {
         enforceNetworkStackOrLocationHardwarePermission();
@@ -1394,6 +1510,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         pw.println("mClientInfoList " + mClientInfoList.size());
         pw.println("mActiveClients " + mActiveClients);
         pw.println("mPeerAuthorizingTimestamp" + mPeerAuthorizingTimestamp);
+        pw.println("isP2pGcNetworkAgentEnabled " + isP2pGcNetworkAgentEnabled());
         pw.println();
 
         final IIpClient ipClient = mIpClient;
@@ -1459,6 +1576,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 new OngoingGroupRemovalState(mThreshold, mThreadLocalLog);
         private final P2pRejectWaitState mP2pRejectWaitState =
                 new P2pRejectWaitState(mThreshold, mThreadLocalLog);
+
+        private NetworkAgent mNetworkAgent;
 
         private final WifiP2pMonitor mWifiMonitor = mWifiInjector.getWifiP2pMonitor();
 
@@ -3000,7 +3119,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 mInterfaceName = mWifiNative.setupInterface((String ifaceName) -> {
                     sendMessage(DISABLE_P2P);
                     checkAndSendP2pStateChangedBroadcast();
-                }, getHandler(), requestorWs);
+                }, getHandler(), requestorWs, mCurrentUserId);
                 if (mInterfaceName == null) {
                     String errorMsg = "Failed to setup interface for P2P";
                     Log.e(TAG, errorMsg);
@@ -3738,7 +3857,15 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 mUserOperatingChannel = 0;
                 mCoexUnsafeChannels.clear();
                 if (mTetheringManager != null) {
-                    mTetheringManager.unregisterTetheringEventCallback(mTetheringEventCallback);
+                    try {
+                        mTetheringManager.unregisterTetheringEventCallback(mTetheringEventCallback);
+                    } catch (IllegalArgumentException | IllegalStateException e) {
+                        // This can happen if the callback somehow removed from tethering module or
+                        // if the tethering service is not available during teardown.
+                        // It is safe to ignore.
+                        Log.w(TAG, "Exception while unregistering tethering callback: e = "
+                                + e);
+                    }
                 }
             }
         }
@@ -3837,6 +3964,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                                 if (reinvokePersistentV2Group(config)) {
                                     smTransition(this, mGroupNegotiationState);
                                 } else if (isConfigForBootstrappingMethodOutOfBand(config)) {
+                                    config.groupOwnerIntent =
+                                            selectGroupOwnerIntentIfNecessary(config);
                                     if (mWifiNative.p2pConnect(config, FORM_GROUP) != null) {
                                         smTransition(this, mGroupNegotiationState);
                                     } else {
@@ -4970,6 +5099,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             if (!mAutonomousGroup) {
                                 mWifiNative.setP2pGroupIdle(mGroup.getInterface(),
                                         GROUP_IDLE_TIME_S);
+                            } else {
+                                // Autonomous GO: explicitly reset idle timeout to 0 to avoid
+                                // being affected by a stale p2p_group_idle value persisted
+                                // from a previous non-autonomous GO or GC session.
+                                mWifiNative.setP2pGroupIdle(mGroup.getInterface(), 0);
                             }
                             // {@link com.android.server.connectivity.Tethering} listens to
                             // {@link WifiP2pManager#WIFI_P2P_CONNECTION_CHANGED_ACTION}
@@ -5322,6 +5456,24 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         class GroupCreatedState extends RunnerState {
 
+            private LinkProperties toLinkProperties(StaticIpConfiguration staticIpConfig,
+                    String iface) {
+                LinkProperties lp = new LinkProperties();
+                lp.setInterfaceName(iface);
+                if (staticIpConfig.getIpAddress() != null) {
+                    lp.addLinkAddress(staticIpConfig.getIpAddress());
+                }
+                if (staticIpConfig.getGateway() != null) {
+                    lp.addRoute(new RouteInfo((IpPrefix) null, staticIpConfig.getGateway(), iface,
+                            RouteInfo.RTN_UNICAST));
+                }
+                for (InetAddress dns : staticIpConfig.getDnsServers()) {
+                    lp.addDnsServer(dns);
+                }
+                lp.setDomains(staticIpConfig.getDomains());
+                return lp;
+            }
+
             /**
              * The Runner state Constructor
              *
@@ -5365,6 +5517,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 mWifiP2pMetrics.startGroupEvent(mGroup);
             }
 
+            @SuppressLint("NewApi")
             @Override
             public boolean processMessageImpl(Message message) {
                 logSmMessage(getName(), message);
@@ -5391,6 +5544,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             if (SdkLevel.isAtLeastV() && device.getIpAddress() != null) {
                                 mGroup.setClientIpAddress(interfaceMacAddress,
                                         device.getIpAddress());
+                            }
+                            if (Environment.isSdkNewerThanB()
+                                    && mFeatureFlags.wifiP2pConnectionInfo()) {
+                                mGroup.setClientConnectionInfo(deviceAddress,
+                                        device.getWifiP2pConnectionInfo());
                             }
                             mPeers.updateStatus(deviceAddress, WifiP2pDevice.CONNECTED);
                             if (mVerboseLoggingEnabled) logd(getName() + " ap sta connected");
@@ -5510,19 +5668,33 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                                 setWifiP2pInfoOnGroupFormation(addr.getHostAddress());
                             }
                         }
-                        try {
-                            final String ifname = mGroup.getInterface();
-                            if (mDhcpResultsParcelable != null) {
-                                mNetdWrapper.addInterfaceToLocalNetwork(
-                                        ifname,
-                                        mDhcpResultsParcelable.baseConfiguration.getRoutes(ifname));
+                        if (isP2pGcNetworkAgentEnabled()) {
+                            // Assumes mGroup is not null and this is not a group owner.
+                            final String iface = mGroup.getInterface();
+                            LinkProperties linkProperties =
+                                    toLinkProperties(mDhcpResultsParcelable.baseConfiguration,
+                                            iface);
+                            registerNetworkAgent(linkProperties);
+                        }
+                        if (!isP2pGcNetworkAgentEnabled() || mNetworkAgent == null) {
+                            try {
+                                final String ifname = mGroup.getInterface();
+                                if (mDhcpResultsParcelable != null) {
+                                    mNetdWrapper.addInterfaceToLocalNetwork(
+                                            ifname,
+                                            mDhcpResultsParcelable.baseConfiguration
+                                                    .getRoutes(ifname));
+                                }
+                            } catch (Exception e) {
+                                loge("Failed to add iface to local network " + e);
                             }
-                        } catch (Exception e) {
-                            loge("Failed to add iface to local network " + e);
                         }
                         onGroupCreated(new WifiP2pInfo(mWifiP2pInfo),
                                 eraseOwnDeviceAddress(mGroup));
                         sendP2pConnectionChangedBroadcast();
+                        if (mNetworkAgent != null) {
+                            mNetworkAgent.markConnected();
+                        }
                         break;
                     case IPC_PROVISIONING_SUCCESS:
                         if (mSavedPeerConfig.getGroupClientIpProvisioningMode()
@@ -5534,37 +5706,42 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         if (mVerboseLoggingEnabled) {
                             logd("IP provisioning result " + linkProperties);
                         }
-                        try {
-                            mNetdWrapper.addInterfaceToLocalNetwork(
-                                    mGroup.getInterface(),
-                                    linkProperties.getRoutes());
-                        } catch (Exception e) {
-                            loge("Failed to add iface to local network " + e);
-                            mWifiNative.p2pGroupRemove(mGroup.getInterface());
+                        if (isP2pGcNetworkAgentEnabled()) {
+                            registerNetworkAgent((LinkProperties) message.obj);
+                        }
+                        if (!isP2pGcNetworkAgentEnabled() || mNetworkAgent == null) {
+                            try {
+                                mNetdWrapper.addInterfaceToLocalNetwork(
+                                        mGroup.getInterface(),
+                                        linkProperties.getRoutes());
+                            } catch (Exception e) {
+                                loge("Failed to add iface to local network " + e);
+                                mWifiNative.p2pGroupRemove(mGroup.getInterface());
+                            }
                         }
 
                         byte[] goInterfaceMacAddress = mGroup.interfaceAddress;
-                        if (goInterfaceMacAddress == null) {
-                            setWifiP2pInfoOnGroupFormationWithInetAddress(null);
-                            onGroupCreated(new WifiP2pInfo(mWifiP2pInfo),
-                                    eraseOwnDeviceAddress(mGroup));
-                            sendP2pConnectionChangedBroadcast();
-                            break;
+                        InetAddress goIp = null;
+                        if (goInterfaceMacAddress != null) {
+                            byte[] goIpv6Address = MacAddress.fromBytes(goInterfaceMacAddress)
+                                    .getLinkLocalIpv6FromEui48Mac().getAddress();
+                            try {
+                                goIp = Inet6Address.getByAddress(null, goIpv6Address,
+                                        NetworkInterface.getByName(mGroup.getInterface()));
+                            } catch (UnknownHostException | SocketException e) {
+                                loge("Unable to retrieve link-local IPv6 address of group owner "
+                                        + e);
+                                mWifiNative.p2pGroupRemove(mGroup.getInterface());
+                                break;
+                            }
                         }
 
-                        byte[] goIpv6Address = MacAddress.fromBytes(goInterfaceMacAddress)
-                                .getLinkLocalIpv6FromEui48Mac().getAddress();
-                        try {
-                            InetAddress goIp = Inet6Address.getByAddress(null, goIpv6Address,
-                                    NetworkInterface.getByName(mGroup.getInterface()));
-                            setWifiP2pInfoOnGroupFormationWithInetAddress(goIp);
-                            onGroupCreated(new WifiP2pInfo(mWifiP2pInfo),
-                                    eraseOwnDeviceAddress(mGroup));
-                            sendP2pConnectionChangedBroadcast();
-                        } catch (UnknownHostException | SocketException e) {
-                            loge("Unable to retrieve link-local IPv6 address of group owner "
-                                    + e);
-                            mWifiNative.p2pGroupRemove(mGroup.getInterface());
+                        setWifiP2pInfoOnGroupFormationWithInetAddress(goIp);
+                        onGroupCreated(new WifiP2pInfo(mWifiP2pInfo),
+                                eraseOwnDeviceAddress(mGroup));
+                        sendP2pConnectionChangedBroadcast();
+                        if (mNetworkAgent != null) {
+                            mNetworkAgent.markConnected();
                         }
                         break;
                     case IPC_PROVISIONING_FAILURE:
@@ -5762,6 +5939,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         break;
                     }
                     case WifiP2pMonitor
+                            .P2P_PROV_DISC_SHOW_PAIRING_BOOTSTRAPPING_PIN_OR_PASSPHRASE_EVENT:
+                    case WifiP2pMonitor
                             .P2P_PROV_DISC_ENTER_PAIRING_BOOTSTRAPPING_PIN_OR_PASSPHRASE_EVENT:
                     case WifiP2pMonitor
                             .P2P_PROV_DISC_PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_REQ_EVENT: {
@@ -5777,25 +5956,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         }
                         break;
                     }
-                    case WifiP2pMonitor
-                            .P2P_PROV_DISC_SHOW_PAIRING_BOOTSTRAPPING_PIN_OR_PASSPHRASE_EVENT: {
-                        // According to section 3.2.3 in SPEC, only GO can handle group join.
-                        // Multiple groups is not supported, ignore this discovery for GC.
-                        if (mGroup.isGroupOwner()) {
-                            WifiP2pProvDiscEvent provDisc = (WifiP2pProvDiscEvent) message.obj;
-                            if (processProvisionDiscoveryRequestForV2ConnectionOnGroupOwner(
-                                    provDisc)) {
-                                notifyP2pProvDiscShowPinOrPasswordRequestForV2Connection();
-                                mWifiNative.authorizeConnectRequestOnGroupOwner(mSavedPeerConfig,
-                                        mGroup.getInterface());
-                            }
-                        } else {
-                            if (mVerboseLoggingEnabled) {
-                                logd("Ignore provision discovery for GC");
-                            }
-                        }
-                        break;
-                    }
                     case WifiP2pMonitor.P2P_GROUP_STARTED_EVENT:
                         loge("Duplicate group creation event notice, ignore");
                         break;
@@ -5803,7 +5963,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         mLastCallerInfoManager.put(WifiManager.API_P2P_CANCEL_CONNECT,
                                 Process.myTid(), message.sendingUid, 0,
                                 getCallingPkgName(message.sendingUid, message.replyTo), true);
-                        mWifiNative.p2pCancelConnect();
+                        if (!mWifiNative.p2pCancelConnect()) {
+                            replyToMessage(message, WifiP2pManager.CANCEL_CONNECT_FAILED);
+                            break;
+                        }
+
                         mWifiP2pMetrics.endConnectionEvent(
                                 P2pConnectionEvent.CLF_CANCEL);
 
@@ -5870,11 +6034,20 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 // no need to update P2P connection information.
                 if (mGroup != null) return;
 
+                updatePersistentNetworks(RELOAD);
+
+                // Capture the state before resetWifiP2pInfo clears it.
+                final boolean isGroupFormed = mWifiP2pInfo.groupFormed;
                 mWifiP2pMetrics.endGroupEvent();
                 updateThisDevice(WifiP2pDevice.AVAILABLE);
                 resetWifiP2pInfo();
                 mDetailedState = NetworkInfo.DetailedState.DISCONNECTED;
-                onGroupRemoved();
+                if (isGroupFormed) {
+                    onGroupRemoved();
+                } else {
+                    onGroupCreationFailed(
+                            WifiP2pManager.GROUP_CREATION_FAILURE_REASON_GROUP_REMOVED);
+                }
                 sendP2pConnectionChangedBroadcast();
                 if (!SdkLevel.isAtLeastU()) {
                     // Ensure tethering service to stop tethering.
@@ -5937,6 +6110,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             mWifiNative.p2pStopFind();
                         }
                         if (isConfigForV2Connection(mSavedPeerConfig)) {
+                            mSavedPeerConfig.groupOwnerIntent =
+                                    selectGroupOwnerIntentIfNecessary(mSavedPeerConfig);
                             mWifiNative.authorizeConnectRequestOnGroupOwner(mSavedPeerConfig,
                                     mGroup.getInterface());
                         } else {
@@ -6381,13 +6556,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         private void showInvitationSentDialog(@NonNull String deviceName, @Nullable String pin,
                 @Nullable String password) {
-            int displayId = mDeathDataByBinder.values().stream()
-                    .filter(d -> d.mDisplayId != Display.DEFAULT_DISPLAY)
-                    .findAny()
-                    .map((dhd) -> dhd.mDisplayId)
-                    .orElse(Display.DEFAULT_DISPLAY);
             WifiDialogManager.DialogHandle dialogHandle = mWifiInjector.getWifiDialogManager()
-                    .createP2pInvitationSentDialog(deviceName, pin, password, displayId);
+                    .createP2pInvitationSentDialog(deviceName, pin, password);
             if (dialogHandle == null) {
                 loge("Could not create invitation sent dialog!");
                 return;
@@ -6486,11 +6656,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         private void showP2pProvDiscShowPinRequestDialog(String deviceName, String pin,
                 String password) {
-            int displayId = mDeathDataByBinder.values().stream()
-                    .filter(d -> d.mDisplayId != Display.DEFAULT_DISPLAY)
-                    .findAny()
-                    .map((dhd) -> dhd.mDisplayId)
-                    .orElse(Display.DEFAULT_DISPLAY);
             // TODO(b/222115086): This dialog only makes sense for the prov disc receiver.
             //                    Use WifiDialogManager.createP2pInvitationSentDialog(...) for
             //                    the initiator.
@@ -6501,7 +6666,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                     pin,
                     password,
                     0,
-                    displayId,
                     new WifiDialogManager.P2pInvitationReceivedDialogCallback() {
                         @Override
                         public void onAccepted(@Nullable String optionalPin) {
@@ -6558,8 +6722,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 logd("Received provision discovery request - Send request from "
                         + mSavedPeerConfig.deviceAddress + " to the approver " + entry);
                 Bundle extras = new Bundle();
-                extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE,
-                        mPeers.get(mSavedPeerConfig.deviceAddress));
+                WifiP2pDevice device = mPeers.get(mSavedPeerConfig.deviceAddress);
+                if (device == null) {
+                    device = new WifiP2pDevice();
+                    device.deviceAddress = mSavedPeerConfig.deviceAddress;
+                }
+                extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE, device);
                 extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG, mSavedPeerConfig);
                 replyToMessage(entry.getMessage(),
                         WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED,
@@ -6653,11 +6821,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             String displayPin = null;
             String displayPassword = null;
 
-            int displayId = mDeathDataByBinder.values().stream()
-                    .filter(d -> d.mDisplayId != Display.DEFAULT_DISPLAY)
-                    .findAny()
-                    .map((dhd) -> dhd.mDisplayId)
-                    .orElse(Display.DEFAULT_DISPLAY);
             final WpsInfo wps = mSavedPeerConfig.wps;
             switch (wps.setup) {
                 case WpsInfo.KEYPAD:
@@ -6732,7 +6895,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             displayPassword,
                             mContext.getResources().getInteger(
                                     R.integer.config_p2pInvitationReceivedDialogTimeoutMs),
-                            displayId,
                             callback,
                             new WifiThreadRunner(getHandler()));
             mInvitationDialogHandle.launchDialog();
@@ -6751,8 +6913,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 logd("Received Invitation request - Send request " + requestType + " from "
                         + mSavedPeerConfig.deviceAddress + " to the approver " + entry);
                 Bundle extras = new Bundle();
-                extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE,
-                        mPeers.get(mSavedPeerConfig.deviceAddress));
+                WifiP2pDevice device = mPeers.get(mSavedPeerConfig.deviceAddress);
+                if (device == null) {
+                    device = new WifiP2pDevice();
+                    device.deviceAddress = mSavedPeerConfig.deviceAddress;
+                }
+                extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE, device);
                 extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG, mSavedPeerConfig);
                 replyToMessage(entry.getMessage(),
                         WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED,
@@ -7888,24 +8054,32 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         }
 
         private void handleGroupRemoved() {
+            boolean networkAgentUsed = isP2pGcNetworkAgentEnabled() && mNetworkAgent != null;
             if (mGroup.isGroupOwner()) {
                 // {@link com.android.server.connectivity.Tethering} listens to
                 // {@link WifiP2pManager#WIFI_P2P_CONNECTION_CHANGED_ACTION}
                 // events and takes over the DHCP server management automatically.
             } else {
+                if (networkAgentUsed) {
+                    mNetworkAgent.unregister();
+                    mNetworkAgent = null;
+                } else {
+                    try {
+                        mNetdWrapper.removeInterfaceFromLocalNetwork(mGroup.getInterface());
+                    } catch (IllegalStateException e) {
+                        loge("Failed to remove iface from local network " + e);
+                    }
+                }
                 if (mVerboseLoggingEnabled) logd("stop IpClient");
                 stopIpClient();
-                try {
-                    mNetdWrapper.removeInterfaceFromLocalNetwork(mGroup.getInterface());
-                } catch (IllegalStateException e) {
-                    loge("Failed to remove iface from local network " + e);
-                }
             }
 
-            try {
-                mNetdWrapper.clearInterfaceAddresses(mGroup.getInterface());
-            } catch (Exception e) {
-                loge("Failed to clear addresses " + e);
+            if (!networkAgentUsed) {
+                try {
+                    mNetdWrapper.clearInterfaceAddresses(mGroup.getInterface());
+                } catch (Exception e) {
+                    loge("Failed to clear addresses " + e);
+                }
             }
 
             // Clear any timeout that was set. This is essential for devices
@@ -8985,6 +9159,91 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             }
 
             return true;
+        }
+
+
+
+        private void registerNetworkAgent(LinkProperties lp) {
+            if (mNetworkAgent != null) {
+                throw new IllegalStateException("Already have a network agent");
+            }
+
+            NetworkCapabilities.Builder ncb = new NetworkCapabilities.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_LOCAL_NETWORK)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_TRUSTED);
+
+            // This will make it so that only the requester UIDs can match this network in
+            // ConnectivityService, while other users can still access the network via the
+            // interface in the intent.
+            Set<android.util.Range<Integer>> uidRanges = new HashSet<>();
+            for (Integer uid : mActiveClients.keySet()) {
+                uidRanges.add(new android.util.Range<>(uid, uid));
+            }
+            ncb.setUids(uidRanges);
+
+            NetworkAgentConfig nac = new NetworkAgentConfig.Builder().build();
+            WifiNetworkAgent.Callback callback = new WifiNetworkAgent.Callback() {
+                @Override
+                public void onNetworkUnwanted() {
+                    // P2P GC connection is not needed anymore. Disconnect.
+                    if (mGroup != null) {
+                        sendMessage(WifiP2pManager.REMOVE_GROUP);
+                    }
+                }
+
+                @Override
+                public void onDscpPolicyStatusUpdated(int status, int dscp) {
+                }
+
+                @Override
+                public void onValidationStatus(int status, @Nullable Uri redirectUri) {
+                }
+
+                @Override
+                public void onStopSocketKeepalive(int slot) {
+                }
+
+                @Override
+                public void onStartSocketKeepalive(int slot, @NonNull Duration interval,
+                        @NonNull KeepalivePacketData packet) {
+                }
+
+                @Override
+                public void onSignalStrengthThresholdsUpdated(@NonNull int[] thresholds) {
+                }
+
+                @Override
+                public void onSaveAcceptUnvalidated(boolean accept) {
+                }
+
+                @Override
+                public void onRemoveKeepalivePacketFilter(int slot) {
+                }
+
+                @Override
+                public void onAutomaticReconnectDisabled() {
+                }
+
+                @Override
+                public void onAddKeepalivePacketFilter(int slot,
+                        @NonNull KeepalivePacketData packet) {
+                }
+            };
+            try {
+                mNetworkAgent = mWifiInjector.makeWifiNetworkAgent(
+                        ncb.build(), lp, nac, null, callback);
+                mNetworkAgent.sendNetworkScore(new NetworkScore.Builder()
+                        .setKeepConnectedReason(
+                                3 /* KEEP_CONNECTED_REASON_LOCAL_NETWORK */).build());
+                Log.i(TAG, "Local network agent registered, netId="
+                        + mNetworkAgent.getNetwork().getNetId());
+            } catch (IllegalArgumentException e) {
+                Log.e(TAG, "Failed to register network agent, fallback to netd", e);
+                mNetworkAgent = null;
+            }
         }
     }
 

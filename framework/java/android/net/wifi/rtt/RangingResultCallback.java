@@ -16,6 +16,7 @@
 
 package android.net.wifi.rtt;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 
@@ -33,7 +34,8 @@ import java.util.List;
  * {@link RangingResult#getStatus()}.
  */
 public abstract class RangingResultCallback {
-    /** @hide */
+
+    @Hide
     @IntDef({STATUS_CODE_FAIL, STATUS_CODE_FAIL_RTT_NOT_AVAILABLE})
     @Retention(RetentionPolicy.SOURCE)
     public @interface RangingOperationStatus {

@@ -1241,8 +1241,7 @@ public class WifiConfigurationUtil {
 
     private static boolean isSecurityParamsSupported(SecurityParams params) {
         final BitSet wifiFeatures = WifiInjector.getInstance()
-                .getActiveModeWarden().getPrimaryClientModeManager()
-                .getSupportedFeaturesBitSet();
+                .getActiveModeWarden().getSupportedFeatureSet();
         switch (params.getSecurityType()) {
             case WifiConfiguration.SECURITY_TYPE_SAE:
                 return wifiFeatures.get(WifiManager.WIFI_FEATURE_WPA3_SAE);

@@ -17,8 +17,8 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="wifiResourcesAppLabel" product="default" msgid="3120115613525263696">"Nyenzo za Wi-Fi ya Mfumo"</string>
-    <string name="wifi_available_title" msgid="3899472737467127635">"Unganisha kwenye mtandao wa Wi‑Fi unaotumiwa na mtu yeyote"</string>
-    <string name="wifi_available_title_connecting" msgid="7233590022728579868">"Inaunganisha kwenye mtandao wa Wi‑Fi"</string>
+    <string name="wifi_available_title" msgid="3899472737467127635">"Unganisha Wi‑Fi inayotumiwa na mtu yeyote"</string>
+    <string name="wifi_available_title_connecting" msgid="7233590022728579868">"Inaunganisha mtandao wa Wi‑Fi"</string>
     <string name="wifi_available_title_connected" msgid="6329493859989844201">"Imeunganisha kwenye mtandao wa Wi-Fi"</string>
     <string name="wifi_available_title_failed_to_connect" msgid="4840833680513368639">"Imeshindwa kuunganisha kwenye mtandao wa Wi‑Fi"</string>
     <string name="wifi_available_content_failed_to_connect" msgid="4330035988269701861">"Gusa ili uone mitandao yote"</string>
@@ -218,4 +218,11 @@
     <string name="wifi_network_switch_dialog_title_bad_internet" msgid="6013385270249705547">"<xliff:g id="SSID_0">%1$s</xliff:g> ni ya ubora wa chini. Ungependa kubadilisha utumie <xliff:g id="SSID_1">%2$s</xliff:g>?"</string>
     <string name="wifi_network_switch_dialog_positive_button" msgid="7845507995422722454">"Badilisha"</string>
     <string name="wifi_network_switch_dialog_negative_button" msgid="1496665895689498806">"Usibadili"</string>
+    <string name="wifi_disconnect_dialog_title" msgid="7541989406466882747">"Ungependa kutenganisha na <xliff:g id="APP_NAME">%1$s</xliff:g>?"</string>
+    <string name="wifi_disconnect_dialog_message" msgid="5116841532118842227">"Kutenganisha mtandao huu kutatenganisha <xliff:g id="APP_NAME">%1$s</xliff:g>."</string>
+    <string name="wifi_disconnect_dialog_positive_button" msgid="1193888906224230855">"Tenganisha"</string>
+    <string name="wifi_disconnect_dialog_negative_button" msgid="5075682597077355859">"Acha"</string>
+    <string name="wifi_disconnect_dialog_new_connection_title" msgid="6276398076311281426">"Ungependa kuunganisha kwenye mtandao tofauti wa Wi‑Fi?"</string>
+    <string name="wifi_disconnect_dialog_new_connection_message" msgid="2830348590173029295">"Kuunganisha kwenye <xliff:g id="SSID">%2$s</xliff:g> kutatenganisha <xliff:g id="APP_NAME">%1$s</xliff:g>."</string>
+    <string name="wifi_disconnect_dialog_new_connection_positive_button" msgid="4891994857934666730">"Unganisha"</string>
 </resources>

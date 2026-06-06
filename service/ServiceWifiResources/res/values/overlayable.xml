@@ -26,6 +26,7 @@
           <item type="bool" name="config_wifi60ghzSupport" />
           <item type="bool" name="config_wifi11axSupportOverride" />
           <item type="bool" name="config_wifi11beSupportOverride" />
+          <item type="bool" name="config_wifiScanResultInterceptorEnabled" />
           <item type="bool" name="config_wifiWepDeprecated" />
           <item type="bool" name="config_wifiWpaPersonalDeprecated" />
           <item type="bool" name="config_wifiFrameworkMaxNumSpatialStreamDeviceOverrideEnable" />
@@ -73,6 +74,8 @@
           <item type="integer" name="config_wifiFrameworkSoftApShutDownTimeoutMilliseconds" />
           <item type="integer" name="config_wifiFrameworkSoftApShutDownIdleInstanceInBridgedModeTimeoutMillisecond" />
           <item type="bool" name="config_wifiFrameworkSoftApDisableBridgedModeShutdownIdleInstanceWhenCharging" />
+          <item type="integer" name="config_wifiFrameworkSoftApTrafficStatusIdleIntervalMilliseconds" />
+          <item type="integer" name="config_wifiFrameworkSoftApIdleTrafficThresholdPackets" />
           <item type="array" name="config_wifiOobPseudonymEnabled_carrier_overrides" />
           <item type="array" name="config_wifiOobPseudonymEntitlementServerUrl_carrier_overrides" />
           <item type="bool" name="config_wifiSoftApDynamicCountryCodeUpdateSupported" />
@@ -84,6 +87,7 @@
           <item type="bool" name="config_wifiSoftapResetMaxClientSettingConfig" />
           <item type="bool" name="config_wifiSoftapAutoUpgradeToBridgedConfigWhenSupported" />
           <item type="bool" name="config_wifiSoftapUpgradeTetheredTo2g5gBridgedIfBandsAreSubset" />
+          <item type="bool" name="config_wifiSoftapUpgradeTetheredTo2g6gBridgedIfBandIs6g" />
           <item type="string"  name="config_wifiSoftap2gChannelList" />
           <item type="string"  name="config_wifiSoftap5gChannelList" />
           <item type="string"  name="config_wifiSoftap6gChannelList" />
@@ -157,7 +161,7 @@
           <item type="integer" name="config_wifiPnoScanLowRssiNetworkRetryStartDelaySec" />
           <item type="integer" name="config_wifiPnoScanLowRssiNetworkRetryMaxDelaySec" />
           <item type="integer" name="config_wifiConnectedHighRssiScanMinimumWindowSizeSec" />
-
+          <item type="integer" name="config_wifiPreviouslyConnectedNetworkWrongPasswordThreshold" />
           <item type="integer" name="config_wifiDisableReasonAssociationRejectionThreshold" />
           <item type="integer" name="config_wifiDisableReasonAuthenticationFailureThreshold" />
           <item type="integer" name="config_wifiDisableReasonDhcpFailureThreshold" />
@@ -252,6 +256,8 @@
           <item type="bool" name="config_wifiMultiStaLocalOnlyConcurrencyEnabled" />
           <item type="bool" name="config_wifiMultiStaRestrictedConcurrencyEnabled" />
           <item type="bool" name="config_wifiMultiStaMultiInternetConcurrencyEnabled" />
+          <item type="bool" name="config_wifiMultiInternetSameBandConnectionAllowed" />
+          <item type="bool" name="config_wifiMultiInternetSameBssidConnectionAllowed" />
           <item type="bool" name="config_wifiDefaultCoexAlgorithmEnabled"/>
           <item type="bool" name="config_wifiCoexForGpsL1"/>
           <item type="integer" name="config_wifiCoexGpsL1ThresholdKhz"/>
@@ -262,6 +268,7 @@
           <item type="array" name="config_wifiDisableReasonAuthenticationFailureCarrierSpecificDurationMs_carrier_overrides" />
           <item type="array" name="config_wifiEapFailureConfig" />
           <item type="bool" name="config_wifiAllowMultipleNetworksOnSameAwareNdi"/>
+          <item type="bool" name="config_wifiAwareAllowNdpCreationExceedMaxLimit"/>
           <item type="integer" name="config_wifiAwareInstantCommunicationModeDurationMillis" />
           <item type="bool" name="config_wifiSupportChannelOnDataPath"/>
           <item type="integer" name="config_wifiTrafficPollerTxPacketThreshold"/>
@@ -336,7 +343,6 @@
           <item type="bool" name="config_wifiP2pGoIpAddressAllocationInEapolFrames" />
           <item type="string"  name="config_wifiP2pGoEapolIpAddressRangeStart" />
           <item type="string"  name="config_wifiP2pGoEapolIpAddressRangeEnd" />
-          <item type="bool" name="config_wifiDisableFirmwareRoamingInIdleMode" />
           <item type="bool" name="config_wifiUpdateCountryCodeFromScanResultGeneric" />
           <item type="bool" name ="config_aware_vdbg_enable_on_verbose_logging" />
           <item type="bool" name="config_wifiSofapHalMapWpa3TransitionModeToWpa3OnlyIn6GHzBand" />
@@ -351,14 +357,27 @@
           <item type="bool" name="config_wifiSoftApSingleLinkMloInBridgedModeSupported" />
           <item type="bool" name="config_wifiTwtSupported" />
           <item type="bool" name="config_wifiNetworkSelectionSetTargetBssid" />
+          <item type="bool" name="config_wifiSupplicantRoamingSupported" />
           <item type="bool" name="config_wifiWepAllowedControlSupported" />
           <item type="bool" name="config_wifiRsnOverridingEnabled" />
           <item type="bool" name="config_wifi_subsystem_restart_bugreport_enabled" />
           <item type="bool" name="config_wifiVoipDetectionEnabled" />
           <item type="bool" name="config_wifiUsdPublisherSupported" />
-          <item type="bool" name="config_wifiMainlineSupplicantEnabled" />
           <item type="integer" name="config_internalScorerType" />
           <item type="bool" name="config_prioritizeExternalScorer" />
+          <item type="bool" name="config_wifiAwareSdeaHeaderFromFramework" />
+          <item type="bool" name="config_preEvaluationEnabled" />
+          <item type="bool" name="config_wifiMainlineSupplicantEnabled" />
+          <item type="bool" name="config_wificondMigrationEnabled" />
+          <item type="array" name="config_wifiMobilityFilterCarrierIdBlocklist" />
+          <item type="array" name="config_wifiCarrierIdsAffectedByMobilityFilter" />
+          <item type="bool" name="config_wifiEnableCarrierMobilityFilterByDefault" />
+          <item type="integer" name="config_wifiAwareSessionIdleTimeoutMs" />
+          <item type="bool" name="config_wifiAwareUseSupplicant" />
+          <item type="bool" name="config_wifiDropConnectionWhenMacConfigurationFails" />
+          <item type="string" name="config_wifiTetheringConfigStateSettingName" />
+          <item type="integer" name="config_wifiTetheringConfigRestrictedValue" />
+          <item type="bool" name="config_wifiAlwaysPreferSharedMechanism" />
 
           <!-- Params from config.xml that can be overlayed -->
 

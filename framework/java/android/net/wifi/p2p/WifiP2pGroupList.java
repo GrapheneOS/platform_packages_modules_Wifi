@@ -15,6 +15,7 @@
  */
 package android.net.wifi.p2p;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
 import android.compat.annotation.UnsupportedAppUsage;
@@ -31,8 +32,7 @@ import java.util.Map;
 /**
  * A class representing a Wi-Fi P2p group list
  *
- * {@see WifiP2pManager}
- * @hide
+ * @see WifiP2pManager
  */
 @SystemApi
 public final class WifiP2pGroupList implements Parcelable {
@@ -45,17 +45,17 @@ public final class WifiP2pGroupList implements Parcelable {
 
     private boolean isClearCalled = false;
 
-    /** @hide */
+    @Hide
     public interface GroupDeleteListener {
         public void onDeleteGroup(int netId);
     }
 
-    /** @hide */
+    @Hide
     public WifiP2pGroupList() {
         this(null, null);
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public WifiP2pGroupList(WifiP2pGroupList source, GroupDeleteListener listener) {
         mListener = listener;
@@ -88,8 +88,8 @@ public final class WifiP2pGroupList implements Parcelable {
      * Add the specified group to this group list.
      *
      * @param group
-     * @hide
      */
+    @Hide
     public void add(WifiP2pGroup group) {
         mGroups.put(group.getNetworkId(), group);
     }
@@ -98,8 +98,8 @@ public final class WifiP2pGroupList implements Parcelable {
      * Remove the group with the specified network id from this group list.
      *
      * @param netId
-     * @hide
      */
+    @Hide
     public void remove(int netId) {
         mGroups.remove(netId);
     }
@@ -115,8 +115,8 @@ public final class WifiP2pGroupList implements Parcelable {
 
     /**
      * Clear the group.
-     * @hide
      */
+    @Hide
     public boolean clear() {
         if (mGroups.size() == 0) return false;
         isClearCalled = true;
@@ -133,8 +133,8 @@ public final class WifiP2pGroupList implements Parcelable {
      *
      * @param deviceAddress p2p device address.
      * @return the network id. if not found, return -1.
-     * @hide
      */
+    @Hide
     public int getNetworkId(String deviceAddress) {
         if (deviceAddress == null) return -1;
 
@@ -160,8 +160,8 @@ public final class WifiP2pGroupList implements Parcelable {
      * @param deviceAddress p2p device address.
      * @param ssid ssid.
      * @return the network id. if not found, return -1.
-     * @hide
      */
+    @Hide
     public int getNetworkId(String deviceAddress, String ssid) {
         if (deviceAddress == null || ssid == null) {
             return -1;
@@ -189,8 +189,8 @@ public final class WifiP2pGroupList implements Parcelable {
      *
      * @param netId network id.
      * @return the address. if not found, return null.
-     * @hide
      */
+    @Hide
     public String getOwnerAddr(int netId) {
         WifiP2pGroup grp = mGroups.get(netId);
         if (grp == null) {
@@ -210,8 +210,8 @@ public final class WifiP2pGroupList implements Parcelable {
      *
      * @param netId network id.
      * @return true if the specified network id is present in this group list.
-     * @hide
      */
+    @Hide
     public boolean contains(int netId) {
         final Collection<WifiP2pGroup> groups = mGroups.snapshot().values();
         for (WifiP2pGroup grp: groups) {

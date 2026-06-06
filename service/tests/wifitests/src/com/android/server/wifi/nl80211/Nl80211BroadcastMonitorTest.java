@@ -101,11 +101,13 @@ public class Nl80211BroadcastMonitorTest {
     @Test
     public void testCreateFd() {
         // Successful case
-        when(Nl80211Proxy.createNetlinkFileDescriptor()).thenReturn(mFileDescriptor);
+        when(Nl80211Proxy.createNetlinkFileDescriptor(/* nonBlocking */ true))
+                .thenReturn(mFileDescriptor);
         assertEquals(mFileDescriptor, mDut.createFd());
 
         // Error while creating the file descriptor
-        when(Nl80211Proxy.createNetlinkFileDescriptor()).thenReturn(null);
+        when(Nl80211Proxy.createNetlinkFileDescriptor(/* nonBlocking */ true))
+                .thenReturn(null);
         assertNull(mDut.createFd());
     }
 
@@ -164,5 +166,15 @@ public class Nl80211BroadcastMonitorTest {
         mDut.unregisterBroadcastCallback(eventType, mEventCallback);
         mWifiLooper.dispatchNext();
         verifyNoMoreInteractions(mEventCallback);
+    }
+
+    /**
+     * Verify that handleReadError ignores ENOBUFS but propagates other errors.
+     */
+    @Test
+    public void testHandleReadError() {
+        assertFalse(mDut.handleReadError(android.system.OsConstants.ENOBUFS));
+        assertTrue(mDut.handleReadError(android.system.OsConstants.EBADF));
+        assertTrue(mDut.handleReadError(android.system.OsConstants.EINVAL));
     }
 }

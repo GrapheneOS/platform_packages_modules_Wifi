@@ -37,6 +37,7 @@ import static org.mockito.Mockito.*;
 
 import android.annotation.NonNull;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.net.MacAddress;
 import android.net.wifi.ScanResult;
@@ -47,6 +48,7 @@ import android.net.wifi.WifiContext;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiSsid;
+import android.net.wifi.util.Environment;
 import android.os.SystemClock;
 import android.util.ArraySet;
 import android.util.LocalLog;
@@ -57,9 +59,11 @@ import androidx.test.filters.SmallTest;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.WifiNetworkSelector.ClientModeManagerState;
+import com.android.server.wifi.util.WifiPermissionsUtil;
 import com.android.server.wifi.WifiNetworkSelectorTestUtil.ScanDetailsAndWifiConfigs;
 import com.android.server.wifi.hotspot2.PasspointNetworkNominateHelper;
 import com.android.server.wifi.proto.nano.WifiMetricsProto;
+import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import org.junit.After;
@@ -108,6 +112,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
     }
 
     private MockitoSession mSession;
+    private @Mock WifiPermissionsUtil mWifiPermissionsUtil;
+    private @Mock WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
 
     /** Sets up test. */
     @Before
@@ -117,10 +123,19 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         mSession = ExtendedMockito.mockitoSession()
                 .mockStatic(WifiInjector.class, withSettings().lenient())
                 .mockStatic(WifiInfo.class, withSettings().lenient())
+                .mockStatic(Flags.class, withSettings().lenient())
+                .mockStatic(android.app.admin.flags.Flags.class, withSettings().lenient())
                 .startMocking();
         when(WifiInjector.getInstance()).thenReturn(mWifiInjector);
+        when(mWifiInjector.getWifiPermissionsUtil()).thenReturn(mWifiPermissionsUtil);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
         when(mWifiInjector.getPasspointNetworkNominateHelper())
                 .thenReturn(mPasspointNetworkNominateHelper);
+        when(Flags.multiUserWifiEnhancement()).thenReturn(false);
+        when(Flags.managedWifiForMum()).thenReturn(true);
+        when(mWifiInjector.getWifiDeviceStateChangeManager())
+                .thenReturn(mWifiDeviceStateChangeManager);
         setupContext();
         setupResources();
         setupWifiConfigManager();
@@ -131,7 +146,6 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         setupThresholds();
 
         mLocalLog = new LocalLog(512);
-
         mWifiNetworkSelector = new WifiNetworkSelector(
                 mContext,
                 mWifiScoreCard,
@@ -161,6 +175,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
                 ConnectedScorer.WIFI_TRANSITION_SCORE);
         when(mClientModeManager.getSupportedFeaturesBitSet()).thenReturn(new BitSet());
         when(mActiveModeWarden.getPrimaryClientModeManager()).thenReturn(mClientModeManager);
+        when(mActiveModeWarden.getSupportedFeatureSet()).thenAnswer(
+                ans -> mClientModeManager.getSupportedFeaturesBitSet());
         if (WifiNetworkSelector.PRESET_CANDIDATE_SCORER_NAME.equals(
                 mThroughputScorer.getIdentifier())) {
             mWifiNetworkSelector.registerCandidateScorer(mThroughputScorer);
@@ -530,6 +546,49 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mClientModeManager.isIpProvisioningTimedOut()).thenReturn(true);
         cmmState = new ClientModeManagerState(mClientModeManager);
         assertTrue(mWifiNetworkSelector.isNetworkSelectionNeededForCmm(cmmState));
+    }
+
+    /**
+     * Verifies the behavior of hasSufficientLinkQuality for different RSSI values.
+     */
+    @Test
+    public void testHasSufficientLinkQuality() {
+        // Scenario 1: Invalid RSSI.
+        // Should return false immediately, regardless of frequency.
+        when(mWifiInfo.getRssi()).thenReturn(WifiInfo.INVALID_RSSI);
+        when(mWifiInfo.getFrequency()).thenReturn(2412); // A valid frequency
+        assertFalse("Should be insufficient for INVALID_RSSI",
+                mWifiNetworkSelector.hasSufficientLinkQuality(mWifiInfo));
+        when(mWifiInfo.getFrequency()).thenReturn(-1); // An invalid frequency
+        assertFalse("Should be insufficient for INVALID_RSSI and invalid frequency",
+                mWifiNetworkSelector.hasSufficientLinkQuality(mWifiInfo));
+
+        // Scenario 2: Sufficient RSSI.
+        // Should return true if RSSI is at or above the threshold for the band.
+        int sufficientRssi2g = mScoringParams.getSufficientRssi(2412);
+        when(mWifiInfo.getFrequency()).thenReturn(2412);
+        when(mWifiInfo.getRssi()).thenReturn(sufficientRssi2g);
+        assertTrue("Should be sufficient at the 2.4GHz threshold",
+                mWifiNetworkSelector.hasSufficientLinkQuality(mWifiInfo));
+        when(mWifiInfo.getRssi()).thenReturn(sufficientRssi2g + 10);
+        assertTrue("Should be sufficient above the 2.4GHz threshold",
+                mWifiNetworkSelector.hasSufficientLinkQuality(mWifiInfo));
+
+        // Scenario 3: Insufficient RSSI.
+        // Should return false if RSSI is below the threshold for the band.
+        when(mWifiInfo.getRssi()).thenReturn(sufficientRssi2g - 1);
+        assertFalse("Should be insufficient below the 2.4GHz threshold",
+                mWifiNetworkSelector.hasSufficientLinkQuality(mWifiInfo));
+
+        // Repeat for 5GHz band
+        int sufficientRssi5g = mScoringParams.getSufficientRssi(5220);
+        when(mWifiInfo.getFrequency()).thenReturn(5220);
+        when(mWifiInfo.getRssi()).thenReturn(sufficientRssi5g);
+        assertTrue("Should be sufficient at the 5GHz threshold",
+                mWifiNetworkSelector.hasSufficientLinkQuality(mWifiInfo));
+        when(mWifiInfo.getRssi()).thenReturn(sufficientRssi5g - 1);
+        assertFalse("Should be insufficient below the 5GHz threshold",
+                mWifiNetworkSelector.hasSufficientLinkQuality(mWifiInfo));
     }
 
     /**
@@ -1003,8 +1062,54 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mDevicePolicyManager.getMinimumRequiredWifiSecurityLevel()).thenReturn(securityLevel);
         when(WifiInfo.convertWifiConfigurationSecurityType(
                 WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(WifiInfo.SECURITY_TYPE_PSK);
-        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(WifiInfo.SECURITY_TYPE_PSK)).thenReturn(
-                DevicePolicyManager.WIFI_SECURITY_PERSONAL);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_PSK),
+                anyBoolean())).thenReturn(DevicePolicyManager.WIFI_SECURITY_PERSONAL);
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                        freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        HashSet<String> blocklist = new HashSet<String>();
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, blocklist,
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+        WifiConfiguration candidate = mWifiNetworkSelector.selectNetwork(candidates);
+        assertEquals("Expect null configuration", null, candidate);
+    }
+
+    /**
+     * Admin security type restricted network is filtered out for network selection when
+     * wepSecurityLevelVariant flag is enabled.
+     *
+     * ClientModeImpl is disconnected.
+     * scanDetails contains a network which is admin security type restricted.
+     *
+     * Expected behavior: no network recommended by Network Selector
+     */
+    @Test
+    public void filterOutAdminSecurityTypeRestrictedSsidWhenWepExcludedFromPersonalEnabled() {
+        assumeTrue(SdkLevel.isAtLeastT());
+        when(android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly()).thenReturn(true);
+        String[] ssids = {"\"test1\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3"};
+        int[] freqs = {5180};
+        String[] caps = {"[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdQualifiedRssi5G + 8};
+        int[] securities = {SECURITY_PSK};
+        int securityLevel = DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP;
+
+        when(mDevicePolicyManager.getMinimumRequiredWifiSecurityLevel()).thenReturn(securityLevel);
+        when(WifiInfo.convertWifiConfigurationSecurityType(
+                WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(WifiInfo.SECURITY_TYPE_PSK);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_PSK),
+                anyBoolean())).thenReturn(DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA);
+        when(WifiInfo.getSecurityLevelRank(DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP))
+                .thenReturn(3);
+        when(WifiInfo.getSecurityLevelRank(DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA))
+                .thenReturn(2);
 
         ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
                 WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
@@ -1046,8 +1151,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         when(WifiInfo.convertWifiConfigurationSecurityType(
                 WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(WifiInfo.SECURITY_TYPE_UNKNOWN);
-        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(
-                WifiInfo.SECURITY_TYPE_UNKNOWN)).thenReturn(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_UNKNOWN),
+                anyBoolean())).thenReturn(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN);
 
         ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
                 WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
@@ -1089,12 +1194,12 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         when(WifiInfo.convertWifiConfigurationSecurityType(
                 WifiConfiguration.SECURITY_TYPE_PSK)).thenReturn(WifiInfo.SECURITY_TYPE_UNKNOWN);
-        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(
-                WifiInfo.SECURITY_TYPE_UNKNOWN)).thenReturn(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_UNKNOWN),
+                anyBoolean())).thenReturn(WifiInfo.DPM_SECURITY_TYPE_UNKNOWN);
         when(WifiInfo.convertWifiConfigurationSecurityType(
                 WifiConfiguration.SECURITY_TYPE_EAP)).thenReturn(WifiInfo.SECURITY_TYPE_EAP);
-        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(WifiInfo.SECURITY_TYPE_EAP)).thenReturn(
-                DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP);
+        when(WifiInfo.convertSecurityTypeToDpmWifiSecurity(eq(WifiInfo.SECURITY_TYPE_EAP),
+                anyBoolean())).thenReturn(DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP);
 
         ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
                 WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
@@ -1665,6 +1770,53 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
                 false, true, true, Collections.emptySet(), false, 0);
         candidate = mWifiNetworkSelector.selectNetwork(candidates);
         WifiConfigurationTestUtil.assertConfigurationEqual(networkSelectorChoice, candidate);
+    }
+
+    /**
+     * Verify that overrideCandidateWithUserConnectChoice stays on the current network if it is
+     * the user's choice, even if its RSSI is below the threshold.
+     */
+    @Test
+    public void testOverrideCandidateWithUserConnectChoiceStayOnCurrent() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int observedUserChoiceRssi = WifiNetworkSelector.MINIMUM_CONNECT_CHOICE_RSSI - 10;
+        int[] levels = {observedUserChoiceRssi, -60};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                        freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] wifiConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        WifiConfiguration userChoice = wifiConfigs[0];
+        WifiConfiguration networkSelectorChoice = wifiConfigs[1];
+
+        // UCC setup: test1 is the user choice for test2.
+        userChoice.getNetworkSelectionStatus().setConnectChoice(null);
+        userChoice.getNetworkSelectionStatus().setCandidate(scanDetails.get(0).getScanResult());
+        networkSelectorChoice.getNetworkSelectionStatus()
+                .setConnectChoice(userChoice.getProfileKey());
+        // Set expected RSSI high so that the override would normally fail.
+        networkSelectorChoice.getNetworkSelectionStatus()
+                .setConnectChoiceRssi(WifiNetworkSelector.MINIMUM_CONNECT_CHOICE_RSSI);
+
+        when(mWifiConfigManager.getConfiguredNetwork(userChoice.getProfileKey()))
+                .thenReturn(userChoice);
+
+        // Case 1: userChoice is NOT connected. Override should FAIL due to low RSSI.
+        WifiConfiguration result = mWifiNetworkSelector.overrideCandidateWithUserConnectChoice(
+                networkSelectorChoice, WifiConfiguration.INVALID_NETWORK_ID);
+        assertEquals("Should NOT override due to low RSSI",
+                networkSelectorChoice.networkId, result.networkId);
+
+        // Case 2: userChoice IS connected. Override should SUCCEED even with low RSSI.
+        result = mWifiNetworkSelector.overrideCandidateWithUserConnectChoice(
+                networkSelectorChoice, userChoice.networkId);
+        assertEquals("Should override because it is already connected",
+                userChoice.networkId, result.networkId);
     }
 
     /**
@@ -3782,5 +3934,326 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         WifiConfiguration candidate;
         candidate = mWifiNetworkSelector.selectNetwork(getWifiCandidates(3, bandMatrix, false));
         assertEquals("\"legacy\"", candidate.SSID);
+    }
+
+    /**
+     * Verify that ThroughputScorer prefers private networks by adding a score award.
+     */
+    @Test
+    public void testThroughputScorerPrefersPrivateNetworkWithAward() {
+        assumeTrue(Environment.isSdkNewerThanB());
+        when(Flags.multiUserWifiEnhancement()).thenReturn(true);
+        String[] ssids = {"\"test_config\"", "\"test_config\""};
+        int[] freqs = {5180, 5180};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f3"};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdQualifiedRssi5G + 5, mThresholdQualifiedRssi5G + 5};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+        boolean[] shareds = {true, false};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                        freqs, caps, levels, securities, mWifiConfigManager, mClock, null, shareds);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] wifiConfigs = scanDetailsAndConfigs.getWifiConfigs();
+        HashSet<String> blocklist = new HashSet<>();
+
+        WifiConfiguration privateConfig = wifiConfigs[1];
+
+        // Nominate both networks so they are considered for selection.
+        mWifiNetworkSelector.registerNetworkNominator(
+                new AllNetworkNominator(scanDetailsAndConfigs));
+
+        // Without the award, private network should be chosen.
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, blocklist,
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+        WifiConfiguration candidate = mWifiNetworkSelector.selectNetwork(candidates);
+        assertEquals("Private network should be selected without award",
+                privateConfig.networkId, candidate.networkId);
+    }
+
+    @Test
+    public void testAapmModeAndAllowedAutoJoinInAdvancedProtection_recentlyDisconnected() {
+        assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC());
+        when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
+        when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(true);
+        when(mClock.getWallClockMillis())
+                .thenReturn(WifiNetworkSelector.AAPM_IGNORE_TIMEOUT_MILLIS - 1000);
+        when(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled()).thenReturn(true);
+
+        String[] ssids = {"\"test1\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3"};
+        int[] freqs = {2470};
+        String[] caps = {"[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + 1};
+        int[] securities = {SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        savedConfigs[0].setAutoJoinInAdvancedProtectionModeEnabled(false);
+        savedConfigs[0].lastDisconnected = 0L;
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Verify network is selected because it was recently disconnected
+        assertEquals(1, candidates.size());
+    }
+
+    @Test
+    public void testAapmModeAndAllowedAutoJoinInAdvancedProtection_notRecentlyDisconnected() {
+        assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC());
+        when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
+        when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(true);
+        when(mClock.getWallClockMillis())
+                .thenReturn(WifiNetworkSelector.AAPM_IGNORE_TIMEOUT_MILLIS + 1000);
+        when(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled()).thenReturn(true);
+
+        String[] ssids = {"\"test1\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3"};
+        int[] freqs = {2470};
+        String[] caps = {"[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + 1};
+        int[] securities = {SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        savedConfigs[0].setAutoJoinInAdvancedProtectionModeEnabled(false);
+        savedConfigs[0].lastDisconnected = 0L;
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Verify network is ignored
+        assertTrue(candidates == null || candidates.isEmpty());
+    }
+
+    @Test
+    public void testGetCandidatesFromScan_policyManagedOnly_returnManagedOnly() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + RSSI_BUMP, mThresholdMinimumRssi5G + RSSI_BUMP};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        // Mark config1 as non-managed, config2 as managed
+        savedConfigs[0].setManaged(false);
+        savedConfigs[1].setManaged(true);
+        mPlaceholderNominator.setNetworkIndexToReturn(PlaceholderNominator.RETURN_ALL_INDEX);
+
+        // Mock resolved policy to MANAGED_ONLY
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Under WIFI_NETWORK_SELECTION_MANAGED_ONLY, only the managed candidate should be returned
+        assertEquals(1, candidates.size());
+        assertTrue(candidates.get(0).isManaged());
+    }
+
+    @Test
+    public void testGetCandidatesFromScan_policyManagedOnly_returnEmptyIfNoManaged() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + RSSI_BUMP, mThresholdMinimumRssi5G + RSSI_BUMP};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        // Mark both config1 and config2 as non-managed
+        savedConfigs[0].setManaged(false);
+        savedConfigs[1].setManaged(false);
+        mPlaceholderNominator.setNetworkIndexToReturn(PlaceholderNominator.RETURN_ALL_INDEX);
+
+        // Mock resolved policy to MANAGED_ONLY
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Under MANAGED_ONLY, if no managed candidates exist, it should return an
+        // empty list or null
+        assertTrue(candidates == null || candidates.isEmpty());
+    }
+
+    @Test
+    public void
+            testGetCandidatesFromScan_policyManagedWhenAvailable_returnManagedOnlyIfAvailable() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + RSSI_BUMP, mThresholdMinimumRssi5G + RSSI_BUMP};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        // Mark config1 as non-managed, config2 as managed
+        savedConfigs[0].setManaged(false);
+        savedConfigs[1].setManaged(true);
+        mPlaceholderNominator.setNetworkIndexToReturn(PlaceholderNominator.RETURN_ALL_INDEX);
+
+        // Mock resolved policy to WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Under WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE, since managed
+        // exists, only the managed candidate is returned
+        assertEquals(1, candidates.size());
+        assertTrue(candidates.get(0).isManaged());
+    }
+
+    @Test
+    public void testGetCandidatesFromScan_policyManagedWhenAvailable_returnAllIfNoManaged() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + RSSI_BUMP, mThresholdMinimumRssi5G + RSSI_BUMP};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        // Both configs are non-managed (no managed candidates exist)
+        savedConfigs[0].setManaged(false);
+        savedConfigs[1].setManaged(false);
+        mPlaceholderNominator.setNetworkIndexToReturn(PlaceholderNominator.RETURN_ALL_INDEX);
+
+        // Mock resolved policy to MANAGED_WHEN_AVAILABLE
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Falls back to all candidates since no managed is available
+        assertEquals(2, candidates.size());
+    }
+
+    @Test
+    public void testGetCandidatesFromScan_policyNoRestriction_noFiltering() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + RSSI_BUMP, mThresholdMinimumRssi5G + RSSI_BUMP};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        // Mark config1 as non-managed, config2 as managed
+        savedConfigs[0].setManaged(false);
+        savedConfigs[1].setManaged(true);
+        mPlaceholderNominator.setNetworkIndexToReturn(PlaceholderNominator.RETURN_ALL_INDEX);
+
+        // Mock resolved policy to WIFI_NETWORK_SELECTION_NO_RESTRICTION
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Under WIFI_NETWORK_SELECTION_NO_RESTRICTION, no filtering should happen;
+        // all candidates returned
+        assertEquals(2, candidates.size());
+    }
+
+    @Test
+    public void testNetworknotRecentlyDisconnected_butAutojoinEnabled() {
+        assumeTrue(com.android.modules.utils.build.SdkLevel.isAtLeastC());
+        when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
+        when(mWifiDeviceStateChangeManager.isAapmEnabled()).thenReturn(true);
+        when(mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled())
+                .thenReturn(false);
+        when(mClock.getWallClockMillis())
+                .thenReturn(WifiNetworkSelector.AAPM_IGNORE_TIMEOUT_MILLIS - 1000);
+
+        String[] ssids = {"\"test1\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3"};
+        int[] freqs = {2470};
+        String[] caps = {"[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + 1};
+        int[] securities = {SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        savedConfigs[0].setAutoJoinInAdvancedProtectionModeEnabled(false);
+        savedConfigs[0].lastDisconnected = 0L;
+
+        List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), false, 0);
+
+        // Verify network is selected because isDisableInsecureWifiAutojoinEnabled is false
+        assertEquals(1, candidates.size());
     }
 }

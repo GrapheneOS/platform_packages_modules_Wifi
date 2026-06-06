@@ -17,6 +17,7 @@
 package com.android.server.wifi;
 
 import android.annotation.Nullable;
+import android.content.pm.PackageManager;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiContext;
 import android.net.wifi.WifiManager;
@@ -30,6 +31,7 @@ import androidx.annotation.Keep;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.WifiBlocklistMonitor.CarrierSpecificEapFailureConfig;
+import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.io.FileDescriptor;
@@ -57,15 +59,18 @@ public class WifiGlobals {
     private final AtomicInteger mPollRssiShortIntervalMillis = new AtomicInteger();
     private final AtomicInteger mPollRssiLongIntervalMillis = new AtomicInteger();
     private boolean mIsPollRssiIntervalOverridden = false;
+    private final boolean mIsXrPeripheral;
     private final AtomicBoolean mIpReachabilityDisconnectEnabled = new AtomicBoolean(true);
     private final AtomicBoolean mIsBluetoothConnected = new AtomicBoolean(false);
     // Set default to false to check if the value will be overridden by WifiSettingConfigStore.
     private final AtomicBoolean mIsWepAllowed = new AtomicBoolean(false);
     private final AtomicBoolean mIsD2dStaConcurrencySupported = new AtomicBoolean(false);
     private final AtomicInteger mSendDhcpHostnameRestriction = new AtomicInteger();
+    private int mPreviouslyConnectedNetworkWrongPasswordThreshold = 3;
     private boolean mIsWpa3SaeUpgradeOffloadEnabled;
     private boolean mIsWpa3SaeH2eSupported;
-    private boolean mDisableFirmwareRoamingInIdleMode = false;
+    private boolean mIsMultiInternetSameBandConnectionAllowed;
+    private boolean mIsMultiInternetSameBssidConnectionAllowed;
     private final Map<String, List<String>> mCountryCodeToAfcServers;
     // This is set by WifiManager#setVerboseLoggingEnabled(int).
     private int mVerboseLoggingLevel = WifiManager.VERBOSE_LOGGING_LEVEL_DISABLED;
@@ -87,8 +92,16 @@ public class WifiGlobals {
                 R.integer.config_wifiPollRssiIntervalMilliseconds));
         mPollRssiLongIntervalMillis.set(mWifiResourceCache.getInteger(
                 R.integer.config_wifiPollRssiLongIntervalMilliseconds));
+        mPreviouslyConnectedNetworkWrongPasswordThreshold = mWifiResourceCache.getInteger(
+                R.integer.config_wifiPreviouslyConnectedNetworkWrongPasswordThreshold);
         mIsWpa3SaeH2eSupported = mWifiResourceCache
                 .getBoolean(R.bool.config_wifiSaeH2eSupported);
+        mIsMultiInternetSameBandConnectionAllowed = mWifiResourceCache.getBoolean(
+                R.bool.config_wifiMultiInternetSameBandConnectionAllowed);
+        mIsMultiInternetSameBssidConnectionAllowed = mWifiResourceCache.getBoolean(
+                R.bool.config_wifiMultiInternetSameBssidConnectionAllowed);
+        mIsXrPeripheral = mContext.getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_XR_PERIPHERAL);
         Set<String> unsupportedSsidPrefixes = new ArraySet<>(mWifiResourceCache.getStringArray(
                 R.array.config_wifiForceDisableMacRandomizationSsidPrefixList));
         mCountryCodeToAfcServers = getCountryCodeToAfcServersMap();
@@ -292,15 +305,6 @@ public class WifiGlobals {
     }
 
     /**
-     * Helper method to check whether this device should disable firmware roaming in idle mode.
-     * @return if the device should disable firmware roaming in idle mode.
-     */
-    public boolean isDisableFirmwareRoamingInIdleMode() {
-        return mWifiResourceCache
-                .getBoolean(R.bool.config_wifiDisableFirmwareRoamingInIdleMode);
-    }
-
-    /**
      * Get the configuration for whether Multi-internet are allowed to
      * connect simultaneously to both 5GHz high and 5GHz low.
      */
@@ -401,6 +405,14 @@ public class WifiGlobals {
         return mIsWpa3SaeH2eSupported;
     }
 
+    public boolean isMultiInternetSameBandConnectionAllowed() {
+        return mIsMultiInternetSameBandConnectionAllowed;
+    }
+
+    public boolean isMultiInternetSameBssidConnectionAllowed() {
+        return mIsMultiInternetSameBssidConnectionAllowed;
+    }
+
     /**
      * Helper method to enable WPA3 SAE Hash-to-Element support based on the supplicant aidl
      * version.
@@ -481,6 +493,10 @@ public class WifiGlobals {
     public boolean isP2pMacRandomizationSupported() {
         return mWifiResourceCache.getBoolean(
                 R.bool.config_wifi_p2p_mac_randomization_supported);
+    }
+
+    public int getPreviouslyConnectedNetworkWrongPasswordThreshold() {
+        return mPreviouslyConnectedNetworkWrongPasswordThreshold;
     }
 
     /** Get the regular (short) interval between RSSI polls, in milliseconds. */
@@ -624,6 +640,18 @@ public class WifiGlobals {
      * Returns whether the device supports device-to-device when infra STA is disabled.
      */
     public boolean isD2dSupportedWhenInfraStaDisabled() {
+        if (Flags.allowD2dWithoutStaOnXr()) {
+            if (!mWifiResourceCache
+                    .getBoolean(R.bool.config_wifiD2dAllowedControlSupportedWhenInfraStaDisabled)) {
+                return false;
+            }
+            if (mIsXrPeripheral) {
+                // Allowed for XR device
+                return true;
+            }
+            // For non-XR device, check if concurrency supported.
+            return !mIsD2dStaConcurrencySupported.get();
+        }
         return mWifiResourceCache
                 .getBoolean(R.bool.config_wifiD2dAllowedControlSupportedWhenInfraStaDisabled)
                 && !mIsD2dStaConcurrencySupported.get();
@@ -631,6 +659,13 @@ public class WifiGlobals {
 
     public boolean isNetworkSelectionSetTargetBssid() {
         return mWifiResourceCache.getBoolean(R.bool.config_wifiNetworkSelectionSetTargetBssid);
+    }
+
+    /**
+     * Checks if the device is configured to support supplicant-based roaming.
+     */
+    public boolean isSupplicantRoamingSupported() {
+        return mContext.getResources().getBoolean(R.bool.config_wifiSupplicantRoamingSupported);
     }
 
     /**
@@ -681,6 +716,17 @@ public class WifiGlobals {
         return mWifiResourceCache.getBoolean(R.bool.config_prioritizeExternalScorer);
     }
 
+    /**
+     * Returns true if the pre-evaluation is enabled.
+     *
+     * <p>Pre-evaluation is a feature that allows the scorer to evaluate networks before the
+     * connection. This helps to avoid unnecessary connection attempts to networks that are known to
+     * be bad.
+     */
+    public boolean isPreEvaluationEnabled() {
+        return mWifiResourceCache.getBoolean(R.bool.config_preEvaluationEnabled);
+    }
+
     /** Dump method for debugging */
     public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
         pw.println("Dump of WifiGlobals");
@@ -694,10 +740,16 @@ public class WifiGlobals {
         pw.println("mIsUsingExternalScorer="
                 + mIsUsingExternalScorer);
         pw.println("mIsWepAllowed=" + mIsWepAllowed.get());
-        pw.println("mDisableFirmwareRoamingInIdleMode=" + mDisableFirmwareRoamingInIdleMode);
         pw.println("IsD2dSupportedWhenInfraStaDisabled="
                 + isD2dSupportedWhenInfraStaDisabled());
+        if (Flags.allowD2dWithoutStaOnXr()) {
+            pw.println("mIsXrPeripheral=" + mIsXrPeripheral);
+        }
         pw.println("mIsWpa3SaeH2eSupported=" + mIsWpa3SaeH2eSupported);
+        pw.println("mIsMultiInternetSameBandConnectionAllowed="
+                + mIsMultiInternetSameBandConnectionAllowed);
+        pw.println("mIsMultiInternetSameBssidConnectionAllowed="
+                + mIsMultiInternetSameBssidConnectionAllowed);
         for (int i = 0; i < mCarrierSpecificEapFailureConfigMapPerCarrierId.size(); i++) {
             int carrierId = mCarrierSpecificEapFailureConfigMapPerCarrierId.keyAt(i);
             SparseArray<CarrierSpecificEapFailureConfig> perFailureMap =

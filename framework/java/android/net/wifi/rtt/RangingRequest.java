@@ -17,6 +17,7 @@
 package android.net.wifi.rtt;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -31,6 +32,8 @@ import android.net.wifi.aware.DiscoverySessionCallback;
 import android.net.wifi.aware.IdentityChangedListener;
 import android.net.wifi.aware.PeerHandle;
 import android.net.wifi.aware.WifiAwareManager;
+import android.net.wifi.usd.DiscoveryResult;
+import android.net.wifi.util.Environment;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Parcel;
@@ -106,7 +109,7 @@ public final class RangingRequest implements Parcelable {
     @FlaggedApi(Flags.FLAG_SECURE_RANGING)
     public static final int SECURITY_MODE_SECURE_AUTH = 2;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"SECURITY_MODE_"}, value = {SECURITY_MODE_OPEN, SECURITY_MODE_OPPORTUNISTIC,
             SECURITY_MODE_SECURE_AUTH})
     @Retention(RetentionPolicy.SOURCE)
@@ -143,7 +146,7 @@ public final class RangingRequest implements Parcelable {
     }
 
     /**
-     * Returns the minimum RTT burst size that can be used to determine a average range.
+     * Returns the maximum RTT burst size that can be used to determine a average range.
      *
      * @return the maximum RTT burst size that can be used
      */
@@ -151,13 +154,13 @@ public final class RangingRequest implements Parcelable {
         return MAX_RTT_BURST_SIZE;
     }
 
-    /** @hide */
+    @Hide
     public final List<ResponderConfig> mRttPeers;
 
-    /** @hide */
+    @Hide
     public final int mRttBurstSize;
 
-    /** @hide */
+    @Hide
     public final int mSecurityMode;
 
     /**
@@ -165,7 +168,7 @@ public final class RangingRequest implements Parcelable {
      */
     private @NonNull List<OuiKeyedData> mVendorData;
 
-    /** @hide */
+    @Hide
     private RangingRequest(List<ResponderConfig> rttPeers, int rttBurstSize,
             @SecurityMode int securityMode, @NonNull List<OuiKeyedData> vendorData) {
         mRttPeers = rttPeers;
@@ -178,8 +181,6 @@ public final class RangingRequest implements Parcelable {
      * Returns the list of RTT capable responding peers.
      *
      * @return the list of RTT capable responding peers in a common system representation
-     *
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -211,7 +212,6 @@ public final class RangingRequest implements Parcelable {
      * Builder#setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -222,6 +222,28 @@ public final class RangingRequest implements Parcelable {
             throw new UnsupportedOperationException();
         }
         return mVendorData;
+    }
+
+    /**
+     * Returns the list of USD peers in this ranging request.
+     *
+     * @return A list of {@link ResponderConfig} objects representing USD peers.
+     */
+    @SystemApi
+    @RequiresApi(37)
+    @FlaggedApi(Flags.FLAG_PROXIMITY_RANGING)
+    @NonNull
+    public List<ResponderConfig> getWifiUsdPeers() {
+        if (!Environment.isSdkNewerThanB()) {
+            throw new UnsupportedOperationException();
+        }
+        List<ResponderConfig> usdPeers = new ArrayList<>();
+        for (ResponderConfig peer : mRttPeers) {
+            if (peer.getUsdPeerId() != -1) {
+                usdPeers.add(peer);
+            }
+        }
+        return usdPeers;
     }
 
     @Override
@@ -250,7 +272,7 @@ public final class RangingRequest implements Parcelable {
         }
     };
 
-    /** @hide */
+    @Hide
     @Override
     public String toString() {
         StringJoiner sj = new StringJoiner(", ", "RangingRequest: mRttPeers=[", "]");
@@ -263,7 +285,7 @@ public final class RangingRequest implements Parcelable {
         return sj.toString();
     }
 
-    /** @hide */
+    @Hide
     public void enforceValidity(boolean awareSupported) {
         if (mRttPeers.size() > MAX_PEERS) {
             throw new IllegalArgumentException(
@@ -553,9 +575,9 @@ public final class RangingRequest implements Parcelable {
          * must be enabled on the discovery session:
          * <li>{@link android.net.wifi.aware.PublishConfig.Builder#setRangingEnabled(boolean)} for
          * publisher.</li>
-         * <li>Either {@link android.net.wifi.aware.SubscribeConfig.Builder#setMinDistanceMm(int)}
-         * or {@link android.net.wifi.aware.SubscribeConfig.Builder#setMaxDistanceMm(int)} must be
-         * set to enable ranging on subscriber </li>
+         * <li>{@link android.net.wifi.aware.SubscribeConfig.Builder#setEgressDistanceMm(int)}
+         * or {@link android.net.wifi.aware.SubscribeConfig.Builder#setIngressDistanceMm(int)} must
+         * be set to enable ranging on subscriber </li>
          *
          * @param peerHandle The peer handler of the peer Wi-Fi Aware device.
          * @return The builder, to facilitate chaining {@code builder.setXXX(..).setXXX(..)}.
@@ -569,12 +591,65 @@ public final class RangingRequest implements Parcelable {
         }
 
         /**
+         * Add a device specified by a {@link DiscoveryResult} to the list of devices with which
+         * to measure range.
+         * <p>
+         * The {@code peerInfo} is obtained as part of the Wi-Fi USD discovery
+         * process. E.g. using
+         * {@link android.net.wifi.usd.SubscribeSessionCallback
+         * #onServiceDiscovered(DiscoveryResult)} on the Subscriber(Seeker) Device and
+         * {@link android.net.wifi.usd.PublishSessionCallback#onPublishReplied(DiscoveryResult)}
+         * on the Publisher(Advertiser) Device.
+         * <p>
+         * Note: in order to use this API the device must support Wi-Fi USD
+         * {@link android.net.wifi.usd}. The device initiating the request can act as either a publisher or
+         * subscriber in a USD discovery session. For both requesting device and peer
+         * device, ranging must be enabled on the USD discovery session:
+         * {@link android.net.wifi.usd.PublishConfig.Builder#setProximityRangingEnabled(boolean)}
+         * for publisher and
+         * {@link android.net.wifi.usd.SubscribeConfig.Builder#setProximityRangingEnabled(boolean)}
+         * for subscriber.
+         *
+         * If both 11az and 11mc are supported by the local device and the USD peer, 11az
+         * non-trigger based ranging will be performed.
+         *
+         *
+         * @param peerInfo Information about an USD peer obtained in a
+         * {@link DiscoveryResult}.
+         * @param config The {@link ProximityDetectionConfig} for the ranging session.
+         * @param secureRangingConfig The {@link SecureRangingConfig} for the ranging session.
+         * @return The builder to facilitate chaining
+         *         {@code builder.setXXX(..).setXXX(..)}.
+         */
+        @SystemApi
+        @RequiresApi(37)
+        @FlaggedApi(Flags.FLAG_PROXIMITY_RANGING)
+        @NonNull
+        public Builder addWifiUsdPeer(@NonNull DiscoveryResult peerInfo,
+                @NonNull ProximityDetectionConfig config,
+                @NonNull SecureRangingConfig secureRangingConfig) {
+            if (!Environment.isSdkNewerThanB()) {
+                throw new UnsupportedOperationException();
+            }
+            if (peerInfo == null) {
+                throw new IllegalArgumentException("Null peer info");
+            }
+            if (config == null) {
+                throw new IllegalArgumentException("Null proximity detection config");
+            }
+            if (secureRangingConfig == null) {
+                throw new IllegalArgumentException("Null secure ranging config");
+            }
+            return addResponder(ResponderConfig
+                    .fromProximityDetectionPeer(peerInfo, config, secureRangingConfig));
+        }
+
+        /**
          * Set additional vendor-provided configuration data.
          *
          * @param vendorData List of {@link OuiKeyedData} containing the vendor-provided
          *     configuration data. Note that multiple elements with the same OUI are allowed.
          * @return Builder for chaining.
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

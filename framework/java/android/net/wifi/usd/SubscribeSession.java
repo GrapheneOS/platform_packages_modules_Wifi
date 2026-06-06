@@ -20,6 +20,7 @@ import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.RequiresApi;
 import android.annotation.RequiresPermission;
@@ -36,8 +37,6 @@ import java.util.function.Consumer;
 
 /**
  * A class to represent the USD Subscribe session.
- *
- * @hide
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @SystemApi
@@ -47,13 +46,13 @@ public class SubscribeSession {
     private final WeakReference<UsdManager> mUsdManager;
     private final int mSessionId;
 
-    /** @hide */
+    @Hide
     public SubscribeSession(@NonNull UsdManager usdManager, int sessionId) {
         mUsdManager = new WeakReference<>(usdManager);
         mSessionId = sessionId;
     }
 
-    /** @hide */
+    @Hide
     public int getSessionId() {
         return mSessionId;
     }

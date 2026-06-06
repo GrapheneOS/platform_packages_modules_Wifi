@@ -19,7 +19,7 @@ package {
 
 java_defaults {
     name: "wifi-module-sdk-version-defaults",
-    min_sdk_version: "30",
+    min_sdk_version: "31",
 }
 
 filegroup {
@@ -82,7 +82,7 @@ test_access_hidden_api_whitelist = [
 java_library {
     name: "wifi-modules-utils",
     sdk_version: "module_current",
-    min_sdk_version: "30",
+    min_sdk_version: "31",
     static_libs: [
         "modules-utils-build",
         "modules-utils-handlerexecutor",
@@ -110,8 +110,9 @@ java_defaults {
         "wifi-modules-utils",
         "PlatformProperties",
         "android.net.wifi.flags-aconfig-java",
-        "ranging_aconfig_flags_lib",
+        "com.android.ranging.flags.ranging-aconfig-java-export",
         "android.security.flags-aconfig-java-export",
+        "device_policy_aconfig_flags_java_export",
     ],
     libs: [
         "androidx.annotation_annotation",

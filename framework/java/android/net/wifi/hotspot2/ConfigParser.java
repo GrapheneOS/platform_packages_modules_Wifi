@@ -16,6 +16,7 @@
 
 package android.net.wifi.hotspot2;
 
+import android.annotation.Hide;
 import android.net.wifi.hotspot2.omadm.PpsMoParser;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -99,9 +100,7 @@ public final class ConfigParser {
         public String encodingType = null;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public ConfigParser() {}
 
     /**

@@ -16,6 +16,7 @@
 
 package com.android.server.wifi;
 
+import android.annotation.Hide;
 import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.PendingIntent;
@@ -26,6 +27,7 @@ import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.net.wifi.WifiContext;
 import android.provider.Settings;
+import android.util.Log;
 
 import androidx.annotation.Keep;
 
@@ -115,14 +117,17 @@ public class WifiSettingsStore {
     public static final int NOTIFICATION_SHOWN = 1;
 
     /**
-     * @hide constant copied from {@link Settings.Global}
+     * constant copied from {@link Settings.Global}
      * TODO(b/274636414): Migrate to official API in Android V.
      */
+    @Hide
     static final String SETTINGS_SATELLITE_MODE_RADIOS = "satellite_mode_radios";
+
     /**
-     * @hide constant copied from {@link Settings.Global}
+     * constant copied from {@link Settings.Global}
      * TODO(b/274636414): Migrate to official API in Android V.
      */
+    @Hide
     static final String SETTINGS_SATELLITE_MODE_ENABLED = "satellite_mode_enabled";
 
     /* Persisted state that tracks the wifi & airplane interaction from settings */
@@ -228,6 +233,11 @@ public class WifiSettingsStore {
     }
 
     private void showNotification(int titleId, int messageId) {
+        if (mDeviceConfigFacade.suppressApmWifiNotificationOnRestrictedWatches()
+                && mFrameworkFacade.isRestrictedMode(mContext)) {
+            Log.i(TAG, "Suppressing APM Wi-Fi notification in restricted mode");
+            return;
+        }
         String settingsPackage = mFrameworkFacade.getSettingsPackageName(mContext);
         if (settingsPackage == null) return;
 

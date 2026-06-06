@@ -18,6 +18,7 @@ package android.net.wifi.rtt;
 
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -117,9 +118,8 @@ public final class ResponderLocation implements Parcelable {
 
     /**
      * The Altitude value is interpreted based on the Altitude Type, and the selected mDatum.
-     *
-     * @hide
      */
+    @Hide
     @Retention(SOURCE)
     @IntDef({ALTITUDE_UNDEFINED, ALTITUDE_METERS, ALTITUDE_FLOORS})
     public @interface AltitudeType {
@@ -137,9 +137,8 @@ public final class ResponderLocation implements Parcelable {
 
     /**
      * The Datum value determines how coordinates are organized in relation to the real world.
-     *
-     * @hide
      */
+    @Hide
     @Retention(SOURCE)
     @IntDef({DATUM_UNDEFINED, DATUM_WGS84, DATUM_NAD83_NAV88, DATUM_NAD83_MLLW})
     public @interface DatumType {
@@ -188,9 +187,8 @@ public final class ResponderLocation implements Parcelable {
 
     /**
      * The Expected-To-Move value determines how mobile we expect the STA to be.
-     *
-     * @hide
      */
+    @Hide
     @Retention(SOURCE)
     @IntDef({LOCATION_FIXED, LOCATION_VARIABLE, LOCATION_MOVEMENT_UNKNOWN, LOCATION_RESERVED})
     public @interface ExpectedToMoveType {
@@ -302,9 +300,8 @@ public final class ResponderLocation implements Parcelable {
      *
      * @param lciBuffer the bytes received in the LCI Measurement Report Information Element
      * @param lcrBuffer the bytes received in the LCR Measurement Report Information Element
-     *
-     * @hide
      */
+    @Hide
     public ResponderLocation(byte[] lciBuffer, byte[] lcrBuffer) {
         boolean isLciIeValid = false;
         boolean isLcrIeValid = false;
@@ -938,9 +935,8 @@ public final class ResponderLocation implements Parcelable {
 
     /**
      * Sets the LCR Civic Location subelement field to the default undefined value.
-     *
-     * @hide
      */
+    @Hide
     public void setCivicLocationSubelementDefaults() {
         mIsLocationCivicValid = false;
         mCivicLocationCountryCode = "";
@@ -1018,9 +1014,8 @@ public final class ResponderLocation implements Parcelable {
      * @return true if the ResponderLocation object is valid and contains useful information
      * relevant to the location of the Responder. If this is ever false, this object will not be
      * available to developers, and have a null value.
-     *
-     * @hide
      */
+    @Hide
     public boolean isValid() {
         return mIsValid;
     }
@@ -1174,9 +1169,8 @@ public final class ResponderLocation implements Parcelable {
      * (see 802.11REVmc Section 11.12.3 - Registered STA Operation).
      * <p>
      * Only valid if {@link #isLciSubelementValid()} returns true, or will throw an exception.
-     *
-     * @hide
      */
+    @Hide
     public boolean getRegisteredLocationDseIndication() {
         if (!mIsLciValid) {
             throw new IllegalStateException(
@@ -1192,9 +1186,8 @@ public final class ResponderLocation implements Parcelable {
      * (see 802.11REVmc Section 11.12.3 - Registered STA Operation).
      * <p>
      * Only valid if {@link #isLciSubelementValid()} returns true, or will throw an exception.
-     *
-     * @hide
      */
+    @Hide
     public boolean getDependentStationIndication() {
         if (!mIsLciValid) {
             throw new IllegalStateException(
@@ -1312,9 +1305,8 @@ public final class ResponderLocation implements Parcelable {
     /**
      * @return true if the location information received from the responder can be
      * retransmitted to another device, physically separate from the one that received it.
-     *
-     * @hide
      */
+    @Hide
     public boolean getRetransmitPolicyIndication() {
         return mUsageRetransmit;
     }
@@ -1322,17 +1314,14 @@ public final class ResponderLocation implements Parcelable {
     /**
      * @return true if location-data received should expire (and be deleted)
      * by the time provided in the getRelativeExpirationTimeHours() method.
-     *
-     * @hide
      */
+    @Hide
     public boolean getRetentionExpiresIndication() {
         return mUsageRetentionExpires;
     }
 
     /**
      * @return true if there is extra location info available on association.
-     *
-     * @hide
      */
     @SystemApi
     public boolean getExtraInfoOnAssociationIndication() {
@@ -1384,9 +1373,8 @@ public final class ResponderLocation implements Parcelable {
      * @return the civic location two upper-case ASCII character country code defined in ISO 3166.
      *
      * <p> Will return a {@code null} when there is no country code defined.
-     *
-     * @hide
      */
+    @Hide
     @Nullable
     public String getCivicLocationCountryCode() {
         return mCivicLocationCountryCode;
@@ -1398,9 +1386,8 @@ public final class ResponderLocation implements Parcelable {
      * <p> Will return a {@code null} when there is no value associated with the key provided.
      *
      * @param key used to find a corresponding value in the Civic Location Tuple list
-     *
-     * @hide
      */
+    @Hide
     @Nullable
     public String getCivicLocationElementValue(@CivicLocationKeysType int key) {
         return mCivicLocation.getCivicElementValue(key);

@@ -17,6 +17,7 @@
 package android.net.wifi.p2p.nsd;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -43,9 +44,9 @@ import java.util.Objects;
  * <p>For the purpose of creating a UPnP or Bonjour service request, use
  * {@link WifiP2pUpnpServiceRequest} or {@link WifiP2pDnsSdServiceRequest} respectively.
  *
- * {@see WifiP2pManager}
- * {@see WifiP2pUpnpServiceRequest}
- * {@see WifiP2pDnsSdServiceRequest}
+ * @see WifiP2pManager
+ * @see WifiP2pUpnpServiceRequest
+ * @see WifiP2pDnsSdServiceRequest
  */
 public class WifiP2pServiceRequest implements Parcelable {
 
@@ -98,8 +99,8 @@ public class WifiP2pServiceRequest implements Parcelable {
      *
      * @param protocolType service discovery protocol.
      * @param query The part of service specific query.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.P, trackingBug = 115609023)
     protected WifiP2pServiceRequest(int protocolType, String query) {
         validateQuery(query);
@@ -138,8 +139,8 @@ public class WifiP2pServiceRequest implements Parcelable {
      * Return transaction id.
      *
      * @return transaction id
-     * @hide
      */
+    @Hide
     public int getTransactionId() {
         return mTransId;
     }
@@ -148,8 +149,8 @@ public class WifiP2pServiceRequest implements Parcelable {
      * Set transaction id.
      *
      * @param id
-     * @hide
      */
+    @Hide
     public void setTransactionId(int id) {
         mTransId = id;
     }
@@ -165,8 +166,8 @@ public class WifiP2pServiceRequest implements Parcelable {
      * </pre>
      *
      * @return wpa_supplicant request string.
-     * @hide
      */
+    @Hide
     public String getSupplicantQuery() {
         StringBuffer sb = new StringBuffer();
         // length is retained as little endian format.
@@ -186,8 +187,8 @@ public class WifiP2pServiceRequest implements Parcelable {
      * This ID is used to match the USD based service request/response frames.
      *
      * @return A nonzero ID in the range of 1 to 255 when the session is running.
-     * @hide
      */
+    @Hide
     public int getUsdSessionId() {
         return mUsdSessionId;
     }
@@ -197,8 +198,8 @@ public class WifiP2pServiceRequest implements Parcelable {
      * Default value is zero.
      *
      * @param sessionId nonzero session ID is set when the USD session for this service is started.
-     * @hide
      */
+    @Hide
     public void setUsdSessionId(int sessionId) {
         mUsdSessionId = sessionId;
     }
@@ -321,10 +322,14 @@ public class WifiP2pServiceRequest implements Parcelable {
          * Not compare transaction id.
          * Transaction id may be changed on each service discovery operation.
          */
+        boolean usdConfigEquals = true;
+        if (Environment.isSdkAtLeastB() && Flags.wifiDirectR2()) {
+            usdConfigEquals = Objects.equals(mUsdServiceConfig, req.mUsdServiceConfig);
+        }
         return mProtocolType == req.mProtocolType
                 && mLength == req.mLength
                 && Objects.equals(mQuery, req.mQuery)
-                && Objects.equals(mUsdServiceConfig, req.mUsdServiceConfig);
+                && usdConfigEquals;
    }
 
     @Override
@@ -333,16 +338,24 @@ public class WifiP2pServiceRequest implements Parcelable {
         result = 31 * result + mProtocolType;
         result = 31 * result + mLength;
         result = 31 * result + (mQuery == null ? 0 : mQuery.hashCode());
-        result = 31 * result + (mUsdServiceConfig == null ? 0 : mUsdServiceConfig.hashCode());
+        if (Environment.isSdkAtLeastB() && Flags.wifiDirectR2()) {
+            result = 31 * result + (mUsdServiceConfig == null ? 0 : mUsdServiceConfig.hashCode());
+        }
         return result;
     }
 
-    /** Implement the Parcelable interface {@hide} */
+    /**
+     * Implement the Parcelable interface
+     */
+    @Hide
     public int describeContents() {
         return 0;
     }
 
-    /** Implement the Parcelable interface {@hide} */
+    /**
+     * Implement the Parcelable interface
+     */
+    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mProtocolType);
         dest.writeInt(mLength);
@@ -354,7 +367,10 @@ public class WifiP2pServiceRequest implements Parcelable {
         }
     }
 
-    /** Implement the Parcelable interface {@hide} */
+    /**
+     * Implement the Parcelable interface
+     */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public static final @android.annotation.NonNull Creator<WifiP2pServiceRequest> CREATOR =
             new Creator<WifiP2pServiceRequest>() {

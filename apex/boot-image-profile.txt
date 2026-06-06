@@ -1,0 +1,96 @@
+#
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+HSPLandroid/net/wifi/ParcelUtil;->readOuiKeyedDataList(Landroid/os/Parcel;)Ljava/util/List;
+HSPLandroid/net/wifi/WifiInfo$1;->createFromParcel(Landroid/os/Parcel;)Landroid/net/wifi/WifiInfo;+]Landroid/os/Parcelable$Creator;Landroid/net/wifi/SupplicantState$1;,Landroid/net/wifi/WifiSsid$1;
+HSPLandroid/net/wifi/WifiInfo;-><init>()V
+Landroid/net/wifi/IWifiManager$Stub;
+Landroid/net/wifi/IWifiManager;
+Landroid/net/wifi/IWifiScanner$Stub;
+Landroid/net/wifi/IWifiScanner;
+Landroid/net/wifi/MloLink;
+Landroid/net/wifi/OuiKeyedData;
+Landroid/net/wifi/ParcelUtil;
+Landroid/net/wifi/RttManager;
+Landroid/net/wifi/ScanResult;
+Landroid/net/wifi/SecurityParams;
+Landroid/net/wifi/SoftApConfiguration$$ExternalSyntheticLambda0;
+Landroid/net/wifi/SoftApConfiguration$1;
+Landroid/net/wifi/SoftApConfiguration-IA;
+Landroid/net/wifi/SoftApConfiguration;
+Landroid/net/wifi/SupplicantState;
+Landroid/net/wifi/WifiConfiguration$$ExternalSyntheticLambda0;
+Landroid/net/wifi/WifiConfiguration$$ExternalSyntheticLambda1;
+Landroid/net/wifi/WifiConfiguration$$ExternalSyntheticLambda2;
+Landroid/net/wifi/WifiConfiguration$$ExternalSyntheticLambda3;
+Landroid/net/wifi/WifiConfiguration$$ExternalSyntheticLambda4;
+Landroid/net/wifi/WifiConfiguration$1;
+Landroid/net/wifi/WifiConfiguration$AuthAlgorithm;
+Landroid/net/wifi/WifiConfiguration$GroupCipher;
+Landroid/net/wifi/WifiConfiguration$GroupMgmtCipher;
+Landroid/net/wifi/WifiConfiguration$KeyMgmt;
+Landroid/net/wifi/WifiConfiguration$NetworkSelectionStatus;
+Landroid/net/wifi/WifiConfiguration$PairwiseCipher;
+Landroid/net/wifi/WifiConfiguration$Protocol;
+Landroid/net/wifi/WifiConfiguration$RecentFailure;
+Landroid/net/wifi/WifiConfiguration$SuiteBCipher;
+Landroid/net/wifi/WifiConfiguration-IA;
+Landroid/net/wifi/WifiConfiguration;
+Landroid/net/wifi/WifiEnterpriseConfig$1;
+Landroid/net/wifi/WifiEnterpriseConfig$Eap;
+Landroid/net/wifi/WifiEnterpriseConfig$Phase2;
+Landroid/net/wifi/WifiEnterpriseConfig$SupplicantLoader;
+Landroid/net/wifi/WifiEnterpriseConfig$SupplicantSaver;
+Landroid/net/wifi/WifiEnterpriseConfig;
+Landroid/net/wifi/WifiFrameworkInitializer$$ExternalSyntheticLambda0;
+Landroid/net/wifi/WifiFrameworkInitializer$$ExternalSyntheticLambda1;
+Landroid/net/wifi/WifiFrameworkInitializer$$ExternalSyntheticLambda2;
+Landroid/net/wifi/WifiFrameworkInitializer$$ExternalSyntheticLambda3;
+Landroid/net/wifi/WifiFrameworkInitializer$$ExternalSyntheticLambda4;
+Landroid/net/wifi/WifiFrameworkInitializer$$ExternalSyntheticLambda5;
+Landroid/net/wifi/WifiFrameworkInitializer$$ExternalSyntheticLambda6;
+Landroid/net/wifi/WifiFrameworkInitializer;
+Landroid/net/wifi/WifiInfo$1;
+Landroid/net/wifi/WifiInfo$2;
+Landroid/net/wifi/WifiInfo;
+Landroid/net/wifi/WifiManager;
+Landroid/net/wifi/WifiScanner;
+Landroid/net/wifi/WifiSsid$1;
+Landroid/net/wifi/WifiSsid-IA;
+Landroid/net/wifi/WifiSsid;
+Landroid/net/wifi/aware/IWifiAwareManager$Stub;
+Landroid/net/wifi/aware/IWifiAwareManager;
+Landroid/net/wifi/aware/WifiAwareManager;
+Landroid/net/wifi/p2p/IWifiP2pManager$Stub;
+Landroid/net/wifi/p2p/IWifiP2pManager;
+Landroid/net/wifi/p2p/WifiP2pManager;
+Landroid/net/wifi/rtt/IWifiRttManager$Stub;
+Landroid/net/wifi/rtt/IWifiRttManager;
+Landroid/net/wifi/rtt/WifiRttManager;
+Landroid/net/wifi/usd/IUsdManager$Stub;
+Landroid/net/wifi/usd/IUsdManager;
+Landroid/net/wifi/usd/UsdManager;
+Landroid/net/wifi/util/Environment;
+Landroid/net/wifi/util/HexEncoding;
+Lcom/android/wifi/x/android/net/wifi/flags/FeatureFlags;
+Lcom/android/wifi/x/android/net/wifi/flags/FeatureFlagsImpl;
+Lcom/android/wifi/x/android/net/wifi/flags/Flags;
+Lcom/android/wifi/x/android/sysprop/VndkProperties;
+Lcom/android/wifi/x/com/android/modules/utils/build/SdkLevel;
+Lcom/android/wifi/x/com/android/net/module/util/Inet4AddressUtils;
+Lcom/android/wifi/x/com/android/net/module/util/MacAddressUtils;
+Lcom/android/wifi/x/com/android/wifi/flags/FeatureFlags;
+Lcom/android/wifi/x/com/android/wifi/flags/FeatureFlagsImpl;
+Lcom/android/wifi/x/com/android/wifi/flags/Flags;

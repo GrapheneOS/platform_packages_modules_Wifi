@@ -19,41 +19,28 @@ import logging
 
 from android.platform.test.annotations import ApiTest
 from mobly import asserts
-from mobly import base_test
 from mobly import records
 from mobly import test_runner
 from mobly import utils
 from mobly.controllers import android_device
+from snippet_uiautomator import uiautomator
 import wifi_test_utils
 
 from direct import constants
 from direct import p2p_utils
+from direct.wifi_direct_test_base import WifiDirectTestBase
 
 
-class GroupOwnerNegotiationTest(base_test.BaseTestClass):
+class GroupOwnerNegotiationTest(WifiDirectTestBase):
     """Group owner negotiation tests."""
 
-    ads: Sequence[android_device.AndroidDevice]
     requester_ad: android_device.AndroidDevice
     responder_ad: android_device.AndroidDevice
 
-    def setup_class(self) -> None:
-        super().setup_class()
-        self.ads = self.register_controller(android_device, min_number=2)
+    def setup_roles(self) -> None:
         self.responder_ad, self.requester_ad, *_ = self.ads
-        self.responder_ad.debug_tag = f'{self.responder_ad.serial}(Responder)'
-        self.requester_ad.debug_tag = f'{self.requester_ad.serial}(Requester)'
-        utils.concurrent_exec(
-            self._setup_device,
-            param_list=[[ad] for ad in self.ads],
-            raise_on_exception=True,
-        )
-
-    def _setup_device(self, ad: android_device.AndroidDevice) -> None:
-        ad.load_snippet('wifi', constants.WIFI_SNIPPET_PACKAGE_NAME)
-        wifi_test_utils.enable_wifi_verbose_logging(ad)
-        wifi_test_utils.set_screen_on_and_unlock(ad)
-        wifi_test_utils.restart_wifi_and_disable_connection_scan(ad)
+        self.responder_ad.debug_tag = f'{self.responder_ad.serial}-Responder'
+        self.requester_ad.debug_tag = f'{self.requester_ad.serial}-Requester'
 
     @ApiTest([
         'android.net.wifi.p2p.WifiP2pManager#connect(android.net.wifi.p2p.WifiP2pManager.Channel, android.net.wifi.p2p.WifiP2pConfig, android.net.wifi.p2p.WifiP2pManager.ActionListener)',
@@ -93,7 +80,12 @@ class GroupOwnerNegotiationTest(base_test.BaseTestClass):
             device_address=responder.p2p_device.device_address,
             wps_setup=constants.WpsInfo.PBC,
         )
-        p2p_utils.p2p_connect(requester, responder, p2p_config)
+        p2p_utils.p2p_connect(
+            requester,
+            responder,
+            p2p_config,
+            hsv_output_path=self.current_test_info.output_path,
+        )
 
         requester.ad.log.info('Disconnecting the peer device.')
         p2p_utils.remove_group_and_verify_disconnected(
@@ -137,37 +129,19 @@ class GroupOwnerNegotiationTest(base_test.BaseTestClass):
             device_address=responder.p2p_device.device_address,
             wps_setup=constants.WpsInfo.DISPLAY,
         )
-        p2p_utils.p2p_connect(requester, responder, p2p_config)
+        p2p_utils.p2p_connect(
+            requester,
+            responder,
+            p2p_config,
+            hsv_output_path=self.current_test_info.output_path,
+        )
 
         requester.ad.log.info('Disconnecting the peer device.')
         p2p_utils.remove_group_and_verify_disconnected(
             requester, responder, is_group_negotiation=True
         )
 
-    def _teardown_device(self, ad: android_device.AndroidDevice):
-        try:
-            p2p_utils.teardown_wifi_p2p(ad)
-        finally:
-            ad.services.create_output_excerpts_all(self.current_test_info)
 
-    def teardown_test(self) -> None:
-        utils.concurrent_exec(
-            self._teardown_device,
-            param_list=[[ad] for ad in self.ads],
-            raise_on_exception=True,
-        )
-
-    def teardown_class(self):
-        utils.concurrent_exec(
-            wifi_test_utils.restore_wifi_auto_join,
-            param_list=[[ad] for ad in self.ads],
-            raise_on_exception=True,
-        )
-
-    def on_fail(self, record: records.TestResult) -> None:
-        wifi_test_utils.take_bug_reports(
-            self.ads, destination=self.current_test_info.output_path
-        )
 
 
 if __name__ == '__main__':

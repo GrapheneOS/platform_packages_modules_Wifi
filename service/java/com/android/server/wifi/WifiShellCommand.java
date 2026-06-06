@@ -17,6 +17,7 @@
 package com.android.server.wifi;
 
 import static android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET;
+import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED;
 import static android.net.NetworkCapabilities.NET_CAPABILITY_OEM_PAID;
 import static android.net.NetworkCapabilities.NET_CAPABILITY_OEM_PRIVATE;
 import static android.net.NetworkCapabilities.NET_CAPABILITY_TRUSTED;
@@ -36,7 +37,9 @@ import static android.net.wifi.WifiManager.WIFI_STATE_ENABLED;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_SK_128;
 import static android.net.wifi.aware.PublishConfig.PUBLISH_TYPE_SOLICITED;
+import static android.net.wifi.aware.PublishConfig.PUBLISH_TYPE_UNSOLICITED;
 import static android.net.wifi.aware.SubscribeConfig.SUBSCRIBE_TYPE_ACTIVE;
+import static android.net.wifi.aware.SubscribeConfig.SUBSCRIBE_TYPE_PASSIVE;
 
 import static com.android.server.wifi.HalDeviceManager.HDM_CREATE_IFACE_AP;
 import static com.android.server.wifi.HalDeviceManager.HDM_CREATE_IFACE_AP_BRIDGE;
@@ -45,13 +48,15 @@ import static com.android.server.wifi.HalDeviceManager.HDM_CREATE_IFACE_P2P;
 import static com.android.server.wifi.HalDeviceManager.HDM_CREATE_IFACE_STA;
 import static com.android.server.wifi.SelfRecovery.REASON_API_CALL;
 
+import android.annotation.RequiresNoPermission;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.hardware.display.DisplayManager;
+import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationManager;
+import android.net.ConnectivityDiagnosticsManager;
 import android.net.ConnectivityManager;
 import android.net.MacAddress;
 import android.net.Network;
@@ -63,6 +68,7 @@ import android.net.TetheringManager.TetheringRequest;
 import android.net.wifi.IActionListener;
 import android.net.wifi.IDppCallback;
 import android.net.wifi.ILastCallerListener;
+import android.net.wifi.ILocalOnlyDisconnectionStatusListener;
 import android.net.wifi.ILocalOnlyHotspotCallback;
 import android.net.wifi.IPnoScanResultsCallback;
 import android.net.wifi.IScoreUpdateObserver;
@@ -100,6 +106,7 @@ import android.net.wifi.aware.WifiAwareDataPathSecurityConfig;
 import android.net.wifi.aware.WifiAwareManager;
 import android.net.wifi.aware.WifiAwareNetworkSpecifier;
 import android.net.wifi.aware.WifiAwareSession;
+import android.net.wifi.nl80211.WifiNl80211Manager;
 import android.net.wifi.util.ScanResultUtil;
 import android.net.wifi.util.WifiResourceCache;
 import android.os.Binder;
@@ -115,11 +122,11 @@ import android.telephony.PhysicalChannelConfig;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
+import android.util.ArraySet;
 import android.util.Log;
 import android.util.Pair;
 import android.util.SparseArray;
 import android.util.SparseIntArray;
-import android.view.Display;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -137,7 +144,12 @@ import com.android.server.wifi.coex.CoexManager;
 import com.android.server.wifi.coex.CoexUtils;
 import com.android.server.wifi.hal.WifiChip;
 import com.android.server.wifi.hotspot2.NetworkDetail;
+import com.android.server.wifi.nl80211.DeviceWiphyCapabilities;
+import com.android.server.wifi.nl80211.NativeScanResult;
 import com.android.server.wifi.nl80211.Nl80211Native;
+import com.android.server.wifi.nl80211.Nl80211Utils;
+import com.android.server.wifi.nl80211.PnoNetwork;
+import com.android.server.wifi.nl80211.PnoSettings;
 import com.android.server.wifi.util.ApConfigUtil;
 import com.android.server.wifi.util.ArrayUtils;
 
@@ -175,6 +187,8 @@ import java.util.stream.Collectors;
 public class WifiShellCommand extends BasicShellCommandHandler {
     @VisibleForTesting
     public static String SHELL_PACKAGE_NAME = "com.android.shell";
+    // Use this package name when posted call to wifi thread needs to run checkPackage.
+    public static String WIFI_SERVICE_PACKAGE_NAME = "android";
 
     // These don't require root access.
     // However, these do perform permission checks in the corresponding WifiService methods.
@@ -218,11 +232,56 @@ public class WifiShellCommand extends BasicShellCommandHandler {
             "get-overlay-config-values",
             "get-carrier-network-offload",
             "list-interface-names",
+            "get-power-stats",
     };
 
     private static final Map<String, Pair<NetworkRequest, ConnectivityManager.NetworkCallback>>
             sActiveRequests = new ConcurrentHashMap<>();
 
+    private static final ConnectivityManager.NetworkCallback sRestrictedNetworkCallback =
+            new ConnectivityManager.NetworkCallback();
+    private static final NetworkRequest sNetworkRequestForInternet = new NetworkRequest.Builder()
+            .clearCapabilities()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addTransportType(TRANSPORT_WIFI)
+            .build();
+
+    private static final ILocalOnlyDisconnectionStatusListener.Stub
+            sLocalOnlyDisconnectionStatusListener =
+            new ILocalOnlyDisconnectionStatusListener.Stub() {
+                @Override
+                @RequiresNoPermission
+                public void onDisconnectionStatus(WifiNetworkSpecifier wifiNetworkSpecifier,
+                        boolean isTriggeredByUser, int reason) throws RemoteException {
+                    Log.i(TAG, "LocalOnlyDisconnectionStatusListener: SSID="
+                            + wifiNetworkSpecifier.wifiConfiguration.SSID
+                            + " isTriggeredByUser=" + isTriggeredByUser
+                            + " reason=" + reason);
+                }
+            };
+    private static final ConnectivityDiagnosticsManager.ConnectivityDiagnosticsCallback
+            sConnectivityDiagnosticsCallback =
+            new ConnectivityDiagnosticsManager.ConnectivityDiagnosticsCallback() {
+                @Override
+                public void onConnectivityReportAvailable(
+                        @NonNull ConnectivityDiagnosticsManager.ConnectivityReport report) {
+                    Log.i(TAG, "ConnectivityDiagnosticsCallback onConnectivityReportAvailable");
+                }
+
+                @Override
+                public void onDataStallSuspected(
+                        @NonNull ConnectivityDiagnosticsManager.DataStallReport report) {
+                    Log.i(TAG, "ConnectivityDiagnosticsCallback onDataStallSuspected");
+                }
+
+                @Override
+                public void onNetworkConnectivityReported(
+                        @NonNull Network network, boolean hasConnectivity) {
+                    Log.i(TAG, "ConnectivityDiagnosticsCallback onNetworkConnectivityReported "
+                            + "hasConnectivity=" + hasConnectivity);
+                }
+            };
     private final ActiveModeWarden mActiveModeWarden;
     private final WifiGlobals mWifiGlobals;
     private final WifiLockManager mWifiLockManager;
@@ -235,6 +294,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
     private final WifiServiceImpl mWifiService;
     private final WifiContext mContext;
     private final ConnectivityManager mConnectivityManager;
+    private final ConnectivityDiagnosticsManager mConnectivityDiagnosticsManager;
     private final WifiCarrierInfoManager mWifiCarrierInfoManager;
     private final WifiNetworkFactory mWifiNetworkFactory;
     private final SelfRecovery mSelfRecovery;
@@ -473,6 +533,11 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     + " targetBssid=" + targetBssid);
         }
 
+        @Override
+        public void onL3DataStallSuspected(int sessionId) {
+            Log.i(TAG, "onL3DataStallSuspected:" + " sessionId=" + sessionId);
+        }
+
         public Integer getSessionId() {
             return mSessionId;
         }
@@ -498,6 +563,8 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         mWifiService = wifiService;
         mContext = context;
         mConnectivityManager = context.getSystemService(ConnectivityManager.class);
+        mConnectivityDiagnosticsManager = context.getSystemService(
+                ConnectivityDiagnosticsManager.class);
         mWifiCarrierInfoManager = wifiInjector.getWifiCarrierInfoManager();
         mWifiNetworkFactory = wifiInjector.getWifiNetworkFactory();
         mSelfRecovery = wifiInjector.getSelfRecovery();
@@ -511,7 +578,10 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         mDeviceConfig = wifiInjector.getDeviceConfigFacade();
         mAfcManager = wifiInjector.getAfcManager();
         mNl80211Native = wifiInjector.getNl80211Native();
-        mWifiAwareManager = context.getSystemService(WifiAwareManager.class);
+        mWifiAwareManager = context.getPackageManager().hasSystemFeature(
+                PackageManager.FEATURE_WIFI_AWARE)
+                ? context.getSystemService(WifiAwareManager.class)
+                : null;
     }
 
     private String getOpModeName(@WifiAvailableChannel.OpMode int mode) {
@@ -1006,7 +1076,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     return 0;
                 }
                 case "reload-resources": {
-                    mContext.resetResourceCache();
+                    mContext.resetResourceApk();
                     return 0;
                 }
                 case "force-country-code": {
@@ -1069,10 +1139,42 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     if (ApConfigUtil.isWpa3SaeSupported(mContext)) {
                         pw.println("wifi_softap_wpa3_sae_supported");
                     }
-                    if (mWifiService.isFeatureSupported(WifiManager.WIFI_FEATURE_BRIDGED_AP)) {
+                    boolean areBoth24GAnd5GBandAvailableOnSap = false;
+                    try {
+                        Bundle extras = new Bundle();
+                        if (SdkLevel.isAtLeastS()) {
+                            List<WifiAvailableChannel> usable24GChannels = null;
+                            List<WifiAvailableChannel> usable5GChannels = null;
+                            extras.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                                    mContext.getAttributionSource());
+                            usable24GChannels =
+                                    mWifiService.getUsableChannels(WifiScanner.WIFI_BAND_24_GHZ,
+                                            WifiAvailableChannel.OP_MODE_SAP,
+                                            WifiAvailableChannel.FILTER_REGULATORY,
+                                            SHELL_PACKAGE_NAME,
+                                            extras);
+                            usable5GChannels =
+                                    mWifiService.getUsableChannels(
+                                            WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
+                                            WifiAvailableChannel.OP_MODE_SAP,
+                                            WifiAvailableChannel.FILTER_REGULATORY,
+                                            SHELL_PACKAGE_NAME,
+                                            extras);
+                            if (usable24GChannels != null && usable24GChannels.size() != 0
+                                    && usable5GChannels != null && usable5GChannels.size() != 0) {
+                                areBoth24GAnd5GBandAvailableOnSap = true;
+                            }
+                        }
+                    } catch (UnsupportedOperationException e) {
+                    }
+                    if (areBoth24GAnd5GBandAvailableOnSap
+                            && mWifiService.isFeatureSupported(
+                                    WifiManager.WIFI_FEATURE_BRIDGED_AP)) {
                         pw.println("wifi_softap_bridged_ap_supported");
                     }
-                    if (mWifiService.isFeatureSupported(WifiManager.WIFI_FEATURE_STA_BRIDGED_AP)) {
+                    if (areBoth24GAnd5GBandAvailableOnSap
+                            && mWifiService.isFeatureSupported(
+                                    WifiManager.WIFI_FEATURE_STA_BRIDGED_AP)) {
                         pw.println("wifi_softap_bridged_ap_with_sta_supported");
                     }
                     if (mWifiNative.isMLDApSupportMLO()) {
@@ -1244,7 +1346,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                         return -1;
                     }
                     int errorCode = mWifiService.addNetworkSuggestions(
-                            new ParceledListSlice(List.of(suggestion)), SHELL_PACKAGE_NAME, null);
+                            List.of(suggestion), SHELL_PACKAGE_NAME, null);
                     if (errorCode != WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS) {
                         pw.println("Add network suggestion failed with error code: " + errorCode);
                         return -1;
@@ -1294,8 +1396,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                         pw.println("No matching suggestion to remove");
                         return -1;
                     }
-                    mWifiService.removeNetworkSuggestions(
-                            new ParceledListSlice<>(List.of(suggestion)),
+                    mWifiService.removeNetworkSuggestions(List.of(suggestion),
                             SHELL_PACKAGE_NAME, actionCode);
                     // untrusted/oem-paid networks need a corresponding NetworkRequest.
                     if (suggestion.isUntrusted()
@@ -1313,9 +1414,8 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     return 0;
                 }
                 case "remove-all-suggestions":
-                    mWifiService.removeNetworkSuggestions(
-                            new ParceledListSlice<>(Collections.emptyList()), SHELL_PACKAGE_NAME,
-                            WifiManager.ACTION_REMOVE_SUGGESTION_DISCONNECT);
+                    mWifiService.removeNetworkSuggestions(Collections.emptyList(),
+                            SHELL_PACKAGE_NAME, WifiManager.ACTION_REMOVE_SUGGESTION_DISCONNECT);
                     return 0;
                 case "clear-all-suggestions":
                     mWifiThreadRunner.post(() -> mWifiNetworkSuggestionsManager.clear(),
@@ -1343,6 +1443,64 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                 case "allow-root-to-get-local-only-cmm": {
                     boolean enabled = getNextArgRequiredTrueOrFalse("enabled", "disabled");
                     mActiveModeWarden.allowRootToGetLocalOnlyCmm(enabled);
+                    return 0;
+                }
+                case "set-restricted-network-debug": {
+                    boolean enabled = getNextArgRequiredTrueOrFalse("enabled", "disabled");
+                    mWifiThreadRunner.post(() -> {
+                        ClientModeManager primaryCmm =
+                                mActiveModeWarden.getPrimaryClientModeManager();
+                        primaryCmm.setRestrictedNetworkDebug(enabled);
+                        primaryCmm.updateCapabilities();
+                    }, "shell#set-restricted-request-debug");
+                    return 0;
+                }
+                case "add-restricted-request": {
+                    NetworkRequest.Builder builder = new NetworkRequest.Builder();
+                    builder.addTransportType(TRANSPORT_WIFI);
+                    builder.removeCapability(NET_CAPABILITY_NOT_RESTRICTED);
+                    NetworkRequest networkRequest = builder.build();
+                    mWifiThreadRunner.post(() -> mConnectivityManager.requestNetwork(
+                            networkRequest, sRestrictedNetworkCallback),
+                            "shell#add-restricted-request");
+                    Log.e("ClientModeImplTest", "added restricted network request");
+                    return 0;
+                }
+                case "remove-restricted-request": {
+                    mWifiThreadRunner.post(() -> mConnectivityManager.unregisterNetworkCallback(
+                            sRestrictedNetworkCallback),
+                            "shell#remove-restricted-request");
+                    Log.e("ClientModeImplTest", "removed restricted network request");
+                    return 0;
+                }
+                case "add-connectivity-diagnostic-callback": {
+                    mWifiThreadRunner.post(() -> mConnectivityDiagnosticsManager
+                            .registerConnectivityDiagnosticsCallback(sNetworkRequestForInternet,
+                                    mContext.getMainExecutor(), sConnectivityDiagnosticsCallback),
+                            "shell#add-connectivity-diagnostic-callback");
+                    return 0;
+                }
+                case "remove-connectivity-diagnostic-callback": {
+                    mWifiThreadRunner.post(() -> mConnectivityDiagnosticsManager
+                                    .unregisterConnectivityDiagnosticsCallback(
+                                            sConnectivityDiagnosticsCallback),
+                            "shell#remove-connectivity-diagnostic-callback");
+                    return 0;
+                }
+                case "add-local-disconnection-status-listener": {
+                    mWifiThreadRunner.post(() ->
+                                    mWifiService.addLocalOnlyDisconnectionStatusListener(
+                                            sLocalOnlyDisconnectionStatusListener,
+                                            WIFI_SERVICE_PACKAGE_NAME),
+                            "shell#add-local-disconnection-status-listener");
+                    return 0;
+                }
+                case "remove-local-disconnection-status-listener": {
+                    mWifiThreadRunner.post(() ->
+                                    mWifiService.removeLocalOnlyDisconnectionStatusListener(
+                                            sLocalOnlyDisconnectionStatusListener,
+                                            WIFI_SERVICE_PACKAGE_NAME),
+                            "shell#remove-local-disconnection-status-listener");
                     return 0;
                 }
                 case "add-request": {
@@ -1603,6 +1761,9 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                             case "-x":
                                 dialogBuilder.setNeutralButtonText(getNextArgRequired());
                                 break;
+                            case "-b":
+                                dialogBuilder.setPositiveButtonId(getNextArgRequired());
+                                break;
                             case "-c":
                                 simpleTimeoutMs = Integer.parseInt(getNextArgRequired());
                                 break;
@@ -1739,7 +1900,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     }
                     return 0;
                 case "launch-dialog-p2p-invitation-sent": {
-                    int displayId = Display.DEFAULT_DISPLAY;
                     String deviceName = getNextArgRequired();
                     String cmdOption = getNextOption();
                     String displayPin = null;
@@ -1749,30 +1909,13 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                             displayPin = getNextArgRequired();
                         } else if (cmdOption.equals("-m")) {
                             displayPassword = getNextArgRequired();
-                        } else if (cmdOption.equals("-i")) {
-                            String displayIdStr = getNextArgRequired();
-                            try {
-                                displayId = Integer.parseInt(displayIdStr);
-                            } catch (NumberFormatException e) {
-                                pw.println("Invalid <display-id> argument to "
-                                        + "'launch-dialog-p2p-invitation-sent' "
-                                        + "- must be an integer: "
-                                        + displayIdStr);
-                                return -1;
-                            }
-                            DisplayManager dm = mContext.getSystemService(DisplayManager.class);
-                            Display[] displays = dm.getDisplays();
-                            for (Display display : displays) {
-                                pw.println("Display: id=" + display.getDisplayId() + ", info="
-                                        + display.getDeviceProductInfo());
-                            }
                         } else {
                             pw.println("Ignoring unknown option " + cmdOption);
                         }
                         cmdOption = getNextOption();
                     }
                     mWifiDialogManager.createP2pInvitationSentDialog(deviceName, displayPin,
-                            displayPassword, displayId).launchDialog();
+                            displayPassword).launchDialog();
                     pw.println("Launched dialog.");
                     return 0;
                 }
@@ -1783,7 +1926,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     String displayPin = null;
                     String displayPassword = null;
                     String pinOption = getNextOption();
-                    int displayId = Display.DEFAULT_DISPLAY;
                     boolean p2pInvRecTimeoutSpecified = false;
                     int p2pInvRecTimeout = 0;
                     while (pinOption != null) {
@@ -1795,23 +1937,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                             displayPin = getNextArgRequired();
                         } else if (pinOption.equals("-m")) {
                             displayPassword = getNextArgRequired();
-                        } else if (pinOption.equals("-i")) {
-                            String displayIdStr = getNextArgRequired();
-                            try {
-                                displayId = Integer.parseInt(displayIdStr);
-                            } catch (NumberFormatException e) {
-                                pw.println("Invalid <display-id> argument to "
-                                        + "'launch-dialog-p2p-invitation-received' "
-                                        + "- must be an integer: "
-                                        + displayIdStr);
-                                return -1;
-                            }
-                            DisplayManager dm = mContext.getSystemService(DisplayManager.class);
-                            Display[] displays = dm.getDisplays();
-                            for (Display display : displays) {
-                                pw.println("Display: id=" + display.getDisplayId() + ", info="
-                                        + display.getDeviceProductInfo());
-                            }
                         } else if (pinOption.equals("-c")) {
                             p2pInvRecTimeout = Integer.parseInt(getNextArgRequired());
                             p2pInvRecTimeoutSpecified = true;
@@ -1842,7 +1967,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                                     displayPin,
                                     displayPassword,
                                     p2pInvRecTimeout,
-                                    displayId,
                                     callback,
                                     mWifiThreadRunner);
                     p2pInvitationReceivedDialogHandle.launchDialog();
@@ -2424,7 +2548,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                 case "get-overlay-config-values":
                     mContext.getResourceCache().dump(pw);
                     return 0;
-                case "set-ssid-roaming-mode":
+                case "set-ssid-roaming-mode": {
                     String ssid = getNextArgRequired();
                     String roamingMode = getNextArgRequired();
                     String option = getNextOption();
@@ -2450,6 +2574,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
 
                     mWifiService.setPerSsidRoamingMode(wifiSsid, mode, SHELL_PACKAGE_NAME);
                     return 0;
+                }
                 case "set-scan-throttling-enabled":
                     mWifiService.setScanThrottleEnabled(
                             getNextArgRequiredTrueOrFalse("enabled", "disabled"));
@@ -2479,31 +2604,33 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                         return -1;
                     }
                     String awareServiceName = getNextArgRequired();
+                    boolean solicited = getNextArgRequiredTrueOrFalse("yes", "no");
                     boolean securityEnabled = getNextArgRequiredTrueOrFalse("yes", "no");
                     boolean pairingEnabled = getNextArgRequiredTrueOrFalse("yes", "no");
                     String bootMethods = getNextArgRequired();
                     String pairingPw = getNextArgRequired();
                     boolean success = mWifiThreadRunner.call(() -> {
                         try {
-                            AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder()
-                                    .setPairingCacheEnabled(true)
-                                    .setPairingSetupEnabled(true)
-                                    .setPairingVerificationEnabled(true)
-                                    .setBootstrappingMethods(Integer.parseInt(bootMethods))
-                                    .build();
-                            WifiAwareDataPathSecurityConfig securityConfig =
-                                    new WifiAwareDataPathSecurityConfig
-                                            .Builder(WIFI_AWARE_CIPHER_SUITE_NCS_SK_128)
-                                            .setPskPassphrase(pairingPw)
-                                            .build();
                             PublishConfig.Builder builder = new PublishConfig.Builder()
                                     .setServiceName(awareServiceName)
-                                    .setPublishType(PUBLISH_TYPE_SOLICITED);
+                                    .setPublishType(solicited
+                                            ? PUBLISH_TYPE_SOLICITED : PUBLISH_TYPE_UNSOLICITED);
                             if (securityEnabled) {
+                                WifiAwareDataPathSecurityConfig securityConfig =
+                                        new WifiAwareDataPathSecurityConfig
+                                                .Builder(WIFI_AWARE_CIPHER_SUITE_NCS_SK_128)
+                                                .setPskPassphrase(pairingPw)
+                                                .build();
                                 builder.setDataPathSecurityConfig(securityConfig);
                             }
 
                             if (pairingEnabled && SdkLevel.isAtLeastU()) {
+                                AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder()
+                                        .setPairingCacheEnabled(true)
+                                        .setPairingSetupEnabled(true)
+                                        .setPairingVerificationEnabled(true)
+                                        .setBootstrappingMethods(Integer.parseInt(bootMethods))
+                                        .build();
                                 builder.setPairingConfig(pairingConfig);
                             }
                             sWifiAwareSession.publish(builder.build(),
@@ -2558,20 +2685,23 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                         return -1;
                     }
                     String awareServiceName = getNextArgRequired();
-                    boolean enabled = getNextArgRequiredTrueOrFalse("yes", "no");
+                    boolean active = getNextArgRequiredTrueOrFalse("yes", "no");
+                    boolean pairingEnabled = getNextArgRequiredTrueOrFalse("yes", "no");
                     String bootMethods = getNextArgRequired();
+                    String pairingPw = getNextArgRequired();
                     boolean success = mWifiThreadRunner.call(() -> {
                         try {
-                            AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder()
-                                    .setPairingCacheEnabled(true)
-                                    .setPairingSetupEnabled(true)
-                                    .setPairingVerificationEnabled(true)
-                                    .setBootstrappingMethods(Integer.parseInt(bootMethods))
-                                    .build();
                             SubscribeConfig.Builder builder = new SubscribeConfig.Builder()
                                     .setServiceName(awareServiceName)
-                                    .setSubscribeType(SUBSCRIBE_TYPE_ACTIVE);
-                            if (SdkLevel.isAtLeastU()) {
+                                    .setSubscribeType(active
+                                            ? SUBSCRIBE_TYPE_ACTIVE : SUBSCRIBE_TYPE_PASSIVE);
+                            if (SdkLevel.isAtLeastU() && pairingEnabled) {
+                                AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder()
+                                        .setPairingCacheEnabled(true)
+                                        .setPairingSetupEnabled(true)
+                                        .setPairingVerificationEnabled(true)
+                                        .setBootstrappingMethods(Integer.parseInt(bootMethods))
+                                        .build();
                                 builder.setPairingConfig(pairingConfig);
                             }
                             sWifiAwareSession.subscribe(builder.build(),
@@ -2583,9 +2713,15 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                                         }
 
                                         public void onServiceDiscovered(ServiceDiscoveryInfo info) {
-                                            sPeerHandle = info.getPeerHandle();
+                                            PeerHandle peerHandle = info.getPeerHandle();
+                                            if (peerHandle.equals(sPeerHandle)) {
+                                                Log.i(TAG, "onServiceDiscovered: same peer "
+                                                         + sPeerHandle.peerId);
+                                                return;
+                                            }
+                                            sPeerHandle = peerHandle;
                                             Log.d(TAG, "onServiceDiscovered " + sPeerHandle.peerId);
-                                            if (SdkLevel.isAtLeastU()
+                                            if (pairingEnabled && SdkLevel.isAtLeastU()
                                                     && info.getPairedAlias() == null) {
                                                 sDiscoverySession.initiateBootstrappingRequest(
                                                         sPeerHandle,
@@ -2598,6 +2734,30 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                                             Log.d(TAG, "onPairingSetupSucceeded");
                                         }
 
+                                        public void onPairingSetupFailed(
+                                                PeerHandle peerHandle) {
+                                            Log.d(TAG, "onPairingSetupFailed");
+                                            if (peerHandle.equals(sPeerHandle)) {
+                                                sPeerHandle = null;
+                                            }
+                                        }
+
+                                        public void onPairingVerificationFailed(
+                                                PeerHandle peerHandle) {
+                                            Log.d(TAG, "onPairingVerificationFailed");
+                                            if (peerHandle.equals(sPeerHandle)) {
+                                                sPeerHandle = null;
+                                            }
+                                        }
+
+                                        public void onBootstrappingFailed(
+                                                PeerHandle peerHandle) {
+                                            Log.d(TAG, "onBootstrappingFailed");
+                                            if (peerHandle.equals(sPeerHandle)) {
+                                                sPeerHandle = null;
+                                            }
+                                        }
+
                                         public void onPairingVerificationSucceed(
                                                 PeerHandle peerHandle,
                                                 String alias) {
@@ -2608,6 +2768,21 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                                                 int method) {
                                             Log.d(TAG, peerHandle.peerId
                                                     + " onBootstrappingSucceeded: " + method);
+                                            if (!SdkLevel.isAtLeastU()) {
+                                                return;
+                                            }
+                                            mWifiThreadRunner.post(() -> sDiscoverySession
+                                                .initiatePairingRequest(sPeerHandle, "test",
+                                                WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128,
+                                                pairingPw));
+                                        }
+
+                                        @Override
+                                        public void onMessageReceived(PeerHandle peerHandle,
+                                                byte[] message) {
+                                            Log.d(TAG, "onMessageReceived: "
+                                                    + new String(message));
+                                            sPeerHandle = peerHandle;
                                         }
                                     }, mWifiThreadRunner.getHandler());
                         } catch (Exception e) {
@@ -2617,6 +2792,20 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                         return true;
                     }, false);
                     return success ? 0 : -1;
+                }
+                case "aware-send-message": {
+                    if (sDiscoverySession == null) {
+                        pw.println("null discover session");
+                        return -1;
+                    }
+                    if (sPeerHandle == null) {
+                        pw.println("null peer handle");
+                        return -1;
+                    }
+                    String serviceInfo = getNextArgRequired();
+                    mWifiThreadRunner.post(() -> sDiscoverySession.sendMessage(sPeerHandle,
+                            1, serviceInfo.getBytes(StandardCharsets.UTF_8)));
+                    return 0;
                 }
                 case "aware-stop-publish-subscribe": {
                     if (sDiscoverySession == null) {
@@ -2718,6 +2907,607 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     for (String interfaceName : interfaceNames) {
                         pw.println(interfaceName);
                     }
+                    return 0;
+                case "get-device-wiphy-capabilities": {
+                    String iface = getNextArgRequired();
+                    String option = getNextOption();
+                    boolean useNl80211Override = false;
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+                    DeviceWiphyCapabilities deviceWiphyCapabilities;
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        deviceWiphyCapabilities = mNl80211Native.getDeviceWiphyCapabilities(iface);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    if (deviceWiphyCapabilities == null) {
+                        pw.println("Failed to get device wiphy capabilities");
+                        return -1;
+                    }
+                    pw.println(deviceWiphyCapabilities);
+                    return 0;
+                }
+                case "get-max-scan-ssids": {
+                    String iface = getNextArgRequired();
+                    String option = getNextOption();
+                    boolean useNl80211Override = false;
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+                    int maxScanSsids;
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        maxScanSsids = mNl80211Native.getMaxSsidsPerScan(iface);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    pw.println(maxScanSsids);
+                    return 0;
+                }
+                case "get-interfaces":
+                    return getInterfaces(pw);
+                case "setup-client-interface": {
+                    String iface = getNextArgRequired();
+                    String option = getNextOption();
+                    boolean useNl80211Override = false;
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+                    boolean success;
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        success = mNl80211Native.setupInterfaceForClientMode(iface,
+                                mContext.getMainExecutor(),
+                                new Nl80211Native.ScanEventCallback() {
+                                    @Override
+                                    public void onScanResultReady() {
+                                        Log.i(TAG, "NL80211 scan results ready.");
+                                    }
+
+                                    @Override
+                                    public void onScanFailed() {
+                                        pw.println("NL80211 scan failed.");
+                                    }
+                                },
+                                new Nl80211Native.ScanEventCallback() {
+                                    @Override
+                                    public void onScanResultReady() {
+                                        pw.println("NL80211 pno scan results ready.");
+                                    }
+
+                                    @Override
+                                    public void onScanFailed() {
+                                        pw.println("NL80211 pno scan failed.");
+                                    }
+                                });
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    pw.println("Setup interface " + (success ? "succeeded" : "failed"));
+                    return 0;
+                }
+                case "teardown-client-interface": {
+                    String iface = getNextArgRequired();
+                    String option = getNextOption();
+                    boolean useNl80211Override = false;
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+                    boolean success;
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        success = mNl80211Native.tearDownClientInterface(iface);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    pw.println("Teardown interface " + (success ? "succeeded" : "failed"));
+                    return 0;
+                }
+                case "dump-native-scans": {
+                    String iface = getNextArgRequired();
+                    String option = getNextOption();
+                    boolean useNl80211Override = false;
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+
+                    List<NativeScanResult> nativeResults;
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        nativeResults = mNl80211Native.getScanResults(iface,
+                                Nl80211Native.SCAN_TYPE_SINGLE_SCAN);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    if (nativeResults == null || nativeResults.isEmpty()) {
+                        pw.println("No scan results");
+                        return 0;
+                    }
+
+                    NativeScanResult.dumpList(pw, nativeResults);
+                    return 0;
+                }
+                case "get-nl80211-channels-mhz": {
+                    String bandString = getNextArgRequired();
+                    String option = getNextOption();
+                    boolean useNl80211Override = false;
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+
+                    int band;
+                    switch (bandString) {
+                        case "2" -> {
+                            band = WifiScanner.WIFI_BAND_24_GHZ;
+                        }
+                        case "5" -> {
+                            band = WifiScanner.WIFI_BAND_5_GHZ;
+                        }
+                        case "dfs" -> {
+                            band = WifiScanner.WIFI_BAND_5_GHZ_DFS_ONLY;
+                        }
+                        case "6" -> {
+                            band = WifiScanner.WIFI_BAND_6_GHZ;
+                        }
+                        case "60" -> {
+                            band = WifiScanner.WIFI_BAND_60_GHZ;
+                        }
+                        default -> {
+                            pw.println("Unsupported band " + bandString
+                                    + ". Expected 2|5|dfs|6|60");
+                            return -1;
+                        }
+                    }
+                    int[] channels;
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        channels = mNl80211Native.getChannelsMhzForBand(band);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+
+                    pw.println(Arrays.toString(channels));
+                    return 0;
+                }
+                case "get-wiphy-info": {
+                    int wiphyIndex;
+                    try {
+                        wiphyIndex = Integer.parseInt(getNextArgRequired());
+                    } catch (NumberFormatException e) {
+                        pw.println("Invalid wiphy index: " + e.getMessage());
+                        return -1;
+                    }
+                    Nl80211Utils.WiphyInfo wiphyInfo = mNl80211Native.getWiphyInfo(wiphyIndex);
+                    if (wiphyInfo == null) {
+                        pw.println("Failed to get wiphy info for index " + wiphyIndex
+                                + ". (Is wificond migration enabled?)");
+                        return -1;
+                    }
+                    pw.println(wiphyInfo);
+                    return 0;
+                }
+                case "start-nl80211-scan": {
+                    String ifaceName = getNextArgRequired();
+                    int scanType = WifiScanner.SCAN_TYPE_HIGH_ACCURACY;
+                    List<byte[]> hiddenNetworkSSIDs = new ArrayList<>();
+                    Bundle extraScanningParams = new Bundle();
+                    boolean useNl80211Override = false;
+                    Set<Integer> freqs = new ArraySet<>();
+
+                    String option = getNextOption();
+                    while (option != null) {
+                        switch (option) {
+                            case "-n" -> useNl80211Override = true;
+                            case "-t" -> {
+                                String typeStr = getNextArgRequired().toLowerCase();
+                                switch (typeStr) {
+                                    case "high_accuracy" -> {
+                                        scanType = WifiScanner.SCAN_TYPE_HIGH_ACCURACY;
+                                    }
+                                    case "low_power" -> {
+                                        scanType = WifiScanner.SCAN_TYPE_LOW_POWER;
+                                    }
+                                    case "low_latency" -> {
+                                        scanType = WifiScanner.SCAN_TYPE_LOW_LATENCY;
+                                    }
+                                    default -> {
+                                        pw.println("Invalid scan type: " + typeStr);
+                                        return -1;
+                                    }
+                                }
+                            }
+                            case "-h" -> {
+                                while (peekNextArg() != null && !peekNextArg().startsWith("-")) {
+                                    hiddenNetworkSSIDs.add(
+                                            getNextArgRequired().getBytes(StandardCharsets.UTF_8));
+                                }
+                            }
+                            case "-r" -> extraScanningParams.putBoolean(
+                                    Nl80211Native.SCANNING_PARAM_ENABLE_6GHZ_RNR, true);
+                            case "-v" -> {
+                                String hex = getNextArgRequired();
+                                try {
+                                    extraScanningParams.putByteArray(
+                                            Nl80211Native.EXTRA_SCANNING_PARAM_VENDOR_IES,
+                                            HexEncoding.decode(hex));
+                                } catch (IllegalArgumentException e) {
+                                    pw.println("Invalid hex string for vendor IEs.");
+                                    return -1;
+                                }
+                            }
+                            case "-f" -> {
+                                while (peekNextArg() != null && !peekNextArg().startsWith("-")) {
+                                    try {
+                                        freqs.add(Integer.parseInt(getNextArgRequired()));
+                                    } catch (NumberFormatException e) {
+                                        pw.println("Invalid frequency argument, must be an"
+                                                + " integer.");
+                                        return -1;
+                                    }
+                                }
+                            }
+                            default -> {
+                                pw.println("Invalid option: " + option);
+                                return -1;
+                            }
+                        }
+                        option = getNextOption();
+                    }
+
+                    int result;
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        result = mNl80211Native.startScan(ifaceName, scanType, freqs,
+                                hiddenNetworkSSIDs, extraScanningParams);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    String resultString;
+                    switch (result) {
+                        case WifiScanner.REASON_INVALID_ARGS -> {
+                            resultString = "INVALID_ARGS";
+                        }
+                        case WifiScanner.REASON_BUSY -> {
+                            resultString = "BUSY";
+                        }
+                        case WifiScanner.REASON_NO_DEVICE -> {
+                            resultString = "NO_DEVICE";
+                        }
+                        case WifiScanner.REASON_UNSPECIFIED -> {
+                            resultString = "UNSPECIFIED";
+                        }
+                        case WifiScanner.REASON_SUCCEEDED -> {
+                            resultString = "SUCCEEDED";
+                        }
+                        default -> {
+                            resultString = Integer.toString(result);
+                        }
+                    }
+                    pw.println("Result: " + resultString);
+                    return 0;
+                }
+                case "stop-nl80211-scan": {
+                    String ifaceName = getNextArgRequired();
+                    boolean useNl80211Override = false;
+
+                    String option = getNextOption();
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        mNl80211Native.abortScan(ifaceName);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    return 0;
+                }
+                case "start-nl80211-pno-scan": {
+                    String ifaceName = null;
+                    int intervalMs = 0;
+                    int iterations = 0;
+                    int multiplier = 0;
+                    int min2gRssiDbm = 0;
+                    int min5gRssiDbm = 0;
+                    List<PnoNetwork> pnoNetworks = new ArrayList<>();
+                    boolean useNl80211Override = false;
+
+                    String option = getNextOption();
+                    while (option != null) {
+                        switch (option) {
+                            case "-n" -> useNl80211Override = true;
+                            case "-p" -> {
+                                PnoNetwork pnoNetwork = new PnoNetwork();
+                                pnoNetwork.setSsid(
+                                        getNextArgRequired().getBytes(StandardCharsets.UTF_8));
+                                if ("hidden".equals(peekNextArg())) {
+                                    pnoNetwork.setHidden(true);
+                                    getNextArgRequired(); // consume "hidden"
+                                }
+                                Set<Integer> freqs = new ArraySet<>();
+                                while (peekNextArg() != null && !peekNextArg().startsWith("-")) {
+                                    try {
+                                        freqs.add(Integer.parseInt(getNextArgRequired()));
+                                    } catch (NumberFormatException e) {
+                                        pw.println("Invalid frequency argument, must be an"
+                                                + " integer.");
+                                        return -1;
+                                    }
+                                }
+                                int[] freqsArray = new int[freqs.size()];
+                                int i = 0;
+                                for (int freq : freqs) {
+                                    freqsArray[i] = freq;
+                                    i++;
+                                }
+                                pnoNetwork.setFrequenciesMhz(freqsArray);
+                                pnoNetworks.add(pnoNetwork);
+                            }
+                            case "-i" -> {
+                                ifaceName = getNextArgRequired();
+                            }
+                            case "-v" -> {
+                                intervalMs = Integer.parseInt(getNextArgRequired());
+                            }
+                            case "-k" -> {
+                                iterations = Integer.parseInt(getNextArgRequired());
+                            }
+                            case "-m" -> {
+                                multiplier = Integer.parseInt(getNextArgRequired());
+                            }
+                            case "-2" -> {
+                                min2gRssiDbm = Integer.parseInt(getNextArgRequired());
+                            }
+                            case "-5" -> {
+                                min5gRssiDbm = Integer.parseInt(getNextArgRequired());
+                            }
+                            default -> {
+                                pw.println("Invalid option: " + option);
+                                return -1;
+                            }
+                        }
+                        option = getNextOption();
+                    }
+
+                    if (ifaceName == null) {
+                        pw.println("Interface name is required.");
+                        return -1;
+                    }
+
+                    PnoSettings pnoSettings = new PnoSettings();
+                    pnoSettings.setIntervalMillis(intervalMs);
+                    pnoSettings.setScanIterations(iterations);
+                    pnoSettings.setScanIntervalMultiplier(multiplier);
+                    pnoSettings.setMin2gRssiDbm(min2gRssiDbm);
+                    pnoSettings.setMin5gRssiDbm(min5gRssiDbm);
+                    pnoSettings.setPnoNetworks(pnoNetworks);
+
+                    boolean success;
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        success = mNl80211Native.startPnoScan(ifaceName, pnoSettings,
+                                mContext.getMainExecutor(),
+                                new Nl80211Native.PnoScanRequestCallback() {
+                                    @Override
+                                    public void onPnoRequestSucceeded() {
+                                        pw.println("NL80211 PNO scan request succeeded.");
+                                    }
+
+                                    @Override
+                                    public void onPnoRequestFailed() {
+                                        pw.println("NL80211 PNO scan request failed.");
+                                    }
+                                });
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    pw.println("Start PNO scan " + (success ? "succeeded" : "failed"));
+                    return 0;
+                }
+                case "stop-nl80211-pno-scan": {
+                    String ifaceName = getNextArgRequired();
+                    boolean useNl80211Override = false;
+
+                    String option = getNextOption();
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        mNl80211Native.stopPnoScan(ifaceName);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    return 0;
+                }
+                case "register-nl80211-ap-callback": {
+                    String ifaceName = getNextArgRequired();
+                    boolean useNl80211Override = false;
+
+                    String option = getNextOption();
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        if (!mNl80211Native.setupInterfaceForSoftApMode(ifaceName)) {
+                            pw.println("Failed to setup AP interface");
+                            return -1;
+                        }
+                        CountDownLatch latch = new CountDownLatch(1);
+                        WifiNl80211Manager.SoftApCallback callback =
+                                new WifiNl80211Manager.SoftApCallback() {
+                                    @Override
+                                    public void onFailure() {
+                                        pw.println("onFailure() called");
+                                        pw.flush();
+                                    }
+
+                                    @Override
+                                    public void onConnectedClientsChanged(
+                                            android.net.wifi.nl80211.NativeWifiClient client,
+                                            boolean isConnected) {
+                                        pw.println("Client " + client.getMacAddress()
+                                                + (isConnected ? " connected" : " disconnected"));
+                                        pw.flush();
+                                    }
+
+                                    @Override
+                                    public void onSoftApChannelSwitched(
+                                            int frequency, int bandwidth) {
+                                        pw.println("Channel switched to " + frequency
+                                                + " MHz with bandwidth " + bandwidth);
+                                        pw.flush();
+                                    }
+                                };
+                        if (!mNl80211Native.registerApCallback(
+                                ifaceName, Runnable::run, callback)) {
+                            pw.println("Failed to register AP callback");
+                            return -1;
+                        }
+                        pw.println("AP listener registered on " + ifaceName
+                                + ". Press Ctrl-C to exit.");
+                        pw.flush();
+                        // Wait indefinitely until the user cancels.
+                        latch.await();
+                    } finally {
+                        mNl80211Native.tearDownSoftApInterface(ifaceName);
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    return 0;
+                }
+                case "register-nl80211-cc-listener": {
+                    boolean useNl80211Override = false;
+                    String option = getNextOption();
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+
+                    Nl80211Native.CountryCodeChangedListener listener =
+                            countryCode -> {
+                                pw.println("Country code changed to " + countryCode);
+                                pw.flush();
+                            };
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        if (!mNl80211Native.registerCountryCodeChangedListener(
+                                Runnable::run, listener)) {
+                            pw.println("Failed to register country code listener");
+                            return -1;
+                        }
+                        CountDownLatch latch = new CountDownLatch(1);
+                        pw.println("Country code listener registered. Press Ctrl-C to exit.");
+                        pw.flush();
+                        // Wait indefinitely until the user cancels.
+                        latch.await();
+                    } finally {
+                        mNl80211Native.unregisterCountryCodeChangedListener(listener);
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    return 0;
+                }
+                case "nl80211-signal-poll": {
+                    String ifaceName = getNextArgRequired();
+                    boolean useNl80211Override = false;
+                    String option = getNextOption();
+                    while (option != null) {
+                        if (option.equals("-n")) {
+                            useNl80211Override = true;
+                            break;
+                        }
+                        option = getNextOption();
+                    }
+
+                    try {
+                        mNl80211Native.setUseNl80211Override(useNl80211Override);
+                        Nl80211Native.SignalPollResult pollResult =
+                                mNl80211Native.signalPoll(ifaceName);
+                        if (pollResult == null) {
+                            pw.println("Failed to get signal poll result");
+                            return -1;
+                        }
+
+                        pw.println("associationFrequencyMHz: "
+                                + pollResult.associationFrequencyMHz);
+                        pw.println("currentRssiDbm: " + pollResult.currentRssiDbm);
+                        pw.println("rxBitrateMbps: " + pollResult.rxBitrateMbps);
+                        pw.println("txBitrateMbps: " + pollResult.txBitrateMbps);
+                    } finally {
+                        mNl80211Native.setUseNl80211Override(false);
+                    }
+                    return 0;
+                }
+                case "get-power-stats":
+                    WifiPowerStatsManager pwrManager = mWifiInjector.getWifiPowerStatsManager();
+                    if (pwrManager == null) {
+                        pw.println("FAILURE: WifiPowerStatsManager is not initialized.");
+                        return -1;
+                    }
+
+                    WifiChipStats stats = pwrManager.getPowerStatsForMetrics();
+
+                    if (stats != null) {
+                        pw.println("SUCCESS: Wi-Fi Power Stats:");
+                        String sourceStr = "Unknown (" + stats.statsSource + ")";
+                        if (stats.statsSource == WifiChipStats.STATS_SOURCE_NEW_POWER_STATS) {
+                            sourceStr = "New Power Stats API";
+                        } else if (stats.statsSource == WifiChipStats.STATS_SOURCE_LEGACY) {
+                            sourceStr = "Legacy Link Layer Stats";
+                        }
+                        pw.println("Source: " + sourceStr);
+                        pw.println(stats.toVerboseString());
+                    } else {
+                        pw.println("FAILURE: Could not retrieve stats. "
+                                + "Wi-Fi might be OFF, or the native layer returned null.");
+                        return -1;
+                    }
+                    return 0;
+                case "set-mobility-detection-notification-enabled":
+                    mWifiService.setMobilityDetectionNotificationEnabled(
+                            getNextArgRequiredTrueOrFalse("enabled", "disabled"));
                     return 0;
                 default:
                     return handleDefaultCommands(cmd);
@@ -3205,6 +3995,22 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         return 0;
     }
 
+    private int getInterfaces(PrintWriter pw) {
+        List<Nl80211Utils.InterfaceInfo> interfaces =
+                mNl80211Native.getInterfaces();
+        if (interfaces == null || interfaces.isEmpty()) {
+            pw.println("No interfaces found.");
+        } else {
+            pw.println("Interfaces:");
+            for (Nl80211Utils.InterfaceInfo iface : interfaces) {
+                pw.println("  " + iface.name + ": ifIndex=" + iface.ifIndex
+                        + ", wiphyIndex=" + iface.wiphyIndex
+                        + ", macAddress=" + MacAddress.fromBytes(iface.macAddress));
+            }
+        }
+        return 0;
+    }
+
     private boolean isApChannelMHzValid(PrintWriter pw, int apChannelMHz) {
         int[] allowed2gFreq = mWifiNative.getChannelsForBand(WifiScanner.WIFI_BAND_24_GHZ);
         int[] allowed5gFreq = mWifiNative.getChannelsForBand(WifiScanner.WIFI_BAND_5_GHZ);
@@ -3465,6 +4271,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                 + " [-y <positive_button_text>]"
                 + " [-n <negative_button_text>]"
                 + " [-x <neutral_button_text>]"
+                + " [-b <positive_button_id>]"
                 + " [-c <timeout_millis>]");
         pw.println("    Launches a simple dialog and waits up to 15 seconds to"
                 + " print the response.");
@@ -3474,6 +4281,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    -y - Positive Button Text");
         pw.println("    -n - Negative Button Text");
         pw.println("    -x - Neutral Button Text");
+        pw.println("    -b - Positive Button ID");
         pw.println("    -c - Optional timeout in milliseconds");
         pw.println("  launch-dialog-simple-legacy [-t <title>] [-m <message>]"
                 + " [-l <url> <url_start> <url_end>] [-y <positive_button_text>]"
@@ -3487,14 +4295,13 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    -n - Negative Button Text");
         pw.println("    -x - Neutral Button Text");
         pw.println("    -c - Optional timeout in milliseconds");
-        pw.println("  launch-dialog-p2p-invitation-sent <device_name> [-d <pin>] [-m <password>]"
-                + " [-i <display_id>]");
+        pw.println("  launch-dialog-p2p-invitation-sent <device_name> [-d <pin>] [-m <password>]");
         pw.println("    Launches a P2P Invitation Sent dialog.");
         pw.println("    <device_name> - Name of the device the invitation was sent to");
         pw.println("    <pin> - PIN for the invited device to input");
         pw.println("    <password> - Password for the invited device to input");
         pw.println("  launch-dialog-p2p-invitation-received <device_name> [-p] [-k] [-d <pin>] "
-                + "[-m <password>] [-i <display_id>] [-c <timeout_millis>]");
+                + "[-m <password>] [-c <timeout_millis>]");
         pw.println("    Launches a P2P Invitation Received dialog and waits up to 15 seconds to"
                 + " print the response.");
         pw.println("    <device_name> - Name of the device sending the invitation");
@@ -3502,7 +4309,6 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    -k - Show Password input");
         pw.println("    -d - Display PIN <pin>");
         pw.println("    -m - Display Password <password>");
-        pw.println("    -i - Display ID");
         pw.println("    -c - Optional timeout in milliseconds");
         pw.println("  query-interface <uid> <package_name> STA|AP|AWARE|DIRECT [-new]");
         pw.println(
@@ -3663,6 +4469,18 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("  allow-root-to-get-local-only-cmm enabled|disabled");
         pw.println("    sets whether the shell running as root could use the local-only secondary "
                 + "STA");
+        pw.println("  set-restricted-network-debug enabled|disabled");
+        pw.println("    If set to true, the current primary CMM's wifi connection will have "
+                + "     it's NET_CAPABILITY_NOT_RESTRICTED capability removed");
+        pw.println("  add-restricted-request");
+        pw.println("    Create a network request for a restricted network.");
+        pw.println("  remove-restricted-request");
+        pw.println("    remove the network request for a restricted network created with "
+                + "     add-restricted-request.");
+        pw.println("  add-connectivity-diagnostic-callback");
+        pw.println("    register a connectivity diagnostic callback");
+        pw.println("  remove-connectivity-diagnostic-callback");
+        pw.println("    remove the registered connectivity diagnostic callback");
         pw.println("  add-request [-g] [-i] [-n] [-s] <ssid> open|owe|wpa2|wpa3 [<passphrase>]"
                 + " [-b <bssid>] [-d <band=2|5|6|60>]");
         pw.println("    Add a network request with provided params");
@@ -3858,20 +4676,24 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    Set wifi scan throttling for 3P apps enabled or disabled.");
         pw.println("  aware-attach");
         pw.println("    enable Wi-Fi Aware");
-        pw.println("  aware-publish <service name> <security enabled=yes|no>"
+        pw.println("  aware-publish <service name> <solicited publish=yes|no> "
+                + "<security enabled=yes|no>"
                 + "<pairing enabled=yes|no> <bootstrapping methods> <pairing password>");
         pw.println("    Start Aware publish ");
         pw.println("    <service name> - Name of the service, should be the same as subscribe");
+        pw.println("    <solicited publish> - use solicited publish or unsolicited publish");
         pw.println("    <security enabled> - enable security or not");
         pw.println("    <pairing enabled> - enable security or not");
         pw.println("    <bootstrapping methods> - bootstrapping method for pairing");
         pw.println("    <pairing password> - password used for pairing");
-        pw.println("  aware-subscribe <service name> <pairing enabled=yes|no> "
-                + "<bootstrapping methods>");
+        pw.println("  aware-subscribe <service name> <active subscriber=yes|no> "
+                + "<pairing enabled=yes|no> <bootstrapping methods> <pairing password>");
         pw.println("    Start Aware subscribe ");
         pw.println("    <service name> - Name of the service, should be the same as subscribe");
+        pw.println("    <active subscriber> - use active subscriber or passive subscriber");
         pw.println("    <pairing enabled> - enable security or not");
         pw.println("    <bootstrapping methods> - bootstrapping method for pairing");
+        pw.println("    <pairing password> - password used for pairing");
         pw.println("  aware-stop-publish-subscribe");
         pw.println("    stop current publish/subscribe session");
         pw.println("  aware-initiate-pairing-request <pairing password>");
@@ -3884,6 +4706,74 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    disable the Wi-Fi Aware");
         pw.println("  aware-clean-paired-device");
         pw.println("    Cleared all paired devices");
+        pw.println("  get-device-wiphy-capabilities <interface>");
+        pw.println("    Gets the device wiphy capabilities of the interface.");
+        pw.println("    -n Force use nl80211 implementation.");
+        pw.println("  get-max-scan-ssids <interface>");
+        pw.println("    Gets the max scan ssids of the interface.");
+        pw.println("    -n Force use nl80211 implementation.");
+        pw.println("  get-interfaces");
+        pw.println("    Lists all interfaces.");
+        pw.println("  setup-client-interface <interface>");
+        pw.println("    For debugging. Sets up an interface via"
+                + " Nl80211Native.setupInterfaceForClientMode and outputs to logcat whenever scan"
+                + " results are received.");
+        pw.println("    -n Force use nl80211 implementation.");
+        pw.println("  teardown-client-interface <interface>");
+        pw.println("    For debugging. Tears down an interface via"
+                + " Nl80211Native.teardownClientInterface");
+        pw.println("    -n Force use nl80211 implementation.");
+        pw.println("  dump-native-scans <iface-name>");
+        pw.println("    For debugging. Dumps the result of Nl80211Native.getScanResults");
+        pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  get-nl80211-channels-mhz 2|5|dbs|6|60");
+        pw.println("    For debugging. Dumps the result of Nl80211Native.getChannelsMhzForBand");
+        pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  get-wiphy-info <wiphy index>");
+        pw.println("    For debugging. Dumps the result of Nl80211Native.getWiphyInfo.");
+        pw.println("    Note: wificond migration must be enabled for this to work.");
+        pw.println("  stop-nl80211-scan <iface>");
+        pw.println("    For debugging. Aborts an ongoing scan via Nl80211Native.abortScan.");
+        pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  start-nl80211-scan <iface> [-t <type>] [-h <ssid1>...] [-r] [-v <hex>] "
+                + "[-f <freq1>...]");
+        pw.println("    Trigger a scan using Nl80211Native.");
+        pw.println("    <iface>: The interface to scan on.");
+        pw.println("    -t <type>: Scan type. One of high_accuracy, low_power, low_latency."
+                + " Defaults to high_accuracy.");
+        pw.println("    -h <ssid...>: A list of hidden SSIDs to scan for.");
+        pw.println("    -r: Enable 6GHz Reduced Neighbor Report.");
+        pw.println("    -v <hex>: Vendor IE hex data.");
+        pw.println("  start-nl80211-pno-scan -i <iface> -v <interval> -k <iterations>"
+                + " -m <multiplier> -2 <min2g_rssi> -5 <min5g_rssi> [-n]"
+                + " [-p <ssid> [hidden] [<freq1> <freq2>...]]...");
+        pw.println("    Start a PNO scan using Nl80211Native.");
+        pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("    -i <iface>: The interface to scan on.");
+        pw.println("    -v <interval>: Fast scan interval in milliseconds.");
+        pw.println("    -k <iterations>: Number of fast scan iterations.");
+        pw.println("    -m <multiplier>: Multiplier for the final interval.");
+        pw.println("    -2 <min2g_rssi>: Minimum 2.4GHz RSSI in dBm.");
+        pw.println("    -5 <min5g_rssi>: Minimum 5GHz RSSI in dBm.");
+        pw.println("    -p <ssid> [hidden] [<freq>...]: A PNO network to scan for.");
+        pw.println("        <ssid>: SSID of the network.");
+        pw.println("        [hidden]: Optional flag to indicate a hidden network.");
+        pw.println("        [<freq>...]: Optional list of frequencies to scan for this network.");
+        pw.println("  stop-nl80211-pno-scan <iface>");
+        pw.println("    Stops an ongoing PNO scan via Nl80211Native.stopPnoScan.");
+        pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  register-nl80211-ap-callback <iface> [-n]");
+        pw.println("    Sets up an AP interface and registers a callback to listen for AP events.");
+        pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  register-nl80211-cc-listener [-n]");
+        pw.println("    Registers an Nl80211Native country code changed listener and continuously"
+                + " outputs listener events.");
+        pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  nl80211-signal-poll <iface> [-n]");
+        pw.println("    Prints out the result of Nl80211Native.signalPoll on the given interface.");
+        pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  set-mobility-detection-notification-enabled");
+        pw.println("    Sets whether mobility detection notification should be available.");
     }
 
     @Override

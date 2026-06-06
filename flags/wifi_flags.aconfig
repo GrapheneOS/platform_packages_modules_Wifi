@@ -2,27 +2,6 @@ package: "com.android.wifi.flags"
 container: "com.android.wifi"
 
 flag {
-    name: "test_flag_function"
-    namespace: "wifi"
-    description: "This flag aim to test the flag release for wifi stack"
-    bug: "301145404"
-}
-
-flag {
-    name: "delay_save_to_store"
-    namespace: "wifi"
-    description: "Control the feature delay the save to store in batch to reduce the blocking time"
-    bug: "302172794"
-}
-
-flag {
-    name: "single_wifi_thread"
-    namespace: "wifi"
-    description: "Control the feature that move all Wifi service to a single thread"
-    bug: "302593617"
-}
-
-flag {
     name: "network_provider_battery_charging_status"
     is_exported: true
     namespace: "wifi"
@@ -69,17 +48,6 @@ flag {
     bug: "335358378"
     is_fixed_read_only: true
     is_exported: true
-}
-
-flag {
-    name: "voip_detection_bugfix"
-    namespace: "wifi"
-    description: "Detect VoIP over Wifi and execute optimization"
-    bug: "295885471"
-    is_fixed_read_only: true
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
 }
 
 flag {
@@ -137,17 +105,6 @@ flag {
     description: "Wi-Fi Alliance RSN Overriding feature"
     bug: "348669010"
     is_fixed_read_only: true
-}
-
-flag {
-    name: "new_uri_parsing_for_escape_character"
-    namespace: "wifi"
-    description: "New parsing logic for Zxing uri format which support escape character"
-    bug: "342706482"
-    is_fixed_read_only: true
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
 }
 
 flag {
@@ -293,20 +250,6 @@ flag {
 }
 
 flag {
-    name: "wifi_lock_activated_by_p2p_or_aware"
-    namespace: "wifi"
-    description: "Allow some apps to activate a WifiLock if a P2P or Aware connection is active"
-    bug: "404950833"
-}
-
-flag {
-    name: "updated_tofu_dialog"
-    namespace: "wifi"
-    description: "Update the TOFU dialog with more information"
-    bug: "276778134"
-}
-
-flag {
     name: "un_deprecated_wificonfiguration"
     is_exported: true
     namespace: "wifi"
@@ -412,24 +355,10 @@ flag {
 }
 
 flag {
-    name: "scan_optimization_with_mobility_change"
-    namespace: "wifi"
-    description: "Add new callback API to listen on restrict autojoin to subscription ID state"
-    bug: "422594154"
-}
-
-flag {
     name: "nl80211_proxy_enabled"
     namespace: "wifi"
     description: "Allow the Nl80211 proxy to be initialized"
     bug: "344891670"
-}
-
-flag {
-    name: "filter_carrier_networks_while_in_motion"
-    namespace: "wifi"
-    description: "Filters carrier networks from the connection candidate list while the device is in motion"
-    bug: "409851656"
 }
 
 flag {
@@ -441,8 +370,237 @@ flag {
 }
 
 flag {
-    name: "ml_scorer_in_wifi_fw"
+    name: "aware_ingress_egress_distance"
+    is_exported: true
     namespace: "wifi"
-    description: "Add ML scorer into Wi-Fi framework"
-    bug: "412641160"
+    description: "Add new API to set/get ingress and egress distances"
+    bug: "399423727"
+}
+
+flag {
+    name: "local_only_disconnect_reason"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API to get local-only connection disconnect reason"
+    bug: "440270888"
+}
+
+flag {
+    name: "aware_periodic_ranging_intervals"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API to get supported periodic ranging intervals"
+    bug: "391159870"
+}
+
+
+
+flag {
+    name: "send_service_specific_info_in_bootstrapping_request"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API to send a service specific info in bootstrapping request"
+    bug: "440620121"
+}
+
+flag {
+    name: "set_pairing_discovery_channel_frequency"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API to set discovery channel for pairing"
+    bug: "438011300"
+}
+
+flag {
+    name: "wifi_aware_supplicant_solution"
+    namespace: "wifi"
+    description: "Use the supplicant solution for wifi aware"
+    bug: "448421897"
+}
+
+flag {
+    name: "rtt_busy_try_later_api"
+    is_exported: true
+    namespace: "wifi"
+    description: "Adds a new RTT status code for when the peer is busy and a method to get the retry duration."
+    bug: "407453160"
+}
+
+flag {
+    name: "last_caller_26q2"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new reason codes for last caller tracking"
+    bug: "448479152"
+}
+
+flag {
+    name: "wifi_p2p_connection_info"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API to get connection capabilities of current P2P connection"
+    bug: "345584464"
+}
+
+flag {
+    name: "p2p_gc_network_agent"
+    namespace: "wifi"
+    description: "Register a NetworkAgent for P2P Group Client connections."
+    bug: "452296385"
+}
+
+flag {
+    name: "proximity_ranging"
+    is_exported: true
+    namespace: "wifi"
+    description: "Wi-Fi Alliance Proximity Detection(Ranging) (PD) feature"
+    bug: "445727208"
+}
+
+flag {
+    name: "proximity_ranging_impl"
+    namespace: "wifi"
+    description: "Proximity Detection(Ranging) (PD) feature framework implementation"
+    bug: "465464585"
+}
+
+flag {
+    name: "feed_more_data_to_external_scorer"
+    is_exported: true
+    namespace: "wifi"
+    description: "Feed the L2/L3 data stall and pre-evaluation data to external scorer for reference"
+    bug: "446298612"
+}
+
+flag {
+    name: "mlo_link_speed_api"
+    is_exported: true
+    namespace: "wifi"
+    description: "API to get max supported Tx/Rx link speed for MLO links"
+    bug: "385329999"
+}
+
+flag {
+    name: "multi_peer_aware_datapath"
+    namespace: "wifi"
+    is_exported: true
+    description: "new API to allow App create as many datapath as the NDP number from capability"
+    bug: "454343159"
+}
+
+flag {
+    name: "power_stats_api"
+    namespace: "wifi"
+    description: "API to get power statistics for each wifi core/radio"
+    bug: "444936941"
+}
+
+flag {
+    name: "allow_d2d_without_sta_on_xr"
+    is_exported: false
+    namespace: "wifi"
+    description: "Enables Standalone D2D on XR devices, even when STA+D2D concurrency is supported"
+    bug: "486996062"
+}
+
+flag {
+    name: "disable_insecure_wifi_autojoin_when_aapm_on"
+    namespace: "wifi"
+    description: "Android Advanced Protection Mode Feature: Disable Insecure Wifi Autojoin"
+    bug: "489845821"
+}
+
+flag {
+    name: "softap_traffic_monitor"
+    namespace: "wifi"
+    description: "Monitoring softap traffic stats and shut it down when there is no active packets "
+    bug: "475658391"
+}
+
+flag {
+    name: "handle_l2_data_stall_in_ml_scorer"
+    namespace: "wifi"
+    description: "Handle L2 data stall in ML scorer"
+    bug: "458195756"
+}
+
+flag {
+    name: "aware_session_inactivity_timeout"
+    is_exported: false
+    namespace: "wifi"
+    description: "Terminates idle Wi-Fi Aware sessions after a specified period"
+    bug: "496498467"
+}
+
+flag {
+    name: "packet_reader_no_throw"
+    namespace: "wifi"
+    description: "Use NoThrow methods in PacketReader and related classes."
+    bug: "476434241"
+}
+
+flag {
+    name: "drop_connection_when_mac_configuration_fails"
+    namespace: "wifi"
+    description: "Enables a mechanism to drop the WiFi connection attempt when MAC configuration at the early phase of a connection"
+    bug: "477693075"
+}
+
+flag {
+    name: "managed_wifi_for_mum"
+    is_exported: true
+    namespace: "wifi"
+    description: "Manager wifi for multiple users in managed device"
+    bug: "452928378"
+}
+
+flag {
+    name: "enable_wifi_voip_detection_by_default"
+    namespace: "wifi"
+    description: "Enable wifi voip detection by default"
+    bug: "502611314"
+}
+
+flag {
+    name: "scan_mac_randomization_setting"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API for setting scan mac randomization enabled/disabled"
+    bug: "508090519"
+}
+
+flag {
+    name: "disallow_suggested_network_as_package"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new API to disallow current suggested network as if called by the app"
+    bug: "472430601"
+}
+
+flag {
+    name: "validate_caller_package"
+    namespace: "wifi"
+    description: "Validate the caller-supplied package name in getMessenger against the calling UID."
+    bug: "501372486"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
+    name: "aware_auto_pairing"
+    is_exported: true
+    namespace: "wifi"
+    description: "Control WifiAware offloaded auto-pairing during datapath setup phase"
+    bug: "499630081"
+}
+
+flag {
+    name: "suppress_apm_wifi_notification_on_restricted_watches"
+    namespace: "wifi"
+    description: "Suppress Airplane Mode Wi-Fi notification on watches paired in restricted mode"
+    bug: "499196429"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }

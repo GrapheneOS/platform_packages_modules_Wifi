@@ -24,6 +24,7 @@ import android.content.IntentFilter;
 import android.net.wifi.util.Environment;
 import android.os.PowerManager;
 import android.security.Flags;
+import android.security.advancedprotection.AdvancedProtectionFeature;
 import android.security.advancedprotection.AdvancedProtectionManager;
 import android.text.TextUtils;
 import android.util.ArraySet;
@@ -36,6 +37,7 @@ import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Set;
 
 /** A centralized manager to handle all the device state changes */
@@ -56,6 +58,8 @@ public class WifiDeviceStateChangeManager {
     private boolean mIsWifiServiceStarted = false;
     private boolean mLastScreenOn;
     private String mLastActiveScreenStateQuery = "";
+    private boolean mIsStaConnected = false;
+    private int mStaFrequency = 0;
     /**
      * Callback to receive the device state change event. Caller should implement the method to
      * listen to the interested event
@@ -74,6 +78,14 @@ public class WifiDeviceStateChangeManager {
          * @param apmOn true for ON, false otherwise
          */
         default void onAdvancedProtectionModeStateChanged(boolean apmOn) {}
+
+        /**
+         * Called when the STA connection state changes
+         *
+         * @param connected true for connected, false otherwise
+         * @param frequency the frequency of the connected network in MHz, or 0 if disconnected
+         */
+        default void onStaConnectionStateChanged(boolean connected, int frequency) {}
     }
 
     /** Create the instance of WifiDeviceStateChangeManager. */
@@ -124,15 +136,14 @@ public class WifiDeviceStateChangeManager {
                         }
                     }
                 };
-        if (mFeatureFlags.monitorIntentForAllUsers()) {
+        if (mFeatureFlags.monitorIntentForAllUsers() && Environment.isSdkAtLeastC()) {
             mContext.registerReceiverForAllUsers(screenChangedReceiver, filter,
-                    null, mWifiThreadRunner.getHandler());
+                    null, null);
         } else {
             mContext.registerReceiver(screenChangedReceiver, filter);
         }
         handleScreenStateChanged(mPowerManager.isInteractive());
-        if (Environment.isSdkAtLeastB() && mFeatureFlags.wepDisabledInApm()
-                && isAapmApiFlagEnabled()) {
+        if (Environment.isSdkAtLeastB() && isAapmApiFlagEnabled()) {
             mAdvancedProtectionManager =
                     mContext.getSystemService(AdvancedProtectionManager.class);
             if (mAdvancedProtectionManager != null) {
@@ -149,6 +160,7 @@ public class WifiDeviceStateChangeManager {
         } else {
             handleAdvancedProtectionModeStateChanged(false);
         }
+        handleStaConnectionStateChanged(mIsStaConnected, mStaFrequency);
         mIsWifiServiceStarted = true;
     }
 
@@ -156,6 +168,53 @@ public class WifiDeviceStateChangeManager {
     public boolean isAapmApiFlagEnabled() {
         return Flags.aapmApi();
     }
+
+    @VisibleForTesting
+    public boolean isAapmApiV2FlagEnabled() {
+        return Flags.aapmApiV2();
+    }
+
+    /**
+     * Checks if advanced protection is enabled on the device.
+     *
+     * @return {@code true} if advanced protection is enabled, {@code false} otherwise.
+     */
+    @SuppressLint("NewApi")
+    public boolean isAapmEnabled() {
+        if (Environment.isSdkAtLeastB() && mAdvancedProtectionManager != null) {
+            return mAdvancedProtectionManager.isAdvancedProtectionEnabled();
+        }
+        return false;
+    }
+
+    /**
+     * Checks if the disable insecure wifi autojoin feature is enabled.
+     *
+     * @return {@code true} if the feature is enabled, {@code false} otherwise.
+     */
+    @SuppressLint("NewApi")
+    public boolean isDisableInsecureWifiAutojoinEnabled() {
+        if (!Environment.isSdkAtLeastC() || mAdvancedProtectionManager == null) {
+            return false;
+        }
+        if (!Flags.aapmFeatureDisableInsecureWifiAutojoin()) {
+            return false;
+        }
+        if (!isAapmApiV2FlagEnabled()) {
+            return false;
+        }
+        List<AdvancedProtectionFeature> features =
+                mAdvancedProtectionManager.getAdvancedProtectionFeatures(
+                        new int[] {
+                            AdvancedProtectionManager
+                                    .FEATURE_ID_DISALLOW_INSECURE_WIFI_AUTOJOIN
+                        });
+        if (features != null && !features.isEmpty()) {
+            return features.get(0).isEnabled();
+        }
+        return false;
+    }
+
     /**
      * Register a state change callback. When the state is changed, caller with receive the callback
      * event
@@ -171,6 +230,7 @@ public class WifiDeviceStateChangeManager {
         } else {
             callback.onAdvancedProtectionModeStateChanged(false);
         }
+        callback.onStaConnectionStateChanged(mIsStaConnected, mStaFrequency);
     }
 
     /**
@@ -188,6 +248,8 @@ public class WifiDeviceStateChangeManager {
         pw.println("WifiDeviceStateChangeManager - Log Begin ----");
         pw.println("mLastActiveScreenStateQuery: " + mLastActiveScreenStateQuery);
         pw.println("mLastScreenOn: " + mLastScreenOn);
+        pw.println("mIsStaConnected: " + mIsStaConnected);
+        pw.println("mStaFrequency: " + mStaFrequency);
         pw.println("WifiDeviceStateChangeManager - Log End ----");
     }
 
@@ -211,6 +273,33 @@ public class WifiDeviceStateChangeManager {
     private void handleAdvancedProtectionModeStateChanged(boolean apmOn) {
         for (StateChangeCallback callback : mChangeCallbackList) {
             callback.onAdvancedProtectionModeStateChanged(apmOn);
+        }
+    }
+
+    /** Handle STA connection state change */
+    public void handleStaConnectionStateChanged(boolean connected, int frequency) {
+        if (connected) {
+            mIsStaConnected = true;
+            mStaFrequency = frequency;
+        } else {
+            mIsStaConnected = false;
+            mStaFrequency = 0;
+            // If the STA is disconnected, we need to query if other CMMs are connected.
+            if (mWifiInjector != null && mWifiInjector.getActiveModeWarden() != null) {
+                for (ClientModeManager cmm : mWifiInjector.getActiveModeWarden()
+                        .getClientModeManagers()) {
+                    if (cmm.isConnected()) {
+                        mIsStaConnected = true;
+                        if (cmm.getConnectionInfo() != null) {
+                            mStaFrequency = cmm.getConnectionInfo().getFrequency();
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        for (StateChangeCallback callback : mChangeCallbackList) {
+            callback.onStaConnectionStateChanged(mIsStaConnected, mStaFrequency);
         }
     }
 }

@@ -16,6 +16,7 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.net.MacAddress;
@@ -29,7 +30,8 @@ import java.lang.annotation.RetentionPolicy;
  * specific publish or subscribe sessions - for that see {@link DiscoverySessionCallback}.
  */
 public class IdentityChangedListener {
-    /** @hide */
+
+    @Hide
     @IntDef(prefix = {"CLUSTER_CHANGE_EVENT_"}, value = {
         CLUSTER_CHANGE_EVENT_STARTED,
         CLUSTER_CHANGE_EVENT_JOINED

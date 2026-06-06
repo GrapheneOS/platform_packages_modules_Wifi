@@ -36,6 +36,7 @@ import android.database.ContentObserver;
 import android.net.TrafficStats;
 import android.net.Uri;
 import android.net.ip.IpClientCallbacks;
+import android.net.wifi.WifiContext;
 import android.net.ip.IpClientUtil;
 import android.os.PersistableBundle;
 import android.os.Process;
@@ -164,6 +165,21 @@ public class FrameworkFacade {
     }
 
     /**
+     * Check if the device is in restricted mode (e.g. for managed watches).
+     */
+    public boolean isRestrictedMode(WifiContext context) {
+        String settingName = context.getResourceCache().getString(
+                R.string.config_wifiTetheringConfigStateSettingName);
+        if (settingName.isEmpty()) {
+            return false;
+        }
+        int restrictedValue = context.getResourceCache().getInteger(
+                R.integer.config_wifiTetheringConfigRestrictedValue);
+        int currentValue = getIntegerSetting(context, settingName, 0);
+        return currentValue == restrictedValue;
+    }
+
+    /**
      * Returns whether the device is in NIAP mode or not.
      */
     public boolean isNiapModeOn(Context context) {
@@ -182,13 +198,13 @@ public class FrameworkFacade {
     }
 
     /**
-     * Helper method for classes to register a ContentObserver
-     * {@see ContentResolver#registerContentObserver(Uri,boolean,ContentObserver)}.
+     * Helper method for classes to register a ContentObserver.
      *
      * @param context
      * @param uri
      * @param notifyForDescendants
      * @param contentObserver
+     * @see ContentResolver#registerContentObserver(Uri,boolean,ContentObserver)
      */
     public void registerContentObserver(Context context, Uri uri,
             boolean notifyForDescendants, ContentObserver contentObserver) {
@@ -375,7 +391,9 @@ public class FrameworkFacade {
      */
     public WorkSource getSettingsWorkSource(Context context) {
         String settingsPackageName = getSettingsPackageName(context);
-        if (settingsPackageName == null) return new WorkSource(Process.SYSTEM_UID);
+        if (settingsPackageName == null) {
+            return new WorkSource(Process.SYSTEM_UID, "com.android.settings");
+        }
         return new WorkSource(Process.SYSTEM_UID, settingsPackageName);
     }
 

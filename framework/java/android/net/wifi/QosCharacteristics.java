@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -35,7 +36,6 @@ import java.util.Objects;
 /**
  * Additional QoS parameters as defined in Section 9.4.2.316
  * of the IEEE P802.11be/D4.0 Standard.
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -44,42 +44,42 @@ public final class QosCharacteristics implements Parcelable {
 
     /**
      * Maximum size of an MSDU.
-     * @hide
      */
+    @Hide
     public static final int MAX_MSDU_SIZE = 1 << 0;
 
     /**
      * Anticipated time and link ID indicating when traffic starts for the associated TID.
-     * @hide
      */
+    @Hide
     public static final int SERVICE_START_TIME = 1 << 1;
 
 
     /**
      * Data rate specified for transport of MSDUs or A-MSDUs belonging to the traffic flow.
-     * @hide
      */
+    @Hide
     public static final int MEAN_DATA_RATE = 1 << 2;
 
     /**
      * Maximum burst of the MSDUs or A-MSDUs belonging to the traffic flow.
-     * @hide
      */
+    @Hide
     public static final int BURST_SIZE = 1 << 3;
 
     /**
      * Maximum amount of time beyond which the MSDU is not useful.
-     * @hide
      */
+    @Hide
     public static final int MSDU_LIFETIME = 1 << 4;
 
     /**
      * MSDU delivery information.
-     * @hide
      */
+    @Hide
     public static final int MSDU_DELIVERY_INFO = 1 << 5;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(flag = true, value = {
             MAX_MSDU_SIZE,
@@ -145,7 +145,7 @@ public final class QosCharacteristics implements Parcelable {
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public static final int DELIVERY_RATIO_99_9999 = 9;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             DELIVERY_RATIO_95,
@@ -196,8 +196,8 @@ public final class QosCharacteristics implements Parcelable {
 
     /**
      * Check whether this instance contains the indicated optional field.
-     * @hide
      */
+    @Hide
     public boolean containsOptionalField(@QosCharacteristicsOptionalField int field) {
         return (mOptionalFieldBitmap & field) != 0;
     }
@@ -219,8 +219,8 @@ public final class QosCharacteristics implements Parcelable {
 
     /**
      * Validate the parameters in this instance.
-     * @hide
      */
+    @Hide
     public boolean validate() {
         if (mMinServiceIntervalMicros <= 0 || mMaxServiceIntervalMicros <= 0
                 || mMinDataRateKbps <= 0 || mDelayBoundMicros <= 0) {
@@ -505,7 +505,7 @@ public final class QosCharacteristics implements Parcelable {
         return 0;
     }
 
-    /** @hide */
+    @Hide
     @Override
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public void writeToParcel(@NonNull Parcel dest, int flags) {
@@ -524,7 +524,7 @@ public final class QosCharacteristics implements Parcelable {
         dest.writeInt(mCountExponent);
     }
 
-    /** @hide */
+    @Hide
     QosCharacteristics(@NonNull Parcel in) {
         this.mMinServiceIntervalMicros = in.readInt();
         this.mMaxServiceIntervalMicros = in.readInt();

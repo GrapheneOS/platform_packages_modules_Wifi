@@ -19,6 +19,7 @@ package com.android.server.wifi;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_PRIMARY;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_SECONDARY_LONG_LIVED;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -69,7 +70,8 @@ public class MultiInternetManager {
     public static final int MULTI_INTERNET_STATE_CONNECTION_REQUESTED = 1;
     /** No multi internet connection is connected. */
     public static final int MULTI_INTERNET_STATE_CONNECTED = 2;
-    /** @hide */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"MULTI_INTERNET_STATE_"}, value = {
             MULTI_INTERNET_STATE_NONE,

@@ -16,6 +16,7 @@
 
 package android.net.wifi.p2p;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -49,7 +50,7 @@ public final class WifiP2pWfdInfo implements Parcelable {
     /** R2 Device information bitmap */
     private int mR2DeviceInfo = -1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "DEVICE_TYPE_" }, value = {
             DEVICE_TYPE_WFD_SOURCE,
@@ -67,7 +68,7 @@ public final class WifiP2pWfdInfo implements Parcelable {
     /** The device is dual-role capable i.e. either a WFD source or a primary sink. */
     public static final int DEVICE_TYPE_SOURCE_OR_PRIMARY_SINK = 3;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "PREFERRED_CONNECTIVITY_" }, value = {
             PREFERRED_CONNECTIVITY_P2P,
@@ -79,7 +80,7 @@ public final class WifiP2pWfdInfo implements Parcelable {
     /** Wifi Display (WFD) preferred connectivity is TDLS. */
     public static final int PREFERRED_CONNECTIVITY_TDLS = 1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(flag = true, prefix = {"DEVICE_INFO_"}, value = {
             DEVICE_INFO_DEVICE_TYPE_MASK,
@@ -96,7 +97,7 @@ public final class WifiP2pWfdInfo implements Parcelable {
             DEVICE_INFO_TDLS_PERSISTENT_GROUP_REINVOKE})
     public @interface DeviceInfoMask {}
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(flag = true, prefix = {"DEVICE_INFO_"}, value = {DEVICE_INFO_DEVICE_TYPE_MASK})
     public @interface R2DeviceInfoMask {}
@@ -201,7 +202,7 @@ public final class WifiP2pWfdInfo implements Parcelable {
     /** Default constructor. */
     public WifiP2pWfdInfo() {}
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public WifiP2pWfdInfo(int devInfo, int ctrlPort, int maxTput) {
         mEnabled = true;
@@ -227,8 +228,8 @@ public final class WifiP2pWfdInfo implements Parcelable {
      * Access bit fields by {@link #DEVICE_INFO_DEVICE_TYPE_MASK}.
      *
      * @param r2DeviceInfo the raw data of R2 device info.
-     * @hide
      */
+    @Hide
     public void setR2DeviceInfo(int r2DeviceInfo) {
         mR2DeviceInfo = r2DeviceInfo;
     }
@@ -265,10 +266,10 @@ public final class WifiP2pWfdInfo implements Parcelable {
     /**
      * Sets the type of the Wifi Display R2 device.
      * See Wifi Display technical specification v2.0.0, section 5.1.12 for Wifi Display R2.
-     * Before calling this API, call {@link WifiManager#isWifiDisplayR2Supported()
+     * Before calling this API, call {@link WifiManager#isWifiDisplayR2Supported()}
      * to know whether Wifi Display R2 is supported or not.
      * If R2 info was filled without Wifi Display R2 support,
-     * {@link WifiP2pManager#setWfdInfo(Channel, WifiP2pWfdInfo, ActionListener)
+     * {@link WifiP2pManager#setWfdInfo(Channel, WifiP2pWfdInfo, ActionListener)}
      * would fail.
      *
      * @param deviceType One of {@link #DEVICE_TYPE_WFD_SOURCE}, {@link #DEVICE_TYPE_PRIMARY_SINK},
@@ -431,13 +432,13 @@ public final class WifiP2pWfdInfo implements Parcelable {
         return mMaxThroughput;
     }
 
-    /** @hide */
+    @Hide
     public String getDeviceInfoHex() {
         return String.format(
                 Locale.US, "%04x%04x%04x", mDeviceInfo, mCtrlPort, mMaxThroughput);
     }
 
-    /** @hide */
+    @Hide
     public String getR2DeviceInfoHex() {
         return String.format(Locale.US, "%04x%04x", 2, mR2DeviceInfo);
     }

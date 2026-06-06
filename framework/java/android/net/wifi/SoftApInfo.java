@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -40,9 +41,7 @@ import java.util.Objects;
  * A class representing information about a specific SoftAP instance. A SoftAP instance may be a
  * single band AP or a bridged AP (across multiple bands). To get the state of the AP interface
  * itself, use {@link android.net.wifi.WifiManager.SoftApCallback#onStateChanged(SoftApState)}.
- * {@see WifiManager}
- *
- * @hide
+ * @see WifiManager
  */
 @SystemApi
 public final class SoftApInfo implements Parcelable {
@@ -179,8 +178,8 @@ public final class SoftApInfo implements Parcelable {
 
     /**
      * Set the frequency which AP resides on.
-     * @hide
      */
+    @Hide
     public void setFrequency(int freq) {
         mFrequency = freq;
     }
@@ -202,8 +201,8 @@ public final class SoftApInfo implements Parcelable {
 
     /**
      * Set AP Channel bandwidth.
-     * @hide
      */
+    @Hide
     public void setBandwidth(@WifiAnnotations.Bandwidth int bandwidth) {
         mBandwidth = bandwidth;
     }
@@ -220,9 +219,7 @@ public final class SoftApInfo implements Parcelable {
         return getBssidInternal();
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @Nullable
     public MacAddress getBssidInternal() {
         return mBssid;
@@ -235,9 +232,8 @@ public final class SoftApInfo implements Parcelable {
       * @param bssid BSSID, The caller is responsible for avoiding collisions.
       * @throws IllegalArgumentException when the given BSSID is the all-zero or broadcast MAC
       *                                  address.
-      *
-      * @hide
       */
+    @Hide
     public void setBssid(@Nullable MacAddress bssid) {
         if (bssid != null) {
             Preconditions.checkArgument(!bssid.equals(WifiManager.ALL_ZEROS_MAC_ADDRESS));
@@ -250,8 +246,8 @@ public final class SoftApInfo implements Parcelable {
      * Set the operational mode of the AP.
      *
      * @param wifiStandard values from {@link ScanResult}'s {@code WIFI_STANDARD_}
-     * @hide
      */
+    @Hide
     public void setWifiStandard(@WifiAnnotations.WifiStandard int wifiStandard) {
         mWifiStandard = wifiStandard;
     }
@@ -268,17 +264,15 @@ public final class SoftApInfo implements Parcelable {
         return getWifiStandardInternal();
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public @WifiAnnotations.WifiStandard int getWifiStandardInternal() {
         return mWifiStandard;
     }
 
     /**
      * Set the AP instance identifier.
-     * @hide
      */
+    @Hide
     public void setApInstanceIdentifier(@NonNull String apInstanceIdentifier) {
         mApInstanceIdentifier = apInstanceIdentifier;
     }
@@ -289,9 +283,8 @@ public final class SoftApInfo implements Parcelable {
      * The AP instance identifier is a unique identity which can be used to
      * associate the {@link SoftApInfo} to a specific {@link WifiClient}
      * - see {@link WifiClient#getApInstanceIdentifier()}
-     *
-     * @hide
      */
+    @Hide
     @Nullable
     public String getApInstanceIdentifier() {
         return mApInstanceIdentifier;
@@ -300,8 +293,8 @@ public final class SoftApInfo implements Parcelable {
 
     /**
      * Set current shutdown timeout millis which applied on Soft AP.
-     * @hide
      */
+    @Hide
     public void setAutoShutdownTimeoutMillis(long idleShutdownTimeoutMillis) {
         mIdleShutdownTimeoutMillis = idleShutdownTimeoutMillis;
     }
@@ -314,7 +307,7 @@ public final class SoftApInfo implements Parcelable {
      * the default timeout setting defined in device overlays.
      *
      * A value of 0 means that auto shutdown is disabled.
-     * {@see SoftApConfiguration#isAutoShutdownEnabled()}
+     * @see SoftApConfiguration#isAutoShutdownEnabled()
      */
     public long getAutoShutdownTimeoutMillis() {
         return mIdleShutdownTimeoutMillis;
@@ -326,7 +319,6 @@ public final class SoftApInfo implements Parcelable {
      * @param vendorData List of {@link android.net.wifi.OuiKeyedData} containing the
      *                   vendor-provided configuration data. Note that multiple elements with
      *                   the same OUI are allowed.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -345,7 +337,6 @@ public final class SoftApInfo implements Parcelable {
      * Get the vendor-provided configuration data, if it exists.
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -373,16 +364,13 @@ public final class SoftApInfo implements Parcelable {
      * <p>
      * <li>If not set (non Wi-Fi 7 Soft AP), defaults to null.</li>
      * @param mldAddress  multiple link device MAC address.
-     *
-     * @hide
      */
+    @Hide
     public void setMldAddress(@Nullable MacAddress mldAddress) {
         mMldAddress = mldAddress;
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public SoftApInfo(@Nullable SoftApInfo source) {
         if (source != null) {
             mFrequency = source.mFrequency;
@@ -396,20 +384,18 @@ public final class SoftApInfo implements Parcelable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public SoftApInfo() {
     }
 
-    @Override
     /** Implement the Parcelable interface. */
+    @Override
     public int describeContents() {
         return 0;
     }
 
-    @Override
     /** Implement the Parcelable interface */
+    @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeInt(mFrequency);
         dest.writeInt(mBandwidth);
@@ -421,8 +407,8 @@ public final class SoftApInfo implements Parcelable {
         dest.writeParcelable(mMldAddress, flags);
     }
 
-    @NonNull
     /** Implement the Parcelable interface */
+    @NonNull
     public static final Creator<SoftApInfo> CREATOR = new Creator<SoftApInfo>() {
         public SoftApInfo createFromParcel(Parcel in) {
             SoftApInfo info = new SoftApInfo();

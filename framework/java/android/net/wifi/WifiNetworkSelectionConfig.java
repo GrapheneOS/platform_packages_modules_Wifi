@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
@@ -35,12 +36,12 @@ import java.util.function.Consumer;
 
 /**
  * An Object used in {@link WifiManager#setNetworkSelectionConfig(WifiNetworkSelectionConfig)}.
- * @hide
  */
 @SystemApi
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 public final class WifiNetworkSelectionConfig implements Parcelable {
-    /** @hide */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"ASSOCIATED_NETWORK_SELECTION_OVERRIDE_"}, value = {
             ASSOCIATED_NETWORK_SELECTION_OVERRIDE_NONE,
@@ -67,7 +68,7 @@ public final class WifiNetworkSelectionConfig implements Parcelable {
      */
     public static final int ASSOCIATED_NETWORK_SELECTION_OVERRIDE_DISABLED = 2;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"FREQUENCY_WEIGHT_"}, value = {
             FREQUENCY_WEIGHT_LOW,
@@ -200,8 +201,8 @@ public final class WifiNetworkSelectionConfig implements Parcelable {
 
     /**
      * Check whether the given RSSI threshold array contains all 0s.
-     * @hide
      */
+    @Hide
     public static boolean isRssiThresholdResetArray(@NonNull int[] thresholds) {
         for (int value : thresholds) {
             if (value != 0) return false;
@@ -211,8 +212,8 @@ public final class WifiNetworkSelectionConfig implements Parcelable {
 
     /**
      * Check whether the current configuration is valid.
-     * @hide
      */
+    @Hide
     public boolean isValid() {
         return isValidAssociatedNetworkSelectionOverride(mAssociatedNetworkSelectionOverride)
                 && isValidRssiThresholdArray(mRssi2Thresholds)

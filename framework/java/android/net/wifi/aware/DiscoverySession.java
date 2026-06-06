@@ -19,6 +19,11 @@ package android.net.wifi.aware;
 import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128;
 
+import static com.android.wifi.flags.Flags.FLAG_MULTI_PEER_AWARE_DATAPATH;
+import static com.android.wifi.flags.Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST;
+
+import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
@@ -35,6 +40,7 @@ import com.android.modules.utils.build.SdkLevel;
 
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
+import java.util.Map;
 
 /**
  * A class representing a single publish or subscribe Aware session. This object
@@ -57,13 +63,16 @@ public class DiscoverySession implements AutoCloseable {
 
     private static final int MAX_SEND_RETRY_COUNT = 5;
 
-    /** @hide */
+    @Hide
     protected WeakReference<WifiAwareManager> mMgr;
-    /** @hide */
+
+    @Hide
     protected final int mClientId;
-    /** @hide */
+
+    @Hide
     protected final int mSessionId;
-    /** @hide */
+
+    @Hide
     protected boolean mTerminated = false;
 
     private final CloseGuard mCloseGuard = new CloseGuard();
@@ -73,14 +82,13 @@ public class DiscoverySession implements AutoCloseable {
      * {@link #sendMessage(PeerHandle, int, byte[], int)}.
      *
      * @return Maximum retry count when sending messages.
-     *
-     * @hide
      */
+    @Hide
     public static int getMaxSendRetryCount() {
         return MAX_SEND_RETRY_COUNT;
     }
 
-    /** @hide */
+    @Hide
     public DiscoverySession(WifiAwareManager manager, int clientId, int sessionId) {
         if (VDBG) {
             Log.v(TAG, "New discovery session created: manager=" + manager + ", clientId="
@@ -122,9 +130,8 @@ public class DiscoverySession implements AutoCloseable {
     /**
      * Sets the status of the session to terminated - i.e. an indication that
      * already terminated rather than executing a termination.
-     *
-     * @hide
      */
+    @Hide
     public void setTerminated() {
         if (mTerminated) {
             Log.w(TAG, "terminate: already terminated.");
@@ -136,7 +143,7 @@ public class DiscoverySession implements AutoCloseable {
         mCloseGuard.close();
     }
 
-    /** @hide */
+    @Hide
     @Override
     protected void finalize() throws Throwable {
         try {
@@ -158,9 +165,8 @@ public class DiscoverySession implements AutoCloseable {
      * Note: internal visibility for testing.
      *
      * @return The internal client ID.
-     *
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public int getClientId() {
         return mClientId;
@@ -172,9 +178,8 @@ public class DiscoverySession implements AutoCloseable {
      * Note: internal visibility for testing.
      *
      * @return The internal discovery session ID.
-     *
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public int getSessionId() {
         return mSessionId;
@@ -210,9 +215,8 @@ public class DiscoverySession implements AutoCloseable {
      *            or MAC level) retries should be attempted if there is no ACK from the receiver
      *            (note: no retransmissions are attempted in other failure cases). A value of 0
      *            indicates no retries. Max permitted value is {@link #getMaxSendRetryCount()}.
-     *
-     * @hide
      */
+    @Hide
     public void sendMessage(@NonNull PeerHandle peerHandle, int messageId,
             @Nullable byte[] message, int retryCount) {
         if (mTerminated) {
@@ -371,6 +375,39 @@ public class DiscoverySession implements AutoCloseable {
     }
 
     /**
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 7.6.4.1.
+     * Initiate a Wi-Fi Aware bootstrapping setup request to create a pairing with the target peer.
+     * The Aware bootstrapping request should be done in the context of a discovery session -
+     * after a publish/subscribe.
+     * {@link DiscoverySessionCallback#onServiceDiscovered(ServiceDiscoveryInfo)} event is received.
+     * The peer will check if the method can be fulfilled by
+     * {@link AwarePairingConfig.Builder#setBootstrappingMethods(int)}
+     * When the Aware Bootstrapping setup finished, both side will receive
+     * {@link DiscoverySessionCallback#onBootstrappingSucceeded(PeerHandle, int)}
+     * @param peerHandle The peer's handle for the pairing request. Must be a result of an
+     * {@link DiscoverySessionCallback#onServiceDiscovered(ServiceDiscoveryInfo)} or
+     * {@link DiscoverySessionCallback#onMessageReceived(PeerHandle, byte[])} events.
+     * @param method one of the AwarePairingConfig#PAIRING_BOOTSTRAPPING_ values, should match one
+     *               of the methods received from {@link ServiceDiscoveryInfo#getPairingConfig()}
+     *               {@link AwarePairingConfig#getBootstrappingMethods()}
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void initiateBootstrappingRequest(@NonNull PeerHandle peerHandle,
+            @AwarePairingConfig.BootstrappingMethod int method) {
+        if (!SdkLevel.isAtLeastU()) {
+            throw new UnsupportedOperationException();
+        }
+        WifiAwareManager mgr = mMgr.get();
+        if (mgr == null) {
+            Log.w(TAG, "initiateBootstrappingRequest: called post GC on WifiAwareManager");
+            return;
+        }
+        mgr.initiateBootStrappingSetupRequest(mClientId, mSessionId, peerHandle, method,
+                null);
+    }
+
+    /**
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 7.6.4.1.
      * Initiate a Wi-Fi Aware bootstrapping setup request to create a pairing with the target peer.
      * The Aware bootstrapping request should be done in the context of a discovery session -
      * after a publish/subscribe
@@ -382,22 +419,33 @@ public class DiscoverySession implements AutoCloseable {
      * @param peerHandle The peer's handle for the pairing request. Must be a result of an
      * {@link DiscoverySessionCallback#onServiceDiscovered(ServiceDiscoveryInfo)} or
      * {@link DiscoverySessionCallback#onMessageReceived(PeerHandle, byte[])} events.
-     * @param method one of the AwarePairingConfig#PAIRING_BOOTSTRAPPING_ values, should be one of
-     *               the methods received from {@link ServiceDiscoveryInfo#getPairingConfig()}
+     * @param method one of the AwarePairingConfig#PAIRING_BOOTSTRAPPING_ values, should match one
+     *               of the methods received from {@link ServiceDiscoveryInfo#getPairingConfig()}
      *               {@link AwarePairingConfig#getBootstrappingMethods()}
+     * @param message  An arbitrary byte array which can be sent as service info in Service
+     *                 Descriptor Extension attribute (SDEA) - see Wi-Fi Aware specification 9.5.4.2
+     *                 for more details. Recommnaded to use
+     *                 {@link WifiAwareManager#createTxtRecordTlvBuffer(Map)} to create key-value
+     *                 message in DNS-SD format.
      */
-    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @FlaggedApi(FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
+    @RequiresApi(37)
     public void initiateBootstrappingRequest(@NonNull PeerHandle peerHandle,
-            @AwarePairingConfig.BootstrappingMethod int method) {
-        if (!SdkLevel.isAtLeastU()) {
-            throw new UnsupportedOperationException();
+            @AwarePairingConfig.BootstrappingMethod int method,
+            @NonNull byte[] message) {
+        // TODO(448750335): Remove this for local testing, will add back after new SDK finilized.
+        // if (!isSdkNewerThanB()) {
+        //    throw new UnsupportedOperationException();
+        // }
+        if (message == null) {
+            throw new IllegalArgumentException("message must not be null");
         }
         WifiAwareManager mgr = mMgr.get();
         if (mgr == null) {
-            Log.w(TAG, "initiatePairingRequest: called post GC on WifiAwareManager");
+            Log.w(TAG, "initiateBootstrappingRequest: called post GC on WifiAwareManager");
             return;
         }
-        mgr.initiateBootStrappingSetupRequest(mClientId, mSessionId, peerHandle, method);
+        mgr.initiateBootStrappingSetupRequest(mClientId, mSessionId, peerHandle, method, message);
     }
 
     /**
@@ -409,7 +457,6 @@ public class DiscoverySession implements AutoCloseable {
      *
      * @see PublishConfig#isSuspendable()
      * @see SubscribeConfig#isSuspendable()
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -442,7 +489,6 @@ public class DiscoverySession implements AutoCloseable {
      *
      * @see PublishConfig#isSuspendable()
      * @see SubscribeConfig#isSuspendable()
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -462,6 +508,31 @@ public class DiscoverySession implements AutoCloseable {
         }
 
         mgr.resume(mClientId, mSessionId);
+    }
+
+    /**
+     * Release the Aware data path to the specified peer. The datapath will be disconnected if no
+     * other applications are requesting it.
+     * {@link DiscoverySessionCallback#onDataPathDisconnected(PeerHandle)} will be called when the
+     * datapath is disconnected.
+     *
+     * @param peerHandle The peer's handle is used in
+     *                   {@link PublishDiscoverySession#acceptDataPathRequest(PeerHandle, AwareDataPathRequest)}
+     *                   or {@link SubscribeDiscoverySession#initiateDataPathRequest(PeerHandle, AwareDataPathRequest)}
+     * @return true if the data path is released successfully, false otherwise.
+     */
+    @FlaggedApi(FLAG_MULTI_PEER_AWARE_DATAPATH)
+    public boolean releaseDataPath(@NonNull PeerHandle peerHandle) {
+        if (mTerminated) {
+            return false;
+        }
+
+        WifiAwareManager mgr = mMgr.get();
+        if (mgr == null) {
+            return false;
+        }
+        mgr.releaseDataPath(mClientId, mSessionId, peerHandle);
+        return true;
     }
 
     /**
@@ -611,8 +682,6 @@ public class DiscoverySession implements AutoCloseable {
      * {@link android.net.ConnectivityManager#requestNetwork(android.net.NetworkRequest,
      * android.net.ConnectivityManager.NetworkCallback)}
      * [or other varieties of that API].
-     *
-     * @hide
      */
     @Deprecated
     @SystemApi

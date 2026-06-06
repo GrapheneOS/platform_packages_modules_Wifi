@@ -15,12 +15,14 @@
  */
 package android.net.wifi;
 
+import android.annotation.Hide;
+
 import java.util.concurrent.Executor;
 
 /**
  * An executor implementation that runs synchronously on the current thread.
- * @hide
  */
+@Hide
 public class SynchronousExecutor implements Executor {
     @Override
     public void execute(Runnable r) {

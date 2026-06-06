@@ -16,6 +16,8 @@
 
 package com.android.server.wifi.p2p;
 
+import static android.net.NetworkCapabilities.NET_CAPABILITY_LOCAL_NETWORK;
+import static android.net.NetworkCapabilities.TRANSPORT_WIFI;
 import static android.net.NetworkInfo.DetailedState.CONNECTING;
 import static android.net.NetworkInfo.DetailedState.DISCONNECTED;
 import static android.net.NetworkInfo.DetailedState.FAILED;
@@ -56,6 +58,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -84,11 +87,16 @@ import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.location.LocationManager;
 import android.net.ConnectivityManager;
+import android.net.DhcpResultsParcelable;
 import android.net.InetAddresses;
 import android.net.LinkAddress;
+import android.net.LinkProperties;
 import android.net.MacAddress;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.NetworkStack;
+import android.net.StaticIpConfiguration;
 import android.net.TetheredClient;
 import android.net.TetheringInterface;
 import android.net.TetheringManager;
@@ -138,7 +146,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.ArraySet;
 import android.util.LocalLog;
-import android.view.Display;
+import android.util.Range;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -162,6 +170,7 @@ import com.android.server.wifi.WifiDiagnostics;
 import com.android.server.wifi.WifiDialogManager;
 import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
+import com.android.server.wifi.WifiNetworkAgent;
 import com.android.server.wifi.WifiP2pConnection;
 import com.android.server.wifi.WifiSettingsConfigStore;
 import com.android.server.wifi.coex.CoexManager;
@@ -197,6 +206,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Executor;
 
 /**
@@ -240,6 +250,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     private static final int[] TEST_USD_DISCOVERY_CHANNEL_FREQUENCIES_MHZ = {2412, 2437, 2462};
     private static final int TEST_USD_SESSION_ID = 2;
     private static final int TEST_DIK_ID = 3;
+    private static final int TEST_NET_ID = 123;
 
     private ArgumentCaptor<BroadcastReceiver> mBcastRxCaptor = ArgumentCaptor.forClass(
             BroadcastReceiver.class);
@@ -314,6 +325,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     @Mock AlarmManager mAlarmManager;
     @Mock WifiDialogManager mWifiDialogManager;
     @Mock WifiDialogManager.DialogHandle mDialogHandle;
+    @Mock ConnectivityManager mConnectivityManager;
     @Mock InterfaceConflictManager mInterfaceConflictManager;
     @Mock Clock mClock;
     @Mock LayoutInflater mLayoutInflater;
@@ -333,6 +345,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     @Mock List<TetheredClient.AddressInfo> mAddresses;
     @Mock LocalLog mLocalLog;
     @Mock FeatureFlags mFeatureFlags;
+    @Mock Network mNetwork;
+    @Mock WifiNetworkAgent mWifiNetworkAgent;
 
     private void generatorTestData() {
         mTestWifiP2pGroup = new WifiP2pGroup();
@@ -1020,6 +1034,84 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         mLooper.dispatchAll();
     }
 
+    @Test
+    public void testUserSwitchingDisablesP2p_whenFlagEnabled() throws Exception {
+        assumeTrue(Environment.isSdkAtLeastC());
+        when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(true);
+        final int userId = 10;
+        // Entering P2pEnabledState will populate the device address to the mThisDevice.
+        forceP2pEnabled(mClient1);
+        sendP2pStateMachineMessage(WifiP2pServiceImpl.ENABLE_P2P);
+        mLooper.dispatchAll();
+
+        mWifiP2pServiceImpl.onUserSwitching(userId);
+        mLooper.dispatchAll();
+        // This verifies that sendMessage(DISABLE_P2P) is called.
+        verify(mWifiNative).teardownInterface();
+    }
+
+    @Test
+    public void testUserSwitchingDoesNothing_whenFlagDisabled() throws Exception {
+        when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(false);
+        final int userId = 10;
+        // Entering P2pEnabledState will populate the device address to the mThisDevice.
+        forceP2pEnabled(mClient1);
+        sendP2pStateMachineMessage(WifiP2pServiceImpl.ENABLE_P2P);
+        mLooper.dispatchAll();
+
+        mWifiP2pServiceImpl.onUserSwitching(userId);
+        mLooper.dispatchAll();
+        // This verifies that sendMessage(DISABLE_P2P) isn't called.
+        verify(mWifiNative, never()).teardownInterface();
+    }
+
+    @Test
+    public void testUserStopDisablesP2p_forCurrentUser_whenFlagEnabled() throws Exception {
+        assumeTrue(Environment.isSdkAtLeastC());
+        when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(true);
+        final int userId = 10;
+        forceP2pEnabled(mClient1);
+        mWifiP2pServiceImpl.onUserSwitching(userId);
+        sendP2pStateMachineMessage(WifiP2pServiceImpl.ENABLE_P2P);
+        mLooper.dispatchAll();
+
+        mWifiP2pServiceImpl.onUserStop(userId);
+        mLooper.dispatchAll();
+        // This verifies that sendMessage(DISABLE_P2P) is called.
+        verify(mWifiNative).teardownInterface();
+    }
+
+    @Test
+    public void testUserStopDoesNothing_forCurrentUser_whenFlagDisabled() throws Exception {
+        when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(false);
+        final int userId = 10;
+        forceP2pEnabled(mClient1);
+        mWifiP2pServiceImpl.onUserSwitching(userId);
+        sendP2pStateMachineMessage(WifiP2pServiceImpl.ENABLE_P2P);
+        mLooper.dispatchAll();
+
+        mWifiP2pServiceImpl.onUserStop(userId);
+        mLooper.dispatchAll();
+        // This verifies that sendMessage(DISABLE_P2P) isn't called.
+        verify(mWifiNative, never()).teardownInterface();
+    }
+
+    @Test
+    public void testUserStopDoesNothing_forOtherUser() throws Exception {
+        final int currentUserId = 10;
+        final int otherUserId = 11;
+        forceP2pEnabled(mClient1);
+        mWifiP2pServiceImpl.onUserSwitching(currentUserId);
+        sendP2pStateMachineMessage(WifiP2pServiceImpl.ENABLE_P2P);
+        mLooper.dispatchAll();
+
+        mWifiP2pServiceImpl.onUserStop(otherUserId);
+        mLooper.dispatchAll();
+        mLooper.dispatchAll();
+        // This verifies that sendMessage(DISABLE_P2P) isn't called.
+        verify(mWifiNative, never()).teardownInterface();
+    }
+
     /**
      * Send SetConnectionRequestResult API msg.
      *
@@ -1256,14 +1348,14 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         mLooper.dispatchAll();
         reset(mClientHandler);
         if (expectInit) {
-            verify(mWifiNative).setupInterface(any(), any(), eq(expectedRequestorWs));
+            verify(mWifiNative).setupInterface(any(), any(), eq(expectedRequestorWs), anyInt());
             verify(mNetdWrapper).setInterfaceUp(anyString());
             verify(mWifiMonitor, atLeastOnce()).registerHandler(anyString(), anyInt(), any());
             // Verify timer is scheduled
             verify(mAlarmManager, times(2)).setExact(anyInt(), anyLong(),
                     eq(mWifiP2pServiceImpl.P2P_IDLE_SHUTDOWN_MESSAGE_TIMEOUT_TAG), any(), any());
         } else {
-            verify(mWifiNative, never()).setupInterface(any(), any(), any());
+            verify(mWifiNative, never()).setupInterface(any(), any(), any(), anyInt());
             verify(mNetdWrapper, never()).setInterfaceUp(anyString());
             verify(mWifiMonitor, never()).registerHandler(anyString(), anyInt(), any());
         }
@@ -1495,9 +1587,9 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         when(mWifiInjector.getWifiP2pConnection()).thenReturn(mWifiP2pConnection);
 
         when(mWifiDialogManager.createP2pInvitationReceivedDialog(any(), anyBoolean(),
-                anyBoolean(), any(), any(), anyInt(), anyInt(), any(), any()))
+                anyBoolean(), any(), any(), anyInt(), any(), any()))
                 .thenReturn(mDialogHandle);
-        when(mWifiDialogManager.createP2pInvitationSentDialog(any(), any(), any(), anyInt()))
+        when(mWifiDialogManager.createP2pInvitationSentDialog(any(), any(), any()))
                 .thenReturn(mDialogHandle);
         when(mWifiInjector.getClock()).thenReturn(mClock);
         when(mWifiInjector.getInterfaceConflictManager()).thenReturn(mInterfaceConflictManager);
@@ -1518,7 +1610,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
             when(mWifiPermissionsUtil.isTargetSdkLessThan(any(),
                     eq(Build.VERSION_CODES.TIRAMISU), anyInt())).thenReturn(true);
         }
-        when(mWifiNative.setupInterface(any(), any(), any())).thenReturn(IFACE_NAME_P2P);
+        when(mWifiNative.setupInterface(any(), any(), any(), anyInt())).thenReturn(IFACE_NAME_P2P);
         when(mWifiNative.p2pGetDeviceAddress()).thenReturn(thisDeviceMac);
         when(mUserManager.getUserRestrictions()).thenReturn(mBundle);
         when(mFrameworkFacade.makeAlertDialogBuilder(any())).thenReturn(mAlertDialogBuilder);
@@ -1565,9 +1657,11 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         when(mWifiInjector.getWifiHandlerLocalLog()).thenReturn(mLocalLog);
         when(mDeviceConfigFacade.isP2pFailureBugreportEnabled()).thenReturn(false);
         when(mContext.getSystemService(TetheringManager.class)).thenReturn(mTetheringManager);
+        when(mContext.getSystemService(ConnectivityManager.class)).thenReturn(mConnectivityManager);
         when(mP2pListener.asBinder()).thenReturn(mock(IBinder.class));
 
         mWifiP2pServiceImpl = new WifiP2pServiceImpl(mContext, mWifiInjector);
+        mWifiP2pServiceImpl.connectivityServiceReady();
         if (supported) {
             // register these event:
             // * WifiManager.WIFI_STATE_CHANGED_ACTION        -- always
@@ -1857,13 +1951,13 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // wifi off / on won't initialize the p2p interface.
         simulateWifiStateChange(true);
         mLooper.dispatchAll();
-        verify(mWifiNative, times(1)).setupInterface(any(), any(), any());
+        verify(mWifiNative, times(1)).setupInterface(any(), any(), any(), anyInt());
         verify(mNetdWrapper, times(1)).setInterfaceUp(anyString());
         verify(mWifiMonitor, atLeastOnce()).registerHandler(anyString(), anyInt(), any());
 
         // Lazy initialization is done once receiving a command.
         sendSimpleMsg(mClientMessenger, WifiP2pManager.DISCOVER_PEERS);
-        verify(mWifiNative, times(2)).setupInterface(any(), any(), any());
+        verify(mWifiNative, times(2)).setupInterface(any(), any(), any(), anyInt());
         verify(mNetdWrapper, times(2)).setInterfaceUp(anyString());
     }
 
@@ -1887,7 +1981,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         // p2p interface won't initialize when user restriction is set
         sendSimpleMsg(mClientMessenger, WifiP2pManager.DISCOVER_PEERS);
-        verify(mWifiNative, times(1)).setupInterface(any(), any(), any());
+        verify(mWifiNative, times(1)).setupInterface(any(), any(), any(), anyInt());
         verify(mNetdWrapper, times(1)).setInterfaceUp(anyString());
     }
 
@@ -3035,12 +3129,12 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         mockEnterDisabledState();
         sendSimpleMsg(mClientMessenger, WifiP2pManager.START_LISTEN);
-        verify(mWifiNative, never()).setupInterface(any(), any(), any());
+        verify(mWifiNative, never()).setupInterface(any(), any(), any(), anyInt());
         assertTrue(mClientHandler.hasMessages(WifiP2pManager.START_LISTEN_FAILED));
 
         mockEnterDisabledState();
         sendSimpleMsg(mClientMessenger, WifiP2pManager.SET_CHANNEL);
-        verify(mWifiNative, never()).setupInterface(any(), any(), any());
+        verify(mWifiNative, never()).setupInterface(any(), any(), any(), anyInt());
         assertTrue(mClientHandler.hasMessages(WifiP2pManager.SET_CHANNEL_FAILED));
     }
 
@@ -3286,6 +3380,32 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         sendGroupRemovedMsg();
         verify(mWifiP2pMetrics).endGroupEvent();
+    }
+
+    /**
+     * Verify that p2p_group_idle is set to 10 seconds for non-autonomous GO.
+     */
+    @Test
+    public void testP2pGroupIdleSetToDefaultForNonAutonomousGo() throws Exception {
+        forceP2pEnabled(mClient1);
+        // This triggers non-autonomous GO path (mAutonomousGroup is false by default)
+        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
+        verify(mWifiNative).setP2pGroupIdle(eq(mTestWifiP2pNewPersistentGoGroup.getInterface()),
+                eq(10));
+    }
+
+    /**
+     * Verify that p2p_group_idle is reset to 0 (disabled) for autonomous GO.
+     */
+    @Test
+    public void testP2pGroupIdleResetToZeroForAutonomousGo() throws Exception {
+        forceP2pEnabled(mClient1);
+        // Trigger autonomous GO by sending CREATE_GROUP first
+        when(mWifiNative.p2pGroupAdd(any(), eq(false))).thenReturn(true);
+        sendCreateGroupMsgWithConfigValidAsGroup(mClientMessenger);
+        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
+        verify(mWifiNative).setP2pGroupIdle(eq(mTestWifiP2pNewPersistentGoGroup.getInterface()),
+                eq(0));
     }
 
     /**
@@ -4198,7 +4318,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         when(mWifiPermissionsUtil.checkLocalMacAddressPermission(anyInt())).thenReturn(true);
 
         // The interface is set up for getting the device address.
-        verify(mWifiNative).setupInterface(any(), any(), any());
+        verify(mWifiNative).setupInterface(any(), any(), any(), anyInt());
 
         // Go back to P2pDisabledState.
         sendP2pStateMachineMessage(WifiP2pServiceImpl.DISABLE_P2P);
@@ -4207,7 +4327,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         sendSimpleMsg(mClientMessenger, WifiP2pManager.REQUEST_DEVICE_INFO);
         // Still 1 time, no additional interface setup.
-        verify(mWifiNative).setupInterface(any(), any(), any());
+        verify(mWifiNative).setupInterface(any(), any(), any(), anyInt());
     }
 
     /**
@@ -4224,7 +4344,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         when(mWifiPermissionsUtil.checkLocalMacAddressPermission(anyInt())).thenReturn(true);
 
         // The interface is set up for getting the device address.
-        verify(mWifiNative).setupInterface(any(), any(), any());
+        verify(mWifiNative).setupInterface(any(), any(), any(), anyInt());
 
         // Go back to P2pDisabledState.
         sendP2pStateMachineMessage(WifiP2pServiceImpl.DISABLE_P2P);
@@ -4233,7 +4353,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         sendSimpleMsg(mClientMessenger, WifiP2pManager.REQUEST_DEVICE_INFO);
         // REQUEST_DEVICE_INFO results in the second setup.
-        verify(mWifiNative, times(2)).setupInterface(any(), any(), any());
+        verify(mWifiNative, times(2)).setupInterface(any(), any(), any(), anyInt());
     }
 
     private String verifyCustomizeDefaultDeviceName(String expectedName, boolean isRandomPostfix)
@@ -4525,6 +4645,38 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         verify(mClientHandler, atLeastOnce()).sendMessage(mMessageCaptor.capture());
         message = mMessageCaptor.getValue();
         assertEquals(WifiP2pManager.CANCEL_CONNECT_SUCCEEDED, message.what);
+    }
+
+    private void doTestCancelConnectResultInGroupCreatedState(boolean success) throws Exception {
+        // Move to group created state
+        mockEnterGroupCreatedState();
+        reset(mClientHandler);
+
+        when(mWifiNative.p2pCancelConnect()).thenReturn(success);
+
+        sendSimpleMsg(mClientMessenger, WifiP2pManager.CANCEL_CONNECT);
+        verify(mClientHandler).sendMessage(mMessageCaptor.capture());
+        Message message = mMessageCaptor.getValue();
+        assertEquals(success ? WifiP2pManager.CANCEL_CONNECT_SUCCEEDED
+                : WifiP2pManager.CANCEL_CONNECT_FAILED, message.what);
+    }
+
+    /**
+     * Verify WifiP2pManager.CANCEL_CONNECT_SUCCEEDED is returned when
+     * p2pCancelConnect succeeds in GroupCreatedState.
+     */
+    @Test
+    public void testCancelConnectSuccessInGroupCreatedState() throws Exception {
+        doTestCancelConnectResultInGroupCreatedState(true);
+    }
+
+    /**
+     * Verify WifiP2pManager.CANCEL_CONNECT_FAILED is returned when
+     * p2pCancelConnect fails in GroupCreatedState.
+     */
+    @Test
+    public void testCancelConnectFailureInGroupCreatedState() throws Exception {
+        doTestCancelConnectResultInGroupCreatedState(false);
     }
 
     /**
@@ -5168,7 +5320,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         simulateInitChannel(mClient1);
         sendSimpleMsg(mClientMessenger, WifiP2pManager.REQUEST_DEVICE_INFO);
 
-        verify(mWifiNative, never()).setupInterface(any(), any(), any());
+        verify(mWifiNative, never()).setupInterface(any(), any(), any(), anyInt());
         verify(mClientHandler).sendMessage(mMessageCaptor.capture());
         assertEquals(WifiP2pManager.RESPONSE_DEVICE_INFO, mMessageCaptor.getValue().what);
         WifiP2pDevice wifiP2pDevice = (WifiP2pDevice) mMessageCaptor.getValue().obj;
@@ -6471,8 +6623,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
             verify(mAlertDialog).show();
         } else {
             verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                    pdEvent.device.deviceName, pdEvent.wpsPin, null,
-                    Display.DEFAULT_DISPLAY);
+                    pdEvent.device.deviceName, pdEvent.wpsPin, null);
             verify(mDialogHandle).launchDialog();
         }
     }
@@ -6502,7 +6653,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         } else {
             verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                     eq(pdEvent.device.deviceName), eq(false), eq(false), eq(pdEvent.wpsPin),
-                    any(), anyInt(), anyInt(), any(), any());
+                    any(), anyInt(), any(), any());
             verify(mDialogHandle).launchDialog();
         }
     }
@@ -6748,7 +6899,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         sendSimpleMsg(null, WifiP2pMonitor.SUP_DISCONNECTION_EVENT);
 
         reset(mWifiNative);
-        when(mWifiNative.setupInterface(any(), any(), any())).thenReturn(IFACE_NAME_P2P);
+        when(mWifiNative.setupInterface(any(), any(), any(), anyInt())).thenReturn(IFACE_NAME_P2P);
         when(mWifiNative.setWfdEnable(anyBoolean())).thenReturn(true);
         when(mWifiNative.setWfdDeviceInfo(anyString())).thenReturn(true);
 
@@ -6786,7 +6937,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         verify(mWifiMonitor).stopMonitoring(anyString());
 
         reset(mWifiNative);
-        when(mWifiNative.setupInterface(any(), any(), any())).thenReturn(IFACE_NAME_P2P);
+        when(mWifiNative.setupInterface(any(), any(), any(), anyInt())).thenReturn(IFACE_NAME_P2P);
         when(mWifiNative.setWfdEnable(anyBoolean())).thenReturn(true);
         when(mWifiNative.setWfdDeviceInfo(anyString())).thenReturn(true);
 
@@ -7009,6 +7160,35 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verify getMessenger caller package name validation under the new flag.
+     */
+    @Test
+    public void testGetMessenger_validateCallerPackage() throws Exception {
+        // Stub checkPackage to throw a SecurityException for invalid package/UID.
+        doThrow(new SecurityException("Package check failed"))
+                .when(mWifiPermissionsUtil).checkPackage(anyInt(),
+                eq(TEST_PACKAGE_NAME + ".invalid"));
+
+        // 1. Test when the flag validate_caller_package is disabled.
+        when(mFeatureFlags.validateCallerPackage()).thenReturn(false);
+
+        // Validate checkPackage is not called when the flag is disabled, and call succeeds.
+        mWifiP2pServiceImpl.getMessenger(mClient1, TEST_PACKAGE_NAME, null);
+
+        // 2. Test when the flag is enabled.
+        when(mFeatureFlags.validateCallerPackage()).thenReturn(true);
+
+        // Verify call fails with SecurityException when passing the invalid package name.
+        assertThrows(SecurityException.class, () -> {
+            mWifiP2pServiceImpl.getMessenger(mClient1, TEST_PACKAGE_NAME + ".invalid", null);
+        });
+
+        // Verify call succeeds when checkPackage finds the package match.
+        doNothing().when(mWifiPermissionsUtil).checkPackage(anyInt(), eq(TEST_PACKAGE_NAME));
+        mWifiP2pServiceImpl.getMessenger(mClient1, TEST_PACKAGE_NAME, null);
+    }
+
+    /**
      * Verify p2p connection dialog triggering without any Display ID information
      */
     @Test
@@ -7027,7 +7207,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         } else {
             verify(mWifiDialogManager).createP2pInvitationReceivedDialog(anyString(), anyBoolean(),
                     anyBoolean(), any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS),
-                    eq(Display.DEFAULT_DISPLAY), any(), any());
+                    any(), any());
             verify(mDialogHandle).launchDialog();
         }
     }
@@ -7056,7 +7236,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         sendNegotiationRequestEvent(config);
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(anyString(),
                 anyBoolean(), anyBoolean(), any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS),
-                eq(someNonDefaultDisplayId), any(), any());
+                any(), any());
         verify(mDialogHandle).launchDialog();
     }
 
@@ -7085,7 +7265,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         sendNegotiationRequestEvent(config);
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(anyString(), anyBoolean(),
                 anyBoolean(), any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS),
-                eq(Display.DEFAULT_DISPLAY), any(), any());
+                any(), any());
         verify(mDialogHandle).launchDialog();
     }
 
@@ -7326,7 +7506,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
     private void verifyExternalApproverConnectionRequestMessageOnResponder(MacAddress addr,
             int wpsType, int pdEventId,  @WifiP2pPairingBootstrappingConfig
-                    .PairingBootstrappingMethod int expectedBootstrappingMethod)
+                    .PairingBootstrappingMethod int expectedBootstrappingMethod,
+            boolean mockPeers)
             throws Exception {
         Binder binder = new Binder();
 
@@ -7336,7 +7517,9 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 .thenReturn(true);
 
         forceP2pEnabled(mClient1);
-        mockPeersList();
+        if (mockPeers) {
+            mockPeersList();
+        }
 
         verifyAddExternalApprover(binder, true, true, addr);
 
@@ -7464,6 +7647,40 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiNative).p2pConnect(any(), anyBoolean());
         verify(mWifiNative, never()).p2pStopFind();
+    }
+
+    /**
+     * Test connection request message to external approver for legacy P2P (R1) when peer is not in
+     * scan list.
+     * Expected behavior: a dummy device is created with the peer address.
+     */
+    @Test
+    public void testExtApproverConnReqMsgShowPinR1_PeerNotFound() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastS());
+        forceP2pEnabled(mClient1);
+        Binder binder = new Binder();
+        verifyAddExternalApprover(binder, true, true,
+                MacAddress.fromString(mTestWifiP2pDevice.deviceAddress));
+
+        // Do NOT call mockPeersList() so peer is not in mPeers.
+
+        WifiP2pProvDiscEvent pdEvent = new WifiP2pProvDiscEvent();
+        pdEvent.device = mTestWifiP2pDevice;
+        pdEvent.wpsPin = "pin";
+        sendSimpleMsg(null,
+                WifiP2pMonitor.P2P_PROV_DISC_SHOW_PIN_EVENT,
+                pdEvent);
+        mLooper.dispatchAll();
+
+        // Verify EXTERNAL_APPROVER_CONNECTION_REQUESTED message
+        ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
+        verify(mClientHandler, times(2)).sendMessage(messageCaptor.capture());
+        List<Message> messages = messageCaptor.getAllValues();
+        assertEquals(WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED, messages.get(1).what);
+        Bundle bundle = (Bundle) messages.get(1).obj;
+        WifiP2pDevice device = bundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE);
+        assertNotNull(device);
+        assertEquals(mTestWifiP2pDevice.deviceAddress, device.deviceAddress);
     }
 
     /**
@@ -7650,7 +7867,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         verify(mWifiNative, userAcceptsRequest ? times(1) : never()).setupInterface(any(), any(),
-                eq(new WorkSource(mClient1.getCallingUid(), TEST_PACKAGE_NAME)));
+                eq(new WorkSource(mClient1.getCallingUid(), TEST_PACKAGE_NAME)), anyInt());
         if (userAcceptsRequest) {
             // Device status is AVAILABLE
             mTestThisDevice.status = WifiP2pDevice.AVAILABLE;
@@ -7688,6 +7905,137 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     @Test
     public void testP2pWithUserApprovalReject() throws Exception {
         runTestP2pWithUserApproval(false);
+    }
+
+
+
+    private void doTestP2pGcNetworkAgent(boolean isProvisioningSuccess,
+            boolean p2pGcNetworkAgentFlag)
+            throws Exception {
+        final boolean expectAgent = p2pGcNetworkAgentFlag && SdkLevel.isAtLeastC();
+        when(mFeatureFlags.p2pGcNetworkAgent()).thenReturn(p2pGcNetworkAgentFlag);
+
+        if (expectAgent) {
+            doReturn(mWifiNetworkAgent).when(mWifiInjector).makeWifiNetworkAgent(any(), any(),
+                    any(), isNull(), any());
+            when(mWifiNetworkAgent.getNetwork()).thenReturn(mNetwork);
+            when(mNetwork.getNetId()).thenReturn(TEST_NET_ID);
+        }
+        forceP2pEnabled(mClient1);
+        mockPeersList();
+
+        if (isProvisioningSuccess) {
+            mockEnterProvisionDiscoveryStateForV2Connection(WifiP2pPairingBootstrappingConfig
+                    .PAIRING_BOOTSTRAPPING_METHOD_OPPORTUNISTIC, "", false);
+            // Move to GroupNegotiationState
+            final WifiP2pProvDiscEvent pdEvent = createWifiP2pProvDiscEventForV2Connection(
+                    WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_RSP, false);
+            sendSimpleMsg(null,
+                    WifiP2pMonitor.P2P_PROV_DISC_PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_RSP_EVENT,
+                    pdEvent);
+        } else {
+            // Trigger connection to a peer
+            mTestWifiP2pPeerConfig.wps.setup = WpsInfo.PBC;
+            sendConnectMsg(mClientMessenger, mTestWifiP2pPeerConfig);
+            assertTrue(mClientHandler.hasMessages(WifiP2pManager.CONNECT_SUCCEEDED));
+
+            // Move to GroupNegotiationState
+            final WifiP2pProvDiscEvent pdEvent = new WifiP2pProvDiscEvent();
+            pdEvent.device = mTestWifiP2pDevice;
+            sendSimpleMsg(null, WifiP2pMonitor.P2P_PROV_DISC_PBC_RSP_EVENT, pdEvent);
+        }
+
+        // Group started as GC
+        final WifiP2pGroup group = new WifiP2pGroup();
+        group.setInterface(IFACE_NAME_P2P);
+        group.setIsGroupOwner(false);
+        if (isProvisioningSuccess) {
+            group.setOwner(mTestWifiP2pV2Device);
+        } else {
+            group.setOwner(mTestWifiP2pDevice);
+        }
+        sendGroupStartedMsg(group);
+
+        if (isProvisioningSuccess) {
+            // Send provisioning success to trigger NetworkAgent registration
+            sendSimpleMsg(null, WifiP2pServiceImpl.IPC_PROVISIONING_SUCCESS,
+                    new LinkProperties());
+        } else {
+            // Send DHCP results to trigger NetworkAgent registration
+            final DhcpResultsParcelable dhcpResults = new DhcpResultsParcelable();
+            dhcpResults.baseConfiguration = new StaticIpConfiguration();
+            sendSimpleMsg(null, WifiP2pServiceImpl.IPC_DHCP_RESULTS,
+                    dhcpResults);
+        }
+        mLooper.dispatchAll();
+
+        if (expectAgent) {
+            final ArgumentCaptor<NetworkCapabilities> ncCaptor =
+                    ArgumentCaptor.forClass(NetworkCapabilities.class);
+            verify(mWifiInjector).makeWifiNetworkAgent(ncCaptor.capture(), any(), any(), isNull(),
+                    any());
+            verify(mNetdWrapper, never()).addInterfaceToLocalNetwork(any(), any());
+
+            final NetworkCapabilities nc = ncCaptor.getValue();
+            assertTrue(nc.hasTransport(TRANSPORT_WIFI));
+            assertTrue(nc.hasCapability(NET_CAPABILITY_LOCAL_NETWORK));
+            final Set<Range<Integer>> uids = nc.getUids();
+            assertEquals(1, uids.size());
+            final Range<Integer> range = uids.iterator().next();
+            // The UID should be the UID of the client that started the connection.
+            // Which is mocked inside forceP2pEnabled().
+            assertEquals(mClient1.getCallingUid(), (int) range.getLower());
+            assertEquals(mClient1.getCallingUid(), (int) range.getUpper());
+
+            verify(mWifiNetworkAgent).markConnected();
+        } else {
+            verify(mWifiInjector, never())
+                    .makeWifiNetworkAgent(any(), any(), any(), isNull(), any());
+            verify(mNetdWrapper).addInterfaceToLocalNetwork(any(), any());
+        }
+
+        // Disconnect
+        sendGroupRemovedMsg();
+        mLooper.dispatchAll();
+
+        if (expectAgent) {
+            verify(mWifiNetworkAgent).unregister();
+            verify(mNetdWrapper, never()).removeInterfaceFromLocalNetwork(any());
+            verify(mNetdWrapper, never()).clearInterfaceAddresses(any());
+        } else {
+            verify(mNetdWrapper).removeInterfaceFromLocalNetwork(any());
+            verify(mNetdWrapper).clearInterfaceAddresses(any());
+        }
+    }
+
+    @Test
+    public void testP2pGcNetworkAgentRegistered_Dhcp_FlagOn_atLeastC() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        doTestP2pGcNetworkAgent(false, true);
+    }
+
+    @Test
+    public void testP2pGcNetworkAgentNotUsed_Dhcp_FlagOff_atLeastC() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        doTestP2pGcNetworkAgent(false, false);
+    }
+
+    @Test
+    public void testP2pGcNetworkAgentNotUsed_Dhcp_FlagOn_belowC() throws Exception {
+        assumeFalse(SdkLevel.isAtLeastC());
+        doTestP2pGcNetworkAgent(false, true);
+    }
+
+    @Test
+    public void testP2pGcNetworkAgentRegistered_Provisioning_FlagOn_atLeastC() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        doTestP2pGcNetworkAgent(true, true);
+    }
+
+    @Test
+    public void testP2pGcNetworkAgentNotUsed_Provisioning_FlagOff_atLeastC() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        doTestP2pGcNetworkAgent(true, false);
     }
 
     /**
@@ -7737,7 +8085,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // Verify InterfaceConflictManager is reset
         verify(mInterfaceConflictManager).reset();
         verify(mWifiNative, never()).setupInterface(any(), any(),
-                eq(new WorkSource(mClient1.getCallingUid(), TEST_PACKAGE_NAME)));
+                eq(new WorkSource(mClient1.getCallingUid(), TEST_PACKAGE_NAME)), anyInt());
     }
 
     /*
@@ -7893,7 +8241,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         simulateInitChannel(mClient1);
         sendP2pStateMachineMessage(WifiP2pServiceImpl.ENABLE_P2P);
         mLooper.dispatchAll();
-        verify(mWifiNative, never()).setupInterface(any(), any(), any());
+        verify(mWifiNative, never()).setupInterface(any(), any(), any(), anyInt());
         verify(mNetdWrapper, never()).setInterfaceUp(anyString());
         verify(mWifiMonitor, never()).registerHandler(anyString(), anyInt(), any());
     }
@@ -7983,7 +8331,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(mTestWifiP2pDevice.deviceAddress), anyBoolean(), anyBoolean(),
-                any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS), anyInt(), any(), any());
+                any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS), any(), any());
         verify(mDialogHandle).launchDialog();
 
         // Handle it programmatically.
@@ -7997,12 +8345,12 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         reset(mWifiDialogManager);
         reset(mDialogHandle);
         verify(mWifiDialogManager, never()).createP2pInvitationReceivedDialog(
-                any(), anyBoolean(), anyBoolean(), any(), any(), anyInt(), anyInt(), any(), any());
+                any(), anyBoolean(), anyBoolean(), any(), any(), anyInt(), any(), any());
 
         when(mWifiDialogManager.createP2pInvitationReceivedDialog(any(), anyBoolean(),
-                anyBoolean(), any(), any(), anyInt(), anyInt(), any(), any()))
+                anyBoolean(), any(), any(), anyInt(), any(), any()))
                 .thenReturn(mDialogHandle);
-        when(mWifiDialogManager.createP2pInvitationSentDialog(any(), any(), any(), anyInt()))
+        when(mWifiDialogManager.createP2pInvitationSentDialog(any(), any(), any()))
                 .thenReturn(mDialogHandle);
         when(mClock.getElapsedSinceBootMillis()).thenReturn(P2P_PEER_AUTH_TIMEOUT_MS + 1L);
 
@@ -8013,7 +8361,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // Another dialog should be triggered.
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(mTestWifiP2pDevice.deviceAddress), anyBoolean(), anyBoolean(),
-                any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS), anyInt(), any(), any());
+                any(), any(), eq(P2P_INVITATION_RECEIVED_TIMEOUT_MS), any(), any());
         verify(mDialogHandle).launchDialog();
     }
 
@@ -8452,6 +8800,36 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verify that onGroupCreationFailed is called if the group is removed before it is formed.
+     */
+    @Test
+    public void testGroupRemovedBeforeGroupFormed() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastT());
+        forceP2pEnabled(mClient1);
+        mWifiP2pServiceImpl.registerWifiP2pListener(mP2pListener, TEST_PACKAGE_NAME, mBundle);
+        mLooper.dispatchAll();
+
+        WifiP2pGroup group = new WifiP2pGroup();
+        group.setInterface(IFACE_NAME_P2P);
+        group.setIsGroupOwner(false);
+        group.setOwner(mTestWifiP2pDevice);
+        group.setNetworkId(WifiP2pGroup.NETWORK_ID_PERSISTENT);
+
+        // InactiveState -> GroupNegotiationState -> GroupCreatedState
+        sendGroupStartedMsg(group);
+        mLooper.dispatchAll();
+
+        // Group is removed BEFORE it is formed (e.g. before DHCP success)
+        sendGroupRemovedMsg();
+        mLooper.dispatchAll();
+
+        // Should call onGroupCreationFailed, not onGroupRemoved
+        verify(mP2pListener).onGroupCreationFailed(
+                WifiP2pManager.GROUP_CREATION_FAILURE_REASON_GROUP_REMOVED);
+        verify(mP2pListener, never()).onGroupRemoved();
+    }
+
+    /**
      * Verify that p2p listener group created callback is sent for negotiated GO
      */
     @Test
@@ -8656,8 +9034,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // Framework doesn't send connect to supplicant if comeback is set to true
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                eq(mTestWifiP2pV2Device.deviceName), pincodeCaptor.capture(), eq(null),
-                eq(Display.DEFAULT_DISPLAY));
+                eq(mTestWifiP2pV2Device.deviceName), pincodeCaptor.capture(), eq(null));
         String pincode = pincodeCaptor.getValue();
         assertTrue(pincode.matches("\\d{8}"));
         verify(mDialogHandle).launchDialog();
@@ -8713,8 +9090,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // Framework doesn't send connect to supplicant if comeback is set to true
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                eq(mTestWifiP2pV2Device.deviceName), eq(null), passphraseCaptor.capture(),
-                eq(Display.DEFAULT_DISPLAY));
+                eq(mTestWifiP2pV2Device.deviceName), eq(null), passphraseCaptor.capture());
         String passphrase = passphraseCaptor.getValue();
         assertTrue(passphrase.matches(".*[\\x00-\\x7F]{8}.*"));
 
@@ -8771,7 +9147,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(true), eq(false),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -8819,7 +9195,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(true),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -8857,7 +9233,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false), any(), any(),
-                anyInt(), anyInt(), any(), any());
+                anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
 
@@ -8898,7 +9274,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(true), eq(false),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -8941,7 +9317,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(true),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -8986,7 +9362,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false),
-                pincodeCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                pincodeCaptor.capture(), any(), anyInt(), any(), any());
         String pincode = pincodeCaptor.getValue();
         assertTrue(pincode.matches("\\d{8}"));
         verify(mDialogHandle).launchDialog();
@@ -9032,7 +9408,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false),
-                any(), passphraseCaptor.capture(), anyInt(), anyInt(), any(), any());
+                any(), passphraseCaptor.capture(), anyInt(), any(), any());
         String passphrase = passphraseCaptor.getValue();
         assertTrue(passphrase.matches(".*[\\x00-\\x7F]{8}.*"));
         verify(mDialogHandle).launchDialog();
@@ -9077,7 +9453,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false), any(), any(),
-                anyInt(), anyInt(), any(), any());
+                anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         verify(mWifiNative, never()).authorizeConnectRequestOnGroupOwner(any(), anyString());
 
@@ -9117,7 +9493,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(true), eq(false),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -9158,7 +9534,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(true),
-                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), anyInt(), any(), any());
+                displayPinOrPassphraseCaptor.capture(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         assertTrue(TextUtils.isEmpty(displayPinOrPassphraseCaptor.getValue()));
 
@@ -9199,13 +9575,14 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false), pincodeCaptor.capture(),
-                any(), anyInt(), anyInt(), any(), any());
+                any(), anyInt(), any(), any());
         String pincode = pincodeCaptor.getValue();
         assertTrue(pincode.matches("\\d{8}"));
         verify(mDialogHandle).launchDialog();
 
 
-        // Framework is expected to send authorize as soon as the PIN is Displayed
+        // Framework is expected to send authorize if user accepts the connection request.
+        sendSimpleMsg(null, WifiP2pServiceImpl.PEER_CONNECTION_USER_ACCEPT);
         verify(mWifiNative, times(1)).authorizeConnectRequestOnGroupOwner(
                 configCaptor.capture(),
                 eq(IFACE_NAME_P2P));
@@ -9213,7 +9590,6 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         assertEquals(WifiP2pPairingBootstrappingConfig
                         .PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PINCODE,
                 config.getPairingBootstrappingConfig().getPairingBootstrappingMethod());
-        assertEquals(config.deviceAddress, mTestWifiP2pV2Device.deviceAddress);
         assertEquals(pincode,
                 config.getPairingBootstrappingConfig().getPairingBootstrappingPassword());
         assertTrue(config.isAuthorizeConnectionFromPeerEnabled());
@@ -9244,13 +9620,14 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
                 eq(pdEvent.device.deviceName), eq(false), eq(false),
-                any(), passphraseCaptor.capture(), anyInt(), anyInt(), any(), any());
+                any(), passphraseCaptor.capture(), anyInt(), any(), any());
         String passphrase = passphraseCaptor.getValue();
         assertTrue(passphrase.matches(".*[\\x00-\\x7F]{8}.*"));
         verify(mDialogHandle).launchDialog();
 
 
-        // Framework is expected to send authorize as soon as the PIN is Displayed
+        // Framework is expected to send authorize if user accepts the connection request.
+        sendSimpleMsg(null, WifiP2pServiceImpl.PEER_CONNECTION_USER_ACCEPT);
         verify(mWifiNative, times(1)).authorizeConnectRequestOnGroupOwner(
                 configCaptor.capture(),
                 eq(IFACE_NAME_P2P));
@@ -9258,11 +9635,52 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         assertEquals(WifiP2pPairingBootstrappingConfig
                         .PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PASSPHRASE,
                 config.getPairingBootstrappingConfig().getPairingBootstrappingMethod());
-        assertEquals(config.deviceAddress, mTestWifiP2pV2Device.deviceAddress);
         assertEquals(passphrase,
                 config.getPairingBootstrappingConfig().getPairingBootstrappingPassword());
         assertTrue(config.isAuthorizeConnectionFromPeerEnabled());
         assertEquals(WifiP2pGroup.NETWORK_ID_PERSISTENT, config.netId);
+    }
+
+    /**
+     * Verify that groupOwnerIntent is set to a valid value (not GROUP_OWNER_INTENT_AUTO/-1)
+     * when the user accepts an incoming P2P R2 connection request on a Group Owner.
+     *
+     * Regression test for: groupOwnerIntent defaulting to -1 in UserAuthorizingJoinState
+     * when handling V2 connections, causing the Supplicant HAL to reject the authorization.
+     */
+    @Test
+    public void testGroupOwnerIntentIsValidOnV2ConnectionUserAccept() throws Exception {
+        assumeTrue(Environment.isSdkAtLeastB());
+        ArgumentCaptor<WifiP2pConfig> configCaptor =
+                ArgumentCaptor.forClass(WifiP2pConfig.class);
+
+        mockEnterGroupCreatedState();
+
+        // d2 sends a P2P R2 Bootstrap PD Request (opportunistic method)
+        sendDeviceFoundEventMsg(mTestWifiP2pV2Device);
+        WifiP2pProvDiscEvent pdEvent = createWifiP2pProvDiscEventForV2Connection(
+                WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_REQ, true);
+        sendSimpleMsg(null,
+                WifiP2pMonitor.P2P_PROV_DISC_PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_REQ_EVENT,
+                pdEvent);
+
+        // Dialog should be shown; authorize should NOT be called yet
+        verify(mWifiNative, never()).authorizeConnectRequestOnGroupOwner(any(), anyString());
+
+        // User accepts the connection
+        sendSimpleMsg(null, WifiP2pServiceImpl.PEER_CONNECTION_USER_ACCEPT);
+
+        // Verify authorizeConnectRequestOnGroupOwner is called
+        verify(mWifiNative, times(1)).authorizeConnectRequestOnGroupOwner(
+                configCaptor.capture(),
+                eq(IFACE_NAME_P2P));
+
+        WifiP2pConfig config = configCaptor.getValue();
+        // groupOwnerIntent must NOT be GROUP_OWNER_INTENT_AUTO (-1);
+        // selectGroupOwnerIntentIfNecessary() should have resolved it to a valid value in [0, 15].
+        assertNotEquals(WifiP2pConfig.GROUP_OWNER_INTENT_AUTO, config.groupOwnerIntent);
+        assertTrue(config.groupOwnerIntent >= WifiP2pConfig.GROUP_OWNER_INTENT_MIN);
+        assertTrue(config.groupOwnerIntent <= WifiP2pConfig.GROUP_OWNER_INTENT_MAX);
     }
 
     /**
@@ -9537,7 +9955,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PIN_TO_SERVICE);
         // Expect isPinRequested to false for displaying the pincode
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
-                any(), eq(false), eq(false), any(), any(), anyInt(), anyInt(), any(), any());
+                any(), eq(false), eq(false), any(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
     }
@@ -9556,7 +9974,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_TO_SERVICE);
         // Expect isPinRequested to true for entering the pincode
         verify(mWifiDialogManager).createP2pInvitationReceivedDialog(
-                any(), eq(true), eq(false), any(), any(), anyInt(), anyInt(), any(), any());
+                any(), eq(true), eq(false), any(), any(), anyInt(), any(), any());
         verify(mDialogHandle).launchDialog();
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
     }
@@ -9589,8 +10007,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PIN_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                any(), any(), eq(null),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), eq(null));
     }
 
     /**
@@ -9622,24 +10039,21 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_ACCEPT, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager, never()).createP2pInvitationSentDialog(
-                any(), any(), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), any());
 
         sendSetConnectionRequestResultMsg(mClientMessenger,
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WifiP2pManager.CONNECTION_REQUEST_REJECT, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager, never()).createP2pInvitationSentDialog(
-                any(), any(), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), any());
 
         sendSetConnectionRequestResultMsg(mClientMessenger,
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager, never()).createP2pInvitationSentDialog(
-                any(), any(), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), any());
     }
 
     /**
@@ -9663,8 +10077,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PIN_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager, never()).createP2pInvitationSentDialog(
-                any(), any(), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), any(), any());
     }
 
     /**
@@ -9694,8 +10107,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PIN_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                any(), eq(null), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), eq(null), any());
     }
 
     /**
@@ -9710,7 +10122,25 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WpsInfo.INVALID,
                 WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_SHOW_PIN,
-                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PINCODE);
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PINCODE,
+                true);
+    }
+
+    /**
+     * Test connection request message to external approver for pairing when peer is not in scan
+     * list.
+     * Pairing bootstrapping method: Display pin code on responder device.
+     */
+    @Test
+    public void testExtApproverConnReqMsgShowPinV2ConnOnResponder_PeerNotFound()
+            throws Exception {
+        assumeTrue(Environment.isSdkAtLeastB());
+        verifyExternalApproverConnectionRequestMessageOnResponder(
+                MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
+                WpsInfo.INVALID,
+                WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_SHOW_PIN,
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PINCODE,
+                false);
     }
 
     /**
@@ -9725,7 +10155,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WpsInfo.INVALID,
                 WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_SHOW_PASSPHRASE,
-                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PASSPHRASE);
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PASSPHRASE,
+                true);
     }
 
     /**
@@ -9740,7 +10171,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WpsInfo.INVALID,
                 WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_ENTER_PIN,
-                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_KEYPAD_PINCODE);
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_KEYPAD_PINCODE,
+                true);
     }
 
     /**
@@ -9755,7 +10187,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 MacAddress.fromString(mTestWifiP2pV2Device.deviceAddress),
                 WpsInfo.INVALID,
                 WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_ENTER_PASSPHRASE,
-                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_KEYPAD_PASSPHRASE);
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_KEYPAD_PASSPHRASE,
+                true);
     }
 
     /**
@@ -9834,8 +10267,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pManager.CONNECTION_REQUEST_DEFER_SHOW_PASSWORD_TO_SERVICE, binder);
         verify(mWifiNative, never()).p2pConnect(any(), anyBoolean());
         verify(mWifiDialogManager).createP2pInvitationSentDialog(
-                any(), eq(null), any(),
-                eq(Display.DEFAULT_DISPLAY));
+                any(), eq(null), any());
     }
 
     /**
@@ -9855,5 +10287,110 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
                 WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PASSPHRASE,
                 "password", WifiP2pManager.EXTERNAL_APPROVER_PIN_OR_PASSWORD_GENERATED,
                 WifiP2pManager.CREDENTIAL_TYPE_PIN);
+    }
+
+    /**
+     * Verify that D2DAllowWhenInfraStaDisabledValueListener's onSettingsChanged
+     * will invoke checkAndSendP2pStateChangedBroadcast, and disable P2P if needed.
+     */
+    @Test
+    public void testD2DAllowWhenInfraStaDisabledValueListenerDisablesP2p() throws Exception {
+        // Mock P2P available when wifi is disabled.
+        when(mWifiSettingsConfigStore.get(eq(D2D_ALLOWED_WHEN_INFRA_STA_DISABLED)))
+                .thenReturn(true);
+        when(mWifiGlobals.isD2dSupportedWhenInfraStaDisabled()).thenReturn(true);
+        simulateWifiStateChange(false); // wifi is off
+        // Trigger the listener to simulate the settings change.
+        mD2DAllowedSettingsCallbackCaptor.getValue().onSettingsChanged(
+                D2D_ALLOWED_WHEN_INFRA_STA_DISABLED, true);
+        checkIsP2pInitWhenClientConnected(true, mClient1,
+                new WorkSource(mClient1.getCallingUid(), TEST_PACKAGE_NAME));
+
+        mLooper.dispatchAll();
+        verify(mContext).sendStickyBroadcastAsUser(argThat(
+                new WifiP2pServiceImplTest.P2pStateChangedIntentMatcher(
+                        WifiP2pManager.WIFI_P2P_STATE_ENABLED)), any());
+        // At this point, p2p is available, and a broadcast for ENABLED has been sent.
+        reset(mContext);
+
+        // Now, change the setting to false, which makes P2P unavailable.
+        when(mWifiSettingsConfigStore.get(eq(D2D_ALLOWED_WHEN_INFRA_STA_DISABLED)))
+                .thenReturn(false);
+
+        // Trigger the listener to simulate the settings change.
+        mD2DAllowedSettingsCallbackCaptor.getValue().onSettingsChanged(
+                D2D_ALLOWED_WHEN_INFRA_STA_DISABLED, false);
+        mLooper.dispatchAll();
+
+        // This verifies that checkAndSendP2pStateChangedBroadcast is called and sends a broadcast
+        // because the P2P availability state has changed.
+        verify(mContext).sendStickyBroadcastAsUser(argThat(
+                new WifiP2pServiceImplTest.P2pStateChangedIntentMatcher(
+                        WifiP2pManager.WIFI_P2P_STATE_DISABLED)), any());
+
+        // This verifies that sendMessage(DISABLE_P2P) is called.
+        verify(mWifiNative).teardownInterface();
+    }
+
+    /**
+     * Verifies that if NetworkAgent registration fails (e.g., due to an older Tethering module
+     * requiring LocalNetworkConfig when the WiFi module does not provide one), the system
+     * falls back to the manual netd configuration instead of crashing or leaving the interface
+     * unconfigured.
+     */
+    @Test
+    public void testP2pGcNetworkAgent_RegisterFailure_FallbackToNetd() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        when(mFeatureFlags.p2pGcNetworkAgent()).thenReturn(true);
+
+        // Mock registration to throw IllegalArgumentException (simulating older tethering module)
+        doThrow(new IllegalArgumentException("Local network agents must have a LocalNetworkConfig"))
+                .when(mWifiInjector).makeWifiNetworkAgent(any(), any(), any(), isNull(), any());
+
+        forceP2pEnabled(mClient1);
+        mockPeersList();
+
+        // Trigger connection to a peer
+        mTestWifiP2pPeerConfig.wps.setup = WpsInfo.PBC;
+        sendConnectMsg(mClientMessenger, mTestWifiP2pPeerConfig);
+        assertTrue(mClientHandler.hasMessages(WifiP2pManager.CONNECT_SUCCEEDED));
+
+        // Move to GroupNegotiationState
+        final WifiP2pProvDiscEvent pdEvent = new WifiP2pProvDiscEvent();
+        pdEvent.device = mTestWifiP2pDevice;
+        sendSimpleMsg(null, WifiP2pMonitor.P2P_PROV_DISC_PBC_RSP_EVENT, pdEvent);
+
+        // Group started as GC
+        final WifiP2pGroup group = new WifiP2pGroup();
+        group.setInterface(IFACE_NAME_P2P);
+        group.setIsGroupOwner(false);
+        group.setOwner(mTestWifiP2pDevice);
+        sendGroupStartedMsg(group);
+
+        // Send DHCP results to trigger NetworkAgent registration
+        final DhcpResultsParcelable dhcpResults = new DhcpResultsParcelable();
+        dhcpResults.baseConfiguration = new StaticIpConfiguration();
+
+        // This call should not crash the service and should fallback
+        sendSimpleMsg(null, WifiP2pServiceImpl.IPC_DHCP_RESULTS, dhcpResults);
+        mLooper.dispatchAll();
+
+        // Verify that it tried to register but failed
+        verify(mWifiInjector).makeWifiNetworkAgent(any(), any(), any(), isNull(), any());
+
+        // Verify that it fell back to old way (netd configuration)
+        verify(mNetdWrapper).addInterfaceToLocalNetwork(eq(IFACE_NAME_P2P), any());
+
+        // Verify that markConnected was not called on the (null) agent
+        verify(mWifiNetworkAgent, never()).markConnected();
+
+        // Trigger disconnection
+        sendSimpleMsg(null, WifiP2pMonitor.P2P_GROUP_REMOVED_EVENT);
+        mLooper.dispatchAll();
+
+        // Verify that disconnection used netd way if registration failed
+        verify(mNetdWrapper).removeInterfaceFromLocalNetwork(eq(IFACE_NAME_P2P));
+        verify(mNetdWrapper).clearInterfaceAddresses(eq(IFACE_NAME_P2P));
+        verify(mWifiNetworkAgent, never()).unregister();
     }
 }

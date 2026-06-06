@@ -16,6 +16,7 @@
 
 package android.net.wifi.util;
 
+import android.annotation.Hide;
 import android.content.ApexEnvironment;
 import android.content.pm.ApplicationInfo;
 import android.os.Build;
@@ -30,6 +31,7 @@ import java.io.File;
  *
  * Note: @hide methods copied from android.os.Environment
  */
+@Hide
 public class Environment {
     /**
      * Wifi apex name.
@@ -118,6 +120,15 @@ public class Environment {
      * @return True if the SDK > 36
      */
     public static boolean isSdkNewerThanB() {
-        return Build.VERSION.SDK_INT > Build.VERSION_CODES.BAKLAVA;
+        return isSdkAtLeastC();
+    }
+
+    /**
+     * Check if the device has a SDK >= 37
+     * @return True if the SDK >= 37
+     */
+    public static boolean isSdkAtLeastC() {
+        return Build.VERSION.CODENAME.equalsIgnoreCase("CINNAMONBUN")
+                || Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN;
     }
 }

@@ -19,6 +19,7 @@ package android.net.wifi;
 import static com.android.internal.util.Preconditions.checkNotNull;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -60,7 +61,8 @@ import java.util.Objects;
  * {@link WifiManager#addNetworkSuggestions(List)}.
  */
 public final class WifiNetworkSuggestion implements Parcelable {
-    /** @hide */
+
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"RANDOMIZATION_"}, value = {
             RANDOMIZATION_PERSISTENT,
@@ -528,8 +530,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
          * EAP-AKA', and EAP-PEAP with SIM-based phase 2 authentication.
          * @param carrierId see {@link TelephonyManager#getSimCarrierId()}.
          * @return Instance of {@link Builder} to enable chaining of the builder method.
-         *
-         * @hide
          */
         @SystemApi
         @RequiresPermission(android.Manifest.permission.NETWORK_CARRIER_PROVISIONING)
@@ -881,6 +881,7 @@ public final class WifiNetworkSuggestion implements Parcelable {
             mIsWifi7Enabled = enabled;
             return this;
         }
+
         /**
          * Specifies whether the system will bring up the network (if selected) as OEM paid. An
          * OEM paid network has {@link NetworkCapabilities#NET_CAPABILITY_OEM_PAID} capability
@@ -912,7 +913,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
          * @param isOemPaid Boolean indicating whether the network should be brought up as OEM paid
          *                  (if true) or not OEM paid (if false).
          * @return Instance of {@link Builder} to enable chaining of the builder method.
-         * @hide
          */
         @SystemApi
         @RequiresApi(Build.VERSION_CODES.S)
@@ -955,7 +955,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
          * @param isOemPrivate Boolean indicating whether the network should be brought up as OEM
          *                     private (if true) or not OEM private (if false).
          * @return Instance of {@link Builder} to enable chaining of the builder method.
-         * @hide
          */
         @SystemApi
         @RequiresApi(Build.VERSION_CODES.S)
@@ -1125,7 +1124,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
         private WifiConfiguration buildWifiConfigurationForPasspoint() {
             WifiConfiguration wifiConfiguration = new WifiConfiguration();
             wifiConfiguration.FQDN = mPasspointConfiguration.getHomeSp().getFqdn();
-            wifiConfiguration.setPasspointUniqueId(mPasspointConfiguration.getUniqueId());
             wifiConfiguration.priority = mPriority;
             wifiConfiguration.meteredOverride = mMeteredOverride;
             wifiConfiguration.trusted = !mIsNetworkUntrusted;
@@ -1153,6 +1151,7 @@ public final class WifiNetworkSuggestion implements Parcelable {
             mPasspointConfiguration.setMacRandomizationEnabled(true);
             mPasspointConfiguration.setNonPersistentMacRandomizationEnabled(
                     mMacRandomizationSetting == RANDOMIZATION_NON_PERSISTENT);
+            wifiConfiguration.setPasspointUniqueId(mPasspointConfiguration.getUniqueId());
             return wifiConfiguration;
         }
 
@@ -1280,10 +1279,9 @@ public final class WifiNetworkSuggestion implements Parcelable {
                 BuildProperties buildProperties = BuildProperties.getInstance();
                 if ((mSubscriptionId == SubscriptionManager.INVALID_SUBSCRIPTION_ID
                         && mSubscriptionGroup == null)
-                        || mMeteredOverride != WifiConfiguration.METERED_OVERRIDE_METERED
                         || (!isEnterpriseSuggestion()
                         && !(buildProperties.isEngBuild() || buildProperties.isUserdebugBuild()))) {
-                    throw new IllegalStateException("A carrier merged network must be a metered, "
+                    throw new IllegalStateException("A carrier merged network must be an "
                             + "enterprise network with valid subscription Id");
                 }
             }
@@ -1310,50 +1308,50 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * Network configuration for the provided network.
-     * @hide
      */
+    @Hide
     @NonNull
     public final WifiConfiguration wifiConfiguration;
 
     /**
      * Passpoint configuration for the provided network.
-     * @hide
      */
+    @Hide
     @Nullable
     public final PasspointConfiguration passpointConfiguration;
 
     /**
      * Whether app needs to log in to captive portal to obtain Internet access.
-     * @hide
      */
+    @Hide
     public final boolean isAppInteractionRequired;
 
     /**
      * Whether user needs to log in to captive portal to obtain Internet access.
-     * @hide
      */
+    @Hide
     public final boolean isUserInteractionRequired;
 
     /**
      * Whether app share credential with the user, allow user use provided credential to
      * connect network manually.
-     * @hide
      */
+    @Hide
     public final boolean isUserAllowedToManuallyConnect;
 
     /**
      * Whether the suggestion will be initialized as auto-joined or not.
-     * @hide
      */
+    @Hide
     public final boolean isInitialAutoJoinEnabled;
 
     /**
      * Priority group ID.
-     * @hide
      */
+    @Hide
     public final int priorityGroup;
 
-    /** @hide */
+    @Hide
     public WifiNetworkSuggestion() {
         this.wifiConfiguration = new WifiConfiguration();
         this.passpointConfiguration = null;
@@ -1364,7 +1362,7 @@ public final class WifiNetworkSuggestion implements Parcelable {
         this.priorityGroup = 0;
     }
 
-    /** @hide */
+    @Hide
     public WifiNetworkSuggestion(@NonNull WifiConfiguration networkConfiguration,
                                  @Nullable PasspointConfiguration passpointConfiguration,
                                  boolean isAppInteractionRequired,
@@ -1488,7 +1486,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * Get the {@link WifiConfiguration} associated with this Suggestion.
-     * @hide
      */
     @SystemApi
     @NonNull
@@ -1617,7 +1614,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * @see Builder#setOemPaid(boolean)
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.S)
@@ -1630,7 +1626,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * @see Builder#setOemPrivate(boolean)
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.S)
@@ -1701,7 +1696,6 @@ public final class WifiNetworkSuggestion implements Parcelable {
 
     /**
      * @see Builder#setCarrierId(int)
-     * @hide
      */
     @SystemApi
     public int getCarrierId() {

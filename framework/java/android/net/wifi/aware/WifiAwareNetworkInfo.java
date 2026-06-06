@@ -16,6 +16,7 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.NetworkCapabilities;
@@ -55,7 +56,7 @@ public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
     private final int mTransportProtocol;
     private final List<WifiAwareChannelInfo> mChannelInfos;
 
-    /** @hide */
+    @Hide
     public WifiAwareNetworkInfo() {
         mIpv6Addr = null;
         mPort = 0; // a value of 0 is considered invalid
@@ -63,7 +64,7 @@ public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
         mChannelInfos = Collections.emptyList();
     }
 
-    /** @hide */
+    @Hide
     public WifiAwareNetworkInfo(Inet6Address ipv6Addr) {
         mIpv6Addr = ipv6Addr;
         mPort = 0; // a value of 0 is considered invalid
@@ -71,7 +72,7 @@ public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
         mChannelInfos = Collections.emptyList();
     }
 
-    /** @hide */
+    @Hide
     public WifiAwareNetworkInfo(Inet6Address ipv6Addr, int port, int transportProtocol,
             List<WifiAwareChannelInfo> channelInfos) {
         mIpv6Addr = ipv6Addr;
@@ -199,7 +200,7 @@ public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
                 .toString();
     }
 
-    /** @hide */
+    @Hide
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {
@@ -216,7 +217,7 @@ public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
                 && mChannelInfos.equals(lhs.mChannelInfos);
     }
 
-    /** @hide */
+    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mIpv6Addr, mPort, mTransportProtocol, mChannelInfos);

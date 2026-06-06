@@ -23,6 +23,7 @@ import static android.net.wifi.aware.WifiAwareNetworkSpecifier.NETWORK_SPECIFIER
 
 import static org.hamcrest.core.IsEqual.equalTo;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,11 +42,14 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.net.MacAddress;
 import android.net.wifi.IBooleanListener;
+import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.OuiKeyedDataUtil;
 import android.net.wifi.RttManager;
 import android.net.wifi.SynchronousExecutor;
+import android.net.wifi.util.Environment;
 import android.net.wifi.util.HexEncoding;
+import android.os.Binder;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -70,6 +74,7 @@ import java.net.Inet6Address;
 import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -132,6 +137,9 @@ public class WifiAwareManagerTest {
                 mockApplicationInfo);
         when(mockContext.getOpPackageName()).thenReturn("XXX");
         when(mockContext.getPackageManager()).thenReturn(mockPackageManager);
+        if (SdkLevel.isAtLeastU()) {
+            when(mockContext.createDeviceContext(anyInt())).thenReturn(mockContext);
+        }
 
         mDut = new WifiAwareManager(mockContext, mockAwareService);
         mMockLooper = new TestLooper();
@@ -846,10 +854,12 @@ public class WifiAwareManagerTest {
         collector.checkThat("mTtlSec", subscribeConfig.mTtlSec, equalTo(0));
         collector.checkThat("mEnableTerminateNotification",
                 subscribeConfig.mEnableTerminateNotification, equalTo(true));
-        collector.checkThat("mMinDistanceCmSet", subscribeConfig.mMinDistanceMmSet, equalTo(false));
-        collector.checkThat("mMinDistanceMm", subscribeConfig.mMinDistanceMm, equalTo(0));
-        collector.checkThat("mMaxDistanceMmSet", subscribeConfig.mMaxDistanceMmSet, equalTo(false));
-        collector.checkThat("mMaxDistanceMm", subscribeConfig.mMaxDistanceMm, equalTo(0));
+        collector.checkThat("mMinDistanceCmSet", subscribeConfig.mEgressDistanceMmSet,
+                equalTo(false));
+        collector.checkThat("mMinDistanceMm", subscribeConfig.mEgressDistanceMm, equalTo(0));
+        collector.checkThat("mMaxDistanceMmSet", subscribeConfig.mIngressDistanceMmSet,
+                equalTo(false));
+        collector.checkThat("mMaxDistanceMm", subscribeConfig.mIngressDistanceMm, equalTo(0));
         collector.checkThat("mPeriodicRangingEnabled", subscribeConfig.mPeriodicRangingEnabled,
                 equalTo(false));
         if (SdkLevel.isAtLeastV()) {
@@ -878,8 +888,8 @@ public class WifiAwareManagerTest {
                         .setSubscribeType(subscribeType)
                         .setTtlSec(subscribeTtl)
                         .setTerminateNotificationEnabled(enableTerminateNotification)
-                        .setMinDistanceMm(minDistance)
-                        .setMaxDistanceMm(maxDistance)
+                        .setEgressDistanceMm(minDistance)
+                        .setIngressDistanceMm(maxDistance)
                         .setPeriodicRangingEnabled(true)
                         .setPeriodicRangingInterval(periodicRangingInterval);
         if (SdkLevel.isAtLeastV()) {
@@ -897,14 +907,75 @@ public class WifiAwareManagerTest {
         collector.checkThat("mTtlSec", subscribeTtl, equalTo(subscribeConfig.mTtlSec));
         collector.checkThat("mEnableTerminateNotification", enableTerminateNotification,
                 equalTo(subscribeConfig.mEnableTerminateNotification));
-        collector.checkThat("mMinDistanceMmSet", true, equalTo(subscribeConfig.mMinDistanceMmSet));
-        collector.checkThat("mMinDistanceMm", minDistance, equalTo(subscribeConfig.mMinDistanceMm));
-        collector.checkThat("mMaxDistanceMmSet", true, equalTo(subscribeConfig.mMaxDistanceMmSet));
-        collector.checkThat("mMaxDistanceMm", maxDistance, equalTo(subscribeConfig.mMaxDistanceMm));
+        collector.checkThat("mMinDistanceMmSet", true,
+                equalTo(subscribeConfig.mEgressDistanceMmSet));
+        collector.checkThat("mMinDistanceMm", minDistance,
+                equalTo(subscribeConfig.mEgressDistanceMm));
+        collector.checkThat("mMaxDistanceMmSet", true,
+                equalTo(subscribeConfig.mIngressDistanceMmSet));
+        collector.checkThat("mMaxDistanceMm", maxDistance,
+                equalTo(subscribeConfig.mIngressDistanceMm));
         collector.checkThat("mPeriodicRangingEnabled", true,
                 equalTo(subscribeConfig.mPeriodicRangingEnabled));
         collector.checkThat("mPeriodicRangingInterval", periodicRangingInterval,
                              equalTo(subscribeConfig.mPeriodicRangingInterval));
+        if (SdkLevel.isAtLeastV()) {
+            collector.checkThat("mVendorData", vendorData,
+                    equalTo(subscribeConfig.getVendorData()));
+        }
+    }
+
+    @Test
+    public void testSubscribeConfigBuilderWithIngressEgress() {
+        final String serviceName = "some_service_or_other";
+        final String serviceSpecificInfo = "long arbitrary string with some info";
+        final byte[] matchFilter = { 1, 16, 1, 22 };
+        final int subscribeType = SubscribeConfig.SUBSCRIBE_TYPE_PASSIVE;
+        final int subscribeTtl = 15;
+        final boolean enableTerminateNotification = false;
+        final int ingressDistance = 10;
+        final int egressDistance = 50;
+        final int periodicRangingInterval = SubscribeConfig.PERIODIC_RANGING_INTERVAL_512TU;
+        final List<OuiKeyedData> vendorData = OuiKeyedDataUtil.createTestOuiKeyedDataList(5);
+
+        SubscribeConfig.Builder subscribeConfigBuilder =
+                new SubscribeConfig.Builder().setServiceName(serviceName)
+                        .setServiceSpecificInfo(serviceSpecificInfo.getBytes()).setMatchFilter(
+                                new TlvBufferUtils.TlvIterable(0, 1, matchFilter).toList())
+                        .setSubscribeType(subscribeType)
+                        .setTtlSec(subscribeTtl)
+                        .setTerminateNotificationEnabled(enableTerminateNotification)
+                        .setIngressDistanceMm(ingressDistance)
+                        .setEgressDistanceMm(egressDistance)
+                        .setPeriodicRangingEnabled(true)
+                        .setPeriodicRangingInterval(periodicRangingInterval);
+        if (SdkLevel.isAtLeastV()) {
+            subscribeConfigBuilder.setVendorData(vendorData);
+        }
+        SubscribeConfig subscribeConfig = subscribeConfigBuilder.build();
+
+        collector.checkThat("mServiceName", serviceName.getBytes(),
+                equalTo(subscribeConfig.mServiceName));
+        collector.checkThat("mServiceSpecificInfo",
+                serviceSpecificInfo.getBytes(), equalTo(subscribeConfig.mServiceSpecificInfo));
+        collector.checkThat("mMatchFilter", matchFilter, equalTo(subscribeConfig.mMatchFilter));
+        collector.checkThat("mSubscribeType", subscribeType,
+                equalTo(subscribeConfig.mSubscribeType));
+        collector.checkThat("mTtlSec", subscribeTtl, equalTo(subscribeConfig.mTtlSec));
+        collector.checkThat("mEnableTerminateNotification", enableTerminateNotification,
+                equalTo(subscribeConfig.mEnableTerminateNotification));
+        collector.checkThat("mIngressDistanceMmSet", true,
+                equalTo(subscribeConfig.mIngressDistanceMmSet));
+        collector.checkThat("mIngressDistanceMm", ingressDistance,
+                equalTo(subscribeConfig.mIngressDistanceMm));
+        collector.checkThat("mEgressDistanceMmSet", true,
+                equalTo(subscribeConfig.mEgressDistanceMmSet));
+        collector.checkThat("mEgressDistanceMm", egressDistance,
+                equalTo(subscribeConfig.mEgressDistanceMm));
+        collector.checkThat("mPeriodicRangingEnabled", true,
+                equalTo(subscribeConfig.mPeriodicRangingEnabled));
+        collector.checkThat("mPeriodicRangingInterval", periodicRangingInterval,
+                equalTo(subscribeConfig.mPeriodicRangingInterval));
         if (SdkLevel.isAtLeastV()) {
             collector.checkThat("mVendorData", vendorData,
                     equalTo(subscribeConfig.getVendorData()));
@@ -930,8 +1001,8 @@ public class WifiAwareManagerTest {
                         .setSubscribeType(subscribeType)
                         .setTtlSec(subscribeTtl)
                         .setTerminateNotificationEnabled(enableTerminateNotification)
-                        .setMinDistanceMm(minDistance)
-                        .setMaxDistanceMm(maxDistance);
+                        .setEgressDistanceMm(minDistance)
+                        .setIngressDistanceMm(maxDistance);
         if (SdkLevel.isAtLeastV()) {
             subscribeConfigBuilder.setVendorData(vendorData);
         }
@@ -1072,6 +1143,90 @@ public class WifiAwareManagerTest {
     @Test(expected = IllegalArgumentException.class)
     public void testPublishConfigBuilderNegativeTtl() {
         new PublishConfig.Builder().setTtlSec(-10);
+    }
+
+    @Test
+    public void testPublishConfigBuilderAutoPairing() {
+        if (SdkLevel.isAtLeastU()) {
+            PublishConfig publishConfig = new PublishConfig.Builder()
+                    .setServiceName("test_service")
+                    .setFrameworkOffloadedPairingEnabled(true)
+                    .build();
+            assertTrue(publishConfig.isFrameworkOffloadedPairingEnabled());
+        } else {
+            assertThrows(
+                    UnsupportedOperationException.class,
+                    () ->
+                            new PublishConfig.Builder()
+                                    .setServiceName("test_service")
+                                    .setFrameworkOffloadedPairingEnabled(true)
+                                    .build());
+        }
+    }
+
+    @Test
+    public void testPublishConfigParcelAutoPairing() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        PublishConfig publishConfig = new PublishConfig.Builder()
+                .setServiceName("test_service")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+
+        Parcel parcelW = Parcel.obtain();
+        publishConfig.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        PublishConfig rereadPublishConfig = PublishConfig.CREATOR.createFromParcel(parcelR);
+
+        assertEquals(publishConfig, rereadPublishConfig);
+        assertEquals(publishConfig.hashCode(), rereadPublishConfig.hashCode());
+        assertTrue(rereadPublishConfig.isFrameworkOffloadedPairingEnabled());
+    }
+
+    @Test
+    public void testSubscribeConfigBuilderAutoPairing() {
+        if (SdkLevel.isAtLeastU()) {
+            SubscribeConfig subscribeConfig = new SubscribeConfig.Builder()
+                    .setServiceName("test_service")
+                    .setFrameworkOffloadedPairingEnabled(true)
+                    .build();
+            assertTrue(subscribeConfig.isFrameworkOffloadedPairingEnabled());
+        } else {
+            assertThrows(
+                    UnsupportedOperationException.class,
+                    () ->
+                            new SubscribeConfig.Builder()
+                                    .setServiceName("test_service")
+                                    .setFrameworkOffloadedPairingEnabled(true)
+                                    .build());
+        }
+    }
+
+    @Test
+    public void testSubscribeConfigParcelAutoPairing() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        SubscribeConfig subscribeConfig = new SubscribeConfig.Builder()
+                .setServiceName("test_service")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+
+        Parcel parcelW = Parcel.obtain();
+        subscribeConfig.writeToParcel(parcelW, 0);
+        byte[] bytes = parcelW.marshall();
+        parcelW.recycle();
+
+        Parcel parcelR = Parcel.obtain();
+        parcelR.unmarshall(bytes, 0, bytes.length);
+        parcelR.setDataPosition(0);
+        SubscribeConfig rereadSubscribeConfig = SubscribeConfig.CREATOR.createFromParcel(parcelR);
+
+        assertEquals(subscribeConfig, rereadSubscribeConfig);
+        assertEquals(subscribeConfig.hashCode(), rereadSubscribeConfig.hashCode());
+        assertTrue(rereadSubscribeConfig.isFrameworkOffloadedPairingEnabled());
     }
 
     /*
@@ -1959,14 +2114,92 @@ public class WifiAwareManagerTest {
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC);
         inOrder.verify(mockAwareService).initiateBootStrappingSetupRequest(eq(clientId),
                 eq(sessionId), eq(peerId),
-                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC));
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC), isNull());
 
         // (4) Bootstrapping confirmed
         sessionProxyCallback.getValue().onBootstrappingVerificationConfirmed(peerId, true,
-                AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC);
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC, null);
         mMockLooper.dispatchAll();
         inOrder.verify(mockSessionCallback).onBootstrappingSucceeded(eq(peerHandle),
-                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC));
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC), isNull());
+
+        // (5) initiate pairing request
+        subscribeSession.getValue().initiatePairingRequest(peerHandle, alias,
+                WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128 , password);
+        inOrder.verify(mockAwareService).initiateNanPairingSetupRequest(eq(clientId), eq(sessionId),
+                eq(peerId), eq(password), eq(alias), eq(WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128));
+
+        // (6) Received confirm event
+        sessionProxyCallback.getValue().onPairingSetupConfirmed(peerHandle.peerId, true, alias);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mockSessionCallback).onPairingSetupSucceeded(eq(peerHandle),
+                eq(alias));
+
+        // (7) terminate
+        subscribeSession.getValue().close();
+        mMockLooper.dispatchAll();
+        inOrder.verify(mockAwareService).terminateSession(clientId, sessionId);
+
+        verifyNoMoreInteractions(mockCallback, mockSessionCallback, mockAwareService,
+                mockSubscribeSession);
+    }
+
+    @Test
+    public void testInitiatePairingFlowWithSsi() throws Exception {
+        assumeTrue(Environment.isSdkNewerThanB());
+        final int clientId = 4565;
+        final int sessionId = 123;
+        final ConfigRequest configRequest = new ConfigRequest.Builder().build();
+        final SubscribeConfig subscribeConfig = new SubscribeConfig.Builder().build();
+        final int peerId = 873;
+        final PeerHandle peerHandle = new PeerHandle(peerId);
+        final String password = "password";
+        final String alias = "alias";
+        final byte[] ssi = "some service specific info".getBytes();
+
+        InOrder inOrder = inOrder(mockCallback, mockSessionCallback, mockAwareService,
+                mockSubscribeSession);
+        ArgumentCaptor<WifiAwareSession> sessionCaptor = ArgumentCaptor.forClass(
+                WifiAwareSession.class);
+        ArgumentCaptor<IWifiAwareEventCallback> clientProxyCallback = ArgumentCaptor
+                .forClass(IWifiAwareEventCallback.class);
+        ArgumentCaptor<IWifiAwareDiscoverySessionCallback> sessionProxyCallback = ArgumentCaptor
+                .forClass(IWifiAwareDiscoverySessionCallback.class);
+        ArgumentCaptor<SubscribeDiscoverySession> subscribeSession = ArgumentCaptor
+                .forClass(SubscribeDiscoverySession.class);
+
+        // (0) connect + success
+        mDut.attach(mMockLooperHandler, configRequest, mockCallback, null, false, null);
+        inOrder.verify(mockAwareService).connect(any(), any(), any(), clientProxyCallback.capture(),
+                eq(configRequest), eq(false), any(), eq(false));
+        clientProxyCallback.getValue().onConnectSuccess(clientId);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mockCallback).onAttached(sessionCaptor.capture());
+        WifiAwareSession session = sessionCaptor.getValue();
+
+        // (1) subscribe
+        session.subscribe(subscribeConfig, mockSessionCallback, mMockLooperHandler);
+        inOrder.verify(mockAwareService).subscribe(any(), any(), eq(clientId), eq(subscribeConfig),
+                sessionProxyCallback.capture(), any());
+
+        // (2) subscribe session created
+        sessionProxyCallback.getValue().onSessionStarted(sessionId);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mockSessionCallback).onSubscribeStarted(subscribeSession.capture());
+
+        // (3) Initiate bootstrapping
+        subscribeSession.getValue().initiateBootstrappingRequest(peerHandle,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC, ssi);
+        inOrder.verify(mockAwareService).initiateBootStrappingSetupRequest(eq(clientId),
+                eq(sessionId), eq(peerId),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC), eq(ssi));
+
+        // (4) Bootstrapping confirmed
+        sessionProxyCallback.getValue().onBootstrappingVerificationConfirmed(peerId, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC, ssi);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mockSessionCallback).onBootstrappingSucceeded(eq(peerHandle),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC), eq(ssi));
 
         // (5) initiate pairing request
         subscribeSession.getValue().initiatePairingRequest(peerHandle, alias,
@@ -2010,9 +2243,211 @@ public class WifiAwareManagerTest {
     public void testSubscribeConfigAssertValidMinDistanceGreaterThanMaxDistance() {
         SubscribeConfig config = new SubscribeConfig.Builder()
                 .setServiceName("TestService")
-                .setMinDistanceMm(1000)
-                .setMaxDistanceMm(100)
+                .setEgressDistanceMm(1000)
+                .setIngressDistanceMm(100)
                 .build();
         config.assertValid(mCharacteristics, true);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testPublishConfigAssertValidAwarePairingNotSupported_pairingConfig() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        when(mCharacteristics.isAwarePairingSupported()).thenReturn(false);
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder()
+                .setPairingCacheEnabled(true)
+                .setPairingSetupEnabled(true)
+                .setPairingVerificationEnabled(true)
+                .setBootstrappingMethods(AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC)
+                .setSupportedCipherSuites(WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128)
+                .build();
+        PublishConfig config = new PublishConfig.Builder()
+                .setServiceName("TestService")
+                .setPairingConfig(pairingConfig)
+                .build();
+        config.assertValid(mCharacteristics, true);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testPublishConfigAssertValidAwarePairingNotSupported_offloadPairing() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        when(mCharacteristics.isAwarePairingSupported()).thenReturn(false);
+        PublishConfig config = new PublishConfig.Builder()
+                .setServiceName("TestService")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        config.assertValid(mCharacteristics, true);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testSubscribeConfigAssertValidAwarePairingNotSupported_pairingConfig() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        when(mCharacteristics.isAwarePairingSupported()).thenReturn(false);
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder()
+                .setPairingCacheEnabled(true)
+                .setPairingSetupEnabled(true)
+                .setPairingVerificationEnabled(true)
+                .setBootstrappingMethods(AwarePairingConfig.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC)
+                .setSupportedCipherSuites(WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128)
+                .build();
+        SubscribeConfig config = new SubscribeConfig.Builder()
+                .setServiceName("TestService")
+                .setPairingConfig(pairingConfig)
+                .build();
+        config.assertValid(mCharacteristics, true);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testSubscribeConfigAssertValidAwarePairingNotSupported_offloadPairing() {
+        assumeTrue(SdkLevel.isAtLeastU());
+        when(mCharacteristics.isAwarePairingSupported()).thenReturn(false);
+        SubscribeConfig config = new SubscribeConfig.Builder()
+                .setServiceName("TestService")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        config.assertValid(mCharacteristics, true);
+    }
+
+    @Test
+    public void testTxtRecord() {
+        // 1. valid TXT record
+        java.util.Map<String, String> txtRecord = new java.util.HashMap<>();
+        txtRecord.put("key1", "value1");
+        txtRecord.put("key2", "value2");
+        byte[] tlvBuffer = WifiAwareManager.createTxtRecordTlvBuffer(txtRecord);
+        java.util.Map<String, String> rereadTxtRecord = WifiAwareManager
+                .createTxtRecordMap(tlvBuffer);
+        assertEquals(txtRecord, rereadTxtRecord);
+
+        // 2. empty TXT record
+        txtRecord.clear();
+        tlvBuffer = WifiAwareManager.createTxtRecordTlvBuffer(txtRecord);
+        rereadTxtRecord = WifiAwareManager.createTxtRecordMap(tlvBuffer);
+        assertEquals(txtRecord, rereadTxtRecord);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testCreateTxtRecordMapInvalidTlv() {
+        WifiAwareManager.createTxtRecordMap(new byte[10]);
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void testCreateTxtRecordTlvBufferNull() {
+        WifiAwareManager.createTxtRecordTlvBuffer(null);
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void testCreateTxtRecordMapNull() {
+        WifiAwareManager.createTxtRecordMap(null);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testCreateTxtRecordTlvBufferEmptyKey() {
+        java.util.Map<String, String> txtRecord = new java.util.HashMap<>();
+        txtRecord.put("", "value");
+        WifiAwareManager.createTxtRecordTlvBuffer(txtRecord);
+    }
+
+    @Test
+    public void testSetMasterPreference() throws Exception {
+        int clientId = 123;
+        Binder binder = new Binder();
+        int mp = 5;
+        mDut.setMasterPreference(clientId, binder, mp);
+        verify(mockAwareService).setMasterPreference(clientId, binder, mp);
+    }
+
+    @Test
+    public void testSetAwareParams() throws Exception {
+        AwareParams params = new AwareParams();
+        mDut.setAwareParams(params);
+        verify(mockAwareService).setAwareParams(params);
+    }
+
+    @Test
+    public void testSuspend() throws Exception {
+        int clientId = 1;
+        int sessionId = 2;
+        mDut.suspend(clientId, sessionId);
+        verify(mockAwareService).suspend(clientId, sessionId);
+    }
+
+    @Test
+    public void testResume() throws Exception {
+        int clientId = 1;
+        int sessionId = 2;
+        mDut.resume(clientId, sessionId);
+        verify(mockAwareService).resume(clientId, sessionId);
+    }
+
+    @Test
+    public void testRequestDataPath() throws Exception {
+        int clientId = 1;
+        int sessionId = 2;
+        PeerHandle peerHandle = new PeerHandle(3);
+        AwareDataPathRequest request = new AwareDataPathRequest.Builder().build();
+
+        mDut.requestDataPath(clientId, sessionId, peerHandle, request);
+        verify(mockAwareService).requestDataPath(clientId, sessionId, peerHandle.peerId, request);
+    }
+
+    @Test
+    public void testRespondToDataPath() throws Exception {
+        int clientId = 1;
+        int sessionId = 2;
+        PeerHandle peerHandle = new PeerHandle(3);
+        AwareDataPathRequest request = new AwareDataPathRequest.Builder().build();
+        boolean accept = true;
+
+        mDut.respondToDataPath(clientId, sessionId, peerHandle, request, accept);
+        verify(mockAwareService).respondToDataPath(clientId, sessionId, peerHandle.peerId, request,
+                accept);
+    }
+
+    @Test
+    public void testReleaseDataPath() throws Exception {
+        int clientId = 1;
+        int sessionId = 2;
+        PeerHandle peerHandle = new PeerHandle(3);
+
+        mDut.releaseDataPath(clientId, sessionId, peerHandle);
+        verify(mockAwareService).releaseDataPath(clientId, sessionId, peerHandle.peerId);
+    }
+
+    @Test
+    public void testAttachOffload() throws Exception {
+        ArgumentCaptor<IWifiAwareEventCallback> clientProxyCallback = ArgumentCaptor
+                .forClass(IWifiAwareEventCallback.class);
+
+        mDut.attachOffload(new SynchronousExecutor(), mockCallback);
+        verify(mockAwareService).connect(any(), any(), any(), clientProxyCallback.capture(),
+                isNull(), eq(false), any(), eq(true));
+    }
+
+    @Test
+    public void testGetPairedDevicesPrivileged() throws Exception {
+        Consumer<Map<String, List<String>>> resultCallback = mock(Consumer.class);
+        ArgumentCaptor<IMapListener> listenerCaptor = ArgumentCaptor.forClass(IMapListener.class);
+
+        mDut.getPairedDevicesPrivileged(new SynchronousExecutor(), resultCallback);
+
+        verify(mockAwareService).getPairedDevicesPrivileged(listenerCaptor.capture());
+        Map<String, List<String>> expectedMap = Collections.singletonMap("packageName",
+                Collections.singletonList("pairedAlias"));
+        listenerCaptor.getValue().onResult(expectedMap);
+        verify(resultCallback).accept(expectedMap);
+
+        // Null checks
+        assertThrows(NullPointerException.class, () ->
+            mDut.getPairedDevicesPrivileged(null, resultCallback));
+        assertThrows(NullPointerException.class, () ->
+            mDut.getPairedDevicesPrivileged(new SynchronousExecutor(), null));
+    }
+
+    @Test
+    public void testRemovePairedDevicePrivileged() throws Exception {
+        mDut.removePairedDevicePrivileged("packageName", "alias");
+        verify(mockAwareService).removePairedDevicePrivileged("packageName", "alias");
+        assertThrows(NullPointerException.class, () ->
+            mDut.removePairedDevicePrivileged(null, "alias"));
     }
 }

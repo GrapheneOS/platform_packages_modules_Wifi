@@ -128,6 +128,7 @@ public class WifiScoreCard {
     private final DeviceConfigFacade mDeviceConfigFacade;
     private final Context mContext;
     private final WifiGlobals mWifiGlobals;
+    private final ScoringParams mScoringParams;
     private final LocalLog mLocalLog = new LocalLog(256);
     private final long[][][] mL2ErrorAccPercent =
             new long[NUM_LINK_BAND][NUM_LINK_DIRECTION][NUM_SIGNAL_LEVEL];
@@ -274,7 +275,7 @@ public class WifiScoreCard {
      * @param l2KeySeed is for making our L2Keys usable only on this device
      */
     public WifiScoreCard(Clock clock, String l2KeySeed, DeviceConfigFacade deviceConfigFacade,
-            Context context, WifiGlobals wifiGlobals) {
+            Context context, WifiGlobals wifiGlobals, ScoringParams scoringParams) {
         mClock = clock;
         mContext = context;
         mL2KeySeed = l2KeySeed;
@@ -282,6 +283,7 @@ public class WifiScoreCard {
         mPlaceholderPerNetwork = new PerNetwork("");
         mDeviceConfigFacade = deviceConfigFacade;
         mWifiGlobals = wifiGlobals;
+        mScoringParams = scoringParams;
     }
 
     /**
@@ -367,7 +369,9 @@ public class WifiScoreCard {
                 wifiInfo.getLinkSpeed(),
                 wifiInfo.getIfaceName());
         perBssid.setNetworkConfigId(wifiInfo.getNetworkId());
-        logd("BSSID update " + event + " ID: " + perBssid.id + " " + wifiInfo);
+        if (mVerboseLoggingEnabled) {
+            logd("BSSID update " + event + " ID: " + perBssid.id + " " + wifiInfo);
+        }
     }
 
     /**
@@ -377,8 +381,18 @@ public class WifiScoreCard {
     private void updatePerNetwork(WifiScoreCardProto.Event event, String ssid, int rssi,
             int txSpeed, int failureReason, IfaceInfo ifaceInfo) {
         PerNetwork perNetwork = lookupNetwork(ssid);
-        logd("network update " + event + ((ssid == null) ? " " : " "
-                    + ssid) + " ID: " + perNetwork.id + " RSSI " + rssi + " txSpeed " + txSpeed);
+        if (mVerboseLoggingEnabled) {
+            logd(
+                    "network update "
+                            + event
+                            + ((ssid == null) ? " " : " " + ssid)
+                            + " ID: "
+                            + perNetwork.id
+                            + " RSSI "
+                            + rssi
+                            + " txSpeed "
+                            + txSpeed);
+        }
         perNetwork.updateEventStats(event, rssi, txSpeed, failureReason, ifaceInfo);
     }
 
@@ -412,7 +426,9 @@ public class WifiScoreCard {
                 + wifiInfo.getLostTxPacketsPerSecond()
                 + wifiInfo.getRetriedTxPacketsPerSecond());
         int txSpeed = wifiInfo.getTxLinkSpeedMbps();
-        logd("txRate: " + txRate + " txSpeed: " + txSpeed);
+        if (mVerboseLoggingEnabled) {
+            logd("txRate: " + txRate + " txSpeed: " + txSpeed);
+        }
         return (txRate >= HEALTH_MONITOR_MIN_TX_PACKET_PER_SEC) ? txSpeed : LINK_SPEED_UNKNOWN;
     }
 
@@ -483,7 +499,9 @@ public class WifiScoreCard {
 
         updatePerNetwork(Event.CONNECTION_ATTEMPT, ssid, scanRssi, LINK_SPEED_UNKNOWN,
                 UNKNOWN_REASON, ifaceInfo);
-        logd("CONNECTION_ATTEMPT" + (ifaceInfo.attemptingSwitch ? " X " : " ") + wifiInfo);
+        if (mVerboseLoggingEnabled) {
+            logd("CONNECTION_ATTEMPT" + (ifaceInfo.attemptingSwitch ? " X " : " ") + wifiInfo);
+        }
     }
 
     /**
@@ -491,7 +509,9 @@ public class WifiScoreCard {
      */
     public void noteNetworkAgentCreated(@NonNull ExtendedWifiInfo wifiInfo, int networkAgentId) {
         PerBssid perBssid = lookupBssid(wifiInfo.getSSID(), wifiInfo.getBSSID());
-        logd("NETWORK_AGENT_ID: " + networkAgentId + " ID: " + perBssid.id);
+        if (mVerboseLoggingEnabled) {
+            logd("NETWORK_AGENT_ID: " + networkAgentId + " ID: " + perBssid.id);
+        }
         perBssid.mNetworkAgentId = networkAgentId;
     }
 
@@ -504,7 +524,9 @@ public class WifiScoreCard {
 
         ifaceInfo.nonlocalDisconnection = true;
         ifaceInfo.disconnectionReason = reason;
-        logd("nonlocal disconnection with reason: " + reason);
+        if (mVerboseLoggingEnabled) {
+            logd("nonlocal disconnection with reason: " + reason);
+        }
     }
 
     /**
@@ -516,7 +538,9 @@ public class WifiScoreCard {
         for (IfaceInfo ifaceInfo : mIfaceToInfoMap.values()) {
             ifaceInfo.firmwareAlertTimeMs = ts;
         }
-        logd("firmware alert with error code: " + errorCode);
+        if (mVerboseLoggingEnabled) {
+            logd("firmware alert with error code: " + errorCode);
+        }
     }
 
     /**
@@ -581,7 +605,9 @@ public class WifiScoreCard {
             // Our signal that a firmware roam has occurred
             noteRoam(ifaceInfo, wifiInfo);
         }
-        logd("Changing state to " + state + " " + wifiInfo);
+        if (mVerboseLoggingEnabled) {
+            logd("Changing state to " + state + " " + wifiInfo);
+        }
     }
 
     /**
@@ -590,7 +616,9 @@ public class WifiScoreCard {
      * @param wifiInfo object holding old values
      */
     public void noteSupplicantStateChanged(ExtendedWifiInfo wifiInfo) {
-        logd("ifaceName=" + wifiInfo.getIfaceName() + ",wifiInfo=" + wifiInfo);
+        if (mVerboseLoggingEnabled) {
+            logd("ifaceName=" + wifiInfo.getIfaceName() + ",wifiInfo=" + wifiInfo);
+        }
     }
 
     /**
@@ -651,6 +679,9 @@ public class WifiScoreCard {
      * Clear the blocklist streak count for all APs that belong to this SSID.
      */
     public void resetBssidBlocklistStreakForSsid(@NonNull String ssid) {
+        if (ssid == null) {
+            return;
+        }
         Iterator<Map.Entry<MacAddress, PerBssid>> it = mApForBssid.entrySet().iterator();
         while (it.hasNext()) {
             PerBssid perBssid = it.next().getValue();
@@ -1113,10 +1144,14 @@ public class WifiScoreCard {
                     break;
                 case CONNECTION_FAILURE:
                     mConnectionSessionStartTimeMs = TS_NONE;
+                    if (rssi >= mScoringParams.getEntryRssi(ScanResult.BAND_5_GHZ_START_FREQ_MHZ)) {
+                        if (failureReason != WifiBlocklistMonitor.REASON_WRONG_PASSWORD) {
+                            mRecentStats.incrementCount(CNT_CONSECUTIVE_CONNECTION_FAILURE);
+                        }
+                    }
                     if (rssi >= mDeviceConfigFacade.getHealthMonitorMinRssiThrDbm()) {
                         if (failureReason != WifiBlocklistMonitor.REASON_WRONG_PASSWORD) {
                             mRecentStats.incrementCount(CNT_CONNECTION_FAILURE);
-                            mRecentStats.incrementCount(CNT_CONSECUTIVE_CONNECTION_FAILURE);
                         }
                         switch (failureReason) {
                             case WifiBlocklistMonitor.REASON_ASSOCIATION_REJECTION:
@@ -1148,7 +1183,9 @@ public class WifiScoreCard {
                     mRecentStats.clearCount(CNT_CONSECUTIVE_CONNECTION_FAILURE);
                     mRecentStats.clearCount(CNT_CONSECUTIVE_WRONG_PASSWORD_FAILURE);
                     changed = true;
-                    logd(this.toString());
+                    if (mVerboseLoggingEnabled) {
+                        logd(this.toString());
+                    }
                     break;
                 case WIFI_DISABLED:
                 case DISCONNECTION:
@@ -1258,6 +1295,7 @@ public class WifiScoreCard {
          * @return a list of frequencies
          */
         List<Integer> getFrequencies(Long ageInMills) {
+            finishPendingRead();
             List<Integer> results = new ArrayList<>();
             Long nowInMills = mClock.getElapsedSinceBootMillis();
             for (Integer freq : mFrequencyList.getEntries()) {
@@ -1471,13 +1509,21 @@ public class WifiScoreCard {
             filterOutKbps = filterOutKbps / FILTER_SCALE;
             mFilterKbps[link] = (int) Math.min(filterOutKbps, Integer.MAX_VALUE);
             StringBuilder sb = new StringBuilder();
-            logd(sb.append(link)
-                    .append(" lastSampleWeight=").append(alpha)
-                    .append("/").append(FILTER_SCALE)
-                    .append(" filterInKbps=").append(filterInKbps)
-                    .append(" avgKbps=").append(avgKbps)
-                    .append(" filterOutKbps=").append(mFilterKbps[link])
-                    .toString());
+            if (mVerboseLoggingEnabled) {
+                logd(
+                        sb.append(link)
+                                .append(" lastSampleWeight=")
+                                .append(alpha)
+                                .append("/")
+                                .append(FILTER_SCALE)
+                                .append(" filterInKbps=")
+                                .append(filterInKbps)
+                                .append(" avgKbps=")
+                                .append(avgKbps)
+                                .append(" filterOutKbps=")
+                                .append(mFilterKbps[link])
+                                .toString());
+            }
         }
 
         private int getAvgLinkBandwidthKbps(int link) {

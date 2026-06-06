@@ -19,6 +19,7 @@ package com.android.server.wifi;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_PRIMARY;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_SECONDARY_TRANSIENT;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -84,7 +85,7 @@ public class MakeBeforeBreakManager {
     @VisibleForTesting
     static final int MBB_STATE_ROLE_SWITCH_COMPLETE = 6;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"MBB_STATE_"}, value = {
             MBB_STATE_NONE,

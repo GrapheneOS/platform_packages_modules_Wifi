@@ -16,6 +16,7 @@
 
 package android.net.wifi.hotspot2.pps;
 
+import android.annotation.Hide;
 import android.net.wifi.ParcelUtil;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -36,9 +37,8 @@ import java.util.Objects;
  *
  * For more info, refer to Hotspot 2.0 PPS MO defined in section 9.1 of the Hotspot 2.0
  * Release 2 Technical Specification.
- *
- * @hide
  */
+@Hide
 public final class UpdateParameter implements Parcelable {
     private static final String TAG = "UpdateParameter";
 
@@ -188,8 +188,8 @@ public final class UpdateParameter implements Parcelable {
      * Set the CA (Certification Authority) certificate associated with Policy/Subscription update.
      *
      * @param caCertificate The CA certificate to set
-     * @hide
      */
+    @Hide
     public void setCaCertificate(X509Certificate caCertificate) {
         mCaCertificate = caCertificate;
     }
@@ -198,8 +198,8 @@ public final class UpdateParameter implements Parcelable {
      * Get the CA (Certification Authority) certificate associated with Policy/Subscription update.
      *
      * @return CA certificate associated and {@code null} if certificate is not set.
-     * @hide
      */
+    @Hide
     public X509Certificate getCaCertificate() {
         return mCaCertificate;
     }
@@ -295,8 +295,8 @@ public final class UpdateParameter implements Parcelable {
      * Validate UpdateParameter data.
      *
      * @return true on success
-     * @hide
      */
+    @Hide
     public boolean validate() {
         if (mUpdateIntervalInMinutes == Long.MIN_VALUE) {
             Log.d(TAG, "Update interval not specified");

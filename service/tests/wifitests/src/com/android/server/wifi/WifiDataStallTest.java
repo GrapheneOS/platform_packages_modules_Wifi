@@ -17,12 +17,17 @@
 package com.android.server.wifi;
 
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_PRIMARY;
+import static com.android.server.wifi.WifiDataStall.INVALID_THROUGHPUT;
 import static com.android.server.wifi.WifiMetricsTest.TEST_IFACE_NAME;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assume.assumeTrue;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.clearInvocations;
@@ -42,8 +47,10 @@ import android.telephony.TelephonyManager;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ActiveModeWarden.PrimaryClientModeManagerChangedCallback;
 import com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent;
+import com.android.wifi.flags.FeatureFlags;
 import com.android.wifi.resources.R;
 
 import org.junit.Before;
@@ -63,6 +70,11 @@ public class WifiDataStallTest extends WifiBaseTest {
     private static final long TEST_WIFI_BYTES =
             WifiDataStall.MAX_MS_DELTA_FOR_DATA_STALL * 1000 / 8;
     private static final int TEST_RSSI = -55;
+    private static final int TEST_FREQUENCY = 5850;
+    private static final int TEST_CCA_LEVEL = 10;
+    private static final int TEST_TX_THROUGHPUT_KBPS = 3000;
+    private static final int TEST_RX_THROUGHPUT_KBPS = 4000;
+    private static final long TEST_ELAPSED_TIME_MS = 10L;
 
     @Mock Context mContext;
     MockResources mMockResources = new MockResources();
@@ -80,6 +92,12 @@ public class WifiDataStallTest extends WifiBaseTest {
     @Mock ClientModeImplMonitor mClientModeImplMonitor;
     @Mock ClientModeManager mClientModeManager;
     @Mock WifiGlobals mWifiGlobals;
+    @Mock WifiDataStallHelper mMockWifiDataStallHelper;
+    @Mock WifiDataStall.LinkLayerStatsDeltas mMockDeltas;
+    @Mock WifiDataStall.Throughput mMockTxThroughput;
+    @Mock WifiDataStall.Throughput mMockRxThroughput;
+    @Mock WifiVoipDetector mMockWifiVoipDetector;
+    @Mock FeatureFlags mMockFeatureFlags;
 
     private ActiveModeWarden.ModeChangeCallback mModeChangeCallback;
     private PrimaryClientModeManagerChangedCallback mPrimaryModeChangeCallback;
@@ -141,14 +159,15 @@ public class WifiDataStallTest extends WifiBaseTest {
 
         when(mWifiInfo.getLinkSpeed()).thenReturn(10);
         when(mWifiInfo.getRxLinkSpeedMbps()).thenReturn(10);
-        when(mWifiInfo.getFrequency()).thenReturn(5850);
+        when(mWifiInfo.getFrequency()).thenReturn(TEST_FREQUENCY);
         when(mWifiInfo.getBSSID()).thenReturn("5G_WiFi");
         when(mWifiInfo.getRssi()).thenReturn(TEST_RSSI);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(TEST_ELAPSED_TIME_MS);
 
         mWifiDataStall = new WifiDataStall(mWifiMetrics, mContext,
                 mDeviceConfigFacade, mWifiChannelUtilization, mClock, mHandler,
                 mThroughputPredictor, mActiveModeWarden, mClientModeImplMonitor,
-                mWifiGlobals);
+                mWifiGlobals, mMockWifiDataStallHelper, mMockWifiVoipDetector, mMockFeatureFlags);
         mWifiDataStall.enableVerboseLogging(true);
         mOldLlStats.txmpdu_be = 1000;
         mOldLlStats.retries_be = 1000;
@@ -168,6 +187,16 @@ public class WifiDataStallTest extends WifiBaseTest {
         when(mThroughputPredictor.predictRxThroughput(any(), anyInt(), anyInt(), anyInt()))
                 .thenReturn(150);
         when(mActiveModeWarden.getPrimaryClientModeManager()).thenReturn(mClientModeManager);
+        when(mMockWifiDataStallHelper.getLinkLayerStatsDeltas(any(), any()))
+                .thenReturn(mMockDeltas);
+        when(mMockDeltas.getTimeStampDeltaMs())
+                .thenReturn(DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
+        when(mMockWifiDataStallHelper.getCcaLevel(any(), any(), anyInt()))
+                .thenReturn(TEST_CCA_LEVEL);
+        when(mMockWifiDataStallHelper.getThroughput(anyInt(), anyInt(), anyInt()))
+                .thenReturn(mMockTxThroughput);
+        when(mMockWifiDataStallHelper.getThroughput(anyInt(), anyInt()))
+                .thenReturn(mMockRxThroughput);
 
         ArgumentCaptor<ActiveModeWarden.ModeChangeCallback> modeChangeCallbackArgumentCaptor =
                 ArgumentCaptor.forClass(ActiveModeWarden.ModeChangeCallback.class);
@@ -187,6 +216,7 @@ public class WifiDataStallTest extends WifiBaseTest {
         mClientModeImplListener = clientModeImplListenerArgumentCaptor.getValue();
         mPrimaryModeChangeCallback.onChange(null, mock(ConcreteClientModeManager.class));
         setUpWifiBytes(1, 1);
+        clearInvocations(mWifiMetrics);
     }
 
     private void setUpWifiBytes(long txBytes, long rxBytes) {
@@ -198,12 +228,7 @@ public class WifiDataStallTest extends WifiBaseTest {
      * Verify that LinkLayerStats for WifiIsUnusableEvent is correctly updated
      */
     private void verifyUpdateWifiIsUnusableLinkLayerStats() {
-        verify(mWifiMetrics).updateWifiIsUnusableLinkLayerStats(
-                mNewLlStats.txmpdu_be - mOldLlStats.txmpdu_be,
-                mNewLlStats.retries_be - mOldLlStats.retries_be,
-                mNewLlStats.lostmpdu_be - mOldLlStats.lostmpdu_be,
-                mNewLlStats.rxmpdu_be - mOldLlStats.rxmpdu_be,
-                mNewLlStats.timeStampInMs - mOldLlStats.timeStampInMs);
+        verify(mWifiMetrics).updateWifiIsUnusableLinkLayerStats(mMockDeltas);
     }
 
     private PhoneStateListener mockPhoneStateListener() {
@@ -306,69 +331,397 @@ public class WifiDataStallTest extends WifiBaseTest {
         assertEquals(WifiDataStall.INVALID_THROUGHPUT, speeds.UpstreamKbps);
     }
 
-    /**
-     * Verify throughput when Rx link speed is unavailable.
-     * Also verify the logging of channel utilization and throughput.
-     */
     @Test
-    public void verifyThroughputNoRxLinkSpeed() throws Exception {
-        mWifiDataStall.checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                mCapabilities, null, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes);
-        verify(mWifiMetrics).incrementChannelUtilizationCount(10, 5850);
-        verify(mWifiMetrics).incrementThroughputKbpsCount(50_000, 150_000, 5850);
-        assertEquals(50_000, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(150_000, mWifiDataStall.getRxThroughputKbps());
-        when(mWifiInfo.getRxLinkSpeedMbps()).thenReturn(-1);
-        mWifiDataStall.checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes);
-        assertEquals(960, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(-1, mWifiDataStall.getRxThroughputKbps());
-        verify(mWifiMetrics).incrementThroughputKbpsCount(960, -1, 5850);
-    }
-
-    private void verifyDataStallTxFailureInternal() {
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(10L);
+    public void checkDataStallAndThroughputSufficiency_newStatsIsNull_returnUnknown()
+            throws Exception {
         assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
                 .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verify(mWifiMetrics).incrementThroughputKbpsCount(960, 9609, 5850);
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(false, mWifiDataStall.isThroughputSufficient());
-        assertEquals(960, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(9609, mWifiDataStall.getRxThroughputKbps());
-        verify(mWifiMetrics).logWifiIsUnusableEvent(TEST_IFACE_NAME,
-                WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX);
+                        mCapabilities, null, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+        assertNull(mWifiDataStall.mOldStats);
     }
 
-    /**
-     * Verify there is a Tx data stall from high Tx PER and low Tx throughput
-     */
     @Test
-    public void verifyDataStallTxFailure() throws Exception {
-        verifyDataStallTxFailureInternal();
+    public void checkDataStallAndThroughputSufficiency_invalidTxLinkSpeed_returnUnknown()
+            throws Exception {
+        when(mWifiInfo.getLinkSpeed()).thenReturn(-1);
+
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+        assertNull(mWifiDataStall.mOldStats);
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_invalidRxLinkSpeed_returnUnknown()
+            throws Exception {
+        when(mWifiInfo.getRxLinkSpeedMbps()).thenReturn(-1);
+
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+        assertNull(mWifiDataStall.mOldStats);
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_invalidRssi_returnUnknown()
+            throws Exception {
+        when(mWifiInfo.getRssi()).thenReturn(WifiInfo.INVALID_RSSI);
+
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME, mCapabilities, mNewLlStats,
+                        mWifiInfo, mTxBytes, mRxBytes));
+
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+        assertNull(mWifiDataStall.mOldStats);
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_invalidCapabilities_returnUnknown()
+            throws Exception {
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        null, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+        assertNull(mWifiDataStall.mOldStats);
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_firstPoll_returnUnknown()
+            throws Exception {
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        verify(mWifiMetrics).incrementChannelUtilizationCount(TEST_CCA_LEVEL,
+                TEST_FREQUENCY);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+        assertNotNull(mWifiDataStall.mOldStats);
+        verify(mWifiMetrics).resetWifiIsUnusableLinkLayerStats();
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_deltaTimeStampTooSmall_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.getTimeStampDeltaMs())
+                .thenReturn(DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS - 1);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+
+        // Second poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+        // mNewLlStats is not copied to mOldStats.
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_deltaTimeStampTooBig_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.getTimeStampDeltaMs()).thenReturn(
+                WifiDataStall.MAX_MS_DELTA_FOR_DATA_STALL + 1);
+
+        // 1st poll (oldStats is null, deltas is used)
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mOldLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        // 2nd poll (oldStats is not null, deltas is used)
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mOldLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        verifyUpdateWifiIsUnusableLinkLayerStats();
+        verify(mWifiMetrics, never()).logWifiIsUnusableEvent(any(), anyInt());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_deltaInvalid_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(true);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mOldLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        // Second poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+        // mNewLlStats is copied to mOldStats.
+        assertEquals(mNewLlStats, mWifiDataStall.mOldStats);
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_trafficLow_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(false);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(false);
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+        when(mMockRxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mOldLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        assertNotEquals(WifiDataStall.INVALID_THROUGHPUT, mWifiDataStall.getTxThroughputKbps());
+        assertNotEquals(WifiDataStall.INVALID_THROUGHPUT, mWifiDataStall.getRxThroughputKbps());
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_noDataStall_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.getTputKbps()).thenReturn(TEST_TX_THROUGHPUT_KBPS);
+        when(mMockRxThroughput.getTputKbps()).thenReturn(TEST_RX_THROUGHPUT_KBPS);
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(false);
+        when(mMockRxThroughput.getDataStall(anyBoolean())).thenReturn(false);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+        assertEquals(TEST_TX_THROUGHPUT_KBPS, mWifiDataStall.getTxThroughputKbps());
+        assertEquals(TEST_RX_THROUGHPUT_KBPS, mWifiDataStall.getRxThroughputKbps());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_txDataStall_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+        when(mMockRxThroughput.getDataStall(anyBoolean())).thenReturn(false);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_rxDataStall_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(false);
+        when(mMockRxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_bothDataStall_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+        when(mMockRxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+        when(mMockTxThroughput.getTputKbps()).thenReturn(TEST_TX_THROUGHPUT_KBPS);
+        when(mMockRxThroughput.getTputKbps()).thenReturn(TEST_RX_THROUGHPUT_KBPS);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_twoTxDataStall_returnBadTx()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+        when(mMockRxThroughput.getDataStall(anyBoolean())).thenReturn(false);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Third poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS * 2);
+        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(2)).updateWifiIsUnusableLinkLayerStats(any());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_twoTxDataStallVoip_returnBadTxVoip()
+            throws Exception {
+        assumeTrue(SdkLevel.isAtLeastV());
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+        when(mMockRxThroughput.getDataStall(anyBoolean())).thenReturn(false);
+        when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
+        when(mMockWifiVoipDetector.isWifiVoipOn()).thenReturn(true);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Third poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS * 2);
+        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(2)).updateWifiIsUnusableLinkLayerStats(any());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_notConservativeTxDataStall_returnUnknown()
+            throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(true);
+        when(mMockRxThroughput.getDataStall(anyBoolean())).thenReturn(false);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Third poll after new association.
+        when(mMockTxThroughput.getDataStall(anyBoolean())).thenReturn(false);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS * 2);
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        // Fourth poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS * 3);
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
     }
 
     @Test
     public void verifyDataStallTxFailureAfterConnectionEnd() throws Exception {
-        verifyDataStallTxFailureInternal();
+        checkDataStallAndThroughputSufficiency_twoTxDataStall_returnBadTx();
         clearInvocations(mWifiMetrics);
 
         ConcreteClientModeManager cmm = mock(ConcreteClientModeManager.class);
         when(cmm.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
         mClientModeImplListener.onConnectionEnd(cmm);
 
-        verifyDataStallTxFailureInternal();
+        clearInvocations(mWifiMetrics);
+        mWifiDataStall.mOldStats = null;
+        checkDataStallAndThroughputSufficiency_twoTxDataStall_returnBadTx();
     }
 
     @Test
     public void verifyDataStallTxFailureAfterWifiToggle() throws Exception {
-        verifyDataStallTxFailureInternal();
+        checkDataStallAndThroughputSufficiency_twoTxDataStall_returnBadTx();
         clearInvocations(mWifiMetrics);
 
         // Wifi off
@@ -376,256 +729,9 @@ public class WifiDataStallTest extends WifiBaseTest {
         // Wifi on.
         mPrimaryModeChangeCallback.onChange(null, mock(ConcreteClientModeManager.class));
 
-        verifyDataStallTxFailureInternal();
-    }
-
-    /**
-     * Verify there is no data stall if tx tput is above the threshold and Tx per is low
-     */
-    @Test
-    public void verifyNoDataStallTxFailureWhenTxTputIsHigh() throws Exception {
-        when(mWifiInfo.getLinkSpeed()).thenReturn(867);
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(10L);
-        mNewLlStats.retries_be = mOldLlStats.retries_be;
-
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(true, mWifiDataStall.isThroughputSufficient());
-        assertEquals(833132, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(9609, mWifiDataStall.getRxThroughputKbps());
-        verify(mWifiMetrics, never()).logWifiIsUnusableEvent(TEST_IFACE_NAME,
-                WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX);
-    }
-
-
-    /**
-     * Verify there is no data stall from tx failures if tx is not consecutively bad
-     */
-    @Test
-    public void verifyNoDataStallWhenTxFailureIsNotConsecutive() throws Exception {
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(10L);
-
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(true, mWifiDataStall.isThroughputSufficient());
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        mNewLlStats.retries_be = 2 * mOldLlStats.retries_be;
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(true, mWifiDataStall.isThroughputSufficient());
-        verify(mWifiMetrics, never()).logWifiIsUnusableEvent(TEST_IFACE_NAME,
-                WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX);
-    }
-
-    /**
-     * Verify there is a data stall when Rx tput is low
-     */
-    @Test
-    public void verifyDataStallRxFailure() throws Exception {
-        when(mWifiInfo.getRxLinkSpeedMbps()).thenReturn(2);
-        when(mDeviceConfigFacade.getTputSufficientRatioThrDen()).thenReturn(1);
-        when(mDeviceConfigFacade.getTputSufficientRatioThrNum()).thenReturn(3);
-        when(mDeviceConfigFacade.getRxTputSufficientLowThrKbps()).thenReturn(1);
-
-        mNewLlStats.retries_be = 2 * mOldLlStats.retries_be;
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(10L);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(false, mWifiDataStall.isThroughputSufficient());
-        assertEquals(4804, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(1921, mWifiDataStall.getRxThroughputKbps());
-        verify(mWifiMetrics).logWifiIsUnusableEvent(TEST_IFACE_NAME,
-                WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX);
-    }
-
-    /**
-     * Verify there is no data stall and throughput is sufficient if there is no sufficient traffic
-     */
-    @Test
-    public void verifyNoDataStallTrafficLow() throws Exception {
-        when(mWifiInfo.getRxLinkSpeedMbps()).thenReturn(1);
-        mNewLlStats.txmpdu_be = mOldLlStats.txmpdu_be + 1;
-        mNewLlStats.retries_be = mOldLlStats.retries_be + 1;
-        mNewLlStats.lostmpdu_be = mOldLlStats.lostmpdu_be + 1;
-        mNewLlStats.rxmpdu_be = mOldLlStats.rxmpdu_be + 1;
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(10L);
-
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(true, mWifiDataStall.isThroughputSufficient());
-        assertEquals(9128, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(-1, mWifiDataStall.getRxThroughputKbps());
-        verify(mWifiMetrics, never()).logWifiIsUnusableEvent(any(), anyInt());
-    }
-
-    /**
-     * Verify there is a data stall from low tx and rx throughput
-     */
-    @Test
-    public void verifyDataStallBothTxRxFailure() throws Exception {
-        // 1st poll with low tx and rx throughput
-        when(mWifiInfo.getRxLinkSpeedMbps()).thenReturn(1);
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(10L);
-
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        assertEquals(960, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(960, mWifiDataStall.getRxThroughputKbps());
-
-        // 2nd poll with low tx and rx throughput
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(false, mWifiDataStall.isThroughputSufficient());
-        assertEquals(960, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(960, mWifiDataStall.getRxThroughputKbps());
-        verify(mWifiMetrics).logWifiIsUnusableEvent(TEST_IFACE_NAME,
-                WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH);
-
-        // 3rd poll with low tx/rx traffic and throughput
-        when(mWifiInfo.getLinkSpeed()).thenReturn(1);
-        when(mWifiInfo.getRxLinkSpeedMbps()).thenReturn(1);
-        mNewLlStats.txmpdu_be = mOldLlStats.txmpdu_be + 1;
-        mNewLlStats.retries_be = mOldLlStats.retries_be + 1;
-        mNewLlStats.lostmpdu_be = mOldLlStats.lostmpdu_be + 1;
-        mNewLlStats.rxmpdu_be = mOldLlStats.rxmpdu_be + 1;
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + 2 * DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(false, mWifiDataStall.isThroughputSufficient());
-        assertEquals(960, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(960, mWifiDataStall.getRxThroughputKbps());
-
-        // 4th poll with low tx/rx traffic, high throughput and unknown channel utilization
-        when(mWifiChannelUtilization.getUtilizationRatio(anyInt())).thenReturn(-1);
-        when(mWifiInfo.getLinkSpeed()).thenReturn(10);
-        when(mWifiInfo.getRxLinkSpeedMbps()).thenReturn(10);
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + 2 * DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(true, mWifiDataStall.isThroughputSufficient());
-        assertEquals(8943, mWifiDataStall.getTxThroughputKbps());
-        assertEquals(9414, mWifiDataStall.getRxThroughputKbps());
-    }
-
-    /**
-     * Verify that we can change the duration of evaluating Wifi conditions
-     * to trigger data stall from DeviceConfigFacade
-     */
-    @Test
-    public void verifyDataStallDurationDeviceConfigChange() throws Exception {
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(10L);
-        when(mDeviceConfigFacade.getDataStallDurationMs()).thenReturn(
-                DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS + 1);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(false, mWifiDataStall.isThroughputSufficient());
-        verify(mWifiMetrics, never()).logWifiIsUnusableEvent(TEST_IFACE_NAME,
-                WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX);
-    }
-
-    /**
-     * Verify that we can change the threshold of Tx packet error rate to trigger a data stall
-     * from DeviceConfigFacade
-     */
-    @Test
-    public void verifyDataStallTxPerThrDeviceConfigChange() throws Exception {
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(10L);
-        when(mDeviceConfigFacade.getDataStallTxPerThr()).thenReturn(
-                DeviceConfigFacade.DEFAULT_DATA_STALL_TX_PER_THR + 1);
-        when(mDeviceConfigFacade.getDataStallTxTputThrKbps()).thenReturn(800);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        when(mClock.getElapsedSinceBootMillis()).thenReturn(
-                10L + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        setUpWifiBytes(TEST_WIFI_BYTES, TEST_WIFI_BYTES);
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        assertEquals(false, mWifiDataStall.isThroughputSufficient());
-        verify(mWifiMetrics, never()).logWifiIsUnusableEvent(TEST_IFACE_NAME,
-                WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX);
-    }
-
-    /**
-     * Verify there is no data stall when there are no new tx/rx failures
-     */
-    @Test
-    public void verifyNoDataStallWhenNoFail() throws Exception {
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verify(mWifiMetrics, never()).resetWifiIsUnusableLinkLayerStats();
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        verify(mWifiMetrics, never()).logWifiIsUnusableEvent(any(), anyInt());
-    }
-
-    /**
-     * Verify there is no data stall when the time difference between
-     * two WifiLinkLayerStats is too big.
-     */
-    @Test
-    public void verifyNoDataStallBigTimeGap() throws Exception {
-        mNewLlStats.lostmpdu_be = mOldLlStats.lostmpdu_be + TEST_MIN_TX_BAD;
-        mNewLlStats.timeStampInMs = mOldLlStats.timeStampInMs
-                + WifiDataStall.MAX_MS_DELTA_FOR_DATA_STALL + 1;
-        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
-                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
-        verifyUpdateWifiIsUnusableLinkLayerStats();
-        verify(mWifiMetrics, never()).logWifiIsUnusableEvent(any(), anyInt());
+        clearInvocations(mWifiMetrics);
+        mWifiDataStall.mOldStats = null;
+        checkDataStallAndThroughputSufficiency_twoTxDataStall_returnBadTx();
     }
 
     /**
@@ -633,57 +739,121 @@ public class WifiDataStallTest extends WifiBaseTest {
      */
     @Test
     public void verifyReset() throws Exception {
-        mNewLlStats.lostmpdu_be = mOldLlStats.lostmpdu_be - 1;
         assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
                 .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                        mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+                        mCapabilities, mOldLlStats, mWifiInfo, mTxBytes, mRxBytes));
         verify(mWifiMetrics).resetWifiIsUnusableLinkLayerStats();
-        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(
-                anyLong(), anyLong(), anyLong(), anyLong(), anyLong());
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
         verify(mWifiMetrics, never()).logWifiIsUnusableEvent(any(), anyInt());
     }
-
-    /**
-     * Check incrementConnectionDuration under various conditions
-     */
     @Test
-    public void testIncrementConnectionDuration() throws Exception {
-        setWifiEnabled(true);
-        PhoneStateListener phoneStateListener = mockPhoneStateListener();
-        phoneStateListener.onDataConnectionStateChanged(TelephonyManager.DATA_CONNECTED,
-                TelephonyManager.NETWORK_TYPE_LTE);
-        assertEquals(true, mWifiDataStall.isCellularDataAvailable());
-        mNewLlStats.timeStampInMs = mOldLlStats.timeStampInMs + 1000;
-        // Expect 1st throughput sufficiency check to return true
-        // because it hits mLastTxBytes == 0 || mLastRxBytes == 0
-        mCapabilities.channelBandwidth = ScanResult.CHANNEL_WIDTH_80MHZ;
-        mWifiDataStall.checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes);
-        verify(mWifiMetrics, times(1)).incrementConnectionDuration(TEST_IFACE_NAME,
-                1000, true, true, TEST_RSSI, 960, 9609, 10, 10, ScanResult.CHANNEL_WIDTH_80MHZ);
+    public void testLinkLayerStatsDeltas_isTxTrafficHigh() {
+        WifiDataStall.LinkLayerStatsDeltas deltasHigh = new WifiDataStall.LinkLayerStatsDeltas(
+                6, 5, 0, 0, 1000, 10, 10);
+        assertEquals(true, deltasHigh.isTxTrafficHigh());
 
-        // Expect 2nd throughput sufficiency check to return false
-        mWifiDataStall.checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes);
-        verify(mWifiMetrics, times(1)).incrementConnectionDuration(TEST_IFACE_NAME,
-                1000, false, true, TEST_RSSI, 960, 9609, 10, 10, ScanResult.CHANNEL_WIDTH_80MHZ);
+        WifiDataStall.LinkLayerStatsDeltas deltasLow = new WifiDataStall.LinkLayerStatsDeltas(
+                5, 4, 0, 0, 1000, 10, 10);
+        assertEquals(false, deltasLow.isTxTrafficHigh());
+    }
 
-        mNewLlStats.timeStampInMs = mOldLlStats.timeStampInMs + 2000;
-        phoneStateListener.onDataConnectionStateChanged(
-                TelephonyManager.DATA_DISCONNECTED, TelephonyManager.NETWORK_TYPE_LTE);
-        assertEquals(false, mWifiDataStall.isCellularDataAvailable());
-        mWifiDataStall.checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes);
-        verify(mWifiMetrics, times(1)).incrementConnectionDuration(TEST_IFACE_NAME,
-                2000, false, false, TEST_RSSI, 960, 9609, 10, 10, ScanResult.CHANNEL_WIDTH_80MHZ);
+    @Test
+    public void testLinkLayerStatsDeltas_isRxTrafficHigh() {
+        WifiDataStall.LinkLayerStatsDeltas deltasHigh = new WifiDataStall.LinkLayerStatsDeltas(
+                0, 0, 0, 11, 1000, 10, 10);
+        assertEquals(true, deltasHigh.isRxTrafficHigh());
 
-        // Expect this update to be ignored by connection duration counters due to its
-        // too large poll interval
-        mNewLlStats.timeStampInMs = mOldLlStats.timeStampInMs + 10000;
-        mWifiDataStall.checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
-                mCapabilities, mOldLlStats, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes);
-        verify(mWifiMetrics, never()).incrementConnectionDuration(TEST_IFACE_NAME,
-                10000, false, false, TEST_RSSI, 960, 9609, 10, 10, ScanResult.CHANNEL_WIDTH_80MHZ);
-        setWifiEnabled(false);
+        WifiDataStall.LinkLayerStatsDeltas deltasLow = new WifiDataStall.LinkLayerStatsDeltas(
+                0, 0, 0, 9, 1000, 10, 10);
+        assertEquals(false, deltasLow.isRxTrafficHigh());
+    }
+
+    @Test
+    public void testLinkLayerStatsDeltas_isInvalid() {
+        WifiDataStall.LinkLayerStatsDeltas validDeltas = new WifiDataStall.LinkLayerStatsDeltas(
+                1, 1, 1, 1, 1, 1, 1);
+        assertEquals(false, validDeltas.isInvalid());
+
+        WifiDataStall.LinkLayerStatsDeltas invalidTimestamp = new WifiDataStall.LinkLayerStatsDeltas(
+                1, 1, 1, 1, -1, 1, 1);
+        assertEquals(true, invalidTimestamp.isInvalid());
+
+        WifiDataStall.LinkLayerStatsDeltas invalidTxSuccess = new WifiDataStall.LinkLayerStatsDeltas(
+                -1, 1, 1, 1, 1, 1, 1);
+        assertEquals(true, invalidTxSuccess.isInvalid());
+    }
+
+    @Test
+    public void testLinkLayerStatsDeltas_getTxPer() {
+        WifiDataStall.LinkLayerStatsDeltas deltas = new WifiDataStall.LinkLayerStatsDeltas(
+                100, 50, 0, 0, 1000, 10, 10);
+        assertEquals(5, deltas.getTxPer(false));
+
+        WifiDataStall.LinkLayerStatsDeltas noTx = new WifiDataStall.LinkLayerStatsDeltas(
+                0, 0, 0, 0, 1000, 10, 10);
+        assertEquals(5, noTx.getTxPer(true));
+
+        WifiDataStall.LinkLayerStatsDeltas lowTx = new WifiDataStall.LinkLayerStatsDeltas(
+                5, 4, 0, 0, 1000, 10, 10);
+        assertEquals(5, lowTx.getTxPer(true));
+
+        WifiDataStall.LinkLayerStatsDeltas highTx = new WifiDataStall.LinkLayerStatsDeltas(
+                100, 50, 0, 0, 1000, 10, 10);
+        assertEquals(33, highTx.getTxPer(true));
+    }
+
+    @Test
+    public void testThroughput_getDataStall_Rx() {
+        when(mDeviceConfigFacade.getDataStallRxTputThrKbps()).thenReturn(100);
+        when(mDeviceConfigFacade.getDataStallCcaLevelThr()).thenReturn(50);
+
+        WifiDataStall.Throughput rxLowTput = new WifiDataStall.Throughput(
+                mDeviceConfigFacade, 99, 10);
+        assertEquals(true, rxLowTput.getDataStall(false));
+
+        WifiDataStall.Throughput rxHighCca = new WifiDataStall.Throughput(
+                mDeviceConfigFacade, 200, 50);
+        assertEquals(true, rxHighCca.getDataStall(false));
+
+        WifiDataStall.Throughput rxNormal = new WifiDataStall.Throughput(
+                mDeviceConfigFacade, 200, 10);
+        assertEquals(false, rxNormal.getDataStall(false));
+    }
+
+    @Test
+    public void testThroughput_getDataStall_Tx() {
+        when(mDeviceConfigFacade.getDataStallTxTputThrKbps()).thenReturn(100);
+        when(mDeviceConfigFacade.getDataStallCcaLevelThr()).thenReturn(50);
+        when(mDeviceConfigFacade.getDataStallTxPerThr()).thenReturn(30);
+
+        WifiDataStall.Throughput txLowTput = new WifiDataStall.Throughput(
+                mDeviceConfigFacade, 99, 10, 10);
+        assertEquals(true, txLowTput.getDataStall(false));
+
+        WifiDataStall.Throughput txHighCca = new WifiDataStall.Throughput(
+                mDeviceConfigFacade, 200, 50, 10);
+        assertEquals(true, txHighCca.getDataStall(false));
+
+        WifiDataStall.Throughput txHighPer = new WifiDataStall.Throughput(
+                mDeviceConfigFacade, 200, 10, 30);
+        assertEquals(true, txHighPer.getDataStall(false));
+
+        WifiDataStall.Throughput txNormal = new WifiDataStall.Throughput(
+                mDeviceConfigFacade, 200, 10, 10);
+        assertEquals(false, txNormal.getDataStall(false));
+    }
+
+    @Test
+    public void testCalculateTxRxThroughputEvenWhenTrafficIsLow() throws Exception {
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(false);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(false);
+
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mOldLlStats, mWifiInfo, mTxBytes, mRxBytes));
+
+        verify(mWifiInfo).setCalculatedTxKbps(anyInt());
+        verify(mWifiInfo).setCalculatedRxKbps(anyInt());
     }
 }

@@ -44,6 +44,7 @@ import static android.net.wifi.WifiManager.WIFI_INTERFACE_TYPE_DIRECT;
 import static android.net.wifi.WifiManager.WIFI_INTERFACE_TYPE_STA;
 import static android.net.wifi.WifiManager.WIFI_STATE_ENABLED;
 import static android.net.wifi.WifiManager.WifiStateChangedListener;
+import static android.os.Process.INVALID_UID;
 import static android.os.Process.WIFI_UID;
 
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_LOCAL_ONLY;
@@ -117,6 +118,7 @@ import android.net.wifi.IInterfaceCreationInfoCallback;
 import android.net.wifi.ILastCallerListener;
 import android.net.wifi.IListListener;
 import android.net.wifi.ILocalOnlyConnectionStatusListener;
+import android.net.wifi.ILocalOnlyDisconnectionStatusListener;
 import android.net.wifi.ILocalOnlyHotspotCallback;
 import android.net.wifi.IMacAddressListListener;
 import android.net.wifi.IMapListener;
@@ -218,7 +220,6 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.HandlerExecutor;
 import com.android.modules.utils.ParceledListSlice;
-import com.android.modules.utils.StringParceledListSlice;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.net.module.util.Inet4AddressUtils;
 import com.android.server.wifi.coex.CoexManager;
@@ -383,8 +384,6 @@ public class WifiServiceImpl extends IWifiManager.Stub {
 
     private final DefaultClientModeManager mDefaultClientModeManager;
 
-    private final WepNetworkUsageController mWepNetworkUsageController;
-
     private final FeatureFlags mFeatureFlags;
     @VisibleForTesting
     public final CountryCodeTracker mCountryCodeTracker;
@@ -398,6 +397,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     private final WifiResourceCache mResourceCache;
     private boolean mIsUsdSupported = false;
     private int mDeviceMobilityState = WifiManager.DEVICE_MOBILITY_STATE_UNKNOWN;
+    @VisibleForTesting
+    int mMobilityDetectionAppUid = INVALID_UID;
+    private boolean mMobilityDetectionNotificationEnabled = false;
 
     /**
      * Callback for use with LocalOnlyHotspot to unregister requesting applications upon death.
@@ -565,6 +567,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     private boolean mWifiTetheringDisallowed;
     private boolean mIsBootComplete;
     private boolean mIsLocationModeEnabled;
+    private boolean mDoesCurrentUserEnableScanAlwaysAvailable = false;
+    private boolean mIsFirstDeviceUnlock = true;
 
     private WifiNetworkSelectionConfig mNetworkSelectionConfig;
     private ApplicationQosPolicyRequestHandler mApplicationQosPolicyRequestHandler;
@@ -572,6 +576,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     private final TwtManager mTwtManager;
     private final OpenNetworkNotifier mOpenNetworkNotifier;
     private final Nl80211Native mNl80211Native;
+    private final WifiPowerStatsManager mWifiPowerStatsManager;
+    private final DeviceMobilityDetectionNotifier mDeviceMobilityDetectionNotifier;
 
     /**
      * The wrapper of SoftApCallback is used in WifiService internally.
@@ -792,14 +798,15 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     }
 
                     @Override
-                    public void onRestrictionStopped() {
+                    public void onRestrictionsStopped() {
                         int itemCount = mRestrictAutoJoinToSubIdCallbacks.beginBroadcast();
                         for (int i = 0; i < itemCount; i++) {
                             try {
                                 mRestrictAutoJoinToSubIdCallbacks.getBroadcastItem(i)
-                                        .onRestrictionStopped();
+                                        .onRestrictionsStopped();
                             } catch (RemoteException e) {
-                                Log.e(TAG, "IRestrictAutoJoinToSubIdCallback.onRestrictionStopped:"
+                                Log.e(TAG,
+                                        "IRestrictAutoJoinToSubIdCallback.onRestrictionsStopped:"
                                         + " remote exception -- " + e);
                             }
                         }
@@ -836,7 +843,6 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mWifiPulledAtomLogger = mWifiInjector.getWifiPulledAtomLogger();
         mAfcManager = mWifiInjector.getAfcManager();
         mTwtManager = mWifiInjector.getTwtManager();
-        mWepNetworkUsageController = mWifiInjector.getWepNetworkUsageController();
         mNl80211Native = mWifiInjector.getNl80211Native();
         if (Environment.isSdkAtLeastB()) {
             mIsUsdSupported = mContext.getResources().getBoolean(
@@ -844,6 +850,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                             "android"));
         }
         mOpenNetworkNotifier = mWifiInjector.getOpenNetworkNotifier();
+        mWifiPowerStatsManager = mWifiInjector.getWifiPowerStatsManager();
+        mDeviceMobilityDetectionNotifier = mWifiInjector.getDeviceMobilityDetectionNotifier();
     }
 
     /**
@@ -868,21 +876,21 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     "WifiService starting up with Wi-Fi " + (wifiEnabled ? "enabled" : "disabled"));
 
             mWifiInjector.getWifiScanAlwaysAvailableSettingsCompatibility().initialize();
+            mDoesCurrentUserEnableScanAlwaysAvailable =
+                    mSettingsStore.isScanAlwaysAvailableToggleEnabled();
             mWifiInjector.getWifiNotificationManager().createNotificationChannels();
             // Old design, flag is disabled.
-            if (!mFeatureFlags.wepDisabledInApm()) {
-                mWifiGlobals.setWepAllowed(mSettingsConfigStore.get(WIFI_WEP_ALLOWED));
-                // Align the value between config store (i.e.WifiConfigStore.xml) and WifiGlobals.
-                mSettingsConfigStore.registerChangeListener(WIFI_WEP_ALLOWED,
-                        (key, value) -> {
-                            if (mWifiGlobals.isWepAllowed() != value) {
-                                handleWepAllowedChanged(value);
-                                Log.i(TAG, "Wep allowed is changed to "
-                                        + value);
-                            }
-                        },
-                        new Handler(mWifiHandlerThread.getLooper()));
-            }
+            mWifiGlobals.setWepAllowed(mSettingsConfigStore.get(WIFI_WEP_ALLOWED));
+            // Align the value between config store (i.e.WifiConfigStore.xml) and WifiGlobals.
+            mSettingsConfigStore.registerChangeListener(WIFI_WEP_ALLOWED,
+                    (key, value) -> {
+                        if (mWifiGlobals.isWepAllowed() != value) {
+                            handleWepAllowedChanged(value);
+                            Log.i(TAG, "Wep allowed is changed to "
+                                    + value);
+                        }
+                    },
+                    new Handler(mWifiHandlerThread.getLooper()));
             registerBroadcastReceiver(
                     new BroadcastReceiver() {
                         @Override
@@ -994,7 +1002,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     private void registerBroadcastReceiver(@Nullable BroadcastReceiver receiver,
             IntentFilter filter, @Nullable String broadcastPermission,
             @Nullable Handler scheduler) {
-        if (mFeatureFlags.monitorIntentForAllUsers()) {
+        if (mFeatureFlags.monitorIntentForAllUsers() && Environment.isSdkAtLeastC()) {
             mContext.registerReceiverForAllUsers(receiver, filter, broadcastPermission, scheduler);
         } else {
             mContext.registerReceiver(receiver, filter, broadcastPermission, scheduler);
@@ -1091,8 +1099,12 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                                             "User removed broadcast received with no user handle");
                                     return;
                                 }
-                                mWifiConfigManager
-                                        .removeNetworksForUser(userHandle.getIdentifier());
+                                mWifiThreadRunner.post(() -> {
+                                    mWifiConfigManager.removeNetworksForUser(
+                                            userHandle.getIdentifier());
+                                    mWifiNetworkSuggestionsManager.removeSuggestionsForUser(
+                                            userHandle.getIdentifier());
+                                }, TAG + "#handleUserRemoved");
                             } else if (BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED
                                     .equals(action)) {
                                 int state = intent.getIntExtra(
@@ -1100,20 +1112,24 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                                         BluetoothAdapter.STATE_DISCONNECTED);
                                 boolean isConnected =
                                         state != BluetoothAdapter.STATE_DISCONNECTED;
-                                mWifiGlobals.setBluetoothConnected(isConnected);
-                                for (ClientModeManager cmm :
-                                        mActiveModeWarden.getClientModeManagers()) {
-                                    cmm.onBluetoothConnectionStateChanged();
-                                }
+                                mWifiThreadRunner.post(() -> {
+                                    mWifiGlobals.setBluetoothConnected(isConnected);
+                                    for (ClientModeManager cmm :
+                                            mActiveModeWarden.getClientModeManagers()) {
+                                        cmm.onBluetoothConnectionStateChanged();
+                                    }
+                                }, TAG + "#handleBluetoothConnectionStateChanged");
                             } else if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(action)) {
                                 int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE,
                                         BluetoothAdapter.STATE_OFF);
                                 boolean isEnabled = state != BluetoothAdapter.STATE_OFF;
-                                mWifiGlobals.setBluetoothEnabled(isEnabled);
-                                for (ClientModeManager cmm :
-                                        mActiveModeWarden.getClientModeManagers()) {
-                                    cmm.onBluetoothConnectionStateChanged();
-                                }
+                                mWifiThreadRunner.post(() -> {
+                                    mWifiGlobals.setBluetoothEnabled(isEnabled);
+                                    for (ClientModeManager cmm :
+                                            mActiveModeWarden.getClientModeManagers()) {
+                                        cmm.onBluetoothConnectionStateChanged();
+                                    }
+                                }, TAG + "#handleBluetoothStateChanged");
                             } else if (PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED
                                     .equals(action)) {
                                 handleIdleModeChanged();
@@ -1121,9 +1137,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         }
                     },
                     intentFilter,
-                    null,
-                    new Handler(mWifiHandlerThread.getLooper()));
-            registerBroadcastReceiver(
+                    null, null);
+            // Only monitor ACTION_SHUTDOWN from user 0 (system) for device power-down scenarios.
+            // This avoids triggering on user log-outs in multi-user environments.
+            mContext.registerReceiver(
                     new BroadcastReceiver() {
                         @Override
                         public void onReceive(Context context, Intent intent) {
@@ -1155,10 +1172,6 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             }
             updateVerboseLoggingEnabled();
             mWifiInjector.getWifiDeviceStateChangeManager().handleBootCompleted();
-            if (mFeatureFlags.wepDisabledInApm()
-                    && mWepNetworkUsageController != null) {
-                mWepNetworkUsageController.handleBootCompleted();
-            }
             setPulledAtomCallbacks();
             mTwtManager.registerWifiNativeTwtEvents();
             mContext.registerReceiverForAllUsers(
@@ -1211,19 +1224,45 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mWifiThreadRunner.post(() -> {
             mWifiConfigManager.handleUserSwitch(userId);
             resetNotificationManager();
+            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
+                mActiveModeWarden.handleUserSwitch(userId);
+                mWifiApConfigStore.handleUserSwitch(userId);
+                mSettingsConfigStore.handleUserSwitch(userId);
+            }
         }, TAG + "#handleUserSwitch");
     }
 
     public void handleUserUnlock(int userId) {
         Log.d(TAG, "Handle user unlock " + userId);
-        mWifiThreadRunner.post(() -> mWifiConfigManager.handleUserUnlock(userId),
-                TAG + "#handleUserUnlock");
+        mWifiThreadRunner.post(() -> {
+            mWifiConfigManager.handleUserUnlock(userId);
+            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
+                mActiveModeWarden.handleUserUnlock(userId);
+                boolean isScanAlwaysAvailable =
+                        mSettingsStore.isScanAlwaysAvailableToggleEnabled();
+                if (isScanAlwaysAvailable != mDoesCurrentUserEnableScanAlwaysAvailable) {
+                    mDoesCurrentUserEnableScanAlwaysAvailable = isScanAlwaysAvailable;
+                    // Only first device unlock after boot need to triggers scan always mode change
+                    // since the state in ActiveModeWarden is cleaned up after user switch.
+                    if (mIsFirstDeviceUnlock) {
+                        mIsFirstDeviceUnlock = false;
+                        mActiveModeWarden.scanAlwaysModeChanged();
+                    }
+                }
+            }
+        }, TAG + "#handleUserUnlock");
     }
 
     public void handleUserStop(int userId) {
         Log.d(TAG, "Handle user stop " + userId);
-        mWifiThreadRunner.post(() -> mWifiConfigManager.handleUserStop(userId),
-                TAG + "#handleUserStop");
+        mWifiThreadRunner.post(() -> {
+            mWifiConfigManager.handleUserStop(userId);
+            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
+                mActiveModeWarden.handleUserStop(userId);
+                mWifiApConfigStore.handleUserStop(userId);
+                mSettingsConfigStore.handleUserStop(userId);
+            }
+        }, TAG + "#handleUserStop");
     }
 
     /**
@@ -1329,7 +1368,6 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         doScan = true;
                     }
                 }
-                mActiveModeWarden.onIdleModeChanged(idle);
             }
         }
         if (doScan) {
@@ -1740,7 +1778,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 mWifiEnableRequestDialogHandles.clear();
             }, TAG + "#setWifiEnabledInternal$1");
         }
-        if (mWifiPermissionsUtil.checkNetworkSettingsPermission(callingUid)) {
+        boolean isUserTriggered = mWifiPermissionsUtil.checkNetworkSettingsPermission(callingUid)
+                || mWifiPermissionsUtil.checkNetworkSetupWizardPermission(callingUid);
+        if (isUserTriggered) {
             if (enable) {
                 mWifiThreadRunner.post(
                         () -> mWifiConnectivityManager.setAutoJoinEnabledExternal(true, false),
@@ -1754,6 +1794,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         if (!enable) {
             mWifiInjector.getInterfaceConflictManager().reset();
+            if (mFeatureFlags.localOnlyDisconnectReason()) {
+                mWifiNetworkFactory.onDisconnectionExpected(
+                        WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISABLE_WIFI, isUserTriggered);
+            }
         }
         mWifiMetrics.incrementNumWifiToggles(isPrivileged, enable);
         mWifiMetrics.reportWifiStateChanged(enable, mWifiInjector.getWakeupController().isUsable(),
@@ -2541,7 +2585,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
          *          {@link WifiManager#WIFI_AP_STATE_ENABLING},
          *          {@link WifiManager#WIFI_AP_STATE_FAILED}
          */
-        private final Object mLock = new Object();
+        final Object mLock = new Object();
         @NonNull
         private SoftApState mSoftApState =
                 new SoftApState(WIFI_AP_STATE_DISABLED, 0, null, null);
@@ -2806,6 +2850,28 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     }
 
     private final class TetheredSoftApTracker extends BaseSoftApTracker {
+        private String mTetheredInterfaceName;
+
+        String getTetheredInterfaceName() {
+            synchronized (mLock) {
+                return mTetheredInterfaceName;
+            }
+        }
+
+        @Override
+        public void onStateChanged(SoftApState softApState) {
+            super.onStateChanged(softApState);
+            synchronized (mLock) {
+                int state = softApState.getState();
+                if (state == WIFI_AP_STATE_ENABLING || state == WIFI_AP_STATE_ENABLED) {
+                    mTetheredInterfaceName = softApState.getIface();
+                } else if (state == WIFI_AP_STATE_DISABLING || state == WIFI_AP_STATE_DISABLED
+                        || state == WIFI_AP_STATE_FAILED) {
+                    mTetheredInterfaceName = null;
+                }
+            }
+        }
+
         public void updateSoftApCapabilityWhenCarrierConfigChanged(int subId) {
             CarrierConfigManager carrierConfigManager =
                     mContext.getSystemService(CarrierConfigManager.class);
@@ -2926,7 +2992,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                             sendHotspotFailedMessageToAllLOHSRequestInfoEntriesLocked(
                                     LocalOnlyHotspotCallback.ERROR_GENERIC);
                             stopSoftApInternal(WifiManager.IFACE_IP_MODE_LOCAL_ONLY);
-                        } else {
+                        } else if (TextUtils.equals(
+                                mTetheredSoftApTracker.getTetheredInterfaceName(),
+                                ifaceName)) {
                             // Not for LOHS. This is the wrong place to do this, but...
                             stopSoftApInternal(WifiManager.IFACE_IP_MODE_TETHERED);
                         }
@@ -3059,6 +3127,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             if (mFeatureFlags.publicBandsForLohs() && Environment.isSdkAtLeastB()) {
                 mIsExclusive = (request.getCustomConfig() != null)
                         && currentWsPriority >= WorkSourceHelper.PRIORITY_SYSTEM;
+                mLog.trace("Starting LOHS with a customized config, currentWsPriority is %")
+                        .c(currentWsPriority).flush();
             } else {
                 mIsExclusive = (request.getCustomConfig() != null);
             }
@@ -3666,6 +3736,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         } finally {
             Binder.restoreCallingIdentity(ident);
         }
+        mDoesCurrentUserEnableScanAlwaysAvailable = isAvailable;
         mActiveModeWarden.scanAlwaysModeChanged();
     }
 
@@ -3697,8 +3768,12 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             return false;
         }
         mLog.info("disconnect uid=%").c(callingUid).flush();
-        mWifiThreadRunner.post(() -> mActiveModeWarden.getPrimaryClientModeManager().disconnect(),
+        mWifiThreadRunner.post(() -> mActiveModeWarden.getPrimaryClientModeManager()
+                        .disconnect(callingUid),
                 TAG + "#disconnect");
+        mLastCallerInfoManager.put(WifiManager.API_DISCONNECT,
+                Process.myTid(),
+                callingUid, Binder.getCallingPid(), packageName, true);
         return true;
     }
 
@@ -3909,7 +3984,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         // Should only get its own configs
         List<WifiConfiguration> creatorConfigs = new ArrayList<>();
         for (WifiConfiguration config : configs) {
-            if (config.creatorUid == callingUid) {
+            if (config.creatorUid == callingUid || config.lastUpdateUid == callingUid) {
                 creatorConfigs.add(config);
             }
         }
@@ -4252,20 +4327,20 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     @Override
     public Map<String, Map<Integer, List<ScanResult>>>
             getAllMatchingPasspointProfilesForScanResults(
-                    ParceledListSlice<ScanResult> scanResults) {
+                    List<ScanResult> scanResults) {
         if (!isSettingsOrSuw(Binder.getCallingPid(), Binder.getCallingUid())) {
             throw new SecurityException(TAG + ": Permission denied");
         }
         if (mVerboseLoggingEnabled) {
             mLog.info("getMatchingPasspointConfigurations uid=%").c(Binder.getCallingUid()).flush();
         }
-        if (scanResults == null || !ScanResultUtil.validateScanResultList(scanResults.getList())) {
+        if (scanResults == null || !ScanResultUtil.validateScanResultList(scanResults)) {
             Log.e(TAG, "Attempt to retrieve passpoint with invalid scanResult List");
             return Collections.emptyMap();
         }
         return mWifiThreadRunner.call(
             () -> mPasspointManager.getAllMatchingPasspointProfilesForScanResults(
-                    scanResults.getList()), Collections.emptyMap(),
+                    scanResults), Collections.emptyMap(),
                 TAG + "#getAllMatchingPasspointProfilesForScanResults");
     }
 
@@ -4274,7 +4349,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public void setSsidsAllowlist(@NonNull String packageName,
-            @NonNull ParceledListSlice<WifiSsid> ssids) {
+            @NonNull List<WifiSsid> ssids) {
         int uid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(uid, packageName);
         boolean hasPermission = mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)
@@ -4289,8 +4364,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (mVerboseLoggingEnabled) {
             mLog.info("setSsidsAllowlist uid=%").c(uid).flush();
         }
-        List<WifiSsid> ssidList = ssids == null ? null : ssids.getList();
-        mWifiThreadRunner.post(() -> mWifiBlocklistMonitor.setSsidsAllowlist(ssidList),
+        mWifiThreadRunner.post(() -> mWifiBlocklistMonitor.setSsidsAllowlist(ssids),
                 TAG + "#setSsidsAllowlist");
     }
 
@@ -4326,19 +4400,19 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public Map<OsuProvider, List<ScanResult>> getMatchingOsuProviders(
-            ParceledListSlice<ScanResult> scanResults) {
+            List<ScanResult> scanResults) {
         if (!isSettingsOrSuw(Binder.getCallingPid(), Binder.getCallingUid())) {
             throw new SecurityException(TAG + ": Permission denied");
         }
         if (mVerboseLoggingEnabled) {
             mLog.info("getMatchingOsuProviders uid=%").c(Binder.getCallingUid()).flush();
         }
-        if (scanResults == null || !ScanResultUtil.validateScanResultList(scanResults.getList())) {
+        if (scanResults == null || !ScanResultUtil.validateScanResultList(scanResults)) {
             Log.w(TAG, "Attempt to retrieve OsuProviders with invalid scanResult List");
             return Collections.emptyMap();
         }
         return mWifiThreadRunner.call(
-            () -> mPasspointManager.getMatchingOsuProviders(scanResults.getList()),
+            () -> mPasspointManager.getMatchingOsuProviders(scanResults),
                 Collections.emptyMap(), TAG + "#getMatchingOsuProviders");
     }
 
@@ -4350,7 +4424,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public Map<OsuProvider, PasspointConfiguration> getMatchingPasspointConfigsForOsuProviders(
-            ParceledListSlice<OsuProvider> osuProviders) {
+            List<OsuProvider> osuProviders) {
         if (!isSettingsOrSuw(Binder.getCallingPid(), Binder.getCallingUid())) {
             throw new SecurityException(TAG + ": Permission denied");
         }
@@ -4358,13 +4432,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             mLog.info("getMatchingPasspointConfigsForOsuProviders uid=%").c(
                     Binder.getCallingUid()).flush();
         }
-        if (osuProviders == null || osuProviders.getList() == null) {
+        if (osuProviders == null || osuProviders.isEmpty()) {
             Log.e(TAG, "Attempt to retrieve Passpoint configuration with null osuProviders");
             return new HashMap<>();
         }
         return mWifiThreadRunner.call(
             () -> mPasspointManager.getMatchingPasspointConfigsForOsuProviders(
-                    osuProviders.getList()), Collections.emptyMap(),
+                    osuProviders), Collections.emptyMap(),
                 TAG + "#getMatchingPasspointConfigsForOsuProviders");
     }
 
@@ -4379,7 +4453,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public ParceledListSlice<WifiConfiguration> getWifiConfigsForPasspointProfiles(
-            StringParceledListSlice fqdnList) {
+            List<String> fqdnList) {
         if (!isSettingsOrSuw(Binder.getCallingPid(), Binder.getCallingUid())) {
             throw new SecurityException(TAG + ": Permission denied");
         }
@@ -4387,12 +4461,12 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             mLog.info("getWifiConfigsForPasspointProfiles uid=%").c(
                     Binder.getCallingUid()).flush();
         }
-        if (fqdnList == null || fqdnList.getList() == null || fqdnList.getList().isEmpty()) {
+        if (fqdnList == null || fqdnList.isEmpty()) {
             Log.e(TAG, "Attempt to retrieve WifiConfiguration with null fqdn List");
             return new ParceledListSlice<>(Collections.emptyList());
         }
         return new ParceledListSlice<>(mWifiThreadRunner.call(
-            () -> mPasspointManager.getWifiConfigsForPasspointProfiles(fqdnList.getList()),
+            () -> mPasspointManager.getWifiConfigsForPasspointProfiles(fqdnList),
                 Collections.emptyList(), TAG + "#getWifiConfigsForPasspointProfiles"));
     }
 
@@ -4409,7 +4483,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     @Override
     public ParceledListSlice<WifiConfiguration>
             getWifiConfigForMatchedNetworkSuggestionsSharedWithUser(
-                    ParceledListSlice<ScanResult> scanResults) {
+                    List<ScanResult> scanResults) {
         if (!isSettingsOrSuw(Binder.getCallingPid(), Binder.getCallingUid())) {
             throw new SecurityException(TAG + ": Permission denied");
         }
@@ -4417,7 +4491,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             mLog.info("getWifiConfigsForMatchedNetworkSuggestions uid=%").c(
                     Binder.getCallingUid()).flush();
         }
-        if (scanResults == null || !ScanResultUtil.validateScanResultList(scanResults.getList())) {
+        if (scanResults == null || !ScanResultUtil.validateScanResultList(scanResults)) {
             Log.w(TAG, "Attempt to retrieve WifiConfiguration with invalid scanResult List");
             return new ParceledListSlice<>(Collections.emptyList());
         }
@@ -4425,7 +4499,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 mWifiThreadRunner.call(
                 () -> mWifiNetworkSuggestionsManager
                         .getWifiConfigForMatchedNetworkSuggestionsSharedWithUser(
-                                scanResults.getList()), Collections.emptyList(),
+                                scanResults), Collections.emptyList(),
                 TAG + "#getWifiConfigForMatchedNetworkSuggestionsSharedWithUser"), true));
     }
 
@@ -4445,6 +4519,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (!hasPermission) {
             throw new SecurityException("Caller is not a device owner, profile owner, system app,"
                     + " or privileged app");
+        }
+        if (mWifiPermissionsUtil.isSharedOrPrivateConfigUserRestrictionSet(config.shared)) {
+            mLog.info("addOrUpdateNetwork not allowed for a "
+                    + (config.shared ? "shared" : "private")
+                    + " config for the user when user restriction is set").flush();
+            return new AddNetworkResult(
+                    AddNetworkResult.STATUS_NO_PERMISSION, -1);
         }
         return addOrUpdateNetworkInternal(config, packageName, uid, packageName, false);
     }
@@ -4537,28 +4618,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                                 + "user when DISALLOW_CONFIG_WIFI user restriction is set").flush();
                 return -1;
             }
-            if (android.multiuser.Flags.userRestrictionConfigWifiSharedPrivate()) {
-                if (config.shared) {
-                    if (mUserManager.hasUserRestrictionForUser(
-                            UserManager.DISALLOW_CONFIG_WIFI_SHARED,
-                            UserHandle.of(mWifiPermissionsUtil.getCurrentUser()))) {
-                        mLog.info("addOrUpdateNetwork not allowed for a shared config for the user"
-                                + " when DISALLOW_CONFIG_WIFI_SHARED restriction is set")
-                                .flush();
-                        return -1;
-                    }
-                } else {
-                    // handle private network case
-                    if (mUserManager.hasUserRestrictionForUser(
-                            UserManager.DISALLOW_CONFIG_WIFI_PRIVATE,
-                            UserHandle.of(mWifiPermissionsUtil.getCurrentUser()))) {
-                        mLog.info("addOrUpdateNetwork not allowed for a private config for the user"
-                                + " when DISALLOW_CONFIG_WIFI_PRIVATE restriction is set")
-                                .flush();
-                        return -1;
-                    }
-                }
+            if (mWifiPermissionsUtil.isSharedOrPrivateConfigUserRestrictionSet(config.shared)) {
+                mLog.info("addOrUpdateNetwork not allowed for a "
+                        + (config.shared ? "shared" : "private")
+                        + " config for the user when user restriction is set").flush();
+                return -1;
             }
+
             if (SdkLevel.isAtLeastT() && mUserManager.hasUserRestrictionForUser(
                     UserManager.DISALLOW_ADD_WIFI_CONFIG,
                     UserHandle.getUserHandleForUid(callingUid))) {
@@ -4739,18 +4805,18 @@ public class WifiServiceImpl extends IWifiManager.Stub {
 
     /**
      * See {@link android.net.wifi.WifiManager#enableNetwork(int, boolean)}
-     * @param netId the integer that identifies the network configuration
-     * to the supplicant
+     *
+     * @param netId the integer that identifies the network configuration to the supplicant
      * @param disableOthers if true, disable all other networks.
      * @return {@code true} if the operation succeeded
      */
     @Override
     public boolean enableNetwork(int netId, boolean disableOthers, @NonNull String packageName) {
-        if (enforceChangePermission(packageName) != MODE_ALLOWED) {
-            return false;
-        }
         if (packageName == null) {
             throw new IllegalArgumentException("packageName must not be null");
+        }
+        if (enforceChangePermission(packageName) != MODE_ALLOWED) {
+            return false;
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
@@ -4759,32 +4825,43 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             mLog.info("enableNetwork not allowed for uid=%").c(callingUid).flush();
             return false;
         }
-        Boolean canEnableNetwork = mWifiThreadRunner.call(
-                () -> {
-                    WifiConfiguration configuration =
-                            mWifiConfigManager.getConfiguredNetwork(netId);
-                    if (mWifiPermissionsUtil.isAdminRestrictedNetwork(configuration)) {
-                        mLog.info("enableNetwork not allowed for admin restricted"
-                                        + " network Id=%").c(netId).flush();
-                        return false;
-                    }
-                    if (mWifiGlobals.isDeprecatedSecurityTypeNetwork(configuration)) {
-                        mLog.info("enableNetwork not allowed for deprecated security type"
-                                        + " network Id=%")
-                                .c(netId).flush();
-                        return false;
-                    }
-                    return true;
-                }, false, TAG + "#enableNetwork");
+        Boolean canEnableNetwork =
+                mWifiThreadRunner.call(
+                        () -> {
+                            WifiConfiguration configuration =
+                                    mWifiConfigManager.getConfiguredNetwork(netId);
+                            if (mWifiPermissionsUtil.isAdminRestrictedNetwork(configuration)) {
+                                mLog.info(
+                                                "enableNetwork not allowed for admin restricted"
+                                                        + " network Id=%")
+                                        .c(netId)
+                                        .flush();
+                                return false;
+                            }
+                            if (mWifiGlobals.isDeprecatedSecurityTypeNetwork(configuration)) {
+                                mLog.info(
+                                                "enableNetwork not allowed for deprecated security"
+                                                        + " type network Id=%")
+                                        .c(netId)
+                                        .flush();
+                                return false;
+                            }
+                            return true;
+                        },
+                        false,
+                        TAG + "#enableNetwork");
         if (canEnableNetwork == null || !canEnableNetwork) {
             return false;
         }
-        mLastCallerInfoManager.put(WifiManager.API_ENABLE_NETWORK, Process.myTid(),
-                callingUid, Binder.getCallingPid(), packageName, disableOthers);
+        mLastCallerInfoManager.put(
+                WifiManager.API_ENABLE_NETWORK,
+                Process.myTid(),
+                callingUid,
+                Binder.getCallingPid(),
+                packageName,
+                disableOthers);
         // TODO b/33807876 Log netId
-        mLog.info("enableNetwork uid=% disableOthers=%")
-                .c(callingUid)
-                .c(disableOthers).flush();
+        mLog.info("enableNetwork uid=% disableOthers=%").c(callingUid).c(disableOthers).flush();
 
         mWifiMetrics.incrementNumEnableNetworkCalls();
         if (disableOthers) {
@@ -4835,7 +4912,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (!SdkLevel.isAtLeastS()) {
             throw new UnsupportedOperationException();
         }
-        if (!isSettingsOrSuw(Binder.getCallingPid(), Binder.getCallingUid())) {
+        int uid = Binder.getCallingUid();
+        if (!isSettingsOrSuw(Binder.getCallingPid(), uid)) {
             throw new SecurityException(TAG + ": Permission denied");
         }
 
@@ -4860,13 +4938,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 ConcreteClientModeManager cmm = (ConcreteClientModeManager) clientModeManager;
                 if ((cmm.getRole() == ROLE_CLIENT_SECONDARY_LONG_LIVED && cmm.isSecondaryInternet())
                         || cmm.getRole() == ROLE_CLIENT_SECONDARY_TRANSIENT) {
-                    clientModeManager.disconnect();
+                    clientModeManager.disconnect(uid);
                 }
             }
             // Disconnect the primary CMM last to avoid STA+STA features handling the
             // primary STA disconnecting (such as promoting the secondary to primary), potentially
             // resulting in messy and unexpected state transitions.
-            mActiveModeWarden.getPrimaryClientModeManager().disconnect();
+            mActiveModeWarden.getPrimaryClientModeManager().disconnect(uid);
         }, TAG + "#startRestrictingAutoJoinToSubscriptionId");
     }
 
@@ -4891,8 +4969,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     }
 
     /**
-     * See {@link WifiManager#addRestrictAutoJoinToSubIdCallback(Executor,
-     * WifiManager.RestrictAutoJoinToSubIdCallback)}
+     * See {@link WifiManager#addRestrictAutoJoinToSubscriptionIdCallback(Executor,
+     * WifiManager.RestrictAutoJoinToSubscriptionIdCallback)}
      */
     public void addRestrictAutoJoinToSubIdCallback(
             @NonNull IRestrictAutoJoinToSubIdCallback callback) {
@@ -4920,7 +4998,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 }
             } else {
                 try {
-                    callback.onRestrictionStopped();
+                    callback.onRestrictionsStopped();
                 } catch (RemoteException e) {
                     Log.e(TAG, "addRestrictAutoJoinToSubIdCallback: remote exception -- "
                             + e);
@@ -4931,7 +5009,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
 
     /**
      * See {@link WifiManager#removeRestrictAutoJoinToSubIdCallback(
-     *WifiManager.RestrictAutoJoinToSubIdCallback)}
+     *WifiManager.RestrictAutoJoinToSubscriptionIdCallback)}
      */
     public void removeRestrictAutoJoinToSubIdCallback(
             @NonNull IRestrictAutoJoinToSubIdCallback callback) {
@@ -5091,9 +5169,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      * @param listener returns the results
      */
     @Override
-    public void getBssidBlocklist(@NonNull ParceledListSlice<WifiSsid> ssids,
+    public void getBssidBlocklist(@NonNull List<WifiSsid> ssids,
             @NonNull IMacAddressListListener listener) {
-        if (ssids == null || ssids.getList() == null) {
+        if (ssids == null) {
             throw new IllegalArgumentException("Null ssids");
         }
         if (listener == null) {
@@ -5105,9 +5183,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             throw new SecurityException("No permission to call getBssidBlocklist");
         }
         Set<String> ssidSet;
-        if (!ssids.getList().isEmpty()) {
+        if (!ssids.isEmpty()) {
             ssidSet = new ArraySet<>();
-            for (WifiSsid ssid : ssids.getList()) {
+            for (WifiSsid ssid : ssids) {
                 ssidSet.add(ssid.toString());
             }
         } else {
@@ -5386,13 +5464,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     @Override
     @NonNull
     public Map<WifiNetworkSuggestion, List<ScanResult>> getMatchingScanResults(
-            @NonNull ParceledListSlice<WifiNetworkSuggestion> networkSuggestions,
-            @Nullable ParceledListSlice<ScanResult> scanResults,
+            @NonNull List<WifiNetworkSuggestion> networkSuggestions,
+            @Nullable List<ScanResult> scanResults,
             String callingPackage, String callingFeatureId) {
         enforceAccessPermission();
         int uid = Binder.getCallingUid();
         long ident = Binder.clearCallingIdentity();
-        if (networkSuggestions == null || networkSuggestions.getList() == null) {
+        if (networkSuggestions == null) {
             throw new IllegalArgumentException("networkSuggestions must not be null.");
         }
         try {
@@ -5402,13 +5480,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             return mWifiThreadRunner.call(
                     () -> {
                         if (scanResults == null
-                                || !ScanResultUtil.validateScanResultList(scanResults.getList())) {
+                                || !ScanResultUtil.validateScanResultList(scanResults)) {
                             return mWifiNetworkSuggestionsManager.getMatchingScanResults(
-                                    networkSuggestions.getList(),
+                                    networkSuggestions,
                                     mScanRequestProxy.getScanResults());
                         } else {
                             return mWifiNetworkSuggestionsManager.getMatchingScanResults(
-                                    networkSuggestions.getList(), scanResults.getList());
+                                    networkSuggestions, scanResults);
                         }
                     },
                     Collections.emptyMap(), TAG + "#getMatchingScanResults");
@@ -5452,8 +5530,15 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         + "when the DISALLOW_ADD_WIFI_CONFIG user restriction is set").flush();
                 return false;
             }
+
         } finally {
             Binder.restoreCallingIdentity(ident);
+        }
+        if (mWifiPermissionsUtil.isSharedOrPrivateConfigUserRestrictionSet(false)) {
+            mLog.info("addOrUpdatePasspointConfiguration not allowed"
+                    + " when DISALLOW_CONFIG_WIFI_PRIVATE restriction is set")
+                    .flush();
+            return false;
         }
         mLog.info("addorUpdatePasspointConfiguration uid=%").c(callingUid).flush();
         return mWifiThreadRunner.call(
@@ -6264,6 +6349,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 mWifiCarrierInfoManager.dump(fd, pw, args);
             } else if (PasspointManager.DUMP_ARG.equals(arg0)) {
                 mPasspointManager.dump(pw, true);
+            } else if (DeviceConfigFacade.DUMP_ARG.equals(arg0)) {
+                mDeviceConfigFacade.dump(fd, pw, args);
             } else {
                 pw.println("Verbose logging is " + (mVerboseLoggingEnabled ? "on" : "off"));
                 pw.println("mVerboseLoggingLevel " + mVerboseLoggingLevel);
@@ -6345,17 +6432,17 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 }
                 pw.println();
                 mResourceCache.dump(pw);
-                if (mFeatureFlags.wepDisabledInApm()
-                        && mWepNetworkUsageController != null) {
-                    pw.println();
-                    mWepNetworkUsageController.dump(fd, pw, args);
-                }
                 if (mScorerServiceConnection != null) {
                     pw.println("boundToExternalScorer successfully");
                 } else {
                     pw.println("boundToExternalScorer=failure, lastScorerBindingState="
                             + mLastScorerBindingState);
                 }
+                if (mWifiPowerStatsManager != null) {
+                    mWifiPowerStatsManager.dump(fd, pw, args);
+                }
+                pw.println();
+                mDeviceConfigFacade.dump(fd, pw, args);
             }
         }, TAG + "#dump");
     }
@@ -6539,10 +6626,6 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (SdkLevel.isAtLeastV() && mWifiInjector.getWifiVoipDetector() != null) {
             mWifiInjector.getWifiVoipDetector().enableVerboseLogging(mVerboseLoggingEnabled);
         }
-        if (mFeatureFlags.wepDisabledInApm()
-                && mWepNetworkUsageController != null) {
-            mWepNetworkUsageController.enableVerboseLogging(mVerboseLoggingEnabled);
-        }
     }
 
     @Override
@@ -6626,7 +6709,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     mWifiHealthMonitor.clear();
                     mWifiCarrierInfoManager.clear();
                     notifyFactoryReset();
-                    mContext.resetResourceCache();
+                    mContext.resetResourcesCache();
+                    mWifiInjector.getPairingConfigManager().reset();
+                    mMobilityDetectionNotificationEnabled = false;
+                    mDeviceMobilityDetectionNotifier.dismissDeviceMobilityNotification();
                 }, TAG + "#factoryReset3");
     }
 
@@ -6728,7 +6814,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     /**
      * Retrieve the data to be backed to save the current state.
      *
-     * @return  Raw byte stream of the data to be backed up.
+     * @return Raw byte stream of the data to be backed up.
      */
     @Override
     public byte[] retrieveBackupData() {
@@ -6736,8 +6822,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mLog.info("retrieveBackupData uid=%").c(Binder.getCallingUid()).flush();
         Log.d(TAG, "Retrieving backup data");
         List<WifiConfiguration> wifiConfigurations = mWifiThreadRunner.call(
-                () -> mWifiConfigManager.getConfiguredNetworksWithPasswords(), null,
-                TAG + "#retrieveBackupData");
+                () -> (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement())
+                        ? mWifiConfigManager.getConfiguredNetworksCreatedByCurrentUserWithPassword()
+                        : mWifiConfigManager.getConfiguredNetworksWithPasswords(),
+                null, TAG + "#retrieveBackupData");
         byte[] backupData =
                 mWifiBackupRestore.retrieveBackupDataFromConfigurations(wifiConfigurations);
         Log.d(TAG, "Retrieved backup data");
@@ -6761,7 +6849,37 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             boolean notOverrideExisting = CompatChanges
                     .isChangeEnabled(NOT_OVERRIDE_EXISTING_NETWORKS_ON_RESTORE, callingUid);
             int networkId;
+            boolean sharedDevice = false;
+            if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
+                int realUserCount = 0;
+                for (UserHandle handle : mUserManager.getUserHandles(/* excludeDying= */ true)) {
+                    Context userContext = mContext.createContextAsUser(handle, 0);
+                    UserManager userManager = userContext.getSystemService(UserManager.class);
+                    if (userManager != null && !userManager.isProfile()) {
+                        realUserCount++;
+                    }
+                }
+                sharedDevice = realUserCount > 1;
+            }
             for (WifiConfiguration configuration : configurations) {
+                if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()
+                        && sharedDevice) {
+                    if (configuration == null) {
+                        continue;
+                    }
+                    // The existence check of private networks requires user-related fields.
+                    // Populate these fields in advance.
+                    mWifiConfigManager.updateNetworkWithUidAndCurrentUserIdIfNeeded(configuration,
+                            callingUid);
+                    if (configuration.shared && (!mWifiConfigManager.isNetworkConfigured(
+                            configuration) || !notOverrideExisting)) {
+                        // Shared networks will be converted to private networks if they are not
+                        // already configured by the user, or overridden is allowed.
+                        configuration.shared = false;
+                        mLog.info("Shared network % converted to private network").c(
+                                configuration.getProfileKey()).flush();
+                    }
+                }
                 if (notOverrideExisting) {
                     networkId = mWifiConfigManager.addNetwork(configuration, callingUid)
                             .getNetworkId();
@@ -6989,7 +7107,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public int addNetworkSuggestions(
-            ParceledListSlice<WifiNetworkSuggestion> networkSuggestions, String callingPackageName,
+            List<WifiNetworkSuggestion> networkSuggestions, String callingPackageName,
             String callingFeatureId) {
         if (enforceChangePermission(callingPackageName) != MODE_ALLOWED) {
             return WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_APP_DISALLOWED;
@@ -7019,6 +7137,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             Binder.restoreCallingIdentity(ident);
         }
 
+        if (mWifiPermissionsUtil.isSharedOrPrivateConfigUserRestrictionSet(false)) {
+            mLog.info("addNetworkSuggestions not allowed"
+                    + " when DISALLOW_CONFIG_WIFI_PRIVATE restriction is set")
+                    .flush();
+            return WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_RESTRICTED_BY_ADMIN;
+        }
+
         if (mVerboseLoggingEnabled) {
             mLog.info("addNetworkSuggestions uid=%").c(callingUid).flush();
         }
@@ -7027,7 +7152,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
 
         int success = mWifiThreadRunner.call(() -> mWifiNetworkSuggestionsManager.add(
-                networkSuggestions.getList(), callingUid, callingPackageName, callingFeatureId),
+                networkSuggestions, callingUid, callingPackageName, callingFeatureId),
                 WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_INTERNAL,
                 TAG + "#addNetworkSuggestions");
         if (success != STATUS_NETWORK_SUGGESTIONS_SUCCESS) {
@@ -7046,7 +7171,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public int removeNetworkSuggestions(
-            ParceledListSlice<WifiNetworkSuggestion> networkSuggestions, String callingPackageName,
+            List<WifiNetworkSuggestion> networkSuggestions, String callingPackageName,
             @WifiManager.ActionAfterRemovingSuggestion int action) {
         if (enforceChangePermission(callingPackageName) != MODE_ALLOWED) {
             return WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_APP_DISALLOWED;
@@ -7064,7 +7189,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             return STATUS_NETWORK_SUGGESTIONS_SUCCESS;
         }
         int success = mWifiThreadRunner.call(() -> mWifiNetworkSuggestionsManager.remove(
-                networkSuggestions.getList(), callingUid, callingPackageName,
+                networkSuggestions, callingUid, callingPackageName,
                 action), WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_INTERNAL,
                 TAG + "#removeNetworkSuggestions");
         if (success != STATUS_NETWORK_SUGGESTIONS_SUCCESS) {
@@ -7130,17 +7255,37 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mContext.enforceCallingOrSelfPermission(
                 android.Manifest.permission.WIFI_SET_DEVICE_MOBILITY_STATE, "WifiService");
 
+        int uid = Binder.getCallingUid();
         if (mVerboseLoggingEnabled) {
             mLog.info("setDeviceMobilityState uid=% state=%")
-                    .c(Binder.getCallingUid())
+                    .c(uid)
                     .c(state)
                     .flush();
         }
         // Post operation to handler thread
         mWifiThreadRunner.post(() -> {
+            if (mMobilityDetectionAppUid == INVALID_UID) {
+                if (mWifiPermissionsUtil.checkManageWifiNetworkSelectionPermission(uid)) {
+                    mMobilityDetectionAppUid = uid; // prioritize the first app that has
+                                                    // MANAGE_WIFI_NETWORK_SELECTION permission
+                }
+            } else if (mMobilityDetectionAppUid != uid) {
+                if (mVerboseLoggingEnabled) {
+                    mLog.info("setDeviceMobilityState: uid=% is ignored, % is the expected UID.")
+                            .c(uid)
+                            .c(mMobilityDetectionAppUid)
+                            .flush();
+                }
+                return;
+            }
+
             if (state == mDeviceMobilityState) {
                 // Ignore repeated mobility state updates
                 return;
+            }
+            if (mMobilityDetectionNotificationEnabled) {
+                mDeviceMobilityDetectionNotifier.showDeviceMobilityNotification(
+                        mDeviceMobilityState, state);
             }
             mDeviceMobilityState = state;
             mWifiConnectivityManager.setDeviceMobilityState(state);
@@ -7565,6 +7710,16 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
                         return;
                     }
+                    if (mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                            configuration)) {
+                        Log.e(
+                                TAG,
+                                "connect to network Id="
+                                        + netId
+                                        + " restricted for manual connection");
+                        wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
+                        return;
+                    }
                     if (mWifiGlobals.isDeprecatedSecurityTypeNetwork(configuration)) {
                         Log.e(TAG, "connect to network Id=" + netId + " security type deprecated.");
                         wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
@@ -7615,8 +7770,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     }
 
                     // Tear down already connected secondary internet CMMs to avoid MCC.
-                    // Also tear down secondary CMMs that are already connected to the same network
-                    // to make sure the user's manual connection succeeds.
+                    // Also tear down secondary CMMs that are already connected to the
+                    // same network to make sure the user's manual connection succeeds.
                     ScanResultMatchInfo targetMatchInfo =
                             ScanResultMatchInfo.fromWifiConfiguration(configuration);
                     for (ClientModeManager cmm : mActiveModeWarden.getClientModeManagers()) {
@@ -7635,7 +7790,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                             ConcreteClientModeManager concreteCmm = (ConcreteClientModeManager) cmm;
                             if (concreteCmm.isSecondaryInternet()
                                     || targetMatchInfo.matchForNetworkSelection(connectedMatchInfo)
-                                    != null) {
+                                            != null) {
                                 if (mVerboseLoggingEnabled) {
                                     Log.v(
                                             TAG,
@@ -7651,9 +7806,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     mMakeBeforeBreakManager.stopAllSecondaryTransientClientModeManagers(
                             () ->
                                     mConnectHelper.connectToNetwork(
-                                            result, wrapper, uidToUse, packageNameToUse,
+                                            result,
+                                            wrapper,
+                                            uidToUse,
+                                            packageNameToUse,
                                             attributionTagToUse));
-                }, TAG + "#connect");
+                },
+                TAG + "#connect");
     }
 
     /**
@@ -7709,16 +7868,14 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         mLastCallerInfoManager.put(WifiManager.API_FORGET, Process.myTid(),
                 uid, Binder.getCallingPid(), "<unknown>", true);
-        boolean isUserRestrictionConfigWifiShared =
-                android.multiuser.Flags.userRestrictionConfigWifiSharedPrivate()
-                && mUserManager.hasUserRestrictionForUser(UserManager.DISALLOW_CONFIG_WIFI_SHARED,
-                        UserHandle.of(mWifiPermissionsUtil.getCurrentUser()));
+
+        // There is no use case to forget a private config when user restriction is set.
         mWifiThreadRunner.post(() -> {
             WifiConfiguration config = mWifiConfigManager.getConfiguredNetwork(netId);
-            if (isUserRestrictionConfigWifiShared && config.shared) {
-                mLog.info("forget not allowed for a shared config for the user"
-                        + " when DISALLOW_CONFIG_WIFI_SHARED restriction is set")
-                        .flush();
+            if (config != null && mWifiPermissionsUtil.isSharedOrPrivateConfigUserRestrictionSet(
+                    config.shared)) {
+                mLog.info("forget not allowed for a " + (config.shared ? "shared" : "private")
+                        + " config for the user when user restriction is set").flush();
                 return;
             }
             boolean success = mWifiConfigManager.removeNetwork(netId, uid, null);
@@ -7861,9 +8018,32 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (listener == null) {
             throw new IllegalArgumentException("listener must not be null");
         }
+        int uid = Binder.getCallingUid();
+        mWifiPermissionsUtil.checkPackage(uid, packageName);
+        if (mVerboseLoggingEnabled) {
+            mLog.info("removeLocalOnlyConnectionFailureListener uid=%")
+                    .c(uid).flush();
+        }
+        mWifiThreadRunner.post(() ->
+                mWifiNetworkFactory.removeLocalOnlyConnectionStatusListener(listener, packageName),
+                TAG + "#removeLocalOnlyConnectionStatusListener");
+    }
+
+    /**
+     * See {@link WifiManager#addLocalOnlyDisconnectionStatusListener(Executor,
+     * WifiManager.LocalOnlyDisconnectionStatusListener)}
+     */
+    @Override
+    public void addLocalOnlyDisconnectionStatusListener(
+            @NonNull ILocalOnlyDisconnectionStatusListener listener, @NonNull String packageName) {
+        Objects.requireNonNull(listener, "Listener must not be null");
+        Objects.requireNonNull(packageName, "packageName must not be null");
         enforceAccessPermission();
         int uid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(uid, packageName);
+        if (!mWifiPermissionsUtil.checkRequestCompanionProfileAutomotiveProjectionPermission(uid)) {
+            throw new SecurityException("UID " + uid + " has no permission to access API");
+        }
         long callingIdentity = Binder.clearCallingIdentity();
         try {
             if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(uid)) {
@@ -7875,14 +8055,31 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             Binder.restoreCallingIdentity(callingIdentity);
         }
         if (mVerboseLoggingEnabled) {
-            mLog.info("removeLocalOnlyConnectionFailureListener uid=%")
+            mLog.info("addLocalOnlyDisconnectionStatusListener uid=%")
                     .c(uid).flush();
         }
-        mWifiThreadRunner.post(() ->
-                mWifiNetworkFactory.removeLocalOnlyConnectionStatusListener(listener, packageName),
-                TAG + "#removeLocalOnlyConnectionStatusListener");
+        mWifiThreadRunner.post(() -> mWifiNetworkFactory.addLocalOnlyDisconnectionStatusListener(
+                listener, packageName), TAG + "#addLocalOnlyDisconnectionStatusListener");
     }
 
+    /**
+     * See {@link WifiManager#removeLocalOnlyDisconnectionStatusListener(
+     * WifiManager.LocalOnlyDisconnectionStatusListener)}
+     */
+    @Override
+    public void removeLocalOnlyDisconnectionStatusListener(
+            @NonNull ILocalOnlyDisconnectionStatusListener listener, @NonNull String packageName) {
+        Objects.requireNonNull(listener, "Listener must not be null");
+        Objects.requireNonNull(packageName, "packageName must not be null");
+        int uid = Binder.getCallingUid();
+        mWifiPermissionsUtil.checkPackage(uid, packageName);
+        if (mVerboseLoggingEnabled) {
+            mLog.info("removeLocalOnlyDisconnectionStatusListener uid=%")
+                    .c(uid).flush();
+        }
+        mWifiThreadRunner.post(() -> mWifiNetworkFactory.removeLocalOnlyDisconnectionStatusListener(
+                listener, packageName), TAG + "#removeLocalOnlyDisconnectionStatusListener");
+    }
     @Override
     public int calculateSignalLevel(int rssi) {
         return RssiUtil.calculateSignalLevel(mContext, rssi);
@@ -8208,19 +8405,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     @Override
     public void removeSuggestionUserApprovalStatusListener(
             ISuggestionUserApprovalStatusListener listener, String packageName) {
-        enforceAccessPermission();
         int uid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(uid, packageName);
         long callingIdentity = Binder.clearCallingIdentity();
-        try {
-            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(uid)) {
-                Log.e(TAG, "UID " + uid + " not visible to the current user");
-                throw new SecurityException("UID " + uid + " not visible to the current user");
-            }
-        } finally {
-            // restore calling identity
-            Binder.restoreCallingIdentity(callingIdentity);
-        }
         if (mVerboseLoggingEnabled) {
             mLog.info("removeSuggestionUserApprovalStatusListener uid=%")
                     .c(uid).flush();
@@ -8321,6 +8508,19 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         return channels;
     }
 
+    private List<WifiAvailableChannel> getStoredAwareAvailableChannels(
+            @WifiScanner.WifiBand int band) {
+        List<WifiAvailableChannel> channels = new ArrayList<>();
+        for (int freq : getStoredSoftApAvailableFreqs()) {
+            if ((band & ScanResult.toBand(freq)) == 0) {
+                continue;
+            }
+            channels.add(new WifiAvailableChannel(freq, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                    ScanResult.CHANNEL_WIDTH_20MHZ));
+        }
+        return channels;
+    }
+
     private List<Integer> getStoredSoftApAvailableFreqs() {
         List<Integer> freqs = new ArrayList<>();
         try {
@@ -8392,8 +8592,17 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 () -> mWifiNative.getUsableChannels(band, mode, filter), null,
                 TAG + "#getUsableChannels");
         if (channels == null) {
+            if (MainlineSupplicantAidlManager.hasPcFeature(mContext)
+                    && mode == WifiAvailableChannel.OP_MODE_WIFI_AWARE) {
+                // Temporary solution for desktop
+                List<WifiAvailableChannel> storedChannels = getStoredAwareAvailableChannels(band);
+                if (!storedChannels.isEmpty()) {
+                    return storedChannels;
+                }
+            }
             throw new UnsupportedOperationException();
         }
+
         return channels;
     }
 
@@ -8539,6 +8748,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         if (!Arrays.asList(DevicePolicyManager.WIFI_SECURITY_OPEN,
                 DevicePolicyManager.WIFI_SECURITY_PERSONAL,
+                DevicePolicyManager.WIFI_SECURITY_PERSONAL_WPA,
                 DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_EAP,
                 DevicePolicyManager.WIFI_SECURITY_ENTERPRISE_192)
                 .contains(adminMinimumSecurityLevel)) {
@@ -8548,23 +8758,32 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             throw new SecurityException("Caller does not have MANAGE_DEVICE_ADMINS permission");
         }
         mWifiThreadRunner.post(() -> {
+            boolean isFlagWepExcludedFromPersonalEnabled =
+                    android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly();
             for (ClientModeManager cmm : mActiveModeWarden.getClientModeManagers()) {
                 WifiInfo wifiInfo = cmm.getConnectionInfo();
                 if (wifiInfo == null) continue;
 
                 //check minimum security level restriction
                 int currentSecurityLevel = WifiInfo.convertSecurityTypeToDpmWifiSecurity(
-                        wifiInfo.getCurrentSecurityType());
+                        wifiInfo.getCurrentSecurityType(), isFlagWepExcludedFromPersonalEnabled);
 
                 // Unknown security type is permitted when security type restriction is not set
                 if (adminMinimumSecurityLevel == DevicePolicyManager.WIFI_SECURITY_OPEN
                         && currentSecurityLevel == WifiInfo.DPM_SECURITY_TYPE_UNKNOWN) {
                     continue;
                 }
-                if (adminMinimumSecurityLevel > currentSecurityLevel) {
-                    cmm.disconnect();
-                    mLog.info("disconnect admin restricted network").flush();
-                    continue;
+                if (isFlagWepExcludedFromPersonalEnabled) {
+                    if (WifiInfo.getSecurityLevelRank(adminMinimumSecurityLevel)
+                            > WifiInfo.getSecurityLevelRank(currentSecurityLevel)) {
+                        cmm.disconnect();
+                        mLog.info("disconnect admin restricted network").flush();
+                    }
+                } else {
+                    if (adminMinimumSecurityLevel > currentSecurityLevel) {
+                        cmm.disconnect();
+                        mLog.info("disconnect admin restricted network").flush();
+                    }
                 }
             }
         }, TAG + "#notifyMinimumRequiredWifiSecurityLevelChanged");
@@ -8575,11 +8794,11 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    public void notifyWifiSsidPolicyChanged(int policyType, ParceledListSlice<WifiSsid> ssids) {
+    public void notifyWifiSsidPolicyChanged(int policyType, List<WifiSsid> ssids) {
         if (!SdkLevel.isAtLeastT()) {
             throw new UnsupportedOperationException();
         }
-        if (ssids == null || ssids.getList() == null) {
+        if (ssids == null) {
             throw new IllegalArgumentException("SSID list may not be null");
         }
         if (!checkManageDeviceAdminsPermission(Binder.getCallingPid(), Binder.getCallingUid())) {
@@ -8596,13 +8815,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 WifiSsid ssid = wifiInfo.getWifiSsid();
 
                 if (policyType == WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_ALLOWLIST
-                        && !ssids.getList().contains(ssid)) {
+                        && !ssids.contains(ssid)) {
                     cmm.disconnect();
                     mLog.info("disconnect admin restricted network").flush();
                     continue;
                 }
                 if (policyType == WifiSsidPolicy.WIFI_SSID_POLICY_TYPE_DENYLIST
-                        && ssids.getList().contains(ssid)) {
+                        && ssids.contains(ssid)) {
                     cmm.disconnect();
                     mLog.info("disconnect admin restricted network").flush();
                     continue;
@@ -8653,16 +8872,15 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public void addCustomDhcpOptions(@NonNull WifiSsid ssid, @NonNull byte[] oui,
-            @NonNull ParceledListSlice<DhcpOption> options) {
+            @NonNull List<DhcpOption> options) {
         enforceAnyPermissionOf(android.Manifest.permission.NETWORK_SETTINGS,
                 android.Manifest.permission.OVERRIDE_WIFI_CONFIG);
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "addCustomDhcpOptions: ssid="
                     + ssid + ", oui=" + Arrays.toString(oui) + ", options=" + options);
         }
-        List<DhcpOption> dhcpOptionList = options == null ? null : options.getList();
         mWifiThreadRunner.post(() -> mWifiConfigManager.addCustomDhcpOptions(ssid, oui,
-                        dhcpOptionList),
+                        options),
                 TAG + "#addCustomDhcpOptions");
     }
 
@@ -8815,7 +9033,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    public void addQosPolicies(@NonNull ParceledListSlice<QosPolicyParams> policyParamsList,
+    public void addQosPolicies(@NonNull List<QosPolicyParams> policyParamsList,
             @NonNull IBinder binder, @NonNull String packageName,
             @NonNull IListListener listener) {
         if (!SdkLevel.isAtLeastU()) {
@@ -8830,39 +9048,37 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
 
         Objects.requireNonNull(policyParamsList, "policyParamsList cannot be null");
-        Objects.requireNonNull(policyParamsList.getList(),
-            "policyParamsList contents cannot be null");
         Objects.requireNonNull(binder, "binder cannot be null");
         Objects.requireNonNull(listener, "listener cannot be null");
 
-        if (policyParamsList.getList().size() == 0
-                || policyParamsList.getList().size()
+        if (policyParamsList.isEmpty()
+                || policyParamsList.size()
                 > WifiManager.getMaxNumberOfPoliciesPerQosRequest()
-                || !policyIdsAreUnique(policyParamsList.getList())
-                || !policiesHaveSameDirection(policyParamsList.getList())) {
+                || !policyIdsAreUnique(policyParamsList)
+                || !policiesHaveSameDirection(policyParamsList)) {
             throw new IllegalArgumentException("policyParamsList is invalid");
         }
 
         if (!mApplicationQosPolicyRequestHandler.isFeatureEnabled()) {
             Log.i(TAG, "addQosPolicies is disabled on this device");
-            rejectAllQosPolicies(policyParamsList.getList(), listener);
+            rejectAllQosPolicies(policyParamsList, listener);
             return;
         }
 
 
 
         if (!(SdkLevel.isAtLeastV() && isWifiStandardSupported(ScanResult.WIFI_STANDARD_11AX))
-                && policyParamsList.getList().get(0).getDirection()
+                && policyParamsList.get(0).getDirection()
                 == QosPolicyParams.DIRECTION_UPLINK) {
             Log.e(TAG, "Uplink QoS policies are only supported on devices with SDK >= V"
                     + " and 11ax support");
-            rejectAllQosPolicies(policyParamsList.getList(), listener);
+            rejectAllQosPolicies(policyParamsList, listener);
             return;
         }
 
         mWifiThreadRunner.post(() -> {
             mApplicationQosPolicyRequestHandler.queueAddRequest(
-                    policyParamsList.getList(), listener, binder, uid);
+                    policyParamsList, listener, binder, uid);
         }, TAG + "#addQosPolicies");
     }
 
@@ -9218,9 +9434,6 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mSettingsConfigStore.put(WIFI_WEP_ALLOWED, isAllowed);
     }
 
-    /**
-     * @deprecated Use mWepNetworkUsageController.handleWepAllowedChanged() instead.
-     */
     private void handleWepAllowedChanged(boolean isAllowed) {
         mWifiGlobals.setWepAllowed(isAllowed);
         if (!isAllowed) {
@@ -9311,6 +9524,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             mLog.info("setSendDhcpHostnameRestriction:% uid=% package=%").c(restriction)
                     .c(callingUid).c(packageName).flush();
         }
+        if (mFeatureFlags.validateCallerPackage()) {
+            mWifiPermissionsUtil.checkPackage(callingUid, packageName);
+        }
         if ((restriction
                 & ~WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_OPEN
                 & ~WifiManager.FLAG_SEND_DHCP_HOSTNAME_RESTRICTION_SECURE) != 0) {
@@ -9340,6 +9556,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (mVerboseLoggingEnabled) {
             mLog.info("querySendDhcpHostnameRestriction: uid=% package=%")
                     .c(callingUid).c(packageName).flush();
+        }
+        if (mFeatureFlags.validateCallerPackage()) {
+            mWifiPermissionsUtil.checkPackage(callingUid, packageName);
         }
         if (!isSettingsOrSuw(callingPid, callingUid)
                 && !mWifiPermissionsUtil.isDeviceOwner(callingUid, packageName)) {
@@ -9685,9 +9904,30 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             throw new SecurityException("Caller does not hold CHANGE_WIFI_STATE permission");
         }
         if (mVerboseLoggingEnabled) {
-            mLog.info("disallowCurrentSuggestedNetwork:  Uid=% Package Name=%").c(
-                    callingUid).c(option.toString()).flush();
+            mLog.info("disallowCurrentSuggestedNetwork:  Uid=% Package Name=% Option=%").c(
+                    callingUid).c(packageName).c(option.toString()).flush();
         }
+        disallowCurrentSuggestedNetworkInternal(option, packageName);
+    }
+
+    @Override
+    public void disallowCurrentSuggestedNetworkAsPackage(@NonNull BlockingOption option,
+            @NonNull String packageName) {
+        if (!mFeatureFlags.disallowSuggestedNetworkAsPackage()) {
+            throw new UnsupportedOperationException();
+        }
+        Objects.requireNonNull(option, "blockingOption cannot be null");
+        Objects.requireNonNull(packageName, "packageName cannot be null");
+        enforceNetworkStackPermission();
+        if (mVerboseLoggingEnabled) {
+            mLog.info("disallowCurrentSuggestedNetworkAsPackage: Package Name=% Option=%").c(
+                    packageName).c(option.toString()).flush();
+        }
+        disallowCurrentSuggestedNetworkInternal(option, packageName);
+    }
+
+    private void disallowCurrentSuggestedNetworkInternal(@NonNull BlockingOption option,
+            @NonNull String packageName) {
         if (mActiveModeWarden.getWifiState() != WIFI_STATE_ENABLED) {
             return;
         }
@@ -9801,9 +10041,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public void setOpenNetworkNotifierEnabled(boolean enable) {
-        if (!Environment.isSdkNewerThanB()) {
-            throw new UnsupportedOperationException();
-        }
+        // TODO: b/449013275 Throw UnsupportedOperationException when !Environment.isSdkNewerThanB()
         int callingUid = Binder.getCallingUid();
         if (!isSettingsOrSuw(Binder.getCallingPid(), callingUid)) {
             throw new SecurityException("Uid " + callingUid
@@ -9822,9 +10060,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      */
     @Override
     public void isOpenNetworkNotifierEnabled(@NonNull IBooleanListener listener) {
-        if (!Environment.isSdkNewerThanB()) {
-            throw new UnsupportedOperationException();
-        }
+        // TODO: b/449013275 Throw UnsupportedOperationException when !Environment.isSdkNewerThanB()
         Objects.requireNonNull(listener, "listener cannot be null");
         int callingUid = Binder.getCallingUid();
         if (!isSettingsOrSuw(Binder.getCallingPid(), callingUid)) {
@@ -9863,5 +10099,47 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         Log.e(TAG, e.getMessage(), e);
                     }
                 }, TAG + "#getSupportedInterfaceNames");
+    }
+
+    /**
+     * Set Mobility Detection Notification for testing
+     */
+    public void setMobilityDetectionNotificationEnabled(boolean enabled) {
+        int uid = Binder.getCallingUid();
+        if (!mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)) {
+            throw new SecurityException(TAG + " Uid " + uid
+                    + " Missing NETWORK_SETTINGS permission");
+        }
+        if (mVerboseLoggingEnabled) {
+            mLog.info("setMobilityDetectionNotificationEnabled uid=% enable=%")
+                    .c(uid)
+                    .c(enabled).flush();
+        }
+        mWifiThreadRunner.post(() -> {
+            mMobilityDetectionNotificationEnabled = enabled;
+            if (!enabled) {
+                mDeviceMobilityDetectionNotifier.dismissDeviceMobilityNotification();
+            } else {
+                mDeviceMobilityDetectionNotifier.showDeviceMobilityNotification(
+                        mDeviceMobilityState, mDeviceMobilityState);
+            }
+        }, TAG + "#setMobilityDetectionNotificationEnabled");
+    }
+
+    /** See {@link WifiManager#setScanMacRandomizationEnabled(boolean)} */
+    @Override
+    public void setScanMacRandomizationEnabled(boolean enabled) {
+        int uid = Binder.getCallingUid();
+        if (!mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)) {
+            throw new SecurityException(TAG + " Uid " + uid
+                    + " Missing NETWORK_SETTINGS permission");
+        }
+        if (mVerboseLoggingEnabled) {
+            mLog.info("setScanMacRandomizationEnabled uid=% enable=%")
+                    .c(uid)
+                    .c(enabled).flush();
+        }
+        mWifiThreadRunner.post(() -> mNl80211Native.setScanMacRandomizationEnabled(enabled),
+                TAG + "#setScanMacRandomizationEnabled");
     }
 }

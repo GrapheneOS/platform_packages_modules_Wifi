@@ -16,6 +16,7 @@
 
 package com.android.server.wifi;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.wifi.ILocalOnlyHotspotCallback;
@@ -31,9 +32,8 @@ import com.android.internal.util.Preconditions;
 
 /**
  * Tracks information about applications requesting use of the LocalOnlyHotspot.
- *
- * @hide
  */
+@Hide
 class LocalOnlyHotspotRequestInfo implements IBinder.DeathRecipient {
     static final int HOTSPOT_NO_ERROR = -1;
 

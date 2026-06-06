@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 The Android Open Source Project
+ * Copyright (C) 2025 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -47,6 +47,7 @@ import android.util.Log;
 
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.util.HalAidlUtil;
+import com.android.server.wifi.WifiInjector;
 
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
@@ -295,6 +296,7 @@ public class WifiRttControllerAidlImpl implements IWifiRttController {
                     .setUnverifiedResponderLocation(responderLocation)
                     .setRangingTimestampMillis(
                             rttResult.timeStampInUs / WifiRttController.CONVERSION_US_TO_MS)
+                    .setRetryAfterDurationMillis(rttResult.retryAfterDuration * 128)
                     .set80211mcMeasurement(rttResult.type == RttType.TWO_SIDED_11MC)
                     .setMeasurementChannelFrequencyMHz(rttResult.channelFreqMHz)
                     .setMeasurementBandwidth(halToFrameworkChannelBandwidth(rttResult.packetBw))
@@ -575,6 +577,13 @@ public class WifiRttControllerAidlImpl implements IWifiRttController {
         }
         halRttConfig.secureConfig.pasnConfig.baseAkm = baseAkm;
         halRttConfig.secureConfig.pasnConfig.cipherSuite = cipherSuite;
+        try {
+            halRttConfig.secureConfig.pasnConfig.pmkid =
+                    WifiInjector.getInstance().getSupplicantStaIfaceHal().getPmkid(
+                            MacAddress.fromBytes(halRttConfig.addr));
+        } catch (IllegalArgumentException e) {
+            Log.e(TAG, "Invalid MAC address for PMKID: " + e.getMessage());
+        }
         halRttConfig.secureConfig.pasnComebackCookie = pasnConfig.getPasnComebackCookie();
         // Upgrade to IEEE 802.11az NTB secure ranging.
         halRttConfig.type = RttType.TWO_SIDED_11AZ_NTB_SECURE;

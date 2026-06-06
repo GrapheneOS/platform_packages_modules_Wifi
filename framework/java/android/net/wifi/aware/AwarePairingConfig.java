@@ -19,6 +19,7 @@ package android.net.wifi.aware;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -40,52 +41,78 @@ public final class AwarePairingConfig implements Parcelable {
 
     /**
      * Aware Pairing bootstrapping method opportunistic
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_OPPORTUNISTIC = 1 << 0;
 
     /**
      * Aware Pairing bootstrapping method pin-code display
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY = 1 << 1;
 
     /**
      * Aware Pairing bootstrapping method passphrase display
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY = 1 << 2;
 
     /**
      * Aware Pairing bootstrapping method QR-code display
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_QR_DISPLAY = 1 << 3;
 
     /**
      * Aware Pairing bootstrapping method NFC tag
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_NFC_TAG = 1 << 4;
     /**
      * Aware Pairing bootstrapping method pin-code keypad
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD = 1 << 5;
     /**
      * Aware Pairing bootstrapping method passphrase keypad
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD = 1 << 6;
     /**
      * Aware Pairing bootstrapping method QR-code scan
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_QR_SCAN = 1 << 7;
     /**
      * Aware Pairing bootstrapping method NFC reader
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
     public static final int PAIRING_BOOTSTRAPPING_NFC_READER = 1 << 8;
     /**
-     * This is used for the boundary check and should be the max value of the bitmap + 1.
-     * @hide
+     * Aware Pairing bootstrapping method service managed.
+     * The bootstrapping is entirely managed and executed by the application and is transparent to
+     * the framework.
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
-    public static final int PAIRING_BOOTSTRAPPING_MAX = 1 << 9;
+    @FlaggedApi(Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
+    public static final int PAIRING_BOOTSTRAPPING_SERVICE_MANAGED = 1 << 14;
+    /**
+     * Aware Pairing bootstrapping method skipped.
+     * Device acquires the pairing credential by means out of scope of the Aware specification and
+     * does not need the pairing bootstrapping handshakes.
+     * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
+     */
+    @FlaggedApi(Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
+    public static final int PAIRING_BOOTSTRAPPING_SKIPPED = 1 << 15;
+
+    /**
+     * This is used for the boundary check and should be the max value of the bitmap + 1.
+     */
+    @Hide
+    public static final int PAIRING_BOOTSTRAPPING_MAX = 1 << 16;
 
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = {"PAIRING_BOOTSTRAPPING_"}, value = {
             PAIRING_BOOTSTRAPPING_OPPORTUNISTIC,
             PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY,
@@ -95,12 +122,27 @@ public final class AwarePairingConfig implements Parcelable {
             PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD,
             PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD,
             PAIRING_BOOTSTRAPPING_QR_SCAN,
-            PAIRING_BOOTSTRAPPING_NFC_READER
+            PAIRING_BOOTSTRAPPING_NFC_READER,
+            PAIRING_BOOTSTRAPPING_SERVICE_MANAGED,
+            PAIRING_BOOTSTRAPPING_SKIPPED
 
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface BootstrappingMethod {
     }
+
+    @Hide
+    @IntDef(
+            flag = true,
+            prefix = {"PAIRING_BOOTSTRAPPING_"},
+            value = {
+                PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY,
+                PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY,
+                PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD,
+                PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD
+            })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface OffloadedBootstrappingMethod {}
 
     private final boolean mPairingSetup;
     private final boolean mPairingCache;
@@ -133,7 +175,7 @@ public final class AwarePairingConfig implements Parcelable {
 
     /**
      * Get the supported bootstrapping methods in this config. Set of the
-     * STATUS_NETWORK_SUGGESTIONS_ values.
+     * PAIRING_BOOTSTRAPPING_ values.
      */
     @BootstrappingMethod
     public int getBootstrappingMethods() {
@@ -151,8 +193,8 @@ public final class AwarePairingConfig implements Parcelable {
 
     /**
      * Verifies that the contents of the AwarePairingConfig are valid
-     * @hide
      */
+    @Hide
     public boolean assertValid(Characteristics characteristics) {
         if (mBootstrappingMethods < 0 || mBootstrappingMethods >= PAIRING_BOOTSTRAPPING_MAX) {
             return false;
@@ -180,7 +222,17 @@ public final class AwarePairingConfig implements Parcelable {
                 mBootstrappingMethods, mCipherSuites);
     }
 
-    /** @hide */
+    @Override
+    public String toString() {
+        return "AwarePairingConfig ["
+                + "mPairingSetup=" + mPairingSetup
+                + ", mPairingCache=" + mPairingCache
+                + ", mPairingVerification=" + mPairingVerification
+                + ", mBootstrappingMethods=" + mBootstrappingMethods
+                + ", mCipherSuites=" + mCipherSuites + "]";
+    }
+
+    @Hide
     public AwarePairingConfig(boolean setup, boolean cache, boolean verification, int method,
             int cipherSuites) {
         mPairingSetup = setup;
@@ -190,7 +242,7 @@ public final class AwarePairingConfig implements Parcelable {
         mCipherSuites = cipherSuites;
     }
 
-    /** @hide */
+    @Hide
     protected AwarePairingConfig(@NonNull Parcel in) {
         mPairingSetup = in.readBoolean();
         mPairingCache = in.readBoolean();

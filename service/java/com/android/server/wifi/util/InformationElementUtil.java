@@ -24,7 +24,6 @@ import android.net.wifi.WifiAnnotations.Cipher;
 import android.net.wifi.WifiAnnotations.KeyMgmt;
 import android.net.wifi.WifiAnnotations.Protocol;
 import android.net.wifi.WifiScanner;
-import android.net.wifi.nl80211.NativeScanResult;
 import android.net.wifi.nl80211.WifiNl80211Manager;
 import android.net.wifi.util.HexEncoding;
 import android.util.Log;
@@ -34,6 +33,7 @@ import com.android.server.wifi.ByteBufferReader;
 import com.android.server.wifi.MboOceConstants;
 import com.android.server.wifi.hotspot2.NetworkDetail;
 import com.android.server.wifi.hotspot2.anqp.Constants;
+import com.android.server.wifi.nl80211.NativeScanResult;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -1257,6 +1257,8 @@ public class InformationElementUtil {
         public static final int TYPE_BASIC = 0;
         public static final int LINK_ID_PRESENT_OFFSET = 0;
         public static final int LINK_ID_PRESENT_MASK = 0x10;
+        public static final int AP_MLD_ID_PRESENT_OFFSET = 1;
+        public static final int AP_MLD_ID_PRESENT_MASK = 0x02;
 
 
         // Common info field constants
@@ -1269,6 +1271,7 @@ public class InformationElementUtil {
         // Per-STA sub-element constants
         private static final int PER_STA_SUB_ELEMENT_ID = 0;
         private static final int PER_STA_SUB_ELEMENT_MIN_LEN = 5;
+        private static final int SUB_ELEMENT_HEADER_LENGTH = 2;
         private static final int PER_STA_SUB_ELEMENT_LINK_ID_OFFSET = 2;
         private static final int PER_STA_SUB_ELEMENT_LINK_ID_MASK = 0x0F;
         private static final int PER_STA_SUB_ELEMENT_STA_INFO_OFFSET = 4;
@@ -1309,6 +1312,9 @@ public class InformationElementUtil {
          *        | Len | MLD Address | Link Id | BSS Change count | MedSync | EML Cap | MLD Cap |
          * Octets:   1        6          0 or 1        0 or 1         0 or 2    0 or 2    0 or 2
          *
+         * Note: AP MLD ID field is not parsed. When AP MLD ID Info Present bit is set,
+         * it indicates a nontransmitted BSSID element, which is skipped.
+         *
          */
         private int parseCommonInfoField(InformationElement ie) {
             int commonInfoLength = ie.bytes[COMMON_FIELD_START_INDEX
@@ -1316,6 +1322,22 @@ public class InformationElementUtil {
             if (commonInfoLength < BASIC_COMMON_INFO_FIELD_MIN_LEN) {
                 if (DBG) {
                     Log.w(TAG, "Invalid Common Info field length: " + commonInfoLength);
+                }
+                // Skipping parsing of the IE
+                return 0;
+            }
+
+            // Check if AP MLD ID Info is present in the Presence Bitmap.
+            // According to 802.11be spec, AP MLD ID is present in multi-link probe responses
+            // when responding on behalf of a nontransmitted BSSID affiliated with an AP MLD.
+            // We only want to parse Multi-Link elements from the transmitted AP itself,
+            // so skip parsing when AP MLD ID is present.
+            boolean isApMldIdInfoPresent = (ie.bytes[AP_MLD_ID_PRESENT_OFFSET]
+                    & AP_MLD_ID_PRESENT_MASK) != 0;
+            if (isApMldIdInfoPresent) {
+                if (DBG) {
+                    Log.w(TAG, "AP MLD ID present (nontransmitted BSSID), skipping Multi-Link IE "
+                            + "parsing");
                 }
                 // Skipping parsing of the IE
                 return 0;
@@ -1405,7 +1427,8 @@ public class InformationElementUtil {
                 int subElementLen = ie.bytes[startOffset + 1] & Constants.BYTE_MASK;
                 // Expectation here is IE has enough length to parse and non-zero sub-element
                 // length.
-                if (ie.bytes.length < startOffset + subElementLen || subElementLen == 0) {
+                if (ie.bytes.length < startOffset + SUB_ELEMENT_HEADER_LENGTH + subElementLen
+                        || subElementLen == 0) {
                     if (DBG) {
                         Log.w(TAG, "Invalid sub-element length: " + subElementLen);
                     }
@@ -1414,7 +1437,8 @@ public class InformationElementUtil {
                 }
                 if (subElementId != PER_STA_SUB_ELEMENT_ID) {
                     // Skip this subelement, could be an unsupported one
-                    startOffset += subElementLen;
+                    startOffset += SUB_ELEMENT_HEADER_LENGTH + subElementLen; // Skip ID + Length
+                                                                              // + Data
                     continue;
                 }
 
@@ -1435,7 +1459,7 @@ public class InformationElementUtil {
                         return false;
                     }
                 } else {
-                    bytesRead = subElementLen;
+                    bytesRead = SUB_ELEMENT_HEADER_LENGTH + subElementLen; // ID + Length + Data
                     if (!parsePerStaSubElement(ie.bytes, startOffset, subElementLen)) {
                         return false;
                     }
@@ -1463,8 +1487,8 @@ public class InformationElementUtil {
          *
          * Where the Presence Bitmap subfield is described as,
          *
-         *        | LinkId | BSS change count | MedSync | EML cap | MLD cap | Reserved |
-         * Bits:      1            1               1         1         1         7
+         *        | LinkId | BSS change count | MedSync | EML cap | MLD cap | AP MLD ID | Reserved |
+         * Bits:      1            1               1         1         1          1           6
          *
          *
          *
@@ -2875,7 +2899,9 @@ public class InformationElementUtil {
                 char letter3 = (char) (data.get() & Constants.BYTE_MASK);
                 // See 802.11 spec dot11CountryString definition.
                 // ' ', 'O', 'I' are for all operation, outdoor, indoor environments, respectively.
-                mValid = (letter3 == ' ' || letter3 == 'O' || letter3 == 'I')
+                // or a value 1–6 indicating an operating class table.
+                mValid = (letter3 == ' ' || letter3 == 'O' || letter3 == 'I'
+                        || (letter3 >= 0x01 && letter3 <= 0x06))
                         && Character.isLetterOrDigit((int) letter1)
                         && Character.isLetterOrDigit((int) letter2);
                 if (mValid) {

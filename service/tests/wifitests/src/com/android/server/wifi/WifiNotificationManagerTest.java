@@ -35,8 +35,13 @@ import com.android.internal.messages.nano.SystemMessageProto.SystemMessage;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import android.app.NotificationChannel;
+import java.util.List;
 
 /**
  * Unit tests for {@link WifiNotificationManager}.
@@ -78,7 +83,16 @@ public class WifiNotificationManagerTest extends WifiBaseTest {
         verify(mNotificationManager, never()).notify(anyString(), anyInt(), any());
 
         mWifiNotificationManager.createNotificationChannels();
-        verify(mNotificationManager).createNotificationChannels(any());
+        ArgumentCaptor<List<NotificationChannel>> captor = ArgumentCaptor.forClass(List.class);
+        verify(mNotificationManager).createNotificationChannels(captor.capture());
+        List<NotificationChannel> channels = captor.getValue();
+        NotificationChannel apmChannel = channels.stream()
+                .filter(c -> c.getId().equals(WifiService.NOTIFICATION_APM_ALERTS))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(apmChannel);
+        assertEquals(NotificationManager.IMPORTANCE_LOW, apmChannel.getImportance());
+
         mWifiNotificationManager.notify(TEST_MESSAGE_ID, mNotification);
         verify(mNotificationManager).notify(eq(NOTIFICATION_TAG), eq(TEST_MESSAGE_ID), any());
     }

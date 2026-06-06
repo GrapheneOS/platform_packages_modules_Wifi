@@ -10,6 +10,7 @@
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
   <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
   <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"/>
@@ -20,7 +21,7 @@
   <uses-permission android:name="android.permission.NETWORK_STACK"/>
   <uses-permission android:name="android.permission.READ_WIFI_CREDENTIAL"/>
   <uses-permission android:name="android.permission.OVERRIDE_WIFI_CONFIG"/>
-  <application>
+  <application android:label="CtsWifiSnippetApp">
     <meta-data
         android:name="mobly-snippets"
         tools:replace="android:value"
@@ -36,7 +37,8 @@
                        com.google.android.mobly.snippet.uiautomator.UiDeviceSnippet,
                        com.google.android.mobly.snippet.uiautomator.UiObject2Snippet,
                        com.google.android.mobly.snippet.uiautomator.UiWatcherSnippet,
-                       com.google.android.mobly.snippet.bundled.TelephonySnippet"/>
+                       com.google.android.mobly.snippet.bundled.TelephonySnippet,
+                       com.google.snippet.wifi.usd.WifiUsdManagerSnippet"/>
     <meta-data
         android:name="mobly-object-converter"
         tools:replace="android:value"

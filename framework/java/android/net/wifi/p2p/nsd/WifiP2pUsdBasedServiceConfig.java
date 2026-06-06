@@ -17,6 +17,7 @@
 package android.net.wifi.p2p.nsd;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -57,8 +58,8 @@ public final class WifiP2pUsdBasedServiceConfig implements Parcelable {
     /**
      * Currently for Wi-Fi Direct R2, status codes are defined in Wi-Fi Direct R2 specification
      * (Table 129).
-     * @hide
      */
+    @Hide
     @IntDef(flag = false, prefix = { "SERVICE_PROTOCOL_TYPE_" }, value = {
             SERVICE_PROTOCOL_TYPE_BONJOUR,
             SERVICE_PROTOCOL_TYPE_GENERIC,
@@ -131,6 +132,26 @@ public final class WifiP2pUsdBasedServiceConfig implements Parcelable {
         sbuf.append("\n Service specific info : ").append((mServiceSpecificInfo == null)
                 ? "<null>" : Arrays.toString(mServiceSpecificInfo));
         return sbuf.toString();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof WifiP2pUsdBasedServiceConfig)) {
+            return false;
+        }
+        WifiP2pUsdBasedServiceConfig usdServiceConfig = (WifiP2pUsdBasedServiceConfig) o;
+        return mServiceProtocolType == usdServiceConfig.mServiceProtocolType
+                && Objects.equals(mServiceName, usdServiceConfig.mServiceName)
+                && Arrays.equals(mServiceSpecificInfo, usdServiceConfig.mServiceSpecificInfo);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mServiceProtocolType, mServiceName,
+                Arrays.hashCode(mServiceSpecificInfo));
     }
 
     /** Implement the Parcelable interface */

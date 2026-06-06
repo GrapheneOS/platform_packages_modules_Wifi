@@ -18,6 +18,7 @@ package com.android.server.wifi;
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
@@ -34,6 +35,7 @@ import android.net.wifi.ScanResult;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiContext;
 import android.net.wifi.WifiSsid;
+import android.net.wifi.util.Environment;
 import android.os.Handler;
 import android.os.LocaleList;
 
@@ -41,6 +43,7 @@ import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -64,10 +67,14 @@ public class SsidTranslatorTest extends WifiBaseTest{
     private @Mock LocaleList mLocaleList;
     private @Mock Locale mLocale;
     private @Mock Handler mHandler;
+    MockitoSession mSession;
 
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
+        mSession = ExtendedMockito.mockitoSession().strictness(Strictness.LENIENT)
+                .mockStatic(Flags.class).startMocking();
+        when(Flags.monitorIntentForAllUsers()).thenReturn(false);
         when(mWifiContext.getResources()).thenReturn(mResources);
         when(mResources.getConfiguration()).thenReturn(mConfiguration);
         when(mConfiguration.getLocales()).thenReturn(mLocaleList);
@@ -79,6 +86,11 @@ public class SsidTranslatorTest extends WifiBaseTest{
                         "zh,GBK",
                         "ko,EUC-KR",
                 });
+    }
+
+    @After
+    public void cleanUp() {
+        mSession.finishMocking();
     }
 
     /**
@@ -423,13 +435,11 @@ public class SsidTranslatorTest extends WifiBaseTest{
 
     @Test
     public void testUsingRegisterReceiverForAllUsersWhenFlagEnabled() throws Exception {
-        MockitoSession session = ExtendedMockito.mockitoSession().strictness(Strictness.LENIENT)
-                .mockStatic(Flags.class).startMocking();
+        assumeTrue(Environment.isSdkAtLeastC());
         when(Flags.monitorIntentForAllUsers()).thenReturn(true);
         SsidTranslator ssidTranslator = new SsidTranslator(mWifiContext, mHandler);
         ssidTranslator.handleBootCompleted();
         verify(mWifiContext).registerReceiverForAllUsers(any(BroadcastReceiver.class),
                 any(IntentFilter.class), eq(null), eq(mHandler));
-        session.finishMocking();
     }
 }

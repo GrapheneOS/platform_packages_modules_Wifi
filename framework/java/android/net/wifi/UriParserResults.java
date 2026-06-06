@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -29,8 +30,6 @@ import java.util.Objects;
 
 /**
  * Contains information extracted from URI
- *
- * @hide
  */
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
 @SystemApi
@@ -71,7 +70,7 @@ public final class UriParserResults implements Parcelable {
      */
     @Nullable private WifiConfiguration mWifiConfig;
 
-    /** @hide */
+    @Hide
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public UriParserResults(
             int scheme,
@@ -134,20 +133,20 @@ public final class UriParserResults implements Parcelable {
         return mWifiConfig;
     }
 
-    @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
-    @Override
     /**
      * Implement the Parcelable interface.
      */
+    @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
+    @Override
     public int describeContents() {
         return 0;
     }
 
-    @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
-    @Override
     /**
      * Implement the Parcelable interface.
      */
+    @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
+    @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeInt(mScheme);
         dest.writeString(mPublicKey);
@@ -155,11 +154,11 @@ public final class UriParserResults implements Parcelable {
         dest.writeParcelable(mWifiConfig, flags);
     }
 
-    @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
-    @NonNull
     /**
      * Implement the Parcelable interface.
      */
+    @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
+    @NonNull
     public static final Creator<UriParserResults> CREATOR =
             new Creator<UriParserResults>() {
                 public UriParserResults createFromParcel(Parcel in) {

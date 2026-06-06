@@ -58,6 +58,8 @@ public class WakeupController {
     private static final boolean USE_PLATFORM_WIFI_WAKE = true;
     private static final int INIT_WAKEUP_LOCK_SCAN_RESULT_VALID_DURATION_MS =
             10 * 60 * 1000; // 10 minutes
+    @VisibleForTesting
+    static final long PERIODIC_SCAN_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 
     private final Context mContext;
     private final Handler mHandler;
@@ -119,6 +121,9 @@ public class WakeupController {
     /** Whether the WakeupController is currently active. */
     private boolean mIsActive = false;
 
+    /** Whether the scan listener is currently registered. */
+    private boolean mScanListenerRegistered = false;
+
     /**
      *  The number of scans that have been handled by the controller since last
      * {@link #onWifiEnabled()}.
@@ -141,6 +146,13 @@ public class WakeupController {
      * Note: mLastDisconnectTimestampMillis and mLastDisconnectInfo must always be updated together.
      */
     private ScanResultMatchInfo mLastDisconnectInfo;
+
+    private final Runnable mScanWatchdogRunnable = () -> {
+        if (mVerboseLoggingEnabled) {
+            Log.d(TAG, "Triggering scan watchdog.");
+        }
+        requestScan();
+    };
 
     public WakeupController(
             Context context,
@@ -177,7 +189,7 @@ public class WakeupController {
         mContentObserver = new ContentObserver(mHandler) {
             @Override
             public void onChange(boolean selfChange) {
-                if (mFeatureFlags.multiUserWifiEnhancement() && Environment.isSdkNewerThanB()) {
+                if (mFeatureFlags.multiUserWifiEnhancement() && Environment.isSdkAtLeastC()) {
                     synchronized (mLock) {
                         boolean oldValue = mWifiWakeupEnabled;
                         readWifiWakeupEnabledFromSettings();
@@ -199,7 +211,7 @@ public class WakeupController {
                 Settings.Global.WIFI_WAKEUP_ENABLED), true, mContentObserver);
         readWifiWakeupEnabledFromSettings();
 
-        if (mFeatureFlags.multiUserWifiEnhancement() && Environment.isSdkNewerThanB()) {
+        if (mFeatureFlags.multiUserWifiEnhancement() && Environment.isSdkAtLeastC()) {
             mWifiSettingsConfigStore.registerChangeListener(
                     WifiSettingsConfigStore.WIFI_WAKEUP_ENABLED, (key, value) -> {
                         updateWifiWakeupEnabledFromSettingsConfigStore(value);
@@ -233,7 +245,7 @@ public class WakeupController {
                     mContext, Settings.Global.WIFI_WAKEUP_ENABLED, 0) == 1;
             Log.d(TAG, "Settings.Global: WifiWake " + (mWifiWakeupEnabled ? "enabled"
                     : "disabled"));
-            if (mFeatureFlags.multiUserWifiEnhancement() && Environment.isSdkNewerThanB()
+            if (mFeatureFlags.multiUserWifiEnhancement() && Environment.isSdkAtLeastC()
                     && mWifiWakeupEnabled != mWifiSettingsConfigStore.get(
                     WifiSettingsConfigStore.WIFI_WAKEUP_ENABLED)) {
                 mWifiSettingsConfigStore.put(WifiSettingsConfigStore.WIFI_WAKEUP_ENABLED,
@@ -275,7 +287,7 @@ public class WakeupController {
      */
     public void setEnabled(boolean enable) {
         synchronized (mLock) {
-            if (mFeatureFlags.multiUserWifiEnhancement() && Environment.isSdkNewerThanB()
+            if (mFeatureFlags.multiUserWifiEnhancement() && Environment.isSdkAtLeastC()
                     && mWifiWakeupEnabled != enable) {
                 // It is important for new builds to set mWifiWakeupEnabled immediately, instead of
                 // delegating to callbacks (e.g. old build relies on onChange to maintain
@@ -358,17 +370,21 @@ public class WakeupController {
      */
     public void start() {
         Log.d(TAG, "start()");
+        if (getGoodSavedNetworksAndSuggestions().isEmpty()) {
+            Log.i(TAG, "Ignore wakeup start since there are no good networks.");
+            return;
+        }
+        if (!mScanListenerRegistered) {
+            mWifiInjector.getWifiScanner().registerScanListener(
+                    new HandlerExecutor(mHandler), mScanListener);
+            mScanListenerRegistered = true;
+        }
+
         // If already active, we don't want to restart the session, so return early.
         if (mIsActive) {
             mWifiWakeMetrics.recordIgnoredStart();
             return;
         }
-        if (getGoodSavedNetworksAndSuggestions().isEmpty()) {
-            Log.i(TAG, "Ignore wakeup start since there are no good networks.");
-            return;
-        }
-        mWifiInjector.getWifiScanner().registerScanListener(
-                new HandlerExecutor(mHandler), mScanListener);
 
         setActive(true);
 
@@ -400,7 +416,10 @@ public class WakeupController {
 
             mWifiWakeMetrics.recordStartEvent(matchInfos.size());
             mWakeupLock.setLock(matchInfos);
-            // TODO(b/77291248): request low latency scan here
+
+            // Schedule a scan to init WakeupLock after the init timeout in case it wasn't already
+            // initialized by scan results.
+            mHandler.postDelayed(mScanWatchdogRunnable, WakeupLock.LOCK_INIT_TIMEOUT_MILLIS);
         }
     }
 
@@ -414,7 +433,11 @@ public class WakeupController {
         Log.d(TAG, "stop()");
         mLastDisconnectTimestampMillis = 0;
         mLastDisconnectInfo = null;
-        mWifiInjector.getWifiScanner().unregisterScanListener(mScanListener);
+        if (mScanListenerRegistered) {
+            mWifiInjector.getWifiScanner().unregisterScanListener(mScanListener);
+            mScanListenerRegistered = false;
+        }
+        mHandler.removeCallbacks(mScanWatchdogRunnable);
         mWakeupOnboarding.onStop();
     }
 
@@ -426,6 +449,7 @@ public class WakeupController {
         Log.d(TAG, "onWifiEnabled()");
         mWifiWakeMetrics.recordResetEvent(mNumScansHandled);
         mNumScansHandled = 0;
+        mHandler.removeCallbacks(mScanWatchdogRunnable);
         setActive(false);
     }
 
@@ -516,6 +540,12 @@ public class WakeupController {
         matchInfos.retainAll(goodNetworks);
 
         mWakeupLock.update(matchInfos);
+        if (mWakeupLock.isInitialized()) {
+            // Force a scan every PERIODIC_SCAN_INTERVAL_MS in case we don't get any location scans
+            // within that time.
+            mHandler.removeCallbacks(mScanWatchdogRunnable);
+            mHandler.postDelayed(mScanWatchdogRunnable, PERIODIC_SCAN_INTERVAL_MS);
+        }
         if (!mWakeupLock.isUnlocked()) {
             return;
         }
@@ -535,6 +565,54 @@ public class WakeupController {
         return scanResults.stream()
                 .map(ScanResultMatchInfo::fromScanResult)
                 .collect(Collectors.toSet());
+    }
+
+    private void requestScan() {
+        if (mVerboseLoggingEnabled) {
+            Log.d(TAG, "requestScan()");
+        }
+        if (!isEnabledAndReady() || !mIsActive) {
+            return;
+        }
+
+        WifiScanner scanner = mWifiInjector.getWifiScanner();
+        if (scanner == null) {
+            return;
+        }
+
+        WifiScanner.ScanSettings settings = new WifiScanner.ScanSettings();
+        settings.type = WifiScanner.SCAN_TYPE_HIGH_ACCURACY;
+        settings.band = WifiScanner.WIFI_BAND_ALL;
+        settings.reportEvents = WifiScanner.REPORT_EVENT_AFTER_EACH_SCAN;
+
+        scanner.startScan(settings, new WifiScanner.ScanListener() {
+            @Override
+            public void onPeriodChanged(int periodInMs) {
+                // no-op
+            }
+
+            @Override
+            public void onResults(WifiScanner.ScanData[] results) {
+                // no-op
+            }
+
+            @Override
+            public void onFullResult(ScanResult fullScanResult) {
+                // no-op
+            }
+
+            @Override
+            public void onSuccess() {
+                // no-op
+            }
+
+            @Override
+            public void onFailure(int reason, String description) {
+                Log.e(TAG, "Scan failed: " + reason + ": " + description);
+                mHandler.removeCallbacks(mScanWatchdogRunnable);
+                mHandler.postDelayed(mScanWatchdogRunnable, PERIODIC_SCAN_INTERVAL_MS);
+            }
+        });
     }
 
     /**

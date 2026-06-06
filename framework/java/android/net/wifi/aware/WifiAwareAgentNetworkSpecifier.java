@@ -16,6 +16,7 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.Hide;
 import android.net.NetworkSpecifier;
 import android.net.wifi.util.HexEncoding;
 import android.os.Parcel;
@@ -35,9 +36,8 @@ import java.util.StringJoiner;
  * a match on any of the network specifiers in the collection is a match.
  *
  * This class is not intended for use in network requests.
- *
- * @hide
  */
+@Hide
 public class WifiAwareAgentNetworkSpecifier extends NetworkSpecifier implements Parcelable {
     private static final String TAG = "WifiAwareAgentNs";
 

@@ -59,6 +59,7 @@ import android.telephony.AccessNetworkConstants;
 import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
+import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
 import android.telephony.ims.RegistrationManager;
 import android.util.LocalLog;
@@ -93,6 +94,7 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
     private static final String OTHER_INTERFACE_NAME = "notTestIf";
     private static final int TEST_WIFI_OFF_DEFERRING_TIME_MS = 4000;
     private static final int TEST_ACTIVE_SUBSCRIPTION_ID = 1;
+    private static final int TEST_ACTIVE_SUBSCRIPTION_ID_2 = 2;
     private static final WorkSource TEST_WORKSOURCE = new WorkSource();
     private static final WorkSource TEST_WORKSOURCE2 = new WorkSource();
     private static final int TEST_UID = 435546654;
@@ -113,10 +115,13 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
     @Mock ClientModeImpl mClientModeImpl;
     @Mock CarrierConfigManager mCarrierConfigManager;
     @Mock PersistableBundle mCarrierConfigBundle;
+    @Mock ImsManager mImsManager;
     @Mock ImsMmTelManager mImsMmTelManager;
+    @Mock ImsMmTelManager mImsMmTelManager2;
     @Mock ConnectivityManager mConnectivityManager;
     @Mock SubscriptionManager mSubscriptionManager;
     @Mock SubscriptionInfo mActiveSubscriptionInfo;
+    @Mock SubscriptionInfo mActiveSubscriptionInfo2;
     @Mock SelfRecovery mSelfRecovery;
     @Mock WifiGlobals mWifiGlobals;
     @Mock ScanOnlyModeImpl mScanOnlyModeImpl;
@@ -125,7 +130,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
     @Mock ActiveModeWarden mActiveModeWarden;
     @Mock LocalLog mLocalLog;
 
-    private RegistrationManager.RegistrationCallback mImsMmTelManagerRegistrationCallback = null;
     private @RegistrationManager.ImsRegistrationState int mCurrentImsRegistrationState =
             RegistrationManager.REGISTRATION_STATE_NOT_REGISTERED;
     private @AccessNetworkConstants.TransportType int mCurrentImsConnectionType =
@@ -143,6 +147,11 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
     final ArgumentCaptor<WifiNative.InterfaceEventCallback> mInterfaceEventCallbackCaptor =
             ArgumentCaptor.forClass(WifiNative.InterfaceEventCallback.class);
 
+    final ArgumentCaptor<RegistrationManager.RegistrationCallback> mImsRegistrationCallbackCaptor =
+            ArgumentCaptor.forClass(RegistrationManager.RegistrationCallback.class);
+    final ArgumentCaptor<RegistrationManager.RegistrationCallback> mImsRegistrationCallbackCaptor2 =
+            ArgumentCaptor.forClass(RegistrationManager.RegistrationCallback.class);
+
     /**
      * If mContext is reset, call it again to ensure system services could be retrieved
      * from the context.
@@ -152,6 +161,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
                 .thenReturn(mCarrierConfigManager);
         when(mContext.getSystemService(eq(SubscriptionManager.class)))
                 .thenReturn(mSubscriptionManager);
+        when(mContext.getSystemService(eq(ImsManager.class)))
+                .thenReturn(mImsManager);
         when(mContext.getSystemService(eq(ConnectivityManager.class)))
                 .thenReturn(mConnectivityManager);
         when(mContext.getResources()).thenReturn(mResources);
@@ -167,7 +178,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mLooper.moveTimeForward(timeMillis);
         mElapsedSinceBootMillis += timeMillis;
     }
-
 
     @Before
     public void setUp() throws Exception {
@@ -187,43 +197,24 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
          * * no deferring time for wifi off
          */
         mStaticMockSession = mockitoSession()
-                .mockStatic(ImsMmTelManager.class)
                 .mockStatic(SubscriptionManager.class)
                 .mockStatic(WifiInjector.class)
                 .startMocking();
-        lenient().when(ImsMmTelManager.createForSubscriptionId(eq(TEST_ACTIVE_SUBSCRIPTION_ID)))
+        lenient().when(mImsManager.getImsMmTelManager(eq(TEST_ACTIVE_SUBSCRIPTION_ID)))
                 .thenReturn(mImsMmTelManager);
+        lenient().when(mImsManager.getImsMmTelManager(eq(TEST_ACTIVE_SUBSCRIPTION_ID_2)))
+                .thenReturn(mImsMmTelManager2);
         lenient().when(SubscriptionManager.isValidSubscriptionId(eq(TEST_ACTIVE_SUBSCRIPTION_ID)))
                 .thenReturn(true);
+        lenient().when(SubscriptionManager.isValidSubscriptionId(eq(TEST_ACTIVE_SUBSCRIPTION_ID_2)))
+                .thenReturn(true);
         when(WifiInjector.getInstance()).thenReturn(mWifiInjector);
-        doAnswer(new AnswerWithArguments() {
-            public void answer(Executor executor, RegistrationManager.RegistrationCallback c) {
-                mImsMmTelManagerRegistrationCallback = c;
-                // When the callback is registered, it will initiate the callback c to
-                // be called with the current registration state.
-                switch (mCurrentImsRegistrationState) {
-                    case RegistrationManager.REGISTRATION_STATE_NOT_REGISTERED:
-                        c.onUnregistered(null);
-                        break;
-                    case RegistrationManager.REGISTRATION_STATE_REGISTERED:
-                        c.onRegistered(mCurrentImsConnectionType);
-                        break;
-                }
-            }
-        }).when(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
-        doAnswer(new AnswerWithArguments() {
-            public void answer(RegistrationManager.RegistrationCallback c) {
-                if (mImsMmTelManagerRegistrationCallback == c) {
-                    mImsMmTelManagerRegistrationCallback = null;
-                }
-            }
-        }).when(mImsMmTelManager).unregisterImsRegistrationCallback(
-                any(RegistrationManager.RegistrationCallback.class));
         when(mImsMmTelManager.isAvailable(anyInt(), anyInt())).thenReturn(false);
+        when(mImsMmTelManager2.isAvailable(anyInt(), anyInt())).thenReturn(false);
 
         when(mActiveSubscriptionInfo.getSubscriptionId()).thenReturn(TEST_ACTIVE_SUBSCRIPTION_ID);
+        when(mActiveSubscriptionInfo2.getSubscriptionId())
+                .thenReturn(TEST_ACTIVE_SUBSCRIPTION_ID_2);
         when(mSubscriptionManager.getCompleteActiveSubscriptionInfoList())
                 .thenReturn(mSubscriptionInfoList);
         when(mCarrierConfigManager.getConfigForSubId(anyInt())).thenReturn(mCarrierConfigBundle);
@@ -291,6 +282,7 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
 
         // DeferStopHandler(): ConnectivityManager.class
         verify(mContext).getSystemService(eq(ConnectivityManager.class));
+        verify(mContext).getSystemService(eq(ImsManager.class));
         verify(mContext).getResources();
 
         // Ensure that no public broadcasts were sent.
@@ -545,6 +537,7 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         // getWifiOffDeferringTimeMs(): SubscriptionManager.class
         verify(mContext).getSystemService(eq(ConnectivityManager.class));
         verify(mContext).getSystemService(eq(SubscriptionManager.class));
+        verify(mContext).getSystemService(eq(ImsManager.class));
         verify(mImsMmTelManager, never()).registerImsRegistrationCallback(any(), any());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         verify(mContext).getResources();
@@ -850,16 +843,19 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         setUpSystemServiceForContext();
         mClientModeManager.stop();
         mLooper.dispatchAll();
+
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
+        mImsRegistrationCallbackCaptor.getValue().onRegistered(
+                AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+        mLooper.dispatchAll();
+
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
         verify(mListener).onStopped(mClientModeManager);
 
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         verify(mWifiMetrics).noteWifiOff(eq(true), eq(false), anyInt());
 
         verifyConnectModeNotificationsForCleanShutdown(WIFI_STATE_ENABLED);
@@ -885,16 +881,14 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         // Not yet finish IMS deregistration.
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         verify(mListener, never()).onStopped(any());
         verify(mWifiMetrics, never()).noteWifiOff(anyBoolean(), anyBoolean(), anyInt());
 
         // Notify wifi service IMS service is de-registered.
-        assertNotNull(mImsMmTelManagerRegistrationCallback);
-        mImsMmTelManagerRegistrationCallback.onUnregistered(null);
+        mImsRegistrationCallbackCaptor.getValue().onUnregistered(null);
         assertNotNull(mImsNetworkCallback);
         mImsNetworkCallback.onLost(null);
         mLooper.dispatchAll();
@@ -902,7 +896,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         // Now Wifi could be turned off actually.
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         assertNull(mImsNetworkCallback);
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
@@ -936,9 +929,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         // Not yet finish IMS deregistration.
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
@@ -958,14 +950,12 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         verify(mWifiMetrics, never()).noteWifiOff(anyBoolean(), anyBoolean(), anyInt());
 
         // Notify wifi service IMS service is de-registered.
-        assertNotNull(mImsMmTelManagerRegistrationCallback);
-        mImsMmTelManagerRegistrationCallback.onUnregistered(null);
+        mImsRegistrationCallbackCaptor.getValue().onUnregistered(null);
         mLooper.dispatchAll();
 
         // Now Wifi could be turned off actually.
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         assertNull(mImsNetworkCallback);
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
@@ -996,9 +986,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         // Not yet finish IMS deregistration.
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
@@ -1006,14 +995,12 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         verify(mWifiMetrics, never()).noteWifiOff(anyBoolean(), anyBoolean(), anyInt());
 
         // Notify wifi service IMS service is de-registered.
-        assertNotNull(mImsMmTelManagerRegistrationCallback);
-        mImsMmTelManagerRegistrationCallback.onRegistered(0);
+        mImsRegistrationCallbackCaptor.getValue().onRegistered(0);
         mLooper.dispatchAll();
 
         // Now Wifi could be turned off actually.
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
         verify(mListener).onStopped(mClientModeManager);
@@ -1041,9 +1028,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         setUpSystemServiceForContext();
         mClientModeManager.stop();
         mLooper.dispatchAll();
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
@@ -1061,7 +1047,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mLooper.dispatchAll();
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
         verify(mListener).onStopped(mClientModeManager);
@@ -1089,9 +1074,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         setUpSystemServiceForContext();
         mClientModeManager.stop();
         mLooper.dispatchAll();
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         verify(mListener, never()).onStopped(any());
 
@@ -1110,7 +1094,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mLooper.dispatchAll();
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
         verify(mListener).onStopped(mClientModeManager);
@@ -1163,14 +1146,16 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mClientModeManager.setRole(ROLE_CLIENT_SCAN_ONLY, TEST_WORKSOURCE);
         mLooper.dispatchAll();
 
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
+        mImsRegistrationCallbackCaptor.getValue().onRegistered(
+                AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+        mLooper.dispatchAll();
+
         verify(mWifiNative).switchClientInterfaceToScanMode(TEST_INTERFACE_NAME, TEST_WORKSOURCE);
 
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         verify(mWifiMetrics).noteWifiOff(eq(true), eq(false), anyInt());
     }
 
@@ -1198,15 +1183,13 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
 
         // Not yet finish IMS deregistration.
         verify(mWifiNative, never()).switchClientInterfaceToScanMode(any(), any());
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         verify(mWifiMetrics, never()).noteWifiOff(anyBoolean(), anyBoolean(), anyInt());
 
         // Notify wifi service IMS service is de-registered.
-        assertNotNull(mImsMmTelManagerRegistrationCallback);
-        mImsMmTelManagerRegistrationCallback.onUnregistered(null);
+        mImsRegistrationCallbackCaptor.getValue().onUnregistered(null);
         assertNotNull(mImsNetworkCallback);
         mImsNetworkCallback.onLost(null);
         mLooper.dispatchAll();
@@ -1215,7 +1198,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         verify(mWifiNative).switchClientInterfaceToScanMode(TEST_INTERFACE_NAME, TEST_WORKSOURCE);
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         assertNull(mImsNetworkCallback);
         verify(mWifiMetrics).noteWifiOff(eq(true), eq(false), anyInt());
     }
@@ -1245,9 +1227,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
 
         // Not yet finish IMS deregistration.
         verify(mWifiNative, never()).switchClientInterfaceToScanMode(any(), any());
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         verify(mWifiMetrics, never()).noteWifiOff(anyBoolean(), anyBoolean(), anyInt());
 
@@ -1264,15 +1245,13 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         verify(mWifiMetrics, never()).noteWifiOff(anyBoolean(), anyBoolean(), anyInt());
 
         // Notify wifi service IMS service is de-registered.
-        assertNotNull(mImsMmTelManagerRegistrationCallback);
-        mImsMmTelManagerRegistrationCallback.onUnregistered(null);
+        mImsRegistrationCallbackCaptor.getValue().onUnregistered(null);
         mLooper.dispatchAll();
 
         // Now Wifi could be switched to scan mode actually.
         verify(mWifiNative).switchClientInterfaceToScanMode(TEST_INTERFACE_NAME, TEST_WORKSOURCE);
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         assertNull(mImsNetworkCallback);
         verify(mWifiMetrics).noteWifiOff(eq(true), eq(false), anyInt());
     }
@@ -1299,22 +1278,19 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
 
         // Not yet finish IMS deregistration.
         verify(mWifiNative, never()).switchClientInterfaceToScanMode(any(), any());
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
         verify(mWifiMetrics, never()).noteWifiOff(anyBoolean(), anyBoolean(), anyInt());
 
         // Notify wifi service IMS service is de-registered.
-        assertNotNull(mImsMmTelManagerRegistrationCallback);
-        mImsMmTelManagerRegistrationCallback.onRegistered(0);
+        mImsRegistrationCallbackCaptor.getValue().onRegistered(0);
         mLooper.dispatchAll();
 
         // Now Wifi could be switched to scan mode actually.
         verify(mWifiNative).switchClientInterfaceToScanMode(TEST_INTERFACE_NAME, TEST_WORKSOURCE);
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         verify(mWifiMetrics).noteWifiOff(eq(true), eq(false), anyInt());
     }
 
@@ -1339,9 +1315,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         verify(mWifiNative, never()).switchClientInterfaceToScanMode(any(), any());
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
 
         // 1/2 deferring time passed, should be still waiting for the callback.
@@ -1357,7 +1332,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         verify(mWifiNative).switchClientInterfaceToScanMode(TEST_INTERFACE_NAME, TEST_WORKSOURCE);
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         verify(mWifiMetrics).noteWifiOff(eq(true), eq(true), anyInt());
     }
 
@@ -1382,9 +1356,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mClientModeManager.setRole(ROLE_CLIENT_SCAN_ONLY, TEST_WORKSOURCE);
         mLooper.dispatchAll();
 
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
 
         mClientModeManager.setRole(ROLE_CLIENT_SCAN_ONLY, TEST_WORKSOURCE);
@@ -1403,7 +1376,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         verify(mWifiNative).switchClientInterfaceToScanMode(TEST_INTERFACE_NAME, TEST_WORKSOURCE);
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         verify(mWifiMetrics).noteWifiOff(eq(true), eq(true), anyInt());
     }
 
@@ -1436,9 +1408,8 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         mClientModeManager.setRole(ActiveModeManager.ROLE_CLIENT_PRIMARY, TEST_WORKSOURCE);
         mLooper.dispatchAll();
 
-        verify(mImsMmTelManager).registerImsRegistrationCallback(
-                any(Executor.class),
-                any(RegistrationManager.RegistrationCallback.class));
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
         verify(mImsMmTelManager, never()).unregisterImsRegistrationCallback(any());
 
         // should not register another listener.
@@ -1456,7 +1427,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
                 TEST_INTERFACE_NAME, TEST_WORKSOURCE);
         verify(mImsMmTelManager).unregisterImsRegistrationCallback(
                 any(RegistrationManager.RegistrationCallback.class));
-        assertNull(mImsMmTelManagerRegistrationCallback);
         verify(mWifiMetrics, never()).noteWifiOff(anyBoolean(), anyBoolean(), anyInt());
     }
 
@@ -1597,12 +1567,6 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
 
         mClientModeManager.setShouldReduceNetworkScore(false);
         verify(mClientModeImpl, times(2)).setShouldReduceNetworkScore(false);
-
-        mClientModeManager.onIdleModeChanged(true);
-        verify(mClientModeImpl).onIdleModeChanged(true);
-
-        mClientModeManager.onIdleModeChanged(false);
-        verify(mClientModeImpl).onIdleModeChanged(false);
     }
 
     @Test
@@ -1667,5 +1631,49 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
 
         // no role change, no reset
         verify(mClientModeImpl).setShouldReduceNetworkScore(false);
+    }
+
+    /**
+     * ClientMode stop properly with IMS deferring time and DSDS.
+     */
+    @Test
+    public void clientModeStopWithWifiOffDeferringTimeDSDS() throws Exception {
+        mSubscriptionInfoList.add(mActiveSubscriptionInfo2);
+        setUpVoWifiTest(true, TEST_WIFI_OFF_DEFERRING_TIME_MS);
+        // Also mock for the second sub
+        when(mImsMmTelManager2.isAvailable(anyInt(), anyInt())).thenReturn(true);
+
+        startClientInConnectModeAndVerifyEnabled();
+        reset(mContext, mListener);
+        setUpSystemServiceForContext();
+        mClientModeManager.stop();
+        mLooper.dispatchAll();
+
+        // Verify callbacks registered for both subs
+        verify(mImsMmTelManager).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor.capture());
+        verify(mImsMmTelManager2).registerImsRegistrationCallback(any(),
+                mImsRegistrationCallbackCaptor2.capture());
+
+        // Sub 1 handovers to LTE
+        mImsRegistrationCallbackCaptor.getValue().onRegistered(
+                AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+
+        // Wi-Fi should NOT stop yet as Sub 2 is still on WLAN
+        verify(mListener, never()).onStopped(any());
+
+        // Sub 2 handovers to LTE
+        mImsRegistrationCallbackCaptor2.getValue().onRegistered(
+                AccessNetworkConstants.TRANSPORT_TYPE_WWAN);
+        mLooper.dispatchAll();
+
+        // Now Wi-Fi could be turned off
+        verify(mImsMmTelManager).unregisterImsRegistrationCallback(
+                eq(mImsRegistrationCallbackCaptor.getValue()));
+        verify(mImsMmTelManager2).unregisterImsRegistrationCallback(
+                eq(mImsRegistrationCallbackCaptor2.getValue()));
+        when(mClientModeImpl.hasQuit()).thenReturn(true);
+        mClientModeManager.onClientModeImplQuit();
+        verify(mListener).onStopped(mClientModeManager);
     }
 }

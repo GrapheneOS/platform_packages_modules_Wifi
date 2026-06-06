@@ -17,6 +17,7 @@
 package android.net.wifi.p2p.nsd;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -53,9 +54,8 @@ public final class WifiP2pUsdBasedServiceResponse implements Parcelable {
      *
      * @param serviceProtocolType The service protocol type.
      * @param serviceSpecificInfo The service specific information.
-     * @hide
-     *
      */
+    @Hide
     public WifiP2pUsdBasedServiceResponse(int serviceProtocolType,
             @Nullable byte[] serviceSpecificInfo) {
         mServiceProtocolType = serviceProtocolType;

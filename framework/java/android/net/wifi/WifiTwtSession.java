@@ -15,6 +15,7 @@
  */
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.net.wifi.twt.TwtSession;
 import android.os.Binder;
 import android.os.Bundle;
@@ -28,9 +29,8 @@ import java.util.function.Consumer;
 
 /**
  * Implementation of the interface {@link TwtSession}
- *
- * @hide
  */
+@Hide
 public class WifiTwtSession implements TwtSession {
     private static final String TAG = "WifiTwtSession";
     public static final int MAX_TWT_SESSIONS = 8;

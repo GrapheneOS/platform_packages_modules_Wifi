@@ -26,6 +26,7 @@ import android.content.IntentFilter;
 import android.net.Uri;
 import android.net.wifi.WifiContext;
 import android.net.wifi.WifiManager;
+import android.net.wifi.util.Environment;
 import android.os.UserHandle;
 import android.provider.Browser;
 import android.text.SpannableString;
@@ -83,6 +84,7 @@ public class WifiDialogManager {
     private final @NonNull WifiContext mContext;
     private final @NonNull WifiThreadRunner mWifiThreadRunner;
     private final @NonNull FrameworkFacade mFrameworkFacade;
+    private final @NonNull FocusedDisplayRepository mFocusedDisplayRepository;
 
     private final BroadcastReceiver mBroadcastReceiver =
             new BroadcastReceiver() {
@@ -137,6 +139,7 @@ public class WifiDialogManager {
         mContext = context;
         mWifiThreadRunner = wifiThreadRunner;
         mFrameworkFacade = frameworkFacade;
+        mFocusedDisplayRepository = wifiInjector.getFocusedDisplayRepository();
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(Intent.ACTION_USER_PRESENT);
         intentFilter.addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
@@ -144,13 +147,13 @@ public class WifiDialogManager {
         if (SdkLevel.isAtLeastT()) {
             flags = Context.RECEIVER_EXPORTED;
         }
-        if (Flags.monitorIntentForAllUsers()) {
+        if (Flags.monitorIntentForAllUsers() && Environment.isSdkAtLeastC()) {
             if (SdkLevel.isAtLeastT()) {
                 mContext.registerReceiverForAllUsers(mBroadcastReceiver, intentFilter,
-                        null, wifiThreadRunner.getHandler(), flags);
+                        null, null, flags);
             } else {
                 mContext.registerReceiverForAllUsers(mBroadcastReceiver, intentFilter,
-                        null, wifiThreadRunner.getHandler());
+                        null, null);
             }
         } else {
             mContext.registerReceiver(mBroadcastReceiver, intentFilter, flags);
@@ -225,6 +228,13 @@ public class WifiDialogManager {
     }
 
     /**
+     * Returns the currently focused display ID.
+     */
+    public int getFocusedDisplayId() {
+        return mFocusedDisplayRepository.getFocusedDisplayId();
+    }
+
+    /**
      * Handle for launching and dismissing a dialog from any thread.
      */
     @ThreadSafe
@@ -278,14 +288,9 @@ public class WifiDialogManager {
     private class DialogHandleInternal {
         private int mDialogId = WifiManager.INVALID_DIALOG_ID;
         private @Nullable Intent mIntent;
-        private int mDisplayId = Display.DEFAULT_DISPLAY;
 
         void setIntent(@Nullable Intent intent) {
             mIntent = intent;
-        }
-
-        void setDisplayId(int displayId) {
-            mDisplayId = displayId;
         }
 
         /**
@@ -306,10 +311,11 @@ public class WifiDialogManager {
             // Collapse the QuickSettings since we can't show WifiDialog dialogs over it.
             mContext.sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
                     .putExtra(WifiManager.EXTRA_CLOSE_SYSTEM_DIALOGS_EXCEPT_WIFI, true));
-            if (SdkLevel.isAtLeastT() && mDisplayId != Display.DEFAULT_DISPLAY) {
+            int displayId = getFocusedDisplayId();
+            if (SdkLevel.isAtLeastT() && displayId != Display.DEFAULT_DISPLAY) {
                 try {
                     mContext.startActivityAsUser(mIntent,
-                            ActivityOptions.makeBasic().setLaunchDisplayId(mDisplayId).toBundle(),
+                            ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle(),
                             UserHandle.CURRENT);
                     launched = true;
                 } catch (Exception e) {
@@ -414,6 +420,8 @@ public class WifiDialogManager {
         @Nullable
         private String mNeutralButtonText;
         @Nullable
+        private String mPositiveButtonId;
+        @Nullable
         private SimpleDialogCallback mSimpleDialogCallback;
         @Nullable
         private WifiThreadRunner mCallbackThreadRunner;
@@ -483,6 +491,14 @@ public class WifiDialogManager {
         }
 
         /**
+         * Sets the name of the custom id to set the positive button view to.
+         */
+        public SimpleDialogBuilder setPositiveButtonId(@Nullable String id) {
+            mPositiveButtonId = id;
+            return this;
+        }
+
+        /**
          * Sets a callback to listen to the dialog response. The callback must be accompanied with a
          * WifiThreadRunner to run the response callbacks on.
          */
@@ -537,6 +553,9 @@ public class WifiDialogManager {
                     intent.putExtra(
                             WifiManager.EXTRA_DIALOG_NEUTRAL_BUTTON_TEXT, mNeutralButtonText);
                 }
+                if (mPositiveButtonId != null) {
+                    intent.putExtra(WifiManager.EXTRA_DIALOG_POSITIVE_BUTTON_ID, mPositiveButtonId);
+                }
             }
             return new DialogHandle(
                     new SimpleDialogHandle(
@@ -568,7 +587,6 @@ public class WifiDialogManager {
             } else {
                 mTitle = "<null_intent>";
             }
-            setDisplayId(Display.DEFAULT_DISPLAY);
             mCallback = callback;
             mCallbackThreadRunner = callbackThreadRunner;
         }
@@ -925,7 +943,6 @@ public class WifiDialogManager {
                 @Nullable String displayPin,
                 @Nullable String displayPassword,
                 int timeoutMs,
-                int displayId,
                 @Nullable P2pInvitationReceivedDialogCallback callback,
                 @Nullable WifiThreadRunner callbackThreadRunner) {
             Intent intent = getBaseLaunchIntent(WifiManager.DIALOG_TYPE_P2P_INVITATION_RECEIVED);
@@ -938,7 +955,6 @@ public class WifiDialogManager {
                         .putExtra(WifiManager.EXTRA_DIALOG_TIMEOUT_MS, timeoutMs);
                 setIntent(intent);
             }
-            setDisplayId(displayId);
             mCallback = callback;
             mCallbackThreadRunner = callbackThreadRunner;
         }
@@ -988,9 +1004,6 @@ public class WifiDialogManager {
      * @param displayPassword      Display Password, or {@code null} if no Password should be
      *                             displayed
      * @param timeoutMs            Timeout for the dialog in milliseconds. 0 indicates no timeout.
-     * @param displayId            The ID of the Display on which to place the dialog
-     *                             (Display.DEFAULT_DISPLAY
-     *                             refers to the default display)
      * @param callback             Callback to receive the dialog response.
      * @param callbackThreadRunner WifiThreadRunner to run the callback on.
      * @return DialogHandle        Handle for the dialog, or {@code null} if no dialog could
@@ -1005,7 +1018,6 @@ public class WifiDialogManager {
             @Nullable String displayPin,
             @Nullable String displayPassword,
             int timeoutMs,
-            int displayId,
             @Nullable P2pInvitationReceivedDialogCallback callback,
             @Nullable WifiThreadRunner callbackThreadRunner) {
         return new DialogHandle(
@@ -1016,7 +1028,6 @@ public class WifiDialogManager {
                         displayPin,
                         displayPassword,
                         timeoutMs,
-                        displayId,
                         callback,
                         callbackThreadRunner)
         );
@@ -1066,8 +1077,7 @@ public class WifiDialogManager {
         P2pInvitationSentDialogHandle(
                 @Nullable final String deviceName,
                 @Nullable final String displayPin,
-                @Nullable final String displayPassword,
-                int displayId) {
+                @Nullable final String displayPassword) {
             Intent intent = getBaseLaunchIntent(WifiManager.DIALOG_TYPE_P2P_INVITATION_SENT);
             if (intent != null) {
                 intent.putExtra(WifiManager.EXTRA_P2P_DEVICE_NAME, deviceName)
@@ -1075,7 +1085,6 @@ public class WifiDialogManager {
                         .putExtra(WifiManager.EXTRA_P2P_DISPLAY_PASSWORD, displayPassword);
                 setIntent(intent);
             }
-            setDisplayId(displayId);
         }
     }
 
@@ -1086,7 +1095,6 @@ public class WifiDialogManager {
      * @param displayPin           Display PIN, or {@code null} if no PIN should be displayed.
      * @param displayPassword      Display Password, or {@code null} if no Password should be
      *                             displayed.
-     * @param displayId            display ID
      * @return DialogHandle        Handle for the dialog, or {@code null} if no dialog could
      *                             be created.
      */
@@ -1095,9 +1103,8 @@ public class WifiDialogManager {
     public DialogHandle createP2pInvitationSentDialog(
             @Nullable String deviceName,
             @Nullable String displayPin,
-            @Nullable String displayPassword,
-            int displayId) {
+            @Nullable String displayPassword) {
         return new DialogHandle(new P2pInvitationSentDialogHandle(deviceName, displayPin,
-                displayPassword, displayId));
+                displayPassword));
     }
 }

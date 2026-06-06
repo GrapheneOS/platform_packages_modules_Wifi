@@ -41,6 +41,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -105,6 +106,7 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.stubbing.Answer;
 
+import java.io.PrintWriter;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -1242,6 +1244,13 @@ public class SupplicantStaIfaceHalHidlImplTest extends WifiBaseTest {
                 NativeUtil.macAddressToByteArray(BSSID), false, reasonCode);
         verify(mWifiMonitor).broadcastNetworkDisconnectionEvent(
                 eq(WLAN0_IFACE_NAME), eq(false), eq(reasonCode),
+                eq(TRANSLATED_SUPPLICANT_SSID.toString()), eq(BSSID));
+
+        mISupplicantStaIfaceCallback.onDisconnected(
+                NativeUtil.macAddressToByteArray(BSSID), false, 0);
+        verify(mWifiMonitor).broadcastNetworkDisconnectionEvent(
+                eq(WLAN0_IFACE_NAME), eq(false),
+                eq(SupplicantStaIfaceHal.StaIfaceReasonCode.RESERVED),
                 eq(TRANSLATED_SUPPLICANT_SSID.toString()), eq(BSSID));
     }
 
@@ -2517,7 +2526,7 @@ public class SupplicantStaIfaceHalHidlImplTest extends WifiBaseTest {
         executeAndValidateInitializationSequenceV1_3();
         assertTrue(mDut.connectToNetwork(WLAN0_IFACE_NAME, config));
 
-        verify(mPmkCacheManager, never()).add(any(), anyInt(), any(), anyLong(), any());
+        verify(mPmkCacheManager, never()).add(any(), anyInt(), any(), anyLong(), any(), any());
         verify(mSupplicantStaNetworkMock, never()).setPmkCache(any(ArrayList.class));
         verify(mISupplicantStaIfaceCallbackV13, never()).onPmkCacheAdded(
                 anyLong(), any(ArrayList.class));
@@ -4008,5 +4017,26 @@ public class SupplicantStaIfaceHalHidlImplTest extends WifiBaseTest {
         verify(mWifiMonitor).broadcastAuthenticationFailureEvent(
                 eq(WLAN0_IFACE_NAME), eq(WifiManager.ERROR_AUTH_FAILURE_WRONG_PSWD), eq(-1),
                 eq(TRANSLATED_SUPPLICANT_SSID.toString()), eq(MacAddress.fromString(BSSID)));
+    }
+
+    /**
+     * Test that we can call {@link SupplicantStaIfaceHalHidlImpl#dump(PrintWriter)}
+     */
+    @Test
+    public void testDump() {
+        PrintWriter pw = mock(PrintWriter.class);
+        mDut.dump(pw);
+        verify(pw, atLeastOnce()).println(anyString());
+    }
+
+    @Test
+    public void testGetPmkid() throws Exception {
+        mDut.mPmkCacheManager = mPmkCacheManager;
+        MacAddress bssid = MacAddress.fromString(BSSID);
+        byte[] pmkid = new byte[]{0x01, 0x02, 0x03, 0x04};
+        when(mPmkCacheManager.getPmkid(bssid)).thenReturn(pmkid);
+
+        assertArrayEquals(pmkid, mDut.getPmkid(bssid));
+        verify(mPmkCacheManager).getPmkid(bssid);
     }
 }

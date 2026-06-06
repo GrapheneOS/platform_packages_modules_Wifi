@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -31,8 +32,6 @@ import java.util.Objects;
 
 /**
  * Vendor-provided data for HAL configuration.
- *
- * @hide
  */
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
 @SystemApi
@@ -52,7 +51,7 @@ public final class OuiKeyedData implements Parcelable {
     /**
      * Get the OUI for this object.
      *
-     * <p>See {@link Builder#Builder(int, PersistableBundle)}}
+     * <p>See {@link Builder#Builder(int, PersistableBundle)}
      */
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public int getOui() {
@@ -62,7 +61,7 @@ public final class OuiKeyedData implements Parcelable {
     /**
      * Get the data for this object.
      *
-     * <p>See {@link Builder#Builder(int, PersistableBundle)}}
+     * <p>See {@link Builder#Builder(int, PersistableBundle)}
      */
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public @NonNull PersistableBundle getData() {
@@ -78,8 +77,8 @@ public final class OuiKeyedData implements Parcelable {
      * Validate the parameters in this instance.
      *
      * @return true if all parameters are valid, false otherwise
-     * @hide
      */
+    @Hide
     public boolean validate() {
         return validateOui(mOui) && (getData() != null);
     }
@@ -118,7 +117,7 @@ public final class OuiKeyedData implements Parcelable {
         dest.writePersistableBundle(mData);
     }
 
-    /** @hide */
+    @Hide
     OuiKeyedData(@NonNull Parcel in) {
         this.mOui = in.readInt();
         this.mData = in.readPersistableBundle();

@@ -21,6 +21,7 @@ import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 import static com.android.ranging.flags.Flags.FLAG_RANGING_RTT_ENABLED;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -43,6 +44,7 @@ import com.android.wifi.flags.Flags;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -56,7 +58,8 @@ import java.util.Objects;
  * {@link PublishDiscoverySession#updatePublish(PublishConfig)}.
  */
 public final class PublishConfig implements Parcelable {
-    /** @hide */
+
+    @Hide
     @IntDef({
             PUBLISH_TYPE_UNSOLICITED, PUBLISH_TYPE_SOLICITED })
     @Retention(RetentionPolicy.SOURCE)
@@ -80,25 +83,25 @@ public final class PublishConfig implements Parcelable {
      */
     public static final int PUBLISH_TYPE_SOLICITED = 1;
 
-    /** @hide */
+    @Hide
     public final byte[] mServiceName;
 
-    /** @hide */
+    @Hide
     public final byte[] mServiceSpecificInfo;
 
-    /** @hide */
+    @Hide
     public final byte[] mMatchFilter;
 
-    /** @hide */
+    @Hide
     public final int mPublishType;
 
-    /** @hide */
+    @Hide
     public final int mTtlSec;
 
-    /** @hide */
+    @Hide
     public final boolean mEnableTerminateNotification;
 
-    /** @hide */
+    @Hide
     public final boolean mEnableRanging;
 
     private final boolean mEnableInstantMode;
@@ -111,18 +114,21 @@ public final class PublishConfig implements Parcelable {
 
     private final boolean mIsSuspendable;
 
+    private final boolean mOffloadPairingEnabled;
+
     private final List<OuiKeyedData> mVendorData;
 
-    /** @hide */
+    @Hide
     public final boolean mEnablePeriodicRangingResults;
 
-    /** @hide */
+    @Hide
     public PublishConfig(byte[] serviceName, byte[] serviceSpecificInfo, byte[] matchFilter,
             int publishType, int ttlSec, boolean enableTerminateNotification,
             boolean enableRanging, boolean enableInstantMode, @WifiScanner.WifiBand int
             band, WifiAwareDataPathSecurityConfig securityConfig,
             AwarePairingConfig pairingConfig, boolean isSuspendable,
-            @NonNull List<OuiKeyedData> vendorData, boolean enablePeriodicRangingResults) {
+            @NonNull List<OuiKeyedData> vendorData, boolean enablePeriodicRangingResults,
+            boolean offloadPairingEnabled) {
         mServiceName = serviceName;
         mServiceSpecificInfo = serviceSpecificInfo;
         mMatchFilter = matchFilter;
@@ -137,6 +143,7 @@ public final class PublishConfig implements Parcelable {
         mIsSuspendable = isSuspendable;
         mVendorData = vendorData;
         mEnablePeriodicRangingResults = enablePeriodicRangingResults;
+        mOffloadPairingEnabled = offloadPairingEnabled;
     }
 
     @Override
@@ -158,7 +165,8 @@ public final class PublishConfig implements Parcelable {
                 + ", mSecurityConfig" + mSecurityConfig
                 + ", mPairingConfig" + mPairingConfig
                 + ", mIsSuspendable=" + mIsSuspendable
-                + ", mVendorData=" + mVendorData + "]"
+                + ", mVendorData=" + mVendorData
+                + ", mOffloadPairingEnabled=" + mOffloadPairingEnabled + "]"
                 + ", mEnablePeriodicRangingResults=" + mEnablePeriodicRangingResults;
     }
 
@@ -183,6 +191,7 @@ public final class PublishConfig implements Parcelable {
         dest.writeBoolean(mIsSuspendable);
         dest.writeList(mVendorData);
         dest.writeBoolean(mEnablePeriodicRangingResults);
+        dest.writeBoolean(mOffloadPairingEnabled);
     }
 
     @NonNull
@@ -210,11 +219,12 @@ public final class PublishConfig implements Parcelable {
             boolean isSuspendable = in.readBoolean();
             List<OuiKeyedData> vendorData = ParcelUtil.readOuiKeyedDataList(in);
             boolean enablePeriodicRangingResults = in.readBoolean();
+            boolean offloadPairingEnabled = in.readBoolean();
 
             return new PublishConfig(serviceName, ssi, matchFilter, publishType, ttlSec,
                     enableTerminateNotification, enableRanging, enableInstantMode,
                     band, securityConfig, pairingConfig, isSuspendable, vendorData,
-                    enablePeriodicRangingResults);
+                    enablePeriodicRangingResults, offloadPairingEnabled);
         }
     };
 
@@ -242,7 +252,8 @@ public final class PublishConfig implements Parcelable {
                 && mIsSuspendable == lhs.mIsSuspendable
                 && Objects.equals(mSecurityConfig, lhs.mSecurityConfig)
                 && Objects.equals(mPairingConfig, lhs.mPairingConfig)
-                && Objects.equals(mVendorData, lhs.mVendorData);
+                && Objects.equals(mVendorData, lhs.mVendorData)
+                && mOffloadPairingEnabled == lhs.mOffloadPairingEnabled;
     }
 
     @Override
@@ -250,15 +261,14 @@ public final class PublishConfig implements Parcelable {
         return Objects.hash(Arrays.hashCode(mServiceName), Arrays.hashCode(mServiceSpecificInfo),
                 Arrays.hashCode(mMatchFilter), mPublishType, mTtlSec, mEnableTerminateNotification,
                 mEnableRanging, mEnableInstantMode, mBand, mSecurityConfig, mPairingConfig,
-                mIsSuspendable, mVendorData, mEnablePeriodicRangingResults);
+                mIsSuspendable, mVendorData, mEnablePeriodicRangingResults, mOffloadPairingEnabled);
     }
 
     /**
      * Verifies that the contents of the PublishConfig are valid. Otherwise
      * throws an IllegalArgumentException.
-     *
-     * @hide
      */
+    @Hide
     public void assertValid(Characteristics characteristics, boolean rttSupported)
             throws IllegalArgumentException {
         WifiAwareUtils.validateServiceName(mServiceName);
@@ -310,7 +320,8 @@ public final class PublishConfig implements Parcelable {
                     & mSecurityConfig.getCipherSuite()) == 0) {
                 throw new IllegalArgumentException("Unsupported cipher suite");
             }
-            if (mPairingConfig != null && !characteristics.isAwarePairingSupported()) {
+            if ((mPairingConfig != null || mOffloadPairingEnabled)
+                    && !characteristics.isAwarePairingSupported()) {
                 throw new IllegalArgumentException("Aware Pairing is not supported");
             }
             if (mPairingConfig != null && !mPairingConfig.assertValid(characteristics)) {
@@ -370,10 +381,32 @@ public final class PublishConfig implements Parcelable {
     }
 
     /**
+     * Get whether framework offloaded pairing is enabled for this publish config.
+     *
+     * <p>If this is enabled, the wifi framework will attempt to perform Wi-Fi Aware pairing
+     * automatically before starting the NAN datapath. When pairing happens for the first time, user
+     * authorization may be required (such as entering a pincode or password on the system UI).
+     *
+     * <p>As a result, apps are highly recommended to increase their connection timeout to at least
+     * 30 seconds when starting a datapath with this field enabled. Additionally, if the app is
+     * using framework offloaded pairing, the framework will override the {@link AwarePairingConfig}
+     * with a framework managed configuration.
+     *
+     * @return true if framework offloaded pairing is enabled, false otherwise.
+     */
+    @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public boolean isFrameworkOffloadedPairingEnabled() {
+        if (!SdkLevel.isAtLeastU()) {
+            throw new UnsupportedOperationException();
+        }
+        return mOffloadPairingEnabled;
+    }
+
+    /**
      * Check if suspension is supported for this publish session.
      * @see Builder#setSuspendable(boolean)
      * @return true for supported, false otherwise.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     @SystemApi
@@ -389,7 +422,6 @@ public final class PublishConfig implements Parcelable {
      * Builder#setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -406,7 +438,6 @@ public final class PublishConfig implements Parcelable {
      * Check if periodic ranging reporting is enabled for publish session
      * @see Builder#setPeriodicRangingResultsEnabled(boolean)
      * @return true for enabled, false otherwise.
-     * @hide
      */
     @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
     @SystemApi
@@ -432,6 +463,38 @@ public final class PublishConfig implements Parcelable {
         private boolean mIsSuspendable = false;
         private @NonNull List<OuiKeyedData> mVendorData = Collections.emptyList();
         private boolean mEnablePeriodicRangingResults = false;
+        private boolean mOffloadPairingEnabled = false;
+
+        /**
+         * Constructor to build a {@link Builder} based on an existing {@link PublishConfig}.
+         */
+        @Hide
+        public Builder(@NonNull PublishConfig config) {
+            Objects.requireNonNull(config, "config is null");
+            mServiceName = config.mServiceName;
+            mServiceSpecificInfo = config.mServiceSpecificInfo;
+            mMatchFilter = config.mMatchFilter;
+            mPublishType = config.mPublishType;
+            mTtlSec = config.mTtlSec;
+            mEnableTerminateNotification = config.mEnableTerminateNotification;
+            mEnableRanging = config.mEnableRanging;
+            mEnableInstantMode = config.mEnableInstantMode;
+            mBand = config.mBand;
+            mSecurityConfig = config.mSecurityConfig;
+            mPairingConfig = config.mPairingConfig;
+            mIsSuspendable = config.mIsSuspendable;
+            if (config.mVendorData != null) {
+                mVendorData = new ArrayList<>(config.mVendorData);
+            }
+            mEnablePeriodicRangingResults = config.mEnablePeriodicRangingResults;
+            mOffloadPairingEnabled = config.mOffloadPairingEnabled;
+        }
+
+        /**
+         * Default constructor.
+         */
+        public Builder() {
+        }
 
         /**
          * Specify the service name of the publish session. The actual on-air
@@ -563,8 +626,8 @@ public final class PublishConfig implements Parcelable {
         /**
          * Configure whether the publish discovery session supports ranging and allows peers to
          * measure distance to it. This API is used in conjunction with
-         * {@link SubscribeConfig.Builder#setMinDistanceMm(int)} and
-         * {@link SubscribeConfig.Builder#setMaxDistanceMm(int)} to specify a minimum and/or
+         * {@link SubscribeConfig.Builder#setEgressDistanceMm(int)} and
+         * {@link SubscribeConfig.Builder#setIngressDistanceMm(int)} to specify a minimum and/or
          * maximum distance at which discovery will be triggered.
          * <p>
          * Optional. Disabled by default - i.e. any peer attempt to measure distance to this device
@@ -600,7 +663,6 @@ public final class PublishConfig implements Parcelable {
          *
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
         @FlaggedApi(FLAG_RANGING_RTT_ENABLED)
         @SystemApi
@@ -690,6 +752,33 @@ public final class PublishConfig implements Parcelable {
         }
 
         /**
+         * Configure whether to enable framework offloaded auto-pairing for this publish session.
+         *
+         * <p>If this is enabled, the wifi framework will attempt to perform Wi-Fi Aware pairing
+         * automatically before starting the NAN datapath. When pairing happens for the first time,
+         * user authorization may be required (such as entering a pincode or password on the system
+         * UI).
+         *
+         * <p>As a result, apps are highly recommended to increase their connection timeout to at
+         * least 30 seconds when starting a datapath with this field enabled. Additionally, if the
+         * app is using framework offloaded pairing, the framework will override the {@link
+         * AwarePairingConfig} with a framework managed configuration.
+         *
+         * @param enabled If true, enable framework offloaded auto-pairing.
+         * @return the current {@link Builder} builder, enabling chaining of builder methods.
+         */
+        @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        @NonNull
+        public Builder setFrameworkOffloadedPairingEnabled(boolean enabled) {
+            if (!SdkLevel.isAtLeastU()) {
+                throw new UnsupportedOperationException();
+            }
+            mOffloadPairingEnabled = enabled;
+            return this;
+        }
+
+        /**
          * Specify whether to configure the publish discovery session to be suspendable. This API
          * doesn't suspend the session, it allows it to be suspended and resumed in the future using
          * {@link DiscoverySession#suspend()} and {@link DiscoverySession#resume()} respectively.
@@ -706,7 +795,6 @@ public final class PublishConfig implements Parcelable {
          *
          * @see DiscoverySession#suspend()
          * @see DiscoverySession#resume()
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         @RequiresPermission(value = MANAGE_WIFI_NETWORK_SELECTION)
@@ -726,7 +814,6 @@ public final class PublishConfig implements Parcelable {
          * @param vendorData List of {@link OuiKeyedData} containing the vendor-provided
          *     configuration data. Note that multiple elements with the same OUI are allowed.
          * @return Builder for chaining.
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -751,7 +838,7 @@ public final class PublishConfig implements Parcelable {
             return new PublishConfig(mServiceName, mServiceSpecificInfo, mMatchFilter, mPublishType,
                     mTtlSec, mEnableTerminateNotification, mEnableRanging, mEnableInstantMode,
                     mBand, mSecurityConfig, mPairingConfig, mIsSuspendable, mVendorData,
-                    mEnablePeriodicRangingResults);
+                    mEnablePeriodicRangingResults, mOffloadPairingEnabled);
         }
     }
 }

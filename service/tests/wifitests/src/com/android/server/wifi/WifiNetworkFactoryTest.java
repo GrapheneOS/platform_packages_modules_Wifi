@@ -21,8 +21,8 @@ import static android.net.wifi.WifiManager.STATUS_LOCAL_ONLY_CONNECTION_FAILURE_
 import static android.net.wifi.WifiManager.STATUS_LOCAL_ONLY_CONNECTION_FAILURE_USER_REJECT;
 
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.mockitoSession;
-import static com.android.server.wifi.WifiNetworkFactory.PERIODIC_SCAN_INTERVAL_MS;
 import static com.android.server.wifi.TestUtil.createCapabilityBitset;
+import static com.android.server.wifi.WifiNetworkFactory.PERIODIC_SCAN_INTERVAL_MS;
 import static com.android.server.wifi.util.NativeUtil.addEnclosingQuotes;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -49,6 +49,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.validateMockitoUsage;
 import static org.mockito.Mockito.verify;
@@ -75,6 +76,7 @@ import android.net.NetworkProvider;
 import android.net.NetworkRequest;
 import android.net.NetworkSpecifier;
 import android.net.wifi.ILocalOnlyConnectionStatusListener;
+import android.net.wifi.ILocalOnlyDisconnectionStatusListener;
 import android.net.wifi.INetworkRequestMatchCallback;
 import android.net.wifi.INetworkRequestUserSelectionCallback;
 import android.net.wifi.ScanResult;
@@ -187,6 +189,10 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
     @Mock ClientModeImplMonitor mCmiMonitor;
     @Mock MultiInternetManager mMultiInternetManager;
     @Mock ILocalOnlyConnectionStatusListener mLocalOnlyConnectionStatusListener;
+    @Mock
+    ILocalOnlyDisconnectionStatusListener mLocalOnlyDisconnectionStatusListener;
+    @Mock
+    ILocalOnlyDisconnectionStatusListener mLocalOnlyDisconnectionStatusListener2;
     private @Mock IBinder mBinder;
     private @Mock ClientModeManager mPrimaryClientModeManager;
     private @Mock WifiGlobals mWifiGlobals;
@@ -338,6 +344,8 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // Setup with wifi on.
         mWifiNetworkFactory.enableVerboseLogging(true);
         when(mLocalOnlyConnectionStatusListener.asBinder()).thenReturn(mBinder);
+        when(mLocalOnlyDisconnectionStatusListener.asBinder()).thenReturn(mBinder);
+        when(mLocalOnlyDisconnectionStatusListener2.asBinder()).thenReturn(mBinder);
     }
 
     /**
@@ -408,7 +416,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
     @Test
     public void testHandleAcceptNetworkRequestFromWithUnsupportedSpecifier() throws Exception {
         // Attach an unsupported specifier.
-        mNetworkCapabilities.setNetworkSpecifier(mock(NetworkSpecifier.class));
+        mNetworkCapabilities.setNetworkSpecifier(spy(NetworkSpecifier.class));
         mNetworkRequest = new NetworkRequest.Builder()
                 .setCapabilities(mNetworkCapabilities)
                 .build();
@@ -713,6 +721,63 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
     }
 
+    @Test
+    public void testHandleNetworkRequestWithSpecifier_PolicyRestrictedNetwork() {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(any())).thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        mWifiNetworkFactory.needNetworkFor(mNetworkRequest);
+
+        // Specific request should be ignored, scan not triggered, UI not started.
+        verify(mWifiScanner, never()).startScan(any(), any(), any(), any());
+        verify(mContext, never()).startActivityAsUser(any(), any());
+    }
+
+    @Test
+    public void testHandleNetworkRequestWithSpecifier_PolicyRestrictedNetworkAllowManaged() {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                        argThat(config -> config == null || !config.isManaged())))
+                .thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        WifiNetworkSpecifier specifier =
+                (WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier();
+        specifier.wifiConfiguration.setManaged(true);
+
+        mWifiNetworkFactory.needNetworkFor(mNetworkRequest);
+
+        // Since the request is managed, it should not be blocked: scan triggered
+        // and UI started.
+        verify(mWifiScanner).startScan(any(), any(), any(), any());
+        validateUiStartParams(true);
+    }
+
+    @Test
+    public void testAcceptNetworkRequest_PolicyRestrictedNetwork() {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(any())).thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        assertFalse(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+    }
+
+    @Test
+    public void testAcceptNetworkRequest_PolicyRestrictedNetworkAllowManaged() {
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                        argThat(config -> config == null || !config.isManaged())))
+                .thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        WifiNetworkSpecifier specifier =
+                (WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier();
+        specifier.wifiConfiguration.setManaged(true);
+
+        assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+    }
+
     /**
      * Verify handling of new network request with network specifier.
      */
@@ -753,10 +818,18 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
     @Test
     public void testHandleNetworkRequestWithUnsupportedSpecifier() throws Exception {
         // Attach an unsupported specifier.
-        mNetworkCapabilities.setNetworkSpecifier(mock(NetworkSpecifier.class));
+        mNetworkCapabilities.setNetworkSpecifier(spy(NetworkSpecifier.class));
         mNetworkRequest = new NetworkRequest.Builder()
                 .setCapabilities(mNetworkCapabilities)
                 .build();
+
+        if (mNetworkCapabilities.getNetworkSpecifier() == null) {
+            throw new IllegalArgumentException();
+        }
+
+        if (mNetworkRequest.getNetworkSpecifier() == null) {
+            throw new IllegalArgumentException();
+        }
 
         // Ignore the request, but don't release it.
         mWifiNetworkFactory.needNetworkFor(mNetworkRequest);
@@ -917,6 +990,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Cancel the alarm set for the next scan.
         verify(mAlarmManager).cancel(mPeriodicScanListenerArgumentCaptor.getValue());
+        verify(mWifiScanner).stopScan(any());
     }
 
 
@@ -1706,7 +1780,6 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
      */
     @Test
     public void testNetworkSpecifierHandleUserSelectionReject() throws Exception {
-        when(mFeatureFlags.localOnlyConnectionOptimization()).thenReturn(true);
         sendNetworkRequestAndSetupForUserSelection();
         mWifiNetworkFactory.addLocalOnlyConnectionStatusListener(mLocalOnlyConnectionStatusListener,
                 TEST_PACKAGE_NAME_1, null);
@@ -1830,6 +1903,136 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
                 eq(STATUS_LOCAL_ONLY_CONNECTION_FAILURE_AUTHENTICATION));
     }
 
+    @Test
+    public void testConnectedAppName() throws Exception {
+        // Setup a successful connection
+        mockPackageImportance(TEST_PACKAGE_NAME_1, true, true);
+        // Mock PackageManager to return a specific app name
+        ApplicationInfo applicationInfo = new ApplicationInfo();
+        when(mPackageManager.getApplicationInfoAsUser(
+                eq(TEST_PACKAGE_NAME_1), anyInt(), any())).thenReturn(applicationInfo);
+        when(mPackageManager.getApplicationLabel(eq(applicationInfo))).thenReturn(TEST_APP_NAME);
+
+        // Connect to request 1
+        sendNetworkRequestAndSetupForConnectionStatus(TEST_SSID_1);
+        // Send network connection success indication.
+        assertNotNull(mSelectedNetwork);
+        mWifiNetworkFactory.handleConnectionAttemptEnded(
+                WifiMetrics.ConnectionEvent.FAILURE_NONE, mSelectedNetwork, TEST_BSSID_1,
+                WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
+        // Resend the request from a fg service (should be accepted since it is already connected).
+        assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+
+        // Verify that getConnectedAppName returns the correct app name
+        assertEquals(TEST_APP_NAME, mWifiNetworkFactory.getConnectedAppName());
+
+        // Disconnect the network and verify that getConnectedAppName returns an empty string
+        mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
+        mLooper.dispatchAll();
+        assertEquals("", mWifiNetworkFactory.getConnectedAppName());
+    }
+
+    @Test
+    public void testIsConnectedToConfig() throws Exception {
+        // Setup a successful connection
+        mockPackageImportance(TEST_PACKAGE_NAME_1, true, true);
+        // Connect to request 1
+        sendNetworkRequestAndSetupForConnectionStatus(TEST_SSID_1);
+        // Send network connection success indication.
+        assertNotNull(mSelectedNetwork);
+        mWifiNetworkFactory.handleConnectionAttemptEnded(
+                WifiMetrics.ConnectionEvent.FAILURE_NONE, mSelectedNetwork, TEST_BSSID_1,
+                WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
+        // Resend the request from a fg service (should be accepted since it is already connected).
+        assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+
+        // test isConnectedToConfig on the matching case
+        WifiConfiguration wcmNetwork = new WifiConfiguration(mSelectedNetwork);
+        wcmNetwork.shared = false;
+        wcmNetwork.fromWifiNetworkSpecifier = true;
+        wcmNetwork.ephemeral = true;
+        assertTrue(mWifiNetworkFactory.isConnectedToConfig(wcmNetwork));
+
+        // test failure cases
+        WifiConfiguration config = new WifiConfiguration(wcmNetwork);
+        config.fromWifiNetworkSpecifier = false;
+        assertFalse("config not from network specifier should not match",
+                mWifiNetworkFactory.isConnectedToConfig(config));
+
+        config = new WifiConfiguration(wcmNetwork);
+        config.SSID = TEST_SSID_4;
+        assertFalse("config with different profile key should not match",
+                mWifiNetworkFactory.isConnectedToConfig(config));
+    }
+
+    @Test
+    public void testLocalOnlyDisconnectionStatusListener() throws Exception {
+        mWifiNetworkFactory.addLocalOnlyDisconnectionStatusListener(
+                mLocalOnlyDisconnectionStatusListener, TEST_PACKAGE_NAME_1);
+        mWifiNetworkFactory.addLocalOnlyDisconnectionStatusListener(
+                mLocalOnlyDisconnectionStatusListener2, TEST_PACKAGE_NAME_2);
+
+        // Mock a disconnect without any connections and verify no listeners are triggered
+        mWifiNetworkFactory.onDisconnectionExpected(
+                WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API, true);
+        verify(mLocalOnlyDisconnectionStatusListener, never()).onDisconnectionStatus(
+                any(), anyBoolean(), anyInt());
+        verify(mLocalOnlyDisconnectionStatusListener2, never()).onDisconnectionStatus(
+                any(), anyBoolean(), anyInt());
+
+        // Setup a successful connection
+        mockPackageImportance(TEST_PACKAGE_NAME_1, true, true);
+        // Connect to request 1
+        sendNetworkRequestAndSetupForConnectionStatus(TEST_SSID_1);
+        // Send network connection success indication.
+        assertNotNull(mSelectedNetwork);
+        mWifiNetworkFactory.handleConnectionAttemptEnded(
+                WifiMetrics.ConnectionEvent.FAILURE_NONE, mSelectedNetwork, TEST_BSSID_1,
+                WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
+        // Resend the request from a fg service (should be accepted since it is already connected).
+        assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+
+        // Now mock a disconnect and verify the correct listener is triggered
+        mWifiNetworkFactory.onDisconnectionExpected(
+                WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API, true);
+        verify(mLocalOnlyDisconnectionStatusListener).onDisconnectionStatus(
+                eq((WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier()), eq(true),
+                eq(WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API));
+        verify(mLocalOnlyDisconnectionStatusListener2, never()).onDisconnectionStatus(
+                any(), anyBoolean(), anyInt());
+
+    }
+
+    @Test
+    public void testOnDisconnectionExpectedTriggersCallbackOnlyOnce() throws Exception {
+        // Setup a successful connection
+        mockPackageImportance(TEST_PACKAGE_NAME_1, true, true);
+        // Connect to request 1
+        sendNetworkRequestAndSetupForConnectionStatus(TEST_SSID_1);
+        // Send network connection success indication.
+        assertNotNull(mSelectedNetwork);
+        mWifiNetworkFactory.handleConnectionAttemptEnded(
+                WifiMetrics.ConnectionEvent.FAILURE_NONE, mSelectedNetwork, TEST_BSSID_1,
+                WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
+        // Resend the request from a fg service (should be accepted since it is already connected).
+        assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+        mWifiNetworkFactory.addLocalOnlyDisconnectionStatusListener(
+                mLocalOnlyDisconnectionStatusListener, TEST_PACKAGE_NAME_1);
+
+        // Now mock a disconnect and verify the correct listener is triggered
+        mWifiNetworkFactory.onDisconnectionExpected(
+                WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API, true);
+        verify(mLocalOnlyDisconnectionStatusListener).onDisconnectionStatus(
+                eq((WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier()), eq(true),
+                eq(WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API));
+
+        // Now mock another disconnect and verify the correct listener is not triggered
+        mWifiNetworkFactory.onDisconnectionExpected(
+                WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_UNKNOWN, false);
+        verify(mLocalOnlyDisconnectionStatusListener, never()).onDisconnectionStatus(
+                any(), anyBoolean(), eq(WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_UNKNOWN));
+    }
+
     /**
      * Verify handling of connection failure to a different network.
      */
@@ -1926,6 +2129,33 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Now release the active network request.
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
+
+        verify(mWifiMetrics).incrementNetworkRequestApiNumConnectSuccessOnPrimaryIface();
+        // Ensure that we toggle auto-join state.
+        verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(true);
+        verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
+    }
+
+
+    /**
+     * Verify handling of connection success then disconnection.
+     */
+    @Test
+    public void testNetworkSpecifierHandleConnectionSuccessAndDisconnect() throws Exception {
+        sendNetworkRequestAndSetupForConnectionStatus();
+
+        // Send network connection success indication.
+        assertNotNull(mSelectedNetwork);
+        mWifiNetworkFactory.handleConnectionAttemptEnded(
+                WifiMetrics.ConnectionEvent.FAILURE_NONE, mSelectedNetwork, TEST_BSSID_1,
+                WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
+
+        // Verify that we sent the connection success callback.
+        verify(mNetworkRequestMatchCallback).onUserSelectionConnectSuccess(
+                argThat(new WifiConfigMatcher(mSelectedNetwork)));
+
+        // Now release the active network request.
+        mWifiNetworkFactory.teardownForConnectedNetwork();
 
         verify(mWifiMetrics).incrementNetworkRequestApiNumConnectSuccessOnPrimaryIface();
         // Ensure that we toggle auto-join state.
@@ -2432,6 +2662,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mNetworkRequestMatchCallback, atLeastOnce()).asBinder();
         verify(mWifiScanner, times(2)).getSingleScanResults();
         verify(mWifiScanner, times(2)).startScan(any(), any(), any(), any());
+        verify(mWifiScanner).stopScan(any());
         verify(mConnectivityManager).declareNetworkRequestUnfulfillable(eq(oldRequest));
 
         // Remove the stale request1 & ensure nothing happens.
@@ -2443,6 +2674,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Remove the active request2.
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
+        verify(mWifiScanner, times(2)).stopScan(any());
     }
 
     /**
@@ -2482,12 +2714,13 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // Remove the stale request1 & ensure nothing happens.
         mWifiNetworkFactory.releaseNetworkFor(oldRequest);
 
+        // Remove the active request2.
+        mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
+
+        verify(mWifiScanner, times(2)).stopScan(any());
         // verify(mWifiConnectivityManager, times(2)).isStaConcurrencyForMultiInternetEnabled();
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager, mNetworkRequestMatchCallback);
-
-        // Remove the active request2.
-        mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
     }
 
     /**
@@ -2525,6 +2758,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // Remove the active request2 & ensure auto-join is re-enabled.
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
 
+        verify(mWifiScanner, times(2)).stopScan(any());
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
         verify(mActiveModeWarden).removeClientModeManager(any());
     }
@@ -2562,6 +2796,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         mWifiNetworkFactory.releaseNetworkFor(oldRequest);
         verify(mClientModeManager).disconnect();
         verify(mClientModeManager, times(3)).getRole();
+        verify(mWifiScanner).stopScan(any());
 
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
@@ -2572,6 +2807,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mClientModeManager, times(3)).getRole();
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
         verify(mActiveModeWarden).removeClientModeManager(any());
+        verify(mWifiScanner, times(2)).stopScan(any());
 
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
@@ -2633,6 +2869,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
 
         // verify(mWifiConnectivityManager, times(4)).isStaConcurrencyForMultiInternetEnabled();
+        verify(mWifiScanner, times(1)).stopScan(any());
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
 
@@ -2642,6 +2879,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mClientModeManager, times(6)).getRole();
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
         verify(mActiveModeWarden).removeClientModeManager(any());
+        verify(mWifiScanner, times(1)).stopScan(any());
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
     }
@@ -2670,6 +2908,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         mLooper.dispatchAll();
         // cancel periodic scans.
         verify(mAlarmManager).cancel(mPeriodicScanListenerArgumentCaptor.getValue());
+        verify(mWifiScanner).stopScan(any());
 
         // we shouldn't disconnect/re-enable auto-join until the connected request is released.
         verify(mWifiConnectivityManager, never()).setSpecificNetworkRequestInProgress(false);
@@ -2682,6 +2921,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mClientModeManager, times(3)).getRole();
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
         verify(mActiveModeWarden).removeClientModeManager(any());
+        verify(mWifiScanner, times(1)).stopScan(any());
 
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
@@ -2690,6 +2930,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         mNetworkRequest.networkCapabilities.setNetworkSpecifier(specifier2);
         mWifiNetworkFactory.releaseNetworkFor(mNetworkRequest);
 
+        verify(mWifiScanner, times(1)).stopScan(any());
         verifyNoMoreInteractions(mWifiConnectivityManager, mWifiScanner, mClientModeManager,
                 mAlarmManager);
     }
@@ -2708,6 +2949,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // 1. Cancel the scan timer.
         mInOrder.verify(mAlarmManager).cancel(
                 mPeriodicScanListenerArgumentCaptor.getValue());
+        mInOrder.verify(mWifiScanner).stopScan(any());
         // 2. Simulate the scan results from an ongoing scan, ensure no more scans are scheduled.
         mScanListenerArgumentCaptor.getValue().onResults(mTestScanDatas);
 
@@ -2733,6 +2975,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         // Cancel the scan timer on release.
         mInOrder.verify(mAlarmManager).cancel(
                 mPeriodicScanListenerArgumentCaptor.getValue());
+        mInOrder.verify(mWifiScanner).stopScan(any());
 
         // Turn off screen.
         setScreenState(false);
@@ -3631,6 +3874,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Cancel the periodic scan timer.
         mInOrder.verify(mAlarmManager).cancel(mPeriodicScanListenerArgumentCaptor.getValue());
+        mInOrder.verify(mWifiScanner).stopScan(any());
         // Disable connectivity manager
         verify(mWifiConnectivityManager, atLeastOnce()).setSpecificNetworkRequestInProgress(true);
 
@@ -3688,6 +3932,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
 
         // Cancel the periodic scan timer.
         mInOrder.verify(mAlarmManager).cancel(mPeriodicScanListenerArgumentCaptor.getValue());
+        mInOrder.verify(mWifiScanner).stopScan(any());
         // Disable connectivity manager
         if (mClientModeManager.getRole() == ActiveModeManager.ROLE_CLIENT_PRIMARY) {
             verify(mWifiConnectivityManager, atLeastOnce())
@@ -3815,6 +4060,12 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
             }
         }
 
+        if (stopAtLastSchedule) {
+            mInOrder.verify(mWifiScanner).stopScan(any());
+        }
+        // Verification of stopScan might be needed here if cancelPeriodicScans was called
+        // through other means (e.g. match finding in some configurations).
+        // But we'll be strict for now and only add it where we know it's needed.
         mInOrder.verifyNoMoreInteractions();
     }
 
@@ -3877,6 +4128,33 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         }
         fail("Invalid scan result type " + scanResultType);
         return "";
+    }
+
+    @Test
+    public void testConnectedNetworkHasDisconnectListenerRegistered() throws Exception {
+        // Case 1: No network is connected
+        assertFalse(mWifiNetworkFactory.connectedNetworkHasDisconnectListenerRegistered());
+
+        // Setup a connected network request
+        mockPackageImportance(TEST_PACKAGE_NAME_1, true, true);
+        sendNetworkRequestAndSetupForConnectionStatus(TEST_SSID_1);
+        mWifiNetworkFactory.handleConnectionAttemptEnded(
+                WifiMetrics.ConnectionEvent.FAILURE_NONE, mSelectedNetwork, TEST_BSSID_1,
+                WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
+        assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+
+        // Case 2: Network is connected, but no listener is registered
+        assertFalse(mWifiNetworkFactory.connectedNetworkHasDisconnectListenerRegistered());
+
+        // Case 3: Network is connected, and a listener is registered
+        mWifiNetworkFactory.addLocalOnlyDisconnectionStatusListener(
+                mLocalOnlyDisconnectionStatusListener, TEST_PACKAGE_NAME_1);
+        assertTrue(mWifiNetworkFactory.connectedNetworkHasDisconnectListenerRegistered());
+
+        // Remove the listener and verify it returns false again
+        mWifiNetworkFactory.removeLocalOnlyDisconnectionStatusListener(
+                mLocalOnlyDisconnectionStatusListener, TEST_PACKAGE_NAME_1);
+        assertFalse(mWifiNetworkFactory.connectedNetworkHasDisconnectListenerRegistered());
     }
 
     private void setupScanData(int scanResultType, String ssid1, String ssid2, String ssid3,

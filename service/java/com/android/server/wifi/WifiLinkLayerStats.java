@@ -16,6 +16,7 @@
 
 package com.android.server.wifi;
 
+import android.annotation.Hide;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiUsabilityStatsEntry.LinkState;
 import android.net.wifi.WifiUsabilityStatsEntry.WifiChannelBandwidth;
@@ -30,9 +31,7 @@ import java.util.List;
  * A class representing link layer statistics collected over a Wifi Interface.
  */
 
-/**
- * {@hide}
- */
+@Hide
 public class WifiLinkLayerStats {
     public static final String V1_0 = "V1_0";
     public static final String V1_3 = "V1_3";
@@ -562,6 +561,7 @@ public class WifiLinkLayerStats {
             sbuf.append("Per link stats: Number of links = ").append(this.links.length).append(
                     "\n");
             for (WifiLinkLayerStats.LinkSpecificStats link : this.links) {
+                if (link == null) continue;
                 sbuf.append(" link id: ").append(link.link_id).append("\n");
                 sbuf.append(" bss beacon rx: ").append(Integer.toString(link.beacon_rx)).append(
                         '\n');
@@ -619,10 +619,12 @@ public class WifiLinkLayerStats {
                 if (link.peerInfo != null) {
                     sbuf.append(" Number of peers=").append(link.peerInfo.length).append('\n');
                     for (PeerInfo peer : link.peerInfo) {
+                        if (peer == null) continue;
                         sbuf.append(" staCount=").append(peer.staCount)
                                 .append(" chanUtil=").append(peer.chanUtil).append('\n');
                         if (peer.rateStats != null) {
                             for (RateStat rateStat : peer.rateStats) {
+                                if (rateStat == null) continue;
                                 sbuf.append(" preamble=").append(rateStat.preamble)
                                         .append(" nss=").append(rateStat.nss)
                                         .append(" bw=").append(rateStat.bw)
@@ -661,6 +663,7 @@ public class WifiLinkLayerStats {
         sbuf.append(" Number of channel stats=").append(numChanStats).append('\n');
         for (int i = 0; i < numChanStats; ++i) {
             ChannelStats channelStatsEntry = this.channelStatsMap.valueAt(i);
+            if (channelStatsEntry == null) continue;
             sbuf.append(" Frequency=").append(channelStatsEntry.frequency)
                     .append(" radioOnTimeMs=").append(channelStatsEntry.radioOnTimeMs)
                     .append(" ccaBusyTimeMs=").append(channelStatsEntry.ccaBusyTimeMs).append('\n');
@@ -669,6 +672,7 @@ public class WifiLinkLayerStats {
         sbuf.append(" Individual radio stats: numRadios=").append(numRadios).append('\n');
         for (int i = 0; i < numRadios; i++) {
             RadioStat radio = this.radioStats[i];
+            if (radio == null) continue;
             sbuf.append(" radio_id=" + radio.radio_id)
                     .append(" on_time=").append(Integer.toString(radio.on_time))
                     .append(" tx_time=").append(Integer.toString(radio.tx_time))
@@ -688,6 +692,7 @@ public class WifiLinkLayerStats {
             sbuf.append(" Number of channel stats=").append(numRadioChanStats).append('\n');
             for (int j = 0; j < numRadioChanStats; ++j) {
                 ChannelStats channelStatsEntry = radio.channelStatsMap.valueAt(j);
+                if (channelStatsEntry == null) continue;
                 sbuf.append(" Frequency=").append(channelStatsEntry.frequency)
                         .append(" radioOnTimeMs=").append(channelStatsEntry.radioOnTimeMs)
                         .append(" ccaBusyTimeMs=").append(channelStatsEntry.ccaBusyTimeMs)
@@ -699,11 +704,13 @@ public class WifiLinkLayerStats {
         sbuf.append(" Number of peers=").append(numPeers).append('\n');
         for (int i = 0; i < numPeers; i++) {
             PeerInfo peer = this.peerInfo[i];
+            if (peer == null) continue;
             sbuf.append(" staCount=").append(peer.staCount)
                     .append(" chanUtil=").append(peer.chanUtil).append('\n');
             int numRateStats = peer.rateStats == null ? 0 : peer.rateStats.length;
             for (int j = 0; j < numRateStats; j++) {
                 RateStat rateStat = peer.rateStats[j];
+                if (rateStat == null) continue;
                 sbuf.append(" preamble=").append(rateStat.preamble)
                         .append(" nss=").append(rateStat.nss)
                         .append(" bw=").append(rateStat.bw)

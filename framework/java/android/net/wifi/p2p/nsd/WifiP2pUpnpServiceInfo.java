@@ -16,6 +16,8 @@
 
 package android.net.wifi.p2p.nsd;
 
+import android.annotation.Hide;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -25,10 +27,10 @@ import java.util.UUID;
  * A class for storing Upnp service information that is advertised
  * over a Wi-Fi peer-to-peer setup.
  *
- * {@see android.net.wifi.p2p.WifiP2pManager#addLocalService}
- * {@see android.net.wifi.p2p.WifiP2pManager#removeLocalService}
- * {@see WifiP2pServiceInfo}
- * {@see WifiP2pDnsSdServiceInfo}
+ * @see android.net.wifi.p2p.WifiP2pManager#addLocalService
+ * @see android.net.wifi.p2p.WifiP2pManager#removeLocalService
+ * @see WifiP2pServiceInfo
+ * @see WifiP2pDnsSdServiceInfo
  */
 public class WifiP2pUpnpServiceInfo extends WifiP2pServiceInfo {
 
@@ -37,8 +39,8 @@ public class WifiP2pUpnpServiceInfo extends WifiP2pServiceInfo {
      *
      * <pre>Query Version should always be set to 0x10 if the query values are
      * compatible with UPnP Device Architecture 1.0.
-     * @hide
      */
+    @Hide
     public static final int VERSION_1_0 = 0x10;
 
     /**

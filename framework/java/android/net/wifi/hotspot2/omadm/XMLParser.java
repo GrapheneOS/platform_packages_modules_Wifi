@@ -16,6 +16,7 @@
 
 package android.net.wifi.hotspot2.omadm;
 
+import android.annotation.Hide;
 import android.text.TextUtils;
 
 import org.xml.sax.Attributes;
@@ -49,9 +50,8 @@ import javax.xml.parsers.SAXParserFactory;
  *                             |
  *                             |
  *                       [tag3, text3]
- *
- * @hide
  */
+@Hide
 public class XMLParser extends DefaultHandler {
     private XMLNode mRoot = null;
     private XMLNode mCurrent = null;

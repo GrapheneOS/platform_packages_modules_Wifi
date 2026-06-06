@@ -16,6 +16,7 @@
 
 package android.net.wifi.util;
 
+import android.annotation.Hide;
 import android.annotation.Nullable;
 import android.os.PersistableBundle;
 
@@ -25,9 +26,8 @@ import java.util.Objects;
 /**
  * Utilities for {@link PersistableBundle}, which does not provide its own implementations of
  * equals() and hashCode().
- *
- * @hide
  */
+@Hide
 public class PersistableBundleUtils {
     /** Generate a hashcode for the provided PersistableBundle. */
     public static int getHashCode(@Nullable PersistableBundle bundle) {

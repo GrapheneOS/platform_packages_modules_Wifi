@@ -61,17 +61,20 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
     private final WifiCarrierInfoManager mWifiCarrierInfoManager;
     private final WifiPseudonymManager mWifiPseudonymManager;
     private final WifiMetrics mWifiMetrics;
+    private final WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
 
     NetworkSuggestionNominator(WifiNetworkSuggestionsManager networkSuggestionsManager,
             WifiConfigManager wifiConfigManager,
             LocalLog localLog, WifiCarrierInfoManager wifiCarrierInfoManager,
-            WifiPseudonymManager wifiPseudonymManager, WifiMetrics wifiMetrics) {
+            WifiPseudonymManager wifiPseudonymManager, WifiMetrics wifiMetrics,
+            WifiDeviceStateChangeManager wifiDeviceStateChangeManager) {
         mWifiNetworkSuggestionsManager = networkSuggestionsManager;
         mWifiConfigManager = wifiConfigManager;
         mLocalLog = localLog;
         mWifiCarrierInfoManager = wifiCarrierInfoManager;
         mWifiPseudonymManager = wifiPseudonymManager;
         mWifiMetrics = wifiMetrics;
+        mWifiDeviceStateChangeManager = wifiDeviceStateChangeManager;
     }
 
     @Override

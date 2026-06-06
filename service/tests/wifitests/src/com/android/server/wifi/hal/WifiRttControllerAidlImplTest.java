@@ -19,6 +19,7 @@ package com.android.server.wifi.hal;
 import static org.hamcrest.core.IsEqual.equalTo;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.reset;
@@ -46,10 +47,14 @@ import android.net.wifi.rtt.RangingRequest;
 import android.net.wifi.rtt.RangingResult;
 import android.net.wifi.rtt.ResponderConfig;
 
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.server.wifi.SupplicantStaIfaceHal;
 import com.android.server.wifi.WifiBaseTest;
+import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.rtt.RttTestUtils;
 
 import org.hamcrest.core.IsNull;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -57,6 +62,9 @@ import org.junit.rules.ErrorCollector;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.mockito.MockitoSession;
+import org.mockito.quality.Strictness;
+import static org.mockito.Mockito.withSettings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +73,9 @@ public class WifiRttControllerAidlImplTest extends WifiBaseTest {
     private WifiRttControllerAidlImpl mDut;
     @Mock private IWifiRttController mIWifiRttControllerMock;
     @Mock private WifiRttController.RttControllerRangingResultsCallback mRangingResultsCallbackMock;
+    @Mock private WifiInjector mWifiInjector;
+    @Mock private SupplicantStaIfaceHal mSupplicantStaIfaceHal;
+    private MockitoSession mSession = null;
 
     @Rule public ErrorCollector collector = new ErrorCollector();
 
@@ -79,8 +90,20 @@ public class WifiRttControllerAidlImplTest extends WifiBaseTest {
     @Before
     public void setup() throws Exception {
         MockitoAnnotations.initMocks(this);
+        mSession = ExtendedMockito.mockitoSession().strictness(Strictness.LENIENT)
+                .mockStatic(WifiInjector.class, withSettings().lenient())
+                .startMocking();
+        when(WifiInjector.getInstance()).thenReturn(mWifiInjector);
+        when(mWifiInjector.getSupplicantStaIfaceHal()).thenReturn(mSupplicantStaIfaceHal);
         when(mIWifiRttControllerMock.getCapabilities()).thenReturn(getFullRttCapabilities());
         createAndInitializeDut();
+    }
+
+    @After
+    public void teardown() {
+        if (mSession != null) {
+            mSession.finishMocking();
+        }
     }
 
     private void createAndInitializeDut() throws Exception {
@@ -203,6 +226,28 @@ public class WifiRttControllerAidlImplTest extends WifiBaseTest {
         collector.checkThat("entry 0: secure Config", rttConfig.secureConfig, equalTo(null));
     }
     /**
+     * Validate successful 802.11az secure ranging flow with PMKID.
+     */
+    @Test
+    public void testSecureRangeRequestWithPmkid() throws Exception {
+        int cmdId = 66;
+        RangingRequest request = RttTestUtils.getDummySecureRangingRequest(
+                RangingRequest.SECURITY_MODE_OPPORTUNISTIC);
+        byte[] testPmkid = new byte[] {1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6};
+        when(mSupplicantStaIfaceHal.getPmkid(any())).thenReturn(testPmkid);
+
+        // Issue range request
+        mDut.rangeRequest(cmdId, request);
+        // Verify HAL call and parameters
+        verify(mIWifiRttControllerMock).rangeRequest(eq(cmdId), mRttConfigCaptor.capture());
+        RttConfig[] halRequest = mRttConfigCaptor.getValue();
+
+        RttConfig rttConfig = halRequest[0];
+        collector.checkThat("entry 0: secure Config", rttConfig.secureConfig.pasnConfig.pmkid,
+                equalTo(testPmkid));
+    }
+
+    /**
      * Validate successful ranging flow.
      */
     @Test
@@ -263,8 +308,8 @@ public class WifiRttControllerAidlImplTest extends WifiBaseTest {
         collector.checkThat("entry 0: rtt burst size", rttConfig.numFramesPerBurst,
                 equalTo(RangingRequest.getMaxRttBurstSize()));
         // ntbMinMeasurementTime in units of 100 us
-        // DEFAULT_NTB_MIN_TIME_BETWEEN_MEASUREMENTS_MICROS = 250000 --> 2500 * 100 us
-        collector.checkThat("", rttConfig.ntbMinMeasurementTime, equalTo(2500L));
+        // DEFAULT_NTB_MIN_TIME_BETWEEN_MEASUREMENTS_MICROS = 40000 --> 400 * 100 us
+        collector.checkThat("", rttConfig.ntbMinMeasurementTime, equalTo(400L));
         // ntbMaxMeasurementTime in units of 10 ms
         // DEFAULT_NTB_MAX_TIME_BETWEEN_MEASUREMENTS_MICROS = 15000000 --> 1500 * 10 ms
         collector.checkThat("", rttConfig.ntbMaxMeasurementTime, equalTo(1500L));
@@ -663,6 +708,40 @@ public class WifiRttControllerAidlImplTest extends WifiBaseTest {
         for (int i = 0; i < rttR.size(); ++i) {
             collector.checkThat("entry", rttR.get(i), IsNull.notNullValue());
         }
+    }
+
+    /**
+     * Validate correct result conversion from HAL to framework for BUSY_TRY_LATER status.
+     */
+    @Test
+    public void testRangeResultsBusyTryLater() throws Exception {
+        int cmdId = 55;
+        RttResult[] results = new RttResult[1];
+        RttResult res = createRttResult();
+        res.addr = MacAddress.byteAddrFromStringAddr("05:06:07:08:09:0A");
+        res.status = RttStatus.FAIL_BUSY_TRY_LATER;
+        res.retryAfterDuration = 5; // 640 ms (5 * 128)
+        results[0] = res;
+
+        // (1) have the HAL call us with results
+        mEventCallbackCaptor.getValue().onResults(cmdId, results);
+
+        // (2) verify call to framework
+        verify(mRangingResultsCallbackMock).onRangingResults(eq(cmdId), mRttResultCaptor.capture());
+
+        // verify contents of the framework results
+        List<RangingResult> rttR = mRttResultCaptor.getValue();
+
+        collector.checkThat("number of entries", rttR.size(), equalTo(1));
+
+        RangingResult rttResult = rttR.get(0);
+        collector.checkThat("status", rttResult.getStatus(),
+                equalTo(RangingResult.STATUS_BUSY_TRY_LATER));
+        collector.checkThat("mac", rttResult.getMacAddress().toByteArray(),
+                equalTo(MacAddress.fromString("05:06:07:08:09:0A").toByteArray()));
+        collector.checkThat("retryAfterDuration", rttResult.getRetryAfterDurationMillis(),
+                equalTo(5 * 128));
+        verifyNoMoreInteractions(mIWifiRttControllerMock);
     }
 
     /**

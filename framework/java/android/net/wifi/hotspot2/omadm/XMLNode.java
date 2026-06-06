@@ -16,6 +16,7 @@
 
 package android.net.wifi.hotspot2.omadm;
 
+import android.annotation.Hide;
 import android.text.TextUtils;
 
 import java.util.ArrayList;
@@ -25,9 +26,8 @@ import java.util.Objects;
 /**
  * A class represent a node in an XML tree. Each node is an XML element.
  * Used by {@link XMLParser} for parsing/converting each XML element to XMLNode.
- *
- * @hide
  */
+@Hide
 public class XMLNode {
     private final String mTag;
     private final List<XMLNode> mChildren;

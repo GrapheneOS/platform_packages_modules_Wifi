@@ -15,6 +15,7 @@
  */
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -80,50 +81,62 @@ public class WifiEnterpriseConfig implements Parcelable {
     public static final String EXTRA_WAPI_USER_CERTIFICATE_DATA =
             "android.net.wifi.extra.WAPI_USER_CERTIFICATE_DATA";
 
-    /** @hide */
+    @Hide
     public static final String EMPTY_VALUE         = "NULL";
-    /** @hide */
+
+    @Hide
     public static final String EAP_KEY             = "eap";
-    /** @hide */
+
+    @Hide
     public static final String PHASE2_KEY          = "phase2";
-    /** @hide */
+
+    @Hide
     public static final String IDENTITY_KEY        = "identity";
-    /** @hide */
+
+    @Hide
     public static final String ANON_IDENTITY_KEY   = "anonymous_identity";
-    /** @hide */
+
+    @Hide
     public static final String PASSWORD_KEY        = "password";
-    /** @hide */
+
+    @Hide
     public static final String SUBJECT_MATCH_KEY   = "subject_match";
-    /** @hide */
+
+    @Hide
     public static final String ALTSUBJECT_MATCH_KEY = "altsubject_match";
-    /** @hide */
+
+    @Hide
     public static final String DOM_SUFFIX_MATCH_KEY = "domain_suffix_match";
-    /** @hide */
+
+    @Hide
     public static final String OPP_KEY_CACHING     = "proactive_key_caching";
-    /** @hide */
+
+    @Hide
     public static final String EAP_ERP             = "eap_erp";
-    /** @hide */
+
+    @Hide
     public static final String OCSP                = "ocsp";
-    /** @hide */
+
+    @Hide
     public static final String DECORATED_IDENTITY_PREFIX_KEY = "decorated_username_prefix";
 
     /**
      * String representing the keystore OpenSSL ENGINE's ID.
-     * @hide
      */
+    @Hide
     public static final String ENGINE_ID_KEYSTORE = "keystore";
 
     /**
      * String representing the keystore URI used for wpa_supplicant.
-     * @hide
      */
+    @Hide
     public static final String KEYSTORE_URI = "keystore://";
 
     /**
      * String representing the keystore URI used for wpa_supplicant,
      * Unlike #KEYSTORE_URI, this supports a list of space-delimited aliases
-     * @hide
      */
+    @Hide
     public static final String KEYSTORES_URI = "keystores://";
 
     /**
@@ -133,14 +146,14 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * String to set the engine value to when it should be enabled.
-     * @hide
      */
+    @Hide
     public static final String ENGINE_ENABLE = "1";
 
     /**
      * String to set the engine value to when it should be disabled.
-     * @hide
      */
+    @Hide
     public static final String ENGINE_DISABLE = "0";
 
     /**
@@ -159,48 +172,56 @@ public class WifiEnterpriseConfig implements Parcelable {
      */
     private static final String USER_PRIVATE_KEY = "USRPKEY_";
 
-    /** @hide */
+    @Hide
     public static final String CA_CERT_PREFIX = KEYSTORE_URI + CA_CERTIFICATE;
-    /** @hide */
+
+    @Hide
     public static final String CLIENT_CERT_PREFIX = KEYSTORE_URI + USER_CERTIFICATE;
-    /** @hide */
+
+    @Hide
     public static final String CLIENT_CERT_KEY     = "client_cert";
-    /** @hide */
+
+    @Hide
     public static final String CA_CERT_KEY         = "ca_cert";
-    /** @hide */
+
+    @Hide
     public static final String CA_PATH_KEY         = "ca_path";
-    /** @hide */
+
+    @Hide
     public static final String ENGINE_KEY          = "engine";
-    /** @hide */
+
+    @Hide
     public static final String ENGINE_ID_KEY       = "engine_id";
-    /** @hide */
+
+    @Hide
     public static final String PRIVATE_KEY_ID_KEY  = "key_id";
-    /** @hide */
+
+    @Hide
     public static final String REALM_KEY           = "realm";
-    /** @hide */
+
+    @Hide
     public static final String PLMN_KEY            = "plmn";
-    /** @hide */
+
+    @Hide
     public static final String CA_CERT_ALIAS_DELIMITER = " ";
-    /** @hide */
+
+    @Hide
     public static final String WAPI_CERT_SUITE_KEY = "wapi_cert_suite";
 
     /**
      * Do not use OCSP stapling (TLS certificate status extension)
-     * @hide
      */
     @SystemApi
     public static final int OCSP_NONE = 0;
 
     /**
      * Try to use OCSP stapling, but not require response
-     * @hide
      */
     @SystemApi
     public static final int OCSP_REQUEST_CERT_STATUS = 1;
 
     /**
      * Require valid OCSP stapling response
-     * @hide
      */
     @SystemApi
     public static final int OCSP_REQUIRE_CERT_STATUS = 2;
@@ -210,12 +231,11 @@ public class WifiEnterpriseConfig implements Parcelable {
      * certificate chain.
      * @apiNote This option is not supported by most SSL libraries and should not be used.
      * Specifying this option will most likely cause connection failures.
-     * @hide
      */
     @SystemApi
     public static final int OCSP_REQUIRE_ALL_NON_TRUSTED_CERTS_STATUS = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"OCSP_"}, value = {
             OCSP_NONE,
             OCSP_REQUEST_CERT_STATUS,
@@ -227,8 +247,8 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Whether to use/require OCSP (Online Certificate Status Protocol) to check server certificate.
-     * @hide
      */
+    @Hide
     private @Ocsp int mOcsp = OCSP_NONE;
 
     // Fields to copy verbatim from wpa_supplicant.
@@ -311,17 +331,17 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * The minimum valid value for a TLS version.
-     * @hide
      */
+    @Hide
     public static final int TLS_VERSION_MIN = TLS_V1_0;
 
     /**
      * The maximum valid value for a TLS version.
-     * @hide
      */
+    @Hide
     public static final int TLS_VERSION_MAX = TLS_V1_3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"TLS_"}, value = {
             TLS_V1_0,
             TLS_V1_1,
@@ -333,30 +353,30 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * TOFU is not enabled for this configuration.
-     * @hide
      */
+    @Hide
     public static final int TOFU_STATE_NOT_ENABLED = 0;
 
     /**
      * TOFU is enabled pre-connection.
-     * @hide
      */
+    @Hide
     public static final int TOFU_STATE_ENABLED_PRE_CONNECTION = 1;
 
     /**
      * Root CA was configured post-TOFU connection.
-     * @hide
      */
+    @Hide
 
     public static final int TOFU_STATE_CONFIGURE_ROOT_CA = 2;
 
     /**
      * Certificate pinning was used post-TOFU connection.
-     * @hide
      */
+    @Hide
     public static final int TOFU_STATE_CERT_PINNING = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"TOFU_STATE_"}, value = {
             TOFU_STATE_NOT_ENABLED,
             TOFU_STATE_ENABLED_PRE_CONNECTION,
@@ -368,23 +388,23 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * TOFU dialog has not been displayed to the user, or state is unknown.
-     * @hide
      */
+    @Hide
     public static final int TOFU_DIALOG_STATE_UNSPECIFIED = 0;
 
     /**
      * TOFU dialog was rejected by the user.
-     * @hide
      */
+    @Hide
     public static final int TOFU_DIALOG_STATE_REJECTED = 1;
 
     /**
      * TOFU dialog was accepted by the user.
-     * @hide
      */
+    @Hide
     public static final int TOFU_DIALOG_STATE_ACCEPTED = 2;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"TOFU_DIALOG_STATE_"}, value = {
             TOFU_DIALOG_STATE_UNSPECIFIED,
             TOFU_DIALOG_STATE_REJECTED,
@@ -496,15 +516,24 @@ public class WifiEnterpriseConfig implements Parcelable {
      *             to this value.
      */
     private void copyFrom(WifiEnterpriseConfig source, boolean ignoreMaskedPassword, String mask) {
-        for (String key : source.mFields.keySet()) {
-            String value = source.mFields.get(key);
-            if (ignoreMaskedPassword && key.equals(PASSWORD_KEY)
-                    && TextUtils.equals(value, mask)) {
-                continue;
+        if (source == null) {
+            Log.e(TAG, "unexpected null source WifiEnterpriseConfig object.");
+            return;
+        }
+        if (source.mFields != null) { // null check to protect against corrupted source
+            for (String key : source.mFields.keySet()) {
+                String value = source.mFields.get(key);
+                if (ignoreMaskedPassword && key.equals(PASSWORD_KEY)
+                        && TextUtils.equals(value, mask)) {
+                    continue;
+                }
+                if (isFieldValid(key, value)) {
+                    mFields.put(key, source.mFields.get(key));
+                }
             }
-            if (isFieldValid(key, value)) {
-                mFields.put(key, source.mFields.get(key));
-            }
+        } else {
+            Log.e(TAG, "null mConfig in source WifiEnterpriseConfig object. "
+                    + "Corrupted config?");
         }
         if (source.mCaCerts != null) {
             mCaCerts = Arrays.copyOf(source.mCaCerts, source.mCaCerts.length);
@@ -551,8 +580,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      *
      * @param externalConfig External WifiEnterpriseConfig object.
      * @param mask String mask to compare against.
-     * @hide
      */
+    @Hide
     public void copyFromExternal(WifiEnterpriseConfig externalConfig, String mask) {
         copyFrom(externalConfig, true, convertToQuotedString(mask));
     }
@@ -663,7 +692,8 @@ public class WifiEnterpriseConfig implements Parcelable {
         public static final int UNAUTH_TLS = 7;
         /** WAPI Certificate */
         public static final int WAPI_CERT = 8;
-        /** @hide */
+
+        @Hide
         public static final String[] strings =
                 { "PEAP", "TLS", "TTLS", "PWD", "SIM", "AKA", "AKA'", "WFA-UNAUTH-TLS",
                         "WAPI_CERT" };
@@ -691,7 +721,8 @@ public class WifiEnterpriseConfig implements Parcelable {
         public static final int AKA_PRIME   = 7;
         private static final String AUTH_PREFIX = "auth=";
         private static final String AUTHEAP_PREFIX = "autheap=";
-        /** @hide */
+
+        @Hide
         public static final String[] strings = {EMPTY_VALUE, "PAP", "MSCHAP",
                 "MSCHAPV2", "GTC", "SIM", "AKA", "AKA'" };
 
@@ -702,10 +733,11 @@ public class WifiEnterpriseConfig implements Parcelable {
     // Loader and saver interfaces for exchanging data with wpa_supplicant.
     // TODO: Decouple this object (which is just a placeholder of the configuration)
     // from the implementation that knows what wpa_supplicant wants.
+
     /**
      * Interface used for retrieving supplicant configuration from WifiEnterpriseConfig
-     * @hide
      */
+    @Hide
     public interface SupplicantSaver {
         /**
          * Set a value within wpa_supplicant configuration
@@ -718,8 +750,8 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Interface used for populating a WifiEnterpriseConfig from supplicant configuration
-     * @hide
      */
+    @Hide
     public interface SupplicantLoader {
         /**
          * Returns a value within wpa_supplicant configuration
@@ -734,8 +766,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * process aborts on the first failed call on {@code saver}.
      * @param saver proxy for setting configuration in wpa_supplciant
      * @return whether the save succeeded on all attempts
-     * @hide
      */
+    @Hide
     public boolean saveToSupplicant(SupplicantSaver saver) {
         if (!isEapMethodValid()) {
             return false;
@@ -781,8 +813,8 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Internal use only; retrieve configuration from wpa_supplicant config.
      * @param loader proxy for retrieving configuration keys from wpa_supplicant
-     * @hide
      */
+    @Hide
     public void loadFromSupplicant(SupplicantLoader loader) {
         for (String key : SUPPLICANT_CONFIG_KEYS) {
             String value = loader.loadValue(key);
@@ -814,7 +846,7 @@ public class WifiEnterpriseConfig implements Parcelable {
      */
     public void setEapMethod(int eapMethod) {
         switch (eapMethod) {
-            /** Valid methods */
+            /* Valid methods */
             case Eap.WAPI_CERT:
                 mEapMethod = eapMethod;
                 setPhase2Method(Phase2.NONE);
@@ -929,8 +961,8 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Encode a CA certificate alias so it does not contain illegal character.
-     * @hide
      */
+    @Hide
     public static String encodeCaCertificateAlias(String alias) {
         byte[] bytes = alias.getBytes(StandardCharsets.UTF_8);
         StringBuilder sb = new StringBuilder(bytes.length * 2);
@@ -942,8 +974,8 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Decode a previously-encoded CA certificate alias.
-     * @hide
      */
+    @Hide
     public static String decodeCaCertificateAlias(String alias) {
         byte[] data = new byte[alias.length() >> 1];
         for (int n = 0, position = 0; n < alias.length(); n += 2, position++) {
@@ -961,8 +993,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * Set a server certificate hash instead of a CA certificate for a TOFU connection
      *
      * @param certHash Server certificate hash to match against in subsequent connections
-     * @hide
      */
+    @Hide
     public void setServerCertificateHash(String certHash) {
         setFieldValue(CA_CERT_KEY, certHash, CERT_HASH_PREFIX);
     }
@@ -974,8 +1006,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * a certificate
      * </p>
      * @param alias identifies the certificate
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public void setCaCertificateAlias(String alias) {
         setFieldValue(CA_CERT_KEY, alias, CA_CERT_PREFIX);
@@ -990,7 +1022,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * </p>
      * @param aliases identifies the certificate. Can be null to indicate the absence of a
      *                certificate.
-     * @hide
      */
     @SystemApi
     public void setCaCertificateAliases(@Nullable String[] aliases) {
@@ -1025,8 +1056,8 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get CA certificate alias
      * @return alias to the CA certificate
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public String getCaCertificateAlias() {
         return getFieldValue(CA_CERT_KEY, CA_CERT_PREFIX);
@@ -1035,7 +1066,6 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get CA certificate aliases.
      * @return alias to the CA certificate, or null if unset.
-     * @hide
      */
     @Nullable
     @SystemApi
@@ -1096,8 +1126,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      *
      * @param cert X.509 CA certificate
      * @throws IllegalArgumentException if Trust on First Use is not enabled.
-     * @hide
      */
+    @Hide
     public void setCaCertificateForTrustOnFirstUse(@Nullable X509Certificate cert) {
         if (cert != null) {
             if (isTrustOnFirstUseEnabled()) {
@@ -1177,9 +1207,7 @@ public class WifiEnterpriseConfig implements Parcelable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void resetCaCertificate() {
         mCaCerts = null;
     }
@@ -1203,7 +1231,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * secure.
      *
      * @param path The path for CA certificate files, or empty string to clear.
-     * @hide
      */
     @SystemApi
     public void setCaPath(@NonNull String path) {
@@ -1213,7 +1240,6 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get the ca_path directive from wpa_supplicant.
      * @return The path for CA certificate files, or an empty string if unset.
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -1228,7 +1254,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * a certificate
      * </p>
      * @param alias identifies the certificate, or empty string to clear.
-     * @hide
      */
     @SystemApi
     public void setClientCertificateAlias(@NonNull String alias) {
@@ -1247,7 +1272,6 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get client certificate alias.
      * @return alias to the client certificate, or an empty string if unset.
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -1372,8 +1396,8 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Get KeyChain alias to use for client authentication without SDK check.
-     * @hide
      */
+    @Hide
     public @Nullable String getClientKeyPairAliasInternal() {
         return mKeyChainAlias;
     }
@@ -1412,9 +1436,7 @@ public class WifiEnterpriseConfig implements Parcelable {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void resetClientKeyEntry() {
         mClientPrivateKey = null;
         mClientCertificateChain = null;
@@ -1531,8 +1553,8 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Set selected RCOI for Passpoint: Indicates which RCOI was selected on a particular network
      * @param selectedRcoi the selected RCOI on a particular network
-     * @hide
      */
+    @Hide
     public void setSelectedRcoi(long selectedRcoi) {
         mSelectedRcoi = selectedRcoi;
     }
@@ -1540,8 +1562,8 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get the selected RCOI matched for a Passpoint connection
      * @return the selected RCOI
-     * @hide
      */
+    @Hide
     public long getSelectedRcoi() {
         return mSelectedRcoi;
     }
@@ -1550,8 +1572,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * Enable or disable the conservative peer mode, this is only meaningful for
      * EAP-SIM/AKA/AKA'
      * @param enable true if the conservative peer mode is enabled.
-     * @hide
      */
+    @Hide
     public void setStrictConservativePeerMode(boolean enable) {
         mIsStrictConservativePeerMode = enable;
     }
@@ -1559,8 +1581,8 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Check if the conservative peer mode is enabled or not, this is only meaningful for
      * EAP-SIM/AKA/AKA'
-     * @hide
      */
+    @Hide
     public boolean getStrictConservativePeerMode() {
         return mIsStrictConservativePeerMode;
     }
@@ -1582,7 +1604,10 @@ public class WifiEnterpriseConfig implements Parcelable {
         return getFieldValue(PLMN_KEY);
     }
 
-    /** See {@link WifiConfiguration#getKeyIdForCredentials} @hide */
+    /**
+     * See {@link WifiConfiguration#getKeyIdForCredentials}
+     */
+    @Hide
     public String getKeyId(WifiEnterpriseConfig current) {
         // If EAP method is not initialized, use current config details
         if (mEapMethod == Eap.NONE) {
@@ -1628,8 +1653,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * @param key into the hash
      * @param prefix is the prefix that the value may have
      * @return value
-     * @hide
      */
+    @Hide
     private String getFieldValue(String key, String prefix) {
         if (!isKeySupported(key)) {
             return "";
@@ -1651,8 +1676,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * Returns the field value for the key.
      * @param key into the hash
      * @return value
-     * @hide
      */
+    @Hide
     public String getFieldValue(String key) {
         return getFieldValue(key, "");
     }
@@ -1662,8 +1687,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * @param key into the hash
      * @param value to be set
      * @param prefix an optional value to be prefixed to actual value
-     * @hide
      */
+    @Hide
     private void setFieldValue(String key, String value, String prefix) {
         if (!isFieldValid(key, value)) {
             return;
@@ -1685,8 +1710,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * Set a value at key
      * @param key into the hash
      * @param value to be set
-     * @hide
      */
+    @Hide
     public void setFieldValue(String key, String value) {
         setFieldValue(key, value, "");
     }
@@ -1745,8 +1770,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      *
      * @return true if certificate was installed by an app, false if certificate was installed
      * manually by the user.
-     * @hide
      */
+    @Hide
     public boolean isAppInstalledDeviceKeyAndCert() {
         return mIsAppInstalledDeviceKeyAndCert;
     }
@@ -1755,8 +1780,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * Initialize the value of the app installed device key and cert flag.
      *
      * @param isAppInstalledDeviceKeyAndCert true or false
-     * @hide
      */
+    @Hide
     public void initIsAppInstalledDeviceKeyAndCert(boolean isAppInstalledDeviceKeyAndCert) {
         mIsAppInstalledDeviceKeyAndCert = isAppInstalledDeviceKeyAndCert;
     }
@@ -1768,8 +1793,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      *
      * @return true if CA certificate was installed by an app, false if CA certificate was installed
      * manually by the user.
-     * @hide
      */
+    @Hide
     public boolean isAppInstalledCaCert() {
         return mIsAppInstalledCaCert;
     }
@@ -1778,8 +1803,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * Initialize the value of the app installed root CA cert flag.
      *
      * @param isAppInstalledCaCert true or false
-     * @hide
      */
+    @Hide
     public void initIsAppInstalledCaCert(boolean isAppInstalledCaCert) {
         mIsAppInstalledCaCert = isAppInstalledCaCert;
     }
@@ -1790,7 +1815,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      *                   {@link #OCSP_REQUIRE_CERT_STATUS} or
      *                   {@link #OCSP_REQUIRE_ALL_NON_TRUSTED_CERTS_STATUS}
      * @throws IllegalArgumentException if the OCSP type is invalid
-     * @hide
      */
     @SystemApi
     public void setOcsp(@Ocsp int ocsp) {
@@ -1803,7 +1827,6 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Get the OCSP type.
-     * @hide
      */
     @SystemApi
     public @Ocsp int getOcsp() {
@@ -1834,7 +1857,6 @@ public class WifiEnterpriseConfig implements Parcelable {
      * as the certificate suite name automatically.
      *
      * @param wapiCertSuite The name for WAPI certificate suite, or empty string to clear.
-     * @hide
      */
     @SystemApi
     public void setWapiCertSuite(@NonNull String wapiCertSuite) {
@@ -1844,7 +1866,6 @@ public class WifiEnterpriseConfig implements Parcelable {
     /**
      * Get the WAPI certificate suite name
      * @return the certificate suite name
-     * @hide
      */
     @NonNull
     @SystemApi
@@ -1887,8 +1908,8 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Helper method to check if mandatory parameter for server cert validation is set.
-     * @hide
      */
+    @Hide
     public boolean isMandatoryParameterSetForServerCertValidation() {
         if (TextUtils.isEmpty(getAltSubjectMatch())
                 && TextUtils.isEmpty(getDomainSuffixMatch())) {
@@ -1912,8 +1933,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * @param x509Certificate Certificate to process
      * @return true if the certificate OID matches the Suite-B requirements for RSA or ECDSA
      * certificates, or false otherwise.
-     * @hide
      */
+    @Hide
     public static boolean isSuiteBCipherCert(@Nullable X509Certificate x509Certificate) {
         if (x509Certificate == null) {
             return false;
@@ -2026,8 +2047,8 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Set the TOFU connection state.
-     * @hide
      */
+    @Hide
     public void setTofuConnectionState(@TofuConnectionState int state) {
         if (state < TOFU_STATE_NOT_ENABLED || state > TOFU_STATE_CERT_PINNING) {
             Log.e(TAG, "Invalid TOFU connection state received. state=" + state);
@@ -2038,24 +2059,24 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Get the TOFU connection state.
-     * @hide
      */
+    @Hide
     public @TofuConnectionState int getTofuConnectionState() {
         return mTofuConnectionState;
     }
 
     /**
      * Indicate whether the user accepted the TOFU dialog.
-     * @hide
      */
+    @Hide
     public void setTofuDialogApproved(boolean approved) {
         mTofuDialogState = approved ? TOFU_DIALOG_STATE_ACCEPTED : TOFU_DIALOG_STATE_REJECTED;
     }
 
     /**
      * Set the TOFU dialog state.
-     * @hide
      */
+    @Hide
     public void setTofuDialogState(@TofuDialogState int state) {
         if (state < TOFU_DIALOG_STATE_UNSPECIFIED || state > TOFU_DIALOG_STATE_ACCEPTED) {
             Log.e(TAG, "Invalid TOFU dialog state received. state=" + state);
@@ -2066,8 +2087,8 @@ public class WifiEnterpriseConfig implements Parcelable {
 
     /**
      * Get the TOFU dialog state.
-     * @hide
      */
+    @Hide
     public @TofuDialogState int getTofuDialogState() {
         return mTofuDialogState;
     }
@@ -2076,9 +2097,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * For devices with no TOFU support, indicate that the user approved that a
      * legacy TLS-based EAP configuration from a previous release can be used
      * without a Root CA certificate.
-     *
-     * @hide
      */
+    @Hide
     public void setUserApproveNoCaCert(boolean approved) {
         mUserApproveNoCaCert = approved;
     }
@@ -2089,8 +2109,8 @@ public class WifiEnterpriseConfig implements Parcelable {
      * without a Root CA certificate.
      *
      * @return indicate whether a user approves this no CA cert config.
-     * @hide
      */
+    @Hide
     public boolean isUserApproveNoCaCert() {
         return mUserApproveNoCaCert;
     }

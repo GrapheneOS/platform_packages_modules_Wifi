@@ -23,6 +23,7 @@ import static android.Manifest.permission.NEARBY_WIFI_DEVICES;
 import android.Manifest;
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -62,38 +63,42 @@ import java.util.function.Consumer;
 
 /**
  * This class provides a way to scan the Wifi universe around the device
- * @hide
  */
 @SystemApi
 @SystemService(Context.WIFI_SCANNING_SERVICE)
 public class WifiScanner {
 
-    /** @hide */
+    @Hide
     public static final int WIFI_BAND_INDEX_24_GHZ = 0;
-    /** @hide */
+
+    @Hide
     public static final int WIFI_BAND_INDEX_5_GHZ = 1;
-    /** @hide */
+
+    @Hide
     public static final int WIFI_BAND_INDEX_5_GHZ_DFS_ONLY = 2;
-    /** @hide */
+
+    @Hide
     public static final int WIFI_BAND_INDEX_6_GHZ = 3;
-    /** @hide */
+
+    @Hide
     public static final int WIFI_BAND_INDEX_60_GHZ = 4;
-    /** @hide */
+
+    @Hide
     public static final int WIFI_BAND_COUNT = 5;
 
     /**
      * Reserved bit for Multi-internet connection only, not for scanning.
-     * @hide
      */
+    @Hide
     public static final int WIFI_BAND_INDEX_5_GHZ_LOW = 29;
 
     /**
      * Reserved bit for Multi-internet connection only, not for scanning.
-     * @hide
      */
+    @Hide
     public static final int WIFI_BAND_INDEX_5_GHZ_HIGH = 30;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"WIFI_BAND_INDEX_"}, value = {
             WIFI_BAND_INDEX_24_GHZ,
@@ -118,13 +123,14 @@ public class WifiScanner {
 
     /**
      * Reserved for Multi-internet connection only, not for scanning.
-     * @hide
      */
+    @Hide
     public static final int WIFI_BAND_5_GHZ_LOW = 1 << WIFI_BAND_INDEX_5_GHZ_LOW;
+
     /**
      * Reserved for Multi-internet connection only, not for scanning.
-     * @hide
      */
+    @Hide
     public static final int WIFI_BAND_5_GHZ_HIGH = 1 << WIFI_BAND_INDEX_5_GHZ_HIGH;
 
     /**
@@ -134,10 +140,11 @@ public class WifiScanner {
      */
     /** Both 2.4 GHz band and 5 GHz band; no DFS channels */
     public static final int WIFI_BAND_BOTH = WIFI_BAND_24_GHZ | WIFI_BAND_5_GHZ;
+
     /**
      * 2.4Ghz band + DFS channels from 5 GHz band only
-     * @hide
      */
+    @Hide
     public static final int WIFI_BAND_24_GHZ_WITH_5GHZ_DFS  =
             WIFI_BAND_24_GHZ | WIFI_BAND_5_GHZ_DFS_ONLY;
     /** 5 GHz band including DFS channels */
@@ -150,14 +157,16 @@ public class WifiScanner {
     /** 2.4 GHz band and 5 GHz band; with DFS channels and 6 GHz */
     public static final int WIFI_BAND_24_5_WITH_DFS_6_GHZ =
             WIFI_BAND_BOTH_WITH_DFS | WIFI_BAND_6_GHZ;
-    /** @hide */
+
+    @Hide
     public static final int WIFI_BAND_24_5_6_60_GHZ =
             WIFI_BAND_24_5_6_GHZ | WIFI_BAND_60_GHZ;
-    /** @hide */
+
+    @Hide
     public static final int WIFI_BAND_24_5_WITH_DFS_6_60_GHZ =
             WIFI_BAND_24_5_6_60_GHZ | WIFI_BAND_5_GHZ_DFS_ONLY;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"WIFI_BAND_"}, value = {
             WIFI_BAND_UNSPECIFIED,
@@ -178,8 +187,8 @@ public class WifiScanner {
 
     /**
      * All bands
-     * @hide
      */
+    @Hide
     public static final int WIFI_BAND_ALL = (1 << WIFI_BAND_COUNT) - 1;
 
     /** Minimum supported scanning period */
@@ -210,7 +219,7 @@ public class WifiScanner {
     /** Timeout - Device didn't respond back with scan results */
     public static final int REASON_TIMEOUT = -10;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "REASON_" }, value = {
             REASON_SUCCEEDED,
@@ -227,7 +236,7 @@ public class WifiScanner {
     })
     public @interface ScanStatusCode {}
 
-    /** @hide */
+    @Hide
     public static final String GET_AVAILABLE_CHANNELS_EXTRA = "Channels";
 
     /**
@@ -237,12 +246,14 @@ public class WifiScanner {
      * band is explicitly requested to be scanned and the current country code supports scanning
      * of at least one 6Ghz channel. The 6Ghz band is explicitly requested if the
      * ScanSetting.band parameter is set to one of:
+     * <ul>
      * <li> {@link #WIFI_BAND_6_GHZ} </li>
      * <li> {@link #WIFI_BAND_24_5_6_GHZ} </li>
      * <li> {@link #WIFI_BAND_24_5_WITH_DFS_6_GHZ} </li>
      * <li> {@link #WIFI_BAND_24_5_6_60_GHZ} </li>
      * <li> {@link #WIFI_BAND_24_5_WITH_DFS_6_60_GHZ} </li>
      * <li> {@link #WIFI_BAND_ALL} </li>
+     * </ul>
      **/
     public static final int WIFI_RNR_ENABLED_IF_WIFI_BAND_6_GHZ_SCANNED = 0;
     /**
@@ -260,7 +271,7 @@ public class WifiScanner {
      **/
     public static final int WIFI_RNR_NOT_NEEDED = 2;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"RNR_"}, value = {
             WIFI_RNR_ENABLED_IF_WIFI_BAND_6_GHZ_SCANNED,
@@ -270,19 +281,18 @@ public class WifiScanner {
 
     /**
      * Maximum length in bytes of all vendor specific information elements (IEs) allowed to set.
-     * @hide
      */
+    @Hide
     public static final int WIFI_SCANNER_SETTINGS_VENDOR_ELEMENTS_MAX_LEN = 512;
 
     /**
      * Information Element head: id (1 byte) + length (1 byte)
-     * @hide
      */
+    @Hide
     public static final int WIFI_IE_HEAD_LEN = 2;
 
     /**
      * Generic action callback invocation interface
-     *  @hide
      */
     @SystemApi
     public static interface ActionListener {
@@ -298,9 +308,8 @@ public class WifiScanner {
      * @param bandsScanned bands that are fully scanned
      * @param excludeDfs when true, DFS band is excluded from the check
      * @return true if all bands are scanned, false otherwise
-     *
-     * @hide
      */
+    @Hide
     public static boolean isFullBandScan(@WifiBand int bandsScanned, boolean excludeDfs) {
         return (bandsScanned | WIFI_BAND_6_GHZ | WIFI_BAND_60_GHZ
                 | (excludeDfs ? WIFI_BAND_5_GHZ_DFS_ONLY : 0))
@@ -426,16 +435,18 @@ public class WifiScanner {
          * channel frequency in MHz; for example channel 1 is specified as 2412
          */
         public int frequency;
+
         /**
          * if true, scan this channel in passive fashion.
          * This flag is ignored on DFS channel specification.
-         * @hide
          */
+        @Hide
         public boolean passive;                                    /* ignored on DFS channels */
+
         /**
          * how long to dwell on this channel
-         * @hide
          */
+        @Hide
         public int dwellTimeMS;                                    /* not supported for now */
 
         /**
@@ -448,9 +459,9 @@ public class WifiScanner {
         }
 
         /**
-         * @hide
          * Todo: add it to the sdk
          */
+        @Hide
         public ChannelSpec(int frequency, boolean passive, int dwellTimeMS) {
             this.frequency = frequency;
             this.passive = passive;
@@ -493,19 +504,23 @@ public class WifiScanner {
      * @see ScanSettings#type
      */
     public static final int SCAN_TYPE_HIGH_ACCURACY = 2;
+
     /**
      * Max valid value of SCAN_TYPE_
-     * @hide
      */
+    @Hide
     public static final int SCAN_TYPE_MAX = 2;
 
-    /** {@hide} */
+    @Hide
     public static final String SCAN_PARAMS_SCAN_SETTINGS_KEY = "ScanSettings";
-    /** {@hide} */
+
+    @Hide
     public static final String SCAN_PARAMS_WORK_SOURCE_KEY = "WorkSource";
-    /** {@hide} */
+
+    @Hide
     public static final String REQUEST_PACKAGE_NAME_KEY = "PackageName";
-    /** {@hide} */
+
+    @Hide
     public static final String REQUEST_FEATURE_ID_KEY = "FeatureId";
 
     /**
@@ -606,17 +621,18 @@ public class WifiScanner {
          */
         @Deprecated
         public int stepCount;
+
         /**
          * Flag to indicate if the scan settings are targeted for PNO scan.
-         * {@hide}
          */
+        @Hide
         public boolean isPnoScan;
         /**
          * Indicate the type of scan to be performed by the wifi chip.
          *
          * On devices with multiple hardware radio chains (and hence different modes of scan),
          * this type serves as an indication to the hardware on what mode of scan to perform.
-         * Only apps holding {@link android.Manifest.permission.NETWORK_STACK} permission can set
+         * Only apps holding {@link android.Manifest.permission#NETWORK_STACK} permission can set
          * this value.
          *
          * Note: This serves as an intent and not as a stipulation, the wifi chip
@@ -631,20 +647,20 @@ public class WifiScanner {
         @WifiAnnotations.ScanType
         @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
         public int type = SCAN_TYPE_LOW_LATENCY;
+
         /**
          * This scan request may ignore location settings while receiving scans. This should only
          * be used in emergency situations.
-         * {@hide}
          */
         @SystemApi
         public boolean ignoreLocationSettings;
+
         /**
          * This scan request will be hidden from app-ops noting for location information. This
          * should only be used by FLP/NLP module on the device which is using the scan results to
          * compute results for behalf on their clients. FLP/NLP module using this flag should ensure
          * that they note in app-ops the eventual delivery of location information computed using
          * these results to their client .
-         * {@hide}
          */
         @SystemApi
         public boolean hideFromAppOps;
@@ -760,9 +776,9 @@ public class WifiScanner {
         public ScanSettings() {}
 
         /**
-         * @hide
          * Todo: add it to the sdk
          */
+        @Hide
         public ScanSettings(@NonNull ScanSettings that) {
             this.band = that.band;
             this.periodInMs = that.periodInMs;
@@ -795,12 +811,18 @@ public class WifiScanner {
             }
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public int describeContents() {
             return 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(band);
             dest.writeInt(periodInMs);
@@ -887,23 +909,25 @@ public class WifiScanner {
          * non-zero => scan was truncated, so results may not be complete
          */
         private int mFlags;
+
         /**
          * Indicates the buckets that were scanned to generate these results.
          * This is not relevant to WifiScanner API users and is used internally.
-         * {@hide}
          */
+        @Hide
         private int mBucketsScanned;
+
         /**
          * Bands scanned. One of the WIFI_BAND values.
          * Will be {@link #WIFI_BAND_UNSPECIFIED} if the list of channels do not fully cover
          * any of the bands.
-         * {@hide}
          */
+        @Hide
         private int mScannedBands;
         /** all scan results discovered in this scan, sorted by timestamp in ascending order */
         private final List<ScanResult> mResults;
 
-        /** {@hide} */
+        @Hide
         public ScanData() {
             mResults = new ArrayList<>();
         }
@@ -914,13 +938,13 @@ public class WifiScanner {
             mResults = new ArrayList<>(Arrays.asList(results));
         }
 
-        /** {@hide} */
+        @Hide
         public ScanData(int id, int flags, int bucketsScanned, int bandsScanned,
                         ScanResult[] results) {
             this(id, flags, bucketsScanned, bandsScanned, new ArrayList<>(Arrays.asList(results)));
         }
 
-        /** {@hide} */
+        @Hide
         public ScanData(int id, int flags, int bucketsScanned, int bandsScanned,
                         List<ScanResult> results) {
             mId = id;
@@ -949,7 +973,7 @@ public class WifiScanner {
             return mFlags;
         }
 
-        /** {@hide} */
+        @Hide
         public int getBucketsScanned() {
             return mBucketsScanned;
         }
@@ -966,13 +990,14 @@ public class WifiScanner {
          * any of the bands.
          * <p>
          * For ex:
+         * <ul>
          * <li> Scenario 1:  Fully scanned 2.4Ghz band, partially scanned 5Ghz band
          *      - Returns {@link #WIFI_BAND_24_GHZ}
          * </li>
          * <li> Scenario 2:  Partially scanned 2.4Ghz band and 5Ghz band
          *      - Returns {@link #WIFI_BAND_UNSPECIFIED}
          * </li>
-         * </p>
+         * </ul>
          */
         public @WifiBand int getScannedBands() {
             return getScannedBandsInternal();
@@ -980,9 +1005,8 @@ public class WifiScanner {
 
         /**
          * Same as {@link #getScannedBands()}. For use in the wifi stack without version check.
-         *
-         * {@hide}
          */
+        @Hide
         public @WifiBand int getScannedBandsInternal() {
             return mScannedBands;
         }
@@ -991,32 +1015,38 @@ public class WifiScanner {
             return mResults.toArray(new ScanResult[0]);
         }
 
-        /** {@hide} */
+        @Hide
         public void addResults(@NonNull ScanResult[] newResults) {
             for (ScanResult result : newResults) {
                 mResults.add(new ScanResult(result));
             }
         }
 
-        /** {@hide} */
+        @Hide
         public void addResults(@NonNull ScanData s) {
             mScannedBands |= s.mScannedBands;
             mFlags |= s.mFlags;
             addResults(s.getResults());
         }
 
-        /** {@hide} */
+        @Hide
         public boolean isFullBandScanResults() {
             return (mScannedBands & WifiScanner.WIFI_BAND_24_GHZ) != 0
                 && (mScannedBands & WifiScanner.WIFI_BAND_5_GHZ) != 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public int describeContents() {
             return 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(mId);
             dest.writeInt(mFlags);
@@ -1026,7 +1056,10 @@ public class WifiScanner {
             parceledListSlice.writeToParcel(dest, flags);
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public static final @NonNull Creator<ScanData> CREATOR =
                 new Creator<ScanData>() {
                     public ScanData createFromParcel(Parcel in) {
@@ -1058,12 +1091,18 @@ public class WifiScanner {
             return mResults;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public int describeContents() {
             return 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             if (mResults != null) {
                 dest.writeInt(mResults.length);
@@ -1076,7 +1115,10 @@ public class WifiScanner {
             }
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public static final @NonNull Creator<ParcelableScanData> CREATOR =
                 new Creator<ParcelableScanData>() {
                     public ParcelableScanData createFromParcel(Parcel in) {
@@ -1106,12 +1148,18 @@ public class WifiScanner {
             return mResults;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public int describeContents() {
             return 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             if (mResults != null) {
                 dest.writeInt(mResults.length);
@@ -1124,7 +1172,10 @@ public class WifiScanner {
             }
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public static final @NonNull Creator<ParcelableScanResults> CREATOR =
                 new Creator<ParcelableScanResults>() {
                     public ParcelableScanResults createFromParcel(Parcel in) {
@@ -1142,20 +1193,23 @@ public class WifiScanner {
                 };
     }
 
-    /** {@hide} */
+    @Hide
     public static final String PNO_PARAMS_PNO_SETTINGS_KEY = "PnoSettings";
-    /** {@hide} */
+
+    @Hide
     public static final String PNO_PARAMS_SCAN_SETTINGS_KEY = "ScanSettings";
+
     /**
      * PNO scan configuration parameters to be sent to {@link #startPnoScan}.
      * Note: This structure needs to be in sync with |wifi_epno_params| struct in gscan HAL API.
-     * {@hide}
      */
+    @Hide
     public static class PnoSettings implements Parcelable {
+
         /**
          * Pno network to be added to the PNO scan filtering.
-         * {@hide}
          */
+        @Hide
         public static class PnoNetwork {
             /*
              * Pno flags bitmask to be set in {@link #PnoNetwork.flags}
@@ -1224,7 +1278,10 @@ public class WifiScanner {
             }
         }
 
-        /** Connected vs Disconnected PNO flag {@hide} */
+        /**
+         * Connected vs Disconnected PNO flag
+         */
+        @Hide
         public boolean isConnected;
         /** Minimum 5GHz RSSI for a BSSID to be considered */
         public int min5GHzRssi;
@@ -1239,12 +1296,18 @@ public class WifiScanner {
         /** Pno Network filter list */
         public PnoNetwork[] networkList;
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public int describeContents() {
             return 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(isConnected ? 1 : 0);
             dest.writeInt(min5GHzRssi);
@@ -1265,7 +1328,10 @@ public class WifiScanner {
             }
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public static final @NonNull Creator<PnoSettings> CREATOR =
                 new Creator<PnoSettings>() {
                     public PnoSettings createFromParcel(Parcel in) {
@@ -1323,8 +1389,8 @@ public class WifiScanner {
     /**
      * interface to get PNO scan events on; specify this on {@link #startDisconnectedPnoScan} and
      * {@link #startConnectedPnoScan}.
-     * {@hide}
      */
+    @Hide
     public interface PnoScanListener extends ScanListener {
         /**
          * Invoked when one of the PNO networks are found in scan results.
@@ -1338,7 +1404,6 @@ public class WifiScanner {
      * @param enable set to true to enable scanning, set to false to disable all types of scanning.
      *
      * @see WifiManager#ACTION_WIFI_SCAN_AVAILABILITY_CHANGED
-     * {@hide}
      */
     @SystemApi
     @RequiresPermission(Manifest.permission.NETWORK_STACK)
@@ -1400,8 +1465,8 @@ public class WifiScanner {
     /**
      * Overload of {@link #registerScanListener(Executor, ScanListener)} that executes the callback
      * synchronously.
-     * @hide
      */
+    @Hide
     @RequiresPermission(Manifest.permission.NETWORK_STACK)
     public void registerScanListener(@NonNull ScanListener listener) {
         registerScanListener(new SynchronousExecutor(), listener);
@@ -1438,7 +1503,6 @@ public class WifiScanner {
      *         false if there is currently no scanning initiated by {@link WifiScanner} or
      *         {@link WifiManager}, but it's still possible the wifi radio is scanning for
      *         another reason.
-     * @hide
      */
     @SystemApi
     @RequiresPermission(android.Manifest.permission.LOCATION_HARDWARE)
@@ -1573,8 +1637,8 @@ public class WifiScanner {
      *                 key for this scan, and must also be specified to cancel the scan. Multiple
      *                 scans should also not share this object.
      * @param workSource WorkSource to blame for power usage
-     * @hide
      */
+    @Hide
     @RequiresPermission(android.Manifest.permission.LOCATION_HARDWARE)
     public void startScan(ScanSettings settings, @Nullable @CallbackExecutor Executor executor,
             ScanListener listener, WorkSource workSource) {
@@ -1714,8 +1778,8 @@ public class WifiScanner {
      * @param listener specifies the object to report events to. This object is also treated as a
      *                 key for this scan, and must also be specified to cancel the scan. Multiple
      *                 scans should also not share this object.
-     * {@hide}
      */
+    @Hide
     public void startConnectedPnoScan(ScanSettings scanSettings, PnoSettings pnoSettings,
             @NonNull @CallbackExecutor Executor executor, PnoScanListener listener) {
         Objects.requireNonNull(listener, "listener cannot be null");
@@ -1723,6 +1787,7 @@ public class WifiScanner {
         pnoSettings.isConnected = true;
         startPnoScan(listener, executor, scanSettings, pnoSettings);
     }
+
     /**
      * Start wifi disconnected PNO scan
      * @param scanSettings specifies various parameters for the scan; for more information look at
@@ -1732,8 +1797,8 @@ public class WifiScanner {
      * @param listener specifies the object to report events to. This object is also treated as a
      *                 key for this scan, and must also be specified to cancel the scan. Multiple
      *                 scans should also not share this object.
-     * {@hide}
      */
+    @Hide
     @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
     public void startDisconnectedPnoScan(ScanSettings scanSettings, PnoSettings pnoSettings,
             @NonNull @CallbackExecutor Executor executor, PnoScanListener listener) {
@@ -1742,12 +1807,13 @@ public class WifiScanner {
         pnoSettings.isConnected = false;
         startPnoScan(listener, executor, scanSettings, pnoSettings);
     }
+
     /**
      * Stop an ongoing wifi PNO scan
      * @param listener specifies which scan to cancel; must be same object as passed in {@link
      *  #startPnoScan}
-     * {@hide}
      */
+    @Hide
     @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
     public void stopPnoScan(ScanListener listener) {
         Objects.requireNonNull(listener, "listener cannot be null");
@@ -1769,8 +1835,8 @@ public class WifiScanner {
     /**
      * Enable verbose logging. For internal use by wifi framework only.
      * @param enabled whether verbose logging is enabled
-     * @hide
      */
+    @Hide
     @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)
     public void enableVerboseLogging(boolean enabled) {
         try {
@@ -1793,7 +1859,6 @@ public class WifiScanner {
         public int frequencyHint;
     }
 
-    /** @hide */
     @SystemApi
     @Deprecated
     public static class WifiChangeSettings implements Parcelable {
@@ -1804,16 +1869,25 @@ public class WifiScanner {
         public int periodInMs;                              /* scan period in millisecond */
         public BssidInfo[] bssidInfos;
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public int describeContents() {
             return 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public static final @NonNull Creator<WifiChangeSettings> CREATOR =
                 new Creator<WifiChangeSettings>() {
                     public WifiChangeSettings createFromParcel(Parcel in) {
@@ -1887,7 +1961,6 @@ public class WifiScanner {
         throw new UnsupportedOperationException();
     }
 
-    /** @hide */
     @SystemApi
     @Deprecated
     @SuppressLint("RequiresPermission")
@@ -1908,23 +1981,31 @@ public class WifiScanner {
         public void onLost(ScanResult[] results);
     }
 
-    /** @hide */
     @SystemApi
     @Deprecated
     public static class HotlistSettings implements Parcelable {
         public BssidInfo[] bssidInfos;
         public int apLostThreshold;
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public int describeContents() {
             return 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public static final @NonNull Creator<HotlistSettings> CREATOR =
                 new Creator<HotlistSettings>() {
                     public HotlistSettings createFromParcel(Parcel in) {
@@ -1971,43 +2052,61 @@ public class WifiScanner {
     /* commands for Wifi Service */
     private static final int BASE = Protocol.BASE_WIFI_SCANNER;
 
-    /** @hide */
+    @Hide
     public static final int CMD_START_BACKGROUND_SCAN       = BASE + 2;
-    /** @hide */
+
+    @Hide
     public static final int CMD_STOP_BACKGROUND_SCAN        = BASE + 3;
-    /** @hide */
+
+    @Hide
     public static final int CMD_GET_SCAN_RESULTS            = BASE + 4;
-    /** @hide */
+
+    @Hide
     public static final int CMD_SCAN_RESULT                 = BASE + 5;
-    /** @hide */
+
+    @Hide
     public static final int CMD_CACHED_SCAN_DATA            = BASE + 6;
-    /** @hide */
+
+    @Hide
     public static final int CMD_OP_SUCCEEDED                = BASE + 17;
-    /** @hide */
+
+    @Hide
     public static final int CMD_OP_FAILED                   = BASE + 18;
-    /** @hide */
+
+    @Hide
     public static final int CMD_FULL_SCAN_RESULT            = BASE + 20;
-    /** @hide */
+
+    @Hide
     public static final int CMD_START_SINGLE_SCAN           = BASE + 21;
-    /** @hide */
+
+    @Hide
     public static final int CMD_STOP_SINGLE_SCAN            = BASE + 22;
-    /** @hide */
+
+    @Hide
     public static final int CMD_SINGLE_SCAN_COMPLETED       = BASE + 23;
-    /** @hide */
+
+    @Hide
     public static final int CMD_START_PNO_SCAN              = BASE + 24;
-    /** @hide */
+
+    @Hide
     public static final int CMD_STOP_PNO_SCAN               = BASE + 25;
-    /** @hide */
+
+    @Hide
     public static final int CMD_PNO_NETWORK_FOUND           = BASE + 26;
-    /** @hide */
+
+    @Hide
     public static final int CMD_REGISTER_SCAN_LISTENER      = BASE + 27;
-    /** @hide */
+
+    @Hide
     public static final int CMD_DEREGISTER_SCAN_LISTENER    = BASE + 28;
-    /** @hide */
+
+    @Hide
     public static final int CMD_GET_SINGLE_SCAN_RESULTS     = BASE + 29;
-    /** @hide */
+
+    @Hide
     public static final int CMD_ENABLE                      = BASE + 30;
-    /** @hide */
+
+    @Hide
     public static final int CMD_DISABLE                     = BASE + 31;
 
     private Context mContext;
@@ -2024,8 +2123,8 @@ public class WifiScanner {
      *
      * @param context the application context
      * @param service the Binder interface for {@link Context#WIFI_SCANNING_SERVICE}
-     * @hide
      */
+    @Hide
     public WifiScanner(@NonNull Context context, @NonNull IWifiScanner service) {
         mContext = context;
         mService = service;

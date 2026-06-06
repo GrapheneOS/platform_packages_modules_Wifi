@@ -19,6 +19,8 @@ package android.net.wifi;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assume.assumeTrue;
 
 import android.net.MacAddress;
 import android.os.Parcel;
@@ -146,4 +148,29 @@ public class SoftApInfoTest {
         assertEquals(info.getMldAddress(), TEST_MLD_MAC);
     }
 
+    /**
+     * Verifies that setting an invalid BSSID throws an IllegalArgumentException.
+     */
+    @Test
+    public void testSetBssidWithInvalidAddressThrowsException() {
+        SoftApInfo info = new SoftApInfo();
+
+        // Test with all-zeros MAC address
+        assertThrows(IllegalArgumentException.class,
+                () -> info.setBssid(WifiManager.ALL_ZEROS_MAC_ADDRESS));
+
+        // Test with broadcast MAC address
+        assertThrows(IllegalArgumentException.class,
+                () -> info.setBssid(MacAddress.BROADCAST_ADDRESS));
+    }
+
+    /**
+     * Verifies that setVendorData throws IllegalArgumentException when null is passed.
+     */
+    @Test
+    public void testSetVendorDataWithNullThrowsException() {
+        assumeTrue(SdkLevel.isAtLeastV());
+        SoftApInfo info = new SoftApInfo();
+        assertThrows(IllegalArgumentException.class, () -> info.setVendorData(null));
+    }
 }

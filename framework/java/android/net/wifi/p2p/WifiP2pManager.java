@@ -20,6 +20,7 @@ import static android.annotation.RestrictedForEnvironment.ENVIRONMENT_SDK_RUNTIM
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -158,12 +159,12 @@ import java.util.function.Consumer;
  * {@link android.Manifest.permission#CHANGE_WIFI_STATE} to perform any further peer-to-peer
  * operations.
  *
- * {@see WifiP2pConfig}
- * {@see WifiP2pInfo}
- * {@see WifiP2pGroup}
- * {@see WifiP2pDevice}
- * {@see WifiP2pDeviceList}
- * {@see android.net.wifi.WpsInfo}
+ * @see WifiP2pConfig
+ * @see WifiP2pInfo
+ * @see WifiP2pGroup
+ * @see WifiP2pDevice
+ * @see WifiP2pDeviceList
+ * @see android.net.wifi.WpsInfo
  */
 @RestrictedForEnvironment(
         environments = ENVIRONMENT_SDK_RUNTIME, from = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -171,103 +172,112 @@ import java.util.function.Consumer;
 public class WifiP2pManager {
     private static final String TAG = "WifiP2pManager";
 
-    /** @hide */
+    @Hide
     public static final long FEATURE_SET_VENDOR_ELEMENTS        = 1L << 0;
-    /** @hide */
+
+    @Hide
     public static final long FEATURE_FLEXIBLE_DISCOVERY         = 1L << 1;
-    /** @hide */
+
+    @Hide
     public static final long FEATURE_GROUP_CLIENT_REMOVAL       = 1L << 2;
-    /** @hide */
+
+    @Hide
     public static final long FEATURE_GROUP_OWNER_IPV6_LINK_LOCAL_ADDRESS_PROVIDED = 1L << 3;
-    /** @hide */
+
+    @Hide
     public static final long FEATURE_WIFI_DIRECT_R2 = 1L << 4; // Wi-Fi Direct R2 Support
+
     /**
      * Wi-Fi Direct R1/R2 Compatibility Mode support.
-     * @hide
      */
+    @Hide
     public static final long FEATURE_PCC_MODE_ALLOW_LEGACY_AND_R2_CONNECTION = 1L << 5;
 
     /**
      * Extra for transporting a WifiP2pConfig
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_CONFIG =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_CONFIG";
+
     /**
      * Extra for transporting a WifiP2pServiceInfo
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_SERVICE_INFO =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_SERVICE_INFO";
 
     /**
      * Extra for transporting Un-synchronized service discovery (USD) based service discovery
      * configuration.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_USD_BASED_SERVICE_DISCOVERY_CONFIG =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_USD_BASED_SERVICE_DISCOVERY_CONFIG";
 
     /**
      * Extra for transporting Un-synchronized service discovery (USD) based local service
      * advertisement configuration.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_USD_BASED_LOCAL_SERVICE_ADVERTISEMENT_CONFIG =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_USD_BASED_LOCAL_SERVICE_ADVERTISEMENT_CONFIG";
 
     /**
      * Extra for transporting a peer discovery frequency.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_PEER_DISCOVERY_FREQ =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_PEER_DISCOVERY_FREQ";
+
     /**
      * Extra for transporting a peer MAC address.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_PEER_ADDRESS =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_PEER_ADDRESS";
+
     /**
      * Extra used to indicate that a message is sent from Wifi internally
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_INTERNAL_MESSAGE =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_INTERNAL_MESSAGE";
 
     /**
      * Used to communicate the Display ID for multi display devices.
-     * @hide
-     **/
+     */
+    @Hide
     public static final String EXTRA_PARAM_KEY_DISPLAY_ID =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_DISPLAY_ID";
 
     /**
      * Extra for transporting a WifiP2pDevice.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_DEVICE =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_DEVICE";
+
     /**
      * Extra for transporting the WPS PIN or Wi-Fi Direct R2 pairing bootstrapping PIN/Password.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_PIN_OR_PASSWORD =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_PIN_OR_PASSWORD";
 
     /**
      * For credential type WPS PIN or Wi-Fi Direct R2 pairing bootstrapping PIN.
-     * @hide
      */
+    @Hide
     public static final int CREDENTIAL_TYPE_PIN = 1;
 
     /**
      * For credential type Wi-Fi Direct R2 pairing bootstrapping password.
-     * @hide
      */
+    @Hide
     public static final int CREDENTIAL_TYPE_PASSWORD = 2;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"CREDENTIAL_TYPE_"}, value = {
             CREDENTIAL_TYPE_PIN,
             CREDENTIAL_TYPE_PASSWORD})
@@ -277,37 +287,37 @@ public class WifiP2pManager {
 
     /**
      * Extra for transporting the credential type, such as PIN or Password.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_CREDENTIAL_TYPE =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_CREDENTIAL_TYPE";
 
 
     /**
      * Extra for transporting vendor-specific information element list
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_INFORMATION_ELEMENT_LIST =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_INFORMATION_ELEMENT_LIST";
 
     /**
      * Extra for transporting discovery config with vendor-specific data
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_DISCOVERY_CONFIG =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_DISCOVERY_CONFIG";
 
     /**
      * Extra for transporting extended listening parameters
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_EXT_LISTEN_PARAMS =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_EXT_LISTEN_PARAMS";
 
     /**
      * Key for transporting a bundle of extra information.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_BUNDLE =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_BUNDLE";
 
@@ -330,7 +340,7 @@ public class WifiP2pManager {
      */
     public static final String EXTRA_WIFI_STATE = "wifi_p2p_state";
 
-    /** @hide */
+    @Hide
     @IntDef({
             WIFI_P2P_STATE_DISABLED,
             WIFI_P2P_STATE_ENABLED})
@@ -440,7 +450,7 @@ public class WifiP2pManager {
      */
     public static final String EXTRA_DISCOVERY_STATE = "discoveryState";
 
-    /** @hide */
+    @Hide
     @IntDef({
             WIFI_P2P_DISCOVERY_STOPPED,
             WIFI_P2P_DISCOVERY_STARTED})
@@ -479,7 +489,7 @@ public class WifiP2pManager {
      */
     public static final String EXTRA_LISTEN_STATE = "android.net.wifi.p2p.extra.LISTEN_STATE";
 
-    /** @hide */
+    @Hide
     @IntDef({
             WIFI_P2P_LISTEN_STOPPED,
             WIFI_P2P_LISTEN_STARTED})
@@ -539,8 +549,6 @@ public class WifiP2pManager {
      * in manifests, only by explicitly registering for it with
      * {@link android.content.Context#registerReceiver(android.content.BroadcastReceiver,
      * android.content.IntentFilter) Context.registerReceiver()}.
-     *
-     * @hide
      */
     @SystemApi
     public static final String ACTION_WIFI_P2P_PERSISTENT_GROUPS_CHANGED =
@@ -573,29 +581,29 @@ public class WifiP2pManager {
 
     /**
      * The lookup key for a handover message returned by the WifiP2pService.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_HANDOVER_MESSAGE =
             "android.net.wifi.p2p.EXTRA_HANDOVER_MESSAGE";
 
     /**
      * The lookup key for a calling package name from WifiP2pManager
-     * @hide
      */
+    @Hide
     public static final String CALLING_PACKAGE =
             "android.net.wifi.p2p.CALLING_PACKAGE";
 
     /**
      * The lookup key for a calling feature id from WifiP2pManager
-     * @hide
      */
+    @Hide
     public static final String CALLING_FEATURE_ID =
             "android.net.wifi.p2p.CALLING_FEATURE_ID";
 
     /**
      * The lookup key for a calling package binder from WifiP2pManager
-     * @hide
      */
+    @Hide
     public static final String CALLING_BINDER =
             "android.net.wifi.p2p.CALLING_BINDER";
 
@@ -619,11 +627,11 @@ public class WifiP2pManager {
 
     /**
      * Run P2P scan with config Params.
-     * @hide
      */
+    @Hide
     public static final int WIFI_P2P_SCAN_WITH_CONFIG_PARAMS = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"WIFI_P2P_SCAN_"}, value = {
             WIFI_P2P_SCAN_FULL,
             WIFI_P2P_SCAN_SOCIAL,
@@ -634,15 +642,15 @@ public class WifiP2pManager {
 
     /**
      * Enter the P2P listen state with additional parameters.
-     * @hide
      */
+    @Hide
     public static final int WIFI_P2P_EXT_LISTEN_WITH_PARAMS = 1;
 
     /**
      * No channel specified for discover Peers APIs. Let lower layer decide the frequencies to scan
      * based on the WifiP2pScanType.
-     * @hide
      */
+    @Hide
     public static final int WIFI_P2P_SCAN_FREQ_UNSPECIFIED = 0;
 
     /**
@@ -653,20 +661,20 @@ public class WifiP2pManager {
 
     /**
      * Run USD based P2P service discovery with a service discovery configuration.
-     * @hide
      */
+    @Hide
     public static final int WIFI_P2P_USD_BASED_SERVICE_DISCOVERY = 1;
 
     /**
      * Add P2P local service with advertisement configuration.
-     * @hide
      */
+    @Hide
     public static final int WIFI_P2P_USD_BASED_ADD_LOCAL_SERVICE = 1;
 
     /**
      * Extra for transporting DIR Information.
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PARAM_KEY_DIR_INFO =
             "android.net.wifi.p2p.EXTRA_PARAM_KEY_DIR_INFO";
 
@@ -676,298 +684,377 @@ public class WifiP2pManager {
 
     private static final int BASE = Protocol.BASE_WIFI_P2P_MANAGER;
 
-    /** @hide */
+    @Hide
     public static final int DISCOVER_PEERS                          = BASE + 1;
-    /** @hide */
+
+    @Hide
     public static final int DISCOVER_PEERS_FAILED                   = BASE + 2;
-    /** @hide */
+
+    @Hide
     public static final int DISCOVER_PEERS_SUCCEEDED                = BASE + 3;
 
-    /** @hide */
+    @Hide
     public static final int STOP_DISCOVERY                          = BASE + 4;
-    /** @hide */
+
+    @Hide
     public static final int STOP_DISCOVERY_FAILED                   = BASE + 5;
-    /** @hide */
+
+    @Hide
     public static final int STOP_DISCOVERY_SUCCEEDED                = BASE + 6;
 
-    /** @hide */
+    @Hide
     public static final int CONNECT                                 = BASE + 7;
-    /** @hide */
+
+    @Hide
     public static final int CONNECT_FAILED                          = BASE + 8;
-    /** @hide */
+
+    @Hide
     public static final int CONNECT_SUCCEEDED                       = BASE + 9;
 
-    /** @hide */
+    @Hide
     public static final int CANCEL_CONNECT                          = BASE + 10;
-    /** @hide */
+
+    @Hide
     public static final int CANCEL_CONNECT_FAILED                   = BASE + 11;
-    /** @hide */
+
+    @Hide
     public static final int CANCEL_CONNECT_SUCCEEDED                = BASE + 12;
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public static final int CREATE_GROUP                            = BASE + 13;
-    /** @hide */
+
+    @Hide
     public static final int CREATE_GROUP_FAILED                     = BASE + 14;
-    /** @hide */
+
+    @Hide
     public static final int CREATE_GROUP_SUCCEEDED                  = BASE + 15;
 
-    /** @hide */
+    @Hide
     public static final int REMOVE_GROUP                            = BASE + 16;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_GROUP_FAILED                     = BASE + 17;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_GROUP_SUCCEEDED                  = BASE + 18;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_PEERS                           = BASE + 19;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_PEERS                          = BASE + 20;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_CONNECTION_INFO                 = BASE + 21;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_CONNECTION_INFO                = BASE + 22;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_GROUP_INFO                      = BASE + 23;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_GROUP_INFO                     = BASE + 24;
 
-    /** @hide */
+    @Hide
     public static final int ADD_LOCAL_SERVICE                       = BASE + 28;
-    /** @hide */
+
+    @Hide
     public static final int ADD_LOCAL_SERVICE_FAILED                = BASE + 29;
-    /** @hide */
+
+    @Hide
     public static final int ADD_LOCAL_SERVICE_SUCCEEDED             = BASE + 30;
 
-    /** @hide */
+    @Hide
     public static final int REMOVE_LOCAL_SERVICE                    = BASE + 31;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_LOCAL_SERVICE_FAILED             = BASE + 32;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_LOCAL_SERVICE_SUCCEEDED          = BASE + 33;
 
-    /** @hide */
+    @Hide
     public static final int CLEAR_LOCAL_SERVICES                    = BASE + 34;
-    /** @hide */
+
+    @Hide
     public static final int CLEAR_LOCAL_SERVICES_FAILED             = BASE + 35;
-    /** @hide */
+
+    @Hide
     public static final int CLEAR_LOCAL_SERVICES_SUCCEEDED          = BASE + 36;
 
-    /** @hide */
+    @Hide
     public static final int ADD_SERVICE_REQUEST                     = BASE + 37;
-    /** @hide */
+
+    @Hide
     public static final int ADD_SERVICE_REQUEST_FAILED              = BASE + 38;
-    /** @hide */
+
+    @Hide
     public static final int ADD_SERVICE_REQUEST_SUCCEEDED           = BASE + 39;
 
-    /** @hide */
+    @Hide
     public static final int REMOVE_SERVICE_REQUEST                  = BASE + 40;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_SERVICE_REQUEST_FAILED           = BASE + 41;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_SERVICE_REQUEST_SUCCEEDED        = BASE + 42;
 
-    /** @hide */
+    @Hide
     public static final int CLEAR_SERVICE_REQUESTS                  = BASE + 43;
-    /** @hide */
+
+    @Hide
     public static final int CLEAR_SERVICE_REQUESTS_FAILED           = BASE + 44;
-    /** @hide */
+
+    @Hide
     public static final int CLEAR_SERVICE_REQUESTS_SUCCEEDED        = BASE + 45;
 
-    /** @hide */
+    @Hide
     public static final int DISCOVER_SERVICES                       = BASE + 46;
-    /** @hide */
+
+    @Hide
     public static final int DISCOVER_SERVICES_FAILED                = BASE + 47;
-    /** @hide */
+
+    @Hide
     public static final int DISCOVER_SERVICES_SUCCEEDED             = BASE + 48;
 
-    /** @hide */
+    @Hide
     public static final int PING                                    = BASE + 49;
 
-    /** @hide */
+    @Hide
     public static final int RESPONSE_SERVICE                        = BASE + 50;
 
-    /** @hide */
+    @Hide
     public static final int SET_DEVICE_NAME                         = BASE + 51;
-    /** @hide */
+
+    @Hide
     public static final int SET_DEVICE_NAME_FAILED                  = BASE + 52;
-    /** @hide */
+
+    @Hide
     public static final int SET_DEVICE_NAME_SUCCEEDED               = BASE + 53;
 
-    /** @hide */
+    @Hide
     public static final int DELETE_PERSISTENT_GROUP                 = BASE + 54;
-    /** @hide */
+
+    @Hide
     public static final int DELETE_PERSISTENT_GROUP_FAILED          = BASE + 55;
-    /** @hide */
+
+    @Hide
     public static final int DELETE_PERSISTENT_GROUP_SUCCEEDED       = BASE + 56;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_PERSISTENT_GROUP_INFO           = BASE + 57;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_PERSISTENT_GROUP_INFO          = BASE + 58;
 
-    /** @hide */
+    @Hide
     public static final int SET_WFD_INFO                            = BASE + 59;
-    /** @hide */
+
+    @Hide
     public static final int SET_WFD_INFO_FAILED                     = BASE + 60;
-    /** @hide */
+
+    @Hide
     public static final int SET_WFD_INFO_SUCCEEDED                  = BASE + 61;
 
-    /** @hide */
+    @Hide
     public static final int START_WPS                               = BASE + 62;
-    /** @hide */
+
+    @Hide
     public static final int START_WPS_FAILED                        = BASE + 63;
-    /** @hide */
+
+    @Hide
     public static final int START_WPS_SUCCEEDED                     = BASE + 64;
 
-    /** @hide */
+    @Hide
     public static final int START_LISTEN                            = BASE + 65;
-    /** @hide */
+
+    @Hide
     public static final int START_LISTEN_FAILED                     = BASE + 66;
-    /** @hide */
+
+    @Hide
     public static final int START_LISTEN_SUCCEEDED                  = BASE + 67;
 
-    /** @hide */
+    @Hide
     public static final int STOP_LISTEN                             = BASE + 68;
-    /** @hide */
+
+    @Hide
     public static final int STOP_LISTEN_FAILED                      = BASE + 69;
-    /** @hide */
+
+    @Hide
     public static final int STOP_LISTEN_SUCCEEDED                   = BASE + 70;
 
-    /** @hide */
+    @Hide
     public static final int SET_CHANNEL                             = BASE + 71;
-    /** @hide */
+
+    @Hide
     public static final int SET_CHANNEL_FAILED                      = BASE + 72;
-    /** @hide */
+
+    @Hide
     public static final int SET_CHANNEL_SUCCEEDED                   = BASE + 73;
 
-    /** @hide */
+    @Hide
     public static final int GET_HANDOVER_REQUEST                    = BASE + 75;
-    /** @hide */
+
+    @Hide
     public static final int GET_HANDOVER_SELECT                     = BASE + 76;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_GET_HANDOVER_MESSAGE           = BASE + 77;
-    /** @hide */
+
+    @Hide
     public static final int INITIATOR_REPORT_NFC_HANDOVER           = BASE + 78;
-    /** @hide */
+
+    @Hide
     public static final int RESPONDER_REPORT_NFC_HANDOVER           = BASE + 79;
-    /** @hide */
+
+    @Hide
     public static final int REPORT_NFC_HANDOVER_SUCCEEDED           = BASE + 80;
-    /** @hide */
+
+    @Hide
     public static final int REPORT_NFC_HANDOVER_FAILED              = BASE + 81;
 
-    /** @hide */
+    @Hide
     public static final int FACTORY_RESET                           = BASE + 82;
-    /** @hide */
+
+    @Hide
     public static final int FACTORY_RESET_FAILED                    = BASE + 83;
-    /** @hide */
+
+    @Hide
     public static final int FACTORY_RESET_SUCCEEDED                 = BASE + 84;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_ONGOING_PEER_CONFIG             = BASE + 85;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_ONGOING_PEER_CONFIG            = BASE + 86;
-    /** @hide */
+
+    @Hide
     public static final int SET_ONGOING_PEER_CONFIG                 = BASE + 87;
-    /** @hide */
+
+    @Hide
     public static final int SET_ONGOING_PEER_CONFIG_FAILED          = BASE + 88;
-    /** @hide */
+
+    @Hide
     public static final int SET_ONGOING_PEER_CONFIG_SUCCEEDED       = BASE + 89;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_P2P_STATE                       = BASE + 90;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_P2P_STATE                      = BASE + 91;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_DISCOVERY_STATE                 = BASE + 92;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_DISCOVERY_STATE                = BASE + 93;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_NETWORK_INFO                    = BASE + 94;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_NETWORK_INFO                   = BASE + 95;
 
-    /** @hide */
+    @Hide
     public static final int UPDATE_CHANNEL_INFO                     = BASE + 96;
 
-    /** @hide */
+    @Hide
     public static final int REQUEST_DEVICE_INFO                     = BASE + 97;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_DEVICE_INFO                    = BASE + 98;
 
-    /** @hide */
+    @Hide
     public static final int REMOVE_CLIENT                           = BASE + 99;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_CLIENT_FAILED                    = BASE + 100;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_CLIENT_SUCCEEDED                 = BASE + 101;
 
-    /** @hide */
+    @Hide
     public static final int ADD_EXTERNAL_APPROVER                   = BASE + 102;
-    /** @hide */
+
+    @Hide
     public static final int EXTERNAL_APPROVER_ATTACH                = BASE + 103;
-    /** @hide */
+
+    @Hide
     public static final int EXTERNAL_APPROVER_DETACH                = BASE + 104;
-    /** @hide */
+
+    @Hide
     public static final int EXTERNAL_APPROVER_CONNECTION_REQUESTED  = BASE + 105;
-    /** @hide */
+
+    @Hide
     public static final int EXTERNAL_APPROVER_PIN_OR_PASSWORD_GENERATED = BASE + 106;
 
-    /** @hide */
+    @Hide
     public static final int REMOVE_EXTERNAL_APPROVER                = BASE + 107;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_EXTERNAL_APPROVER_FAILED         = BASE + 108;
-    /** @hide */
+
+    @Hide
     public static final int REMOVE_EXTERNAL_APPROVER_SUCCEEDED      = BASE + 109;
 
-    /** @hide */
+    @Hide
     public static final int SET_CONNECTION_REQUEST_RESULT           = BASE + 110;
-    /** @hide */
+
+    @Hide
     public static final int SET_CONNECTION_REQUEST_RESULT_FAILED    = BASE + 111;
-    /** @hide */
+
+    @Hide
     public static final int SET_CONNECTION_REQUEST_RESULT_SUCCEEDED = BASE + 112;
 
-    /** @hide */
+    @Hide
     public static final int SET_VENDOR_ELEMENTS                       = BASE + 113;
-    /** @hide */
+
+    @Hide
     public static final int SET_VENDOR_ELEMENTS_FAILED                = BASE + 114;
-    /** @hide */
+
+    @Hide
     public static final int SET_VENDOR_ELEMENTS_SUCCEEDED             = BASE + 115;
 
-    /** @hide */
+    @Hide
     public static final int GET_LISTEN_STATE                          = BASE + 116;
-    /** @hide */
+
+    @Hide
     public static final int GET_LISTEN_STATE_FAILED                   = BASE + 117;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_GET_LISTEN_STATE                 = BASE + 118;
 
-    /** @hide */
+    @Hide
     public static final int GET_DIR_INFO                              = BASE + 119;
-    /** @hide */
+
+    @Hide
     public static final int GET_DIR_INFO_FAILED                       = BASE + 120;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_GET_DIR_INFO                     = BASE + 121;
 
-    /** @hide */
+    @Hide
     public static final int VALIDATE_DIR_INFO                         = BASE + 122;
-    /** @hide */
+
+    @Hide
     public static final int VALIDATE_DIR_INFO_FAILED                  = BASE + 123;
-    /** @hide */
+
+    @Hide
     public static final int RESPONSE_VALIDATE_DIR_INFO                = BASE + 124;
 
     private static final SparseArray<IWifiP2pListener> sWifiP2pListenerMap = new SparseArray<>();
+
     /**
      * Create a new WifiP2pManager instance. Applications use
      * {@link android.content.Context#getSystemService Context.getSystemService()} to retrieve
      * the standard {@link android.content.Context#WIFI_P2P_SERVICE Context.WIFI_P2P_SERVICE}.
      * @param service the Binder interface
-     * @hide - hide this because it takes in a parameter of type IWifiP2pManager, which
      * is a system private class.
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.P, trackingBug = 115609023)
     public WifiP2pManager(IWifiP2pManager service) {
         mService = service;
@@ -1008,7 +1095,7 @@ public class WifiP2pManager {
     @FlaggedApi(Flags.FLAG_WIFI_DIRECT_R2)
     public static final int NO_PERMISSION = 4;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             ERROR,
@@ -1161,8 +1248,6 @@ public class WifiP2pManager {
 
     /**
      * Interface for callback invocation when stored group info list is available
-     *
-     * @hide
      */
     @SystemApi
     public interface PersistentGroupInfoListener {
@@ -1175,8 +1260,8 @@ public class WifiP2pManager {
 
     /**
      * Interface for callback invocation when Handover Request or Select Message is available
-     * @hide
      */
+    @Hide
     public interface HandoverMessageListener {
         public void onHandoverMessageAvailable(String handoverMessage);
     }
@@ -1207,10 +1292,11 @@ public class WifiP2pManager {
         void onDiscoveryStateAvailable(@WifiP2pDiscoveryState int state);
     }
 
-    /** Interface for callback invocation when p2p state is available
+    /**
+     * Interface for callback invocation when p2p state is available
      *  in response to {@link #getListenState}.
-     *  @hide
      */
+    @Hide
     public interface ListenStateListener {
         /**
          * The requested p2p listen state is available.
@@ -1234,8 +1320,8 @@ public class WifiP2pManager {
 
     /**
      * Interface for callback invocation when ongoing peer info is available
-     * @hide
      */
+    @Hide
     public interface OngoingPeerInfoListener {
         /**
          * The requested ongoing WifiP2pConfig is available
@@ -1280,7 +1366,8 @@ public class WifiP2pManager {
          * Used in {@link #onConnectionRequested(int, WifiP2pConfig, WifiP2pDevice)}.
          */
         int REQUEST_TYPE_JOIN = 2;
-        /** @hide */
+
+        @Hide
         @IntDef(prefix = {"REQUEST_TYPE__"}, value = {
             REQUEST_TYPE_NEGOTIATION,
             REQUEST_TYPE_INVITATION,
@@ -1315,7 +1402,8 @@ public class WifiP2pManager {
          * Used in {@link #onDetached(MacAddress, int)}.
          */
         int APPROVER_DETACH_REASON_CLOSE = 3;
-        /** @hide */
+
+        @Hide
         @IntDef(prefix = {"APPROVER_DETACH_REASON_"}, value = {
             APPROVER_DETACH_REASON_REMOVE,
             APPROVER_DETACH_REASON_FAILURE,
@@ -1465,8 +1553,6 @@ public class WifiP2pManager {
          * @see #requestPersistentGroupInfo(Channel, PersistentGroupInfoListener)
          *
          * @param p2pGroupList provides the full list of p2p group.
-         *
-         * @hide
          */
         @SystemApi
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -1585,9 +1671,7 @@ public class WifiP2pManager {
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public static final int GROUP_CREATION_FAILURE_REASON_INVITATION_FAILED = 5;
 
-    /**
-     * @hide
-     */
+    @Hide
     @IntDef(prefix = {"GROUP_CREATION_FAILURE_REASON_"}, value = {
             GROUP_CREATION_FAILURE_REASON_CONNECTION_CANCELLED,
             GROUP_CREATION_FAILURE_REASON_TIMED_OUT,
@@ -1768,7 +1852,8 @@ public class WifiP2pManager {
      * by doing a call on {@link #initialize}
      */
     public static class Channel implements AutoCloseable {
-        /** @hide */
+
+        @Hide
         public Channel(Context context, Looper looper, ChannelListener l, Binder binder,
                 WifiP2pManager p2pManager) {
             mAsyncChannel = new AsyncChannel();
@@ -1795,8 +1880,8 @@ public class WifiP2pManager {
 
         /**
          * Return the binder object.
-         * @hide
          */
+        @Hide
         public @NonNull Binder getBinder() {
             return mBinder;
         }
@@ -1821,7 +1906,7 @@ public class WifiP2pManager {
             Reference.reachabilityFence(this);
         }
 
-        /** @hide */
+        @Hide
         @Override
         protected void finalize() throws Throwable {
             try {
@@ -2206,8 +2291,8 @@ public class WifiP2pManager {
 
     /**
      * Registers the application with the Wi-Fi framework. Enables system-only functionality.
-     * @hide
      */
+    @Hide
     public Channel initializeInternal(Context srcContext, Looper srcLooper,
                                       ChannelListener listener) {
         return initializeChannel(srcContext, srcLooper, listener, getP2pStateMachineMessenger(),
@@ -2238,7 +2323,11 @@ public class WifiP2pManager {
      */
     private Bundle prepareExtrasBundleWithAttributionSource(Context context) {
         Bundle bundle = new Bundle();
-        if (SdkLevel.isAtLeastS()) {
+        if (SdkLevel.isAtLeastU()) {
+            // Need to set DEVICE_ID_DEFAULT to prevent AttributionSource from being stale later
+            bundle.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                    context.createDeviceContext(Context.DEVICE_ID_DEFAULT).getAttributionSource());
+        } else if (SdkLevel.isAtLeastS()) {
             bundle.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
                     context.getAttributionSource());
         }
@@ -2246,7 +2335,13 @@ public class WifiP2pManager {
     }
 
     private Object maybeGetAttributionSource(Context context) {
-        return SdkLevel.isAtLeastS() ? context.getAttributionSource() : null;
+        if (SdkLevel.isAtLeastU()) {
+            // Need to set DEVICE_ID_DEFAULT to prevent AttributionSource from being stale later
+            return context.createDeviceContext(Context.DEVICE_ID_DEFAULT).getAttributionSource();
+        } else if (SdkLevel.isAtLeastS()) {
+            return context.getAttributionSource();
+        }
+        return null;
     }
 
     private Channel initializeChannel(Context srcContext, Looper srcLooper,
@@ -2675,7 +2770,6 @@ public class WifiP2pManager {
      * @param channel is the channel created at @link #initialize(Context, Looper, ChannelListener)}
      * @param params are the parameters for this listen request.
      * @param listener for callbacks on success or failure.
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
@@ -2724,8 +2818,6 @@ public class WifiP2pManager {
      * @param listeningChannel the listening channel's Wifi channel number. e.g. 1, 6, 11.
      * @param operatingChannel the operating channel's Wifi channel number. e.g. 1, 6, 11.
      * @param listener for callbacks on success or failure. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(anyOf = {
@@ -2751,8 +2843,8 @@ public class WifiP2pManager {
      * as a group owner to allow any new clients to join the group. The application
      * is notified of a success or failure to initiate WPS through listener callbacks
      * {@link ActionListener#onSuccess} or {@link ActionListener#onFailure}.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(trackingBug = 185141982)
     public void startWps(Channel channel, WpsInfo wps, ActionListener listener) {
         checkChannel(channel);
@@ -3201,8 +3293,6 @@ public class WifiP2pManager {
      *
      * @param channel is the channel created at {@link #initialize}
      * @param listener for callback when group info is available. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(anyOf = {
@@ -3231,7 +3321,7 @@ public class WifiP2pManager {
         setWFDInfo(channel, wfdInfo, listener);
     }
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     @RequiresPermission(android.Manifest.permission.CONFIGURE_WIFI_DISPLAY)
     public void setWFDInfo(@NonNull Channel channel, @NonNull WifiP2pWfdInfo wfdInfo,
@@ -3291,8 +3381,6 @@ public class WifiP2pManager {
      * @param channel is the channel created at {@link #initialize}
      * @param netId the network id of the p2p group.
      * @param listener for callbacks on success or failure. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(anyOf = {
@@ -3310,9 +3398,9 @@ public class WifiP2pManager {
     /**
      * Request a list of all the persistent p2p groups stored in system.
      *
-     * <p>The caller must have one of {@link android.Manifest.permission.NETWORK_SETTINGS},
-     * {@link android.Manifest.permission.NETWORK_STACK}, and
-     * {@link android.Manifest.permission.READ_WIFI_CREDENTIAL}.
+     * <p>The caller must have one of {@link android.Manifest.permission#NETWORK_SETTINGS},
+     * {@link android.Manifest.permission#NETWORK_STACK}, and
+     * {@link android.Manifest.permission#READ_WIFI_CREDENTIAL}.
      *
      * <p>If targeting {@link android.os.Build.VERSION_CODES#TIRAMISU} or later,
      * the application must have {@link android.Manifest.permission#NEARBY_WIFI_DEVICES} with
@@ -3322,8 +3410,6 @@ public class WifiP2pManager {
      *
      * @param channel is the channel created at {@link #initialize}
      * @param listener for callback when persistent group info list is available. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(allOf = {
@@ -3340,7 +3426,7 @@ public class WifiP2pManager {
                 channel.putListener(listener), extras, channel.mContext));
     }
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"MIRACAST_"}, value = {
             MIRACAST_DISABLED,
@@ -3350,19 +3436,18 @@ public class WifiP2pManager {
 
     /**
      * Miracast is disabled.
-     * @hide
      */
     @SystemApi
     public static final int MIRACAST_DISABLED = 0;
+
     /**
      * Device acts as a Miracast source.
-     * @hide
      */
     @SystemApi
     public static final int MIRACAST_SOURCE   = 1;
+
     /**
      * Device acts as a Miracast sink.
-     * @hide
      */
     @SystemApi
     public static final int MIRACAST_SINK     = 2;
@@ -3400,7 +3485,8 @@ public class WifiP2pManager {
      */
     @FlaggedApi(Flags.FLAG_EXTERNAL_APPROVER_SUPPORT_FOR_WFDR2_PASSWORD_BASED_BOOTSTRAPPING)
     public static final int CONNECTION_REQUEST_DEFER_SHOW_PASSWORD_TO_SERVICE = 4;
-    /** @hide */
+
+    @Hide
     @IntDef(prefix = {"CONNECTION_REQUEST_"}, value = {
             CONNECTION_REQUEST_ACCEPT,
             CONNECTION_REQUEST_REJECT,
@@ -3423,8 +3509,6 @@ public class WifiP2pManager {
      *
      * @param mode mode of operation. One of {@link #MIRACAST_DISABLED}, {@link #MIRACAST_SOURCE},
      * or {@link #MIRACAST_SINK}
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(android.Manifest.permission.CONFIGURE_WIFI_DISPLAY)
@@ -3450,8 +3534,8 @@ public class WifiP2pManager {
      * a priveleged AsyncChannel communication with WifiP2pService.
      *
      * @return Messenger pointing to the WifiP2pService handler
-     * @hide
      */
+    @Hide
     public Messenger getP2pStateMachineMessenger() {
         try {
             return mService.getP2pStateMachineMessenger();
@@ -3562,8 +3646,8 @@ public class WifiP2pManager {
 
     /**
      * Get a handover request message for use in WFA NFC Handover transfer.
-     * @hide
      */
+    @Hide
     public void getNfcHandoverRequest(Channel c, HandoverMessageListener listener) {
         checkChannel(c);
         c.mAsyncChannel.sendMessage(GET_HANDOVER_REQUEST, 0, c.putListener(listener));
@@ -3572,16 +3656,14 @@ public class WifiP2pManager {
 
     /**
      * Get a handover select message for use in WFA NFC Handover transfer.
-     * @hide
      */
+    @Hide
     public void getNfcHandoverSelect(Channel c, HandoverMessageListener listener) {
         checkChannel(c);
         c.mAsyncChannel.sendMessage(GET_HANDOVER_SELECT, 0, c.putListener(listener));
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public void initiatorReportNfcHandover(Channel c, String handoverSelect,
                                               ActionListener listener) {
         checkChannel(c);
@@ -3592,9 +3674,7 @@ public class WifiP2pManager {
     }
 
 
-    /**
-     * @hide
-     */
+    @Hide
     public void responderReportNfcHandover(Channel c, String handoverRequest,
                                               ActionListener listener) {
         checkChannel(c);
@@ -3609,8 +3689,6 @@ public class WifiP2pManager {
      *
      * @param c is the channel created at {@link #initialize}.
      * @param listener for callback on success or failure. Can be null.
-     *
-     * @hide
      */
     @SystemApi
     @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)
@@ -3624,9 +3702,8 @@ public class WifiP2pManager {
      *
      * @param c is the channel created at {@link #initialize}
      * @param listener for callback when ongoing peer config updated. Can't be null.
-     *
-     * @hide
      */
+    @Hide
     @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
     public void requestOngoingPeerConfig(@NonNull Channel c,
             @NonNull OngoingPeerInfoListener listener) {
@@ -3641,9 +3718,8 @@ public class WifiP2pManager {
      * @param c is the channel created at {@link #initialize}
      * @param config used for change an ongoing peer connection
      * @param listener for callback when ongoing peer config updated. Can be null.
-     *
-     * @hide
      */
+     @Hide
     @RequiresPermission(android.Manifest.permission.NETWORK_STACK)
     public void setOngoingPeerConfig(@NonNull Channel c, @NonNull WifiP2pConfig config,
             @Nullable ActionListener listener) {
@@ -4024,8 +4100,8 @@ public class WifiP2pManager {
 
     /**
      * Interface for callback invocation in response to {@link #requestDirInfo}.
-     * @hide
      */
+    @Hide
     public interface WifiP2pDirInfoListener {
         /**
          * The callback to indicate that the system searched for DIR information.
@@ -4106,8 +4182,8 @@ public class WifiP2pManager {
     /**
      * Interface for callback invocation when the received DIR information is validated
      * in response to {@link #validateDirInfo}.
-     * @hide
      */
+    @Hide
     public interface WifiP2pDirInfoValidationListener {
         /**
          * The requested DIR information is validated.

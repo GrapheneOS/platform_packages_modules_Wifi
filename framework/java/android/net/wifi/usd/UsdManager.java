@@ -20,6 +20,7 @@ import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -58,7 +59,6 @@ import java.util.function.Consumer;
  * carry the service specific information useful for device and service configuration.
  *
  * <p>Note: This implementation adhere with Wi-Fi Aware Specification Version 4.0.
- * @hide
  */
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 @SystemService(Context.WIFI_USD_SERVICE)
@@ -72,14 +72,16 @@ public class UsdManager {
             new SparseArray<>();
     private static final SparseArray<IBooleanListener> sSubscriberAvailabilityListenerMap =
             new SparseArray<>();
+    private static final boolean IS_PROXIMITY_RANGING_IMPL =
+            com.android.wifi.flags.Flags.proximityRangingImpl();
 
-    /** @hide */
+    @Hide
     public UsdManager(@NonNull Context context, @NonNull IUsdManager service) {
         mContext = context;
         mService = service;
     }
 
-    /** @hide */
+    @Hide
     public void sendMessage(int sessionId, int peerId, @NonNull byte[] message,
             @NonNull Executor executor, @NonNull Consumer<Boolean> resultCallback) {
         try {
@@ -95,7 +97,7 @@ public class UsdManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void cancelSubscribe(int sessionId) {
         try {
             mService.cancelSubscribe(sessionId);
@@ -104,7 +106,7 @@ public class UsdManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void cancelPublish(int sessionId) {
         try {
             mService.cancelPublish(sessionId);
@@ -113,7 +115,7 @@ public class UsdManager {
         }
     }
 
-    /** @hide */
+    @Hide
     public void updatePublish(int sessionId, byte[] serviceSpecificInfo) {
         try {
             mService.updatePublish(sessionId, serviceSpecificInfo);
@@ -169,16 +171,22 @@ public class UsdManager {
         }
 
         @Override
-        public void onPublishReplied(int peerId, byte[] ssi, int protoType, boolean isFsdEnabled)
-                throws RemoteException {
+        public void onPublishReplied(int peerId, byte[] ssi, int protoType, boolean isFsdEnabled,
+                ProximityRangingInfo prInfo, byte[] devIk) throws RemoteException {
             Log.d(TAG, "onPublishReplied ( peerId = " + peerId + ", protoType = " + protoType
-                    + ", isFsdEnabled = " + isFsdEnabled + " )");
+                    + ", isFsdEnabled = " + isFsdEnabled + ", prInfo = " + prInfo + " )");
             Binder.clearCallingIdentity();
-            DiscoveryResult discoveryResult = new DiscoveryResult.Builder(peerId)
-                    .setServiceSpecificInfo(ssi)
-                    .setServiceProtoType(protoType)
-                    .setFsdEnabled(isFsdEnabled)
-                    .build();
+            DiscoveryResult.Builder discoveryResulutBuilder = new DiscoveryResult.Builder(peerId)
+                .setServiceSpecificInfo(ssi)
+                .setServiceProtoType(protoType)
+                .setFsdEnabled(isFsdEnabled);
+
+            if (mUsdManager.IS_PROXIMITY_RANGING_IMPL && Environment.isSdkNewerThanB()) {
+                discoveryResulutBuilder
+                    .setProximityRangingInfo(prInfo)
+                    .setDeviceIdentityKey(devIk);
+            }
+            DiscoveryResult discoveryResult = discoveryResulutBuilder.build();
             mExecutor.execute(() -> mPublishSessionCallback.onPublishReplied(discoveryResult));
         }
 
@@ -261,16 +269,21 @@ public class UsdManager {
 
         @Override
         public void onSubscribeDiscovered(int peerId, byte[] ssi, int protoType,
-                boolean isFsdEnabled)
+                boolean isFsdEnabled, ProximityRangingInfo prInfo, byte[] devIk)
                 throws RemoteException {
             Log.d(TAG, "onSubscribeDiscovered ( peerId = " + peerId + ", protoType = " + protoType
-                    + ", isFsdEnabled = " + isFsdEnabled + " )");
+                    + ", isFsdEnabled = " + isFsdEnabled + ", prInfo = " + prInfo + " )");
             Binder.clearCallingIdentity();
-            DiscoveryResult discoveryResult = new DiscoveryResult.Builder(peerId)
-                    .setServiceSpecificInfo(ssi)
-                    .setServiceProtoType(protoType)
-                    .setFsdEnabled(isFsdEnabled)
-                    .build();
+            DiscoveryResult.Builder discoveryResulutBuilder = new DiscoveryResult.Builder(peerId)
+                .setServiceSpecificInfo(ssi)
+                .setServiceProtoType(protoType)
+                .setFsdEnabled(isFsdEnabled);
+
+            if (mUsdManager.IS_PROXIMITY_RANGING_IMPL && Environment.isSdkNewerThanB()) {
+                discoveryResulutBuilder.setProximityRangingInfo(prInfo);
+                discoveryResulutBuilder.setDeviceIdentityKey(devIk);
+            }
+            DiscoveryResult discoveryResult = discoveryResulutBuilder.build();
             mExecutor.execute(() -> mSubscribeSessionCallback.onServiceDiscovered(discoveryResult));
         }
 

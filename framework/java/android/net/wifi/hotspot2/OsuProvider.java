@@ -16,6 +16,7 @@
 
 package android.net.wifi.hotspot2;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -36,23 +37,22 @@ import java.util.Objects;
 
 /**
  * Contained information for a Hotspot 2.0 OSU (Online Sign-Up provider).
- *
- * @hide
  */
 @SystemApi
 public final class OsuProvider implements Parcelable {
+
     /**
      * OSU (Online Sign-Up) method: OMA DM (Open Mobile Alliance Device Management).
      * For more info, refer to Section 8.3 of the Hotspot 2.0 Release 2 Technical Specification.
-     * @hide
      */
+    @Hide
     public static final int METHOD_OMA_DM = 0;
 
     /**
      * OSU (Online Sign-Up) method: SOAP XML SPP (Subscription Provisioning Protocol).
      * For more info, refer to Section 8.4 of the Hotspot 2.0 Release 2 Technical Specification.
-     * @hide
      */
+    @Hide
     public static final int METHOD_SOAP_XML_SPP = 1;
 
     /**
@@ -85,14 +85,14 @@ public final class OsuProvider implements Parcelable {
      */
     private final List<Integer> mMethodList;
 
-    /** @hide */
+    @Hide
     public OsuProvider(String osuSsid, Map<String, String> friendlyNames,
             String serviceDescription, Uri serverUri, String nai, List<Integer> methodList) {
         this(WifiSsid.fromBytes(osuSsid.getBytes(StandardCharsets.UTF_8)),
                 friendlyNames, serviceDescription, serverUri, nai, methodList);
     }
 
-    /** @hide */
+    @Hide
     public OsuProvider(WifiSsid osuSsid, Map<String, String> friendlyNames,
             String serviceDescription, Uri serverUri, String nai, List<Integer> methodList) {
         mOsuSsid = osuSsid;
@@ -111,8 +111,8 @@ public final class OsuProvider implements Parcelable {
      * Copy constructor.
      *
      * @param source The source to copy from
-     * @hide
      */
+    @Hide
     public OsuProvider(OsuProvider source) {
         if (source == null) {
             mOsuSsid = null;
@@ -136,12 +136,12 @@ public final class OsuProvider implements Parcelable {
         }
     }
 
-    /** @hide */
+    @Hide
     public WifiSsid getOsuSsid() {
         return mOsuSsid;
     }
 
-    /** @hide */
+    @Hide
     public void setOsuSsid(WifiSsid osuSsid) {
         mOsuSsid = osuSsid;
     }
@@ -170,12 +170,12 @@ public final class OsuProvider implements Parcelable {
         return mFriendlyNames.get(mFriendlyNames.keySet().stream().findFirst().get());
     }
 
-    /** @hide */
+    @Hide
     public Map<String, String> getFriendlyNameList() {
         return mFriendlyNames;
     }
 
-    /** @hide */
+    @Hide
     public String getServiceDescription() {
         return mServiceDescription;
     }
@@ -184,12 +184,12 @@ public final class OsuProvider implements Parcelable {
         return mServerUri;
     }
 
-    /** @hide */
+    @Hide
     public String getNetworkAccessIdentifier() {
         return mNetworkAccessIdentifier;
     }
 
-    /** @hide */
+    @Hide
     public List<Integer> getMethodList() {
         return mMethodList;
     }

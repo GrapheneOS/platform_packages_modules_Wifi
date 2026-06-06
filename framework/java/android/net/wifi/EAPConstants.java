@@ -16,11 +16,12 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
+
 /**
  * Utility class containing EAP (Extensible Authentication Protocol) Related constants.
- *
- * @hide
  */
+@Hide
 public final class EAPConstants {
     // Constant definition for EAP types. Refer to
     // http://www.iana.org/assignments/eap-numbers/eap-numbers.xhtml for more info.

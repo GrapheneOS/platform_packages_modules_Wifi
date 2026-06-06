@@ -21,6 +21,7 @@ import static com.android.server.wifi.Clock.INVALID_TIMESTAMP_MS;
 
 import android.net.ip.IpClientManager;
 import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiUsabilityStatsEntry;
 
 import com.android.internal.annotations.VisibleForTesting;
 
@@ -38,12 +39,14 @@ public class ConnectedScorerHelper {
     private final ScoringParams mScoringParams;
     private final WifiGlobals mWifiGlobals;
     private final WifiConnectivityManager mWifiConnectivityManager;
+    private final ActiveModeWarden mActiveModeWarden;
 
     ConnectedScorerHelper(ScoringParams scoringParams, WifiGlobals wifiGlobals,
-            WifiConnectivityManager wifiConnectivityManager) {
+            WifiConnectivityManager wifiConnectivityManager, ActiveModeWarden activeModeWarden) {
         mScoringParams = scoringParams;
         mWifiGlobals = wifiGlobals;
         mWifiConnectivityManager = wifiConnectivityManager;
+        mActiveModeWarden = activeModeWarden;
     }
 
    /**
@@ -98,13 +101,18 @@ public class ConnectedScorerHelper {
     * @param lastScanTimeMs last triggered scan time in milliseconds
     * @param currentTimeMs current time in milliseconds
     * @param shouldTriggerScan whether the scorer request to trigger Wi-Fi scan
+    * @param scorerType the type of scorer
     * @return true if Wi-Fi scan is triggered.
     */
     public boolean triggerScanIfNeeded(long lastScanTimeMs, long currentTimeMs,
-            boolean shouldTriggerScan) {
+            boolean shouldTriggerScan, int scorerType) {
         if (shouldTriggerScan && enoughTimePassedSinceLastScan(lastScanTimeMs, currentTimeMs)) {
-            mWifiConnectivityManager.forceConnectivityScan(WIFI_WORK_SOURCE);
-            return true;
+            if (scorerType == WifiUsabilityStatsEntry.SCORER_TYPE_ML
+                    || (scorerType == WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY
+                            && mActiveModeWarden.canRequestSecondaryTransientClientModeManager())) {
+                mWifiConnectivityManager.forceConnectivityScan(WIFI_WORK_SOURCE);
+                return true;
+            }
         }
         return false;
     }

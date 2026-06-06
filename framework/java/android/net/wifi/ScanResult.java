@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -64,18 +65,17 @@ public final class ScanResult implements Parcelable {
     public String SSID;
 
     /**
-     * Ascii encoded SSID. This will replace SSID when we deprecate it. @hide
+     * Ascii encoded SSID. This will replace SSID when we deprecate it.
      *
      * @deprecated Use {@link #getWifiSsid()} instead.
      */
+    @Hide
     @Deprecated
-    // TODO(b/231433398): add maxTargetSdk = Build.VERSION_CODES.S
     @UnsupportedAppUsage(publicAlternatives = "{@link #getWifiSsid()}")
     public WifiSsid wifiSsid;
 
     /**
      * Set the SSID of the access point.
-     * @hide
      */
     @SystemApi
     public void setWifiSsid(@NonNull WifiSsid ssid) {
@@ -116,8 +116,8 @@ public final class ScanResult implements Parcelable {
 
     /**
      * Set the access point Multi-Link Device (MLD) MAC Address.
-     * @hide
      */
+    @Hide
     public void setApMldMacAddress(@Nullable MacAddress address) {
         mApMldMacAddress = address;
     }
@@ -144,8 +144,8 @@ public final class ScanResult implements Parcelable {
 
     /**
      * Sets the access point Multi-Link Operation (MLO) link-id
-     * @hide
      */
+    @Hide
     public void setApMloLinkId(int linkId) {
         mApMloLinkId = linkId;
     }
@@ -171,24 +171,23 @@ public final class ScanResult implements Parcelable {
     /**
      * Set the Multi-Link Operation (MLO) affiliated Links.
      * Only applicable for Wi-Fi 7 access points.
-     *
-     * @hide
      */
+    @Hide
     public void setAffiliatedMloLinks(@NonNull List<MloLink> links) {
         mAffiliatedMloLinks = new ArrayList<MloLink>(links);
     }
 
     /**
      * The HESSID from the beacon.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public long hessid;
 
     /**
      * The ANQP Domain ID from the Hotspot 2.0 Indication element, if present.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int anqpDomainId;
 
@@ -205,30 +204,29 @@ public final class ScanResult implements Parcelable {
 
     /**
      * The interface name on which the scan result was received.
-     * @hide
      */
+    @Hide
     public String ifaceName;
 
     /**
-     * @hide
      * No security protocol.
      */
     @SystemApi
     public static final int PROTOCOL_NONE = 0;
+
     /**
-     * @hide
      * Security protocol type: WPA version 1.
      */
     @SystemApi
     public static final int PROTOCOL_WPA = 1;
+
     /**
-     * @hide
      * Security protocol type: RSN, for WPA version 2, and version 3.
      */
     @SystemApi
     public static final int PROTOCOL_RSN = 2;
+
     /**
-     * @hide
      * Security protocol type:
      * OSU Server-only authenticated layer 2 Encryption Network.
      * Used for Hotspot 2.0.
@@ -237,215 +235,221 @@ public final class ScanResult implements Parcelable {
     public static final int PROTOCOL_OSEN = 3;
 
     /**
-     * @hide
      * Security protocol type: WAPI.
      */
     @SystemApi
     public static final int PROTOCOL_WAPI = 4;
 
     /**
-     * @hide
      * No security key management scheme.
      */
     @SystemApi
     public static final int KEY_MGMT_NONE = 0;
+
     /**
-     * @hide
      * Security key management scheme: PSK.
      */
     @SystemApi
     public static final int KEY_MGMT_PSK = 1;
+
     /**
-     * @hide
      * Security key management scheme: EAP.
      */
     @SystemApi
     public static final int KEY_MGMT_EAP = 2;
+
     /**
-     * @hide
      * Security key management scheme: FT_PSK.
      */
     @SystemApi
     public static final int KEY_MGMT_FT_PSK = 3;
+
     /**
-     * @hide
      * Security key management scheme: FT_EAP.
      */
     @SystemApi
     public static final int KEY_MGMT_FT_EAP = 4;
+
     /**
-     * @hide
      * Security key management scheme: PSK_SHA256
      */
     @SystemApi
     public static final int KEY_MGMT_PSK_SHA256 = 5;
+
     /**
-     * @hide
      * Security key management scheme: EAP_SHA256.
      */
     @SystemApi
     public static final int KEY_MGMT_EAP_SHA256 = 6;
+
     /**
-     * @hide
      * Security key management scheme: OSEN.
      * Used for Hotspot 2.0.
      */
     @SystemApi
     public static final int KEY_MGMT_OSEN = 7;
+
      /**
-     * @hide
      * Security key management scheme: SAE.
      */
     @SystemApi
     public static final int KEY_MGMT_SAE = 8;
+
     /**
-     * @hide
      * Security key management scheme: OWE.
      */
     @SystemApi
     public static final int KEY_MGMT_OWE = 9;
+
     /**
-     * @hide
      * Security key management scheme: SUITE_B_192.
      */
     @SystemApi
     public static final int KEY_MGMT_EAP_SUITE_B_192 = 10;
+
     /**
-     * @hide
      * Security key management scheme: FT_SAE.
      */
     @SystemApi
     public static final int KEY_MGMT_FT_SAE = 11;
+
     /**
-     * @hide
      * Security key management scheme: OWE in transition mode.
      */
     @SystemApi
     public static final int KEY_MGMT_OWE_TRANSITION = 12;
+
     /**
-     * @hide
      * Security key management scheme: WAPI_PSK.
      */
     @SystemApi
     public static final int KEY_MGMT_WAPI_PSK = 13;
+
     /**
-     * @hide
      * Security key management scheme: WAPI_CERT.
      */
     @SystemApi
     public static final int KEY_MGMT_WAPI_CERT = 14;
 
     /**
-     * @hide
      * Security key management scheme: FILS_SHA256.
      */
+    @Hide
     public static final int KEY_MGMT_FILS_SHA256 = 15;
+
     /**
-     * @hide
      * Security key management scheme: FILS_SHA384.
      */
+    @Hide
     public static final int KEY_MGMT_FILS_SHA384 = 16;
+
     /**
-     * @hide
      * Security key management scheme: DPP.
      */
+    @Hide
     public static final int KEY_MGMT_DPP = 17;
+
     /**
-     * @hide
      * Security key management scheme: SAE_EXT_KEY.
      */
+    @Hide
     public static final int KEY_MGMT_SAE_EXT_KEY = 18;
+
     /**
-     * @hide
      * Security key management scheme: FT_SAE_EXT_KEY.
      */
+    @Hide
     public static final int KEY_MGMT_FT_SAE_EXT_KEY = 19;
+
     /**
-     * @hide
      * Security key management scheme: PASN.
      */
+    @Hide
     public static final int KEY_MGMT_PASN = 20;
 
     /**
      * Security key management scheme: FT authentication negotiated over IEEE Std 802.1X using
      * SHA-384.
-     * @hide
      */
+    @Hide
     public static final int KEY_MGMT_EAP_FT_SHA384 = 21;
+
     /**
      * Security key management scheme: FT authentication using PSK (SHA-384).
-     * @hide
      */
+    @Hide
     public static final int KEY_MGMT_FT_PSK_SHA384 = 22;
+
     /**
-     * @hide
      * Security key management scheme: any unknown AKM.
      */
+    @Hide
     public static final int KEY_MGMT_UNKNOWN = 23;
+
     /**
-     * @hide
      * No cipher suite.
      */
     @SystemApi
     public static final int CIPHER_NONE = 0;
+
     /**
-     * @hide
      * No group addressed, only used for group data cipher.
      */
     @SystemApi
     public static final int CIPHER_NO_GROUP_ADDRESSED = 1;
+
     /**
-     * @hide
      * Cipher suite: TKIP
      */
     @SystemApi
     public static final int CIPHER_TKIP = 2;
+
     /**
-     * @hide
      * Cipher suite: CCMP
      */
     @SystemApi
     public static final int CIPHER_CCMP = 3;
+
     /**
-     * @hide
      * Cipher suite: GCMP
      */
     @SystemApi
     public static final int CIPHER_GCMP_256 = 4;
+
     /**
-     * @hide
      * Cipher suite: SMS4
      */
     @SystemApi
     public static final int CIPHER_SMS4 = 5;
+
     /**
-     * @hide
      * Cipher suite: GCMP_128
      */
     @SystemApi
     public static final int CIPHER_GCMP_128 = 6;
+
     /**
-     * @hide
      * Cipher suite: BIP_GMAC_128
      */
     @SystemApi
     public static final int CIPHER_BIP_GMAC_128 = 7;
+
     /**
-     * @hide
      * Cipher suite: BIP_GMAC_256
      */
     @SystemApi
     public static final int CIPHER_BIP_GMAC_256 = 8;
+
     /**
-     * @hide
      * Cipher suite: BIP_CMAC_256
      */
     @SystemApi
     public static final int CIPHER_BIP_CMAC_256 = 9;
+
     /**
-     * @hide
      * Cipher suite: CCMP_256
      */
+    @Hide
     public static final int CIPHER_CCMP_256 = 10;
 
 
@@ -568,20 +572,18 @@ public final class ScanResult implements Parcelable {
     /**
      * Constant used for dual 5GHz multi-internet use-case only. Not to be used for regular scan
      * result reporting.
-     * @hide
      */
+    @Hide
     public static final int WIFI_BAND_5_GHZ_LOW = WifiScanner.WIFI_BAND_5_GHZ_LOW;
 
     /**
      * Constant used for dual 5GHz multi-internet use-case only. Not to be used for regular scan
      * result reporting.
-     * @hide
      */
+    @Hide
     public static final int WIFI_BAND_5_GHZ_HIGH = WifiScanner.WIFI_BAND_5_GHZ_HIGH;
 
-    /**
-     * @hide
-     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"WIFI_BAND_"}, value = {
             UNSPECIFIED,
@@ -605,16 +607,16 @@ public final class ScanResult implements Parcelable {
 
     /**
      * sets the AP wifi standard.
-     * @hide
      */
+    @Hide
     public void setWifiStandard(@WifiStandard int standard) {
         mWifiStandard = standard;
     }
 
     /**
      * Convert Wi-Fi standard to string
-     * @hide
      */
+    @Hide
     public static @Nullable String wifiStandardToString(@WifiStandard int standard) {
         switch(standard) {
             case WIFI_STANDARD_LEGACY:
@@ -657,8 +659,8 @@ public final class ScanResult implements Parcelable {
 
     /**
      * @deprecated use is80211mcResponder() instead
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public boolean is80211McRTTResponder;
 
@@ -670,16 +672,16 @@ public final class ScanResult implements Parcelable {
 
     /**
      * Timestamp representing date when this result was last seen, in milliseconds from 1970
-     * {@hide}
      */
+    @Hide
     @UnsupportedAppUsage
     public long seen;
 
     /**
      * On devices with multiple hardware radio chains, this class provides metadata about
      * each radio chain that was used to receive this scan result (probe response or beacon).
-     * {@hide}
      */
+    @Hide
     public static class RadioChainInfo {
         /** Vendor defined id for a radio chain. */
         public int id;
@@ -715,13 +717,12 @@ public final class ScanResult implements Parcelable {
      *
      * For Example: On devices with 2 hardware radio chains, this list could hold 1 or 2
      * entries based on whether this scan result was received using one or both the chains.
-     * {@hide}
      */
+    @Hide
     public RadioChainInfo[] radioChainInfos;
 
     /**
      * Status indicating the scan result does not correspond to a user's saved configuration
-     * @hide
      * @removed
      */
     @SystemApi
@@ -729,61 +730,62 @@ public final class ScanResult implements Parcelable {
 
     /**
      * Number of time autojoin used it
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int numUsage;
 
     /**
      * The approximate distance to the AP in centimeter, if available.  Else
      * {@link #UNSPECIFIED}.
-     * {@hide}
      */
+    @Hide
     @UnsupportedAppUsage
     public int distanceCm;
 
     /**
      * The standard deviation of the distance to the access point, if available.
      * Else {@link #UNSPECIFIED}.
-     * {@hide}
      */
+    @Hide
     @UnsupportedAppUsage
     public int distanceSdCm;
 
-    /** {@hide} */
+    @Hide
     public static final long FLAG_PASSPOINT_NETWORK               = 0x0000000000000001;
 
-    /** {@hide} */
+    @Hide
     public static final long FLAG_80211mc_RESPONDER               = 0x0000000000000002;
 
-    /** @hide */
+    @Hide
     public static final long FLAG_80211az_NTB_RESPONDER           = 0x0000000000000004;
 
-    /** @hide */
+    @Hide
     public static final long FLAG_TWT_RESPONDER                    = 0x0000000000000008;
 
-    /** @hide */
+    @Hide
     public static final long FLAG_SECURE_HE_LTF_SUPPORTED           = 0x0000000000000010;
 
-    /** @hide */
+    @Hide
     public static final long FLAG_RANGING_FRAME_PROTECTION_REQUIRED = 0x0000000000000020;
 
     /*
      * These flags are specific to the ScanResult class, and are not related to the |flags|
      * field of the per-BSS scan results from WPA supplicant.
      */
+
     /**
      * Defines flags; such as {@link #FLAG_PASSPOINT_NETWORK}.
-     * {@hide}
      */
+    @Hide
     @UnsupportedAppUsage
     public long flags;
 
     /**
      * sets a flag in {@link #flags} field
      * @param flag flag to set
-     * @hide
      */
+    @Hide
     public void setFlag(long flag) {
         flags |= flag;
     }
@@ -791,8 +793,8 @@ public final class ScanResult implements Parcelable {
     /**
      * clears a flag in {@link #flags} field
      * @param flag flag to set
-     * @hide
      */
+    @Hide
     public void clearFlag(long flag) {
         flags &= ~flag;
     }
@@ -870,123 +872,138 @@ public final class ScanResult implements Parcelable {
 
     /**
      * 2.4 GHz band first channel number
-     * @hide
      */
+    @Hide
     public static final int BAND_24_GHZ_FIRST_CH_NUM = 1;
+
     /**
      * 2.4 GHz band last channel number
-     * @hide
      */
+    @Hide
     public static final int BAND_24_GHZ_LAST_CH_NUM = 14;
+
     /**
      * 2.4 GHz band frequency of first channel in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_24_GHZ_START_FREQ_MHZ = 2412;
+
     /**
      * 2.4 GHz band frequency of last channel in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_24_GHZ_END_FREQ_MHZ = 2484;
 
     /**
      * 5 GHz band first channel number
-     * @hide
      */
+    @Hide
     public static final int BAND_5_GHZ_FIRST_CH_NUM = 32;
+
     /**
      * 5 GHz band last channel number
-     * @hide
      */
+    @Hide
     public static final int BAND_5_GHZ_LAST_CH_NUM = 177;
+
     /**
      * 5 GHz band frequency of first channel in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_5_GHZ_START_FREQ_MHZ = 5160;
+
     /**
      * 5 GHz band frequency of last channel in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_5_GHZ_END_FREQ_MHZ = 5885;
 
     /**
      * 6 GHz band first channel number
-     * @hide
      */
+    @Hide
     public static final int BAND_6_GHZ_FIRST_CH_NUM = 1;
+
     /**
      * 6 GHz band last channel number
-     * @hide
      */
+    @Hide
     public static final int BAND_6_GHZ_LAST_CH_NUM = 233;
+
     /**
      * 6 GHz band frequency of first channel in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_6_GHZ_START_FREQ_MHZ = 5955;
+
     /**
      * 6 GHz band frequency of last channel in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_6_GHZ_END_FREQ_MHZ = 7115;
+
     /**
      * The center frequency of the first 6Ghz preferred scanning channel, as defined by
      * IEEE802.11ax draft 7.0 section 26.17.2.3.3.
-     * @hide
      */
+    @Hide
     public static final int BAND_6_GHZ_PSC_START_MHZ = 5975;
+
     /**
      * The number of MHz to increment in order to get the next 6Ghz preferred scanning channel
      * as defined by IEEE802.11ax draft 7.0 section 26.17.2.3.3.
-     * @hide
      */
+    @Hide
     public static final int BAND_6_GHZ_PSC_STEP_SIZE_MHZ = 80;
 
     /**
      * 6 GHz band operating class 136 channel 2 center frequency in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_6_GHZ_OP_CLASS_136_CH_2_FREQ_MHZ = 5935;
 
     /**
      * 60 GHz band first channel number
-     * @hide
      */
+    @Hide
     public static final int BAND_60_GHZ_FIRST_CH_NUM = 1;
+
     /**
      * 60 GHz band last channel number
-     * @hide
      */
+    @Hide
     public static final int BAND_60_GHZ_LAST_CH_NUM = 6;
+
     /**
      * 60 GHz band frequency of first channel in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_60_GHZ_START_FREQ_MHZ = 58320;
+
     /**
      * 60 GHz band frequency of last channel in MHz
-     * @hide
      */
+    @Hide
     public static final int BAND_60_GHZ_END_FREQ_MHZ = 70200;
+
     /**
      * The highest frequency in 5GHz low
-     * @hide
      */
+    @Hide
     public static final int BAND_5_GHZ_LOW_HIGHEST_FREQ_MHZ = 5320;
+
     /**
      * The lowest frequency in 5GHz high
-     * @hide
      */
+    @Hide
     public static final int BAND_5_GHZ_HIGH_LOWEST_FREQ_MHZ = 5500;
 
     /**
      * Utility function to check if a frequency within 2.4 GHz band
      * @param freqMhz frequency in MHz
      * @return true if within 2.4GHz, false otherwise
-     *
-     * @hide
      */
+    @Hide
     @Keep
     public static boolean is24GHz(int freqMhz) {
         return freqMhz >= BAND_24_GHZ_START_FREQ_MHZ && freqMhz <= BAND_24_GHZ_END_FREQ_MHZ;
@@ -996,9 +1013,8 @@ public final class ScanResult implements Parcelable {
      * Utility function to check if a frequency within 5 GHz band
      * @param freqMhz frequency in MHz
      * @return true if within 5GHz, false otherwise
-     *
-     * @hide
      */
+    @Hide
     @Keep
     public static boolean is5GHz(int freqMhz) {
         return freqMhz >=  BAND_5_GHZ_START_FREQ_MHZ && freqMhz <= BAND_5_GHZ_END_FREQ_MHZ;
@@ -1008,9 +1024,8 @@ public final class ScanResult implements Parcelable {
      * Utility function to check if a frequency within 6 GHz band
      * @param freqMhz
      * @return true if within 6GHz, false otherwise
-     *
-     * @hide
      */
+    @Hide
     @Keep
     public static boolean is6GHz(int freqMhz) {
         if (freqMhz == BAND_6_GHZ_OP_CLASS_136_CH_2_FREQ_MHZ) {
@@ -1023,9 +1038,8 @@ public final class ScanResult implements Parcelable {
      * Utility function to check if a frequency is 6Ghz PSC channel.
      * @param freqMhz
      * @return true if the frequency is 6GHz PSC, false otherwise
-     *
-     * @hide
      */
+    @Hide
     public static boolean is6GHzPsc(int freqMhz) {
         if (!ScanResult.is6GHz(freqMhz)) {
             return false;
@@ -1037,9 +1051,8 @@ public final class ScanResult implements Parcelable {
      * Utility function to check if a frequency within 60 GHz band
      * @param freqMhz
      * @return true if within 60GHz, false otherwise
-     *
-     * @hide
      */
+    @Hide
     public static boolean is60GHz(int freqMhz) {
         return freqMhz >= BAND_60_GHZ_START_FREQ_MHZ && freqMhz <= BAND_60_GHZ_END_FREQ_MHZ;
     }
@@ -1053,8 +1066,8 @@ public final class ScanResult implements Parcelable {
      * - 2.4GHz + 6Ghz
      * - 5GHz low + 5GHz high
      * - 5GHz low + 6GHz
-     * @hide
      */
+    @Hide
     public static boolean isValidCombinedBandForDual5GHz(int freqMhz1, int freqMhz2) {
         int band1 = toBand(freqMhz1);
         int band2 = toBand(freqMhz2);
@@ -1136,9 +1149,8 @@ public final class ScanResult implements Parcelable {
      * @return one of {@link WifiScanner.WIFI_BAND_24_GHZ}, {@link WifiScanner.WIFI_BAND_5_GHZ}, or
      *         {@link WifiScanner.WIFI_BAND_6_GHZ} for a valid opClass, channel pair, otherwise
      *         {@link WifiScanner.WIFI_BAND_UNSPECIFIED} is returned.
-     *
-     * @hide
      */
+    @Hide
     public static int getBandFromOpClass(int opClass, int channel) {
         if (opClass >= 81 && opClass <= 84) {
             if (channel >= BAND_24_GHZ_FIRST_CH_NUM && channel <= BAND_24_GHZ_LAST_CH_NUM) {
@@ -1188,8 +1200,8 @@ public final class ScanResult implements Parcelable {
 
     /**
      * Returns the band for the ScanResult according to its frequency.
-     * @hide
      */
+    @Hide
     @WifiBand public static int toBand(int frequency) {
         if (ScanResult.is24GHz(frequency)) {
             return ScanResult.WIFI_BAND_24_GHZ;
@@ -1205,52 +1217,41 @@ public final class ScanResult implements Parcelable {
 
     /**
      * Returns the band for the ScanResult according to its frequency.
-     * @hide
      */
     @SystemApi
     @WifiBand public int getBand() {
         return ScanResult.toBand(this.frequency);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public boolean is24GHz() {
         return ScanResult.is24GHz(frequency);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public boolean is5GHz() {
         return ScanResult.is5GHz(frequency);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public boolean is6GHz() {
         return ScanResult.is6GHz(frequency);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public boolean is6GhzPsc() {
         return ScanResult.is6GHzPsc(frequency);
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     public boolean is60GHz() {
         return ScanResult.is60GHz(frequency);
     }
 
     /**
-     *  @hide
      * anqp lines from supplicant BSS response
      */
+    @Hide
     @UnsupportedAppUsage
     public List<String> anqpLines;
 
@@ -1258,101 +1259,122 @@ public final class ScanResult implements Parcelable {
      * information elements from beacon.
      */
     public static class InformationElement implements Parcelable {
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_SSID = 0;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_SUPPORTED_RATES = 1;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_TIM = 5;
-        /** @hide */
+
+        @Hide
         public static final int EID_COUNTRY = 7;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_BSS_LOAD = 11;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_ERP = 42;
-        /** @hide */
+
+        @Hide
         public static final int EID_HT_CAPABILITIES = 45;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_RSN = 48;
-        /** @hide */
+
+        @Hide
         public static final int EID_RSN_EXTENSION = 244;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_EXTENDED_SUPPORTED_RATES = 50;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_HT_OPERATION = 61;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_INTERWORKING = 107;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_ROAMING_CONSORTIUM = 111;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_EXTENDED_CAPS = 127;
-        /** @hide */
+
+        @Hide
         public static final int EID_VHT_CAPABILITIES = 191;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_VHT_OPERATION = 192;
-        /** @hide */
+
+        @Hide
         public static final int EID_RNR = 201;
-        /** @hide */
+
+        @Hide
         @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
         public static final int EID_VSA = 221;
-        /** @hide */
+
+        @Hide
         public static final int EID_EXTENSION_PRESENT = 255;
 
         // Extension IDs
-        /** @hide */
+
+        @Hide
         public static final int EID_EXT_HE_CAPABILITIES = 35;
-        /** @hide */
+
+        @Hide
         public static final int EID_EXT_HE_OPERATION = 36;
+
         /**
          * EHT Operation IE extension id: see IEEE 802.11be Specification section 9.4.2.1
-         *
-         * @hide
          */
+        @Hide
         public static final int EID_EXT_EHT_OPERATION = 106;
+
         /**
          * Multi-Link IE extension id: see IEEE 802.11be Specification section 9.4.2.1
-         *
-         * @hide
          */
+        @Hide
         public static final int EID_EXT_MULTI_LINK = 107;
+
         /**
          * Multi-Link IE Fragment sub element ID: see IEEE 802.11be Specification section 9.4.2.312
          * Multi-Link element.
-         *
-         * @hide
          */
+        @Hide
         public static final int EID_FRAGMENT_SUB_ELEMENT_MULTI_LINK = 254;
 
         /**
          * EHT Capabilities IE extension id: see IEEE 802.11be Specification section 9.4.2.1
-         *
-         * @hide
          */
+        @Hide
         public static final int EID_EXT_EHT_CAPABILITIES = 108;
 
-        /** @hide */
+        @Hide
         @UnsupportedAppUsage
         public int id;
-        /** @hide */
+
+        @Hide
         public int idExt;
 
-        /** @hide */
+        @Hide
         @UnsupportedAppUsage
         public byte[] bytes;
 
-        /** @hide */
+        @Hide
         public InformationElement() {
         }
 
@@ -1399,12 +1421,18 @@ public final class ScanResult implements Parcelable {
             return ByteBuffer.wrap(bytes).asReadOnlyBuffer();
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public int describeContents() {
             return 0;
         }
 
-        /** Implement the Parcelable interface {@hide} */
+        /**
+         * Implement the Parcelable interface
+         */
+        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(id);
             dest.writeInt(idExt);
@@ -1453,8 +1481,8 @@ public final class ScanResult implements Parcelable {
 
     /**
      * information elements found in the beacon.
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public InformationElement[] informationElements;
     /**
@@ -1480,9 +1508,10 @@ public final class ScanResult implements Parcelable {
         return securityTypes;
     }
 
-    /** ANQP response elements.
-     * @hide
+    /**
+     * ANQP response elements.
      */
+    @Hide
     public AnqpInformationElement[] anqpElements;
 
     /**
@@ -1499,9 +1528,8 @@ public final class ScanResult implements Parcelable {
 
     /**
      * Builder class used to construct {@link ScanResult} objects.
-     *
-     * @hide
      */
+    @Hide
     public static final class Builder {
         private WifiSsid mWifiSsid;
         private String mBssid;
@@ -1522,145 +1550,137 @@ public final class ScanResult implements Parcelable {
         private boolean mIsTwtResponder = false;
         private boolean mIsSecureHeLtfSupported = false;
         private boolean mIsRangingFrameProtectionRequired = false;
+        private InformationElement[] mInformationElements;
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setHessid(long hessid) {
             mHessid = hessid;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setOsuProviders(@Nullable byte[] osuProviders) {
             mOsuProviders = osuProviders;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setAnqpDomainId(int anqpDomainId) {
             mAnqpDomainId = anqpDomainId;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setCaps(@Nullable String caps) {
             mCaps = caps;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setRssi(int rssi) {
             mRssi = rssi;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setFrequency(int frequency) {
             mFrequency = frequency;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setTsf(long tsf) {
             mTsf = tsf;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setDistanceCm(int distanceCm) {
             mDistanceCm = distanceCm;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setDistanceSdCm(int distanceSdCm) {
             mDistanceSdCm = distanceSdCm;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setChannelWidth(@ChannelWidth int channelWidth) {
             mChannelWidth = channelWidth;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setCenterFreq0(int centerFreq0) {
             mCenterFreq0 = centerFreq0;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setCenterFreq1(int centerFreq1) {
             mCenterFreq1 = centerFreq1;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setIs80211McRTTResponder(boolean is80211McRTTResponder) {
             mIs80211McRTTResponder = is80211McRTTResponder;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setIs80211azNtbRTTResponder(boolean is80211azNtbRTTResponder) {
             mIs80211azNtbRTTResponder = is80211azNtbRTTResponder;
             return this;
         }
 
-        /** @hide */
+        @Hide
         @NonNull
         public Builder setIsTwtResponder(boolean isTwtResponder) {
             mIsTwtResponder = isTwtResponder;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder(WifiSsid wifiSsid, String bssid) {
             mWifiSsid = wifiSsid;
             mBssid = bssid;
         }
 
-        /**
-         * @hide
-         *
-         */
+        @Hide
         public Builder() {
 
         }
 
-        /**
-         * @hide
-         */
+        @Hide
         public Builder setWifiSsid(WifiSsid wifiSsid) {
             mWifiSsid = wifiSsid;
             return this;
         }
 
-        /**
-         * @hide
-         */
+        @Hide
         public Builder setBssid(String bssid) {
             mBssid = bssid;
             return this;
         }
 
-        /**
-         * @hide
-         */
+        @Hide
         public void clear() {
             mWifiSsid = null;
             mBssid = null;
@@ -1679,29 +1699,41 @@ public final class ScanResult implements Parcelable {
             mIs80211McRTTResponder = false;
             mIs80211azNtbRTTResponder = false;
             mIsTwtResponder = false;
+            mInformationElements = null;
         }
 
-        /** @hide */
+        @Hide
         public ScanResult build() {
             return new ScanResult(this);
         }
 
-        /** @hide */
+        @Hide
         public Builder setSecureHeLtfSupported(boolean supported) {
             mIsSecureHeLtfSupported = supported;
             return this;
         }
 
-        /** @hide */
+        @Hide
         public Builder setRangingFrameProtectionRequired(boolean required) {
             mIsRangingFrameProtectionRequired = required;
             return this;
         }
+
+        @Hide
+        public Builder setInformationElements(@Nullable InformationElement[] informationElements) {
+            if (informationElements != null) {
+                mInformationElements = new InformationElement[informationElements.length];
+                for (int i = 0; i < informationElements.length; i++) {
+                    mInformationElements[i] = new InformationElement(informationElements[i]);
+                }
+            } else {
+                mInformationElements = null;
+            }
+            return this;
+        }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     private ScanResult(Builder builder) {
         this.wifiSsid = builder.mWifiSsid;
         if (wifiSsid != null && isHiddenSsid(wifiSsid)) {
@@ -1738,12 +1770,20 @@ public final class ScanResult implements Parcelable {
         this.flags |= (builder.mIsSecureHeLtfSupported) ? FLAG_SECURE_HE_LTF_SUPPORTED : 0;
         this.flags |= (builder.mIsRangingFrameProtectionRequired)
                 ? FLAG_RANGING_FRAME_PROTECTION_REQUIRED : 0;
+        if (builder.mInformationElements != null) {
+            informationElements = new InformationElement[builder.mInformationElements.length];
+            for (int i = 0; i < builder.mInformationElements.length; i++) {
+                informationElements[i] = new InformationElement(builder.mInformationElements[i]);
+            }
+        } else {
+            informationElements = null;
+        }
     }
 
     /**
-     * @hide
      * @deprecated Use {@link ScanResult.Builder}
      */
+    @Hide
     public ScanResult(WifiSsid wifiSsid, String BSSID, long hessid, int anqpDomainId,
             byte[] osuProviders, String caps, int level, int frequency, long tsf) {
         this.wifiSsid = wifiSsid;
@@ -1778,9 +1818,9 @@ public final class ScanResult implements Parcelable {
     }
 
     /**
-     * @hide
      * @deprecated Use {@link ScanResult.Builder}
      */
+    @Hide
     public ScanResult(WifiSsid wifiSsid, String BSSID, String caps, int level, int frequency,
             long tsf, int distCm, int distSdCm) {
         this.wifiSsid = wifiSsid;
@@ -1807,9 +1847,9 @@ public final class ScanResult implements Parcelable {
     }
 
     /**
-     * @hide
      * @deprecated Use {@link ScanResult.Builder}
      */
+    @Hide
     public ScanResult(String Ssid, String BSSID, long hessid, int anqpDomainId, String caps,
             int level, int frequency,
             long tsf, int distCm, int distSdCm, int channelWidth, int centerFreq0, int centerFreq1,
@@ -1837,9 +1877,9 @@ public final class ScanResult implements Parcelable {
     }
 
     /**
-     * @hide
      * @deprecated Use {@link ScanResult.Builder}
      */
+    @Hide
     public ScanResult(WifiSsid wifiSsid, String Ssid, String BSSID, long hessid, int anqpDomainId,
                   String caps, int level,
                   int frequency, long tsf, int distCm, int distSdCm, int channelWidth,
@@ -1939,12 +1979,18 @@ public final class ScanResult implements Parcelable {
         return sb.toString();
     }
 
-    /** Implement the Parcelable interface {@hide} */
+    /**
+     * Implement the Parcelable interface
+     */
+    @Hide
     public int describeContents() {
         return 0;
     }
 
-    /** Implement the Parcelable interface {@hide} */
+    /**
+     * Implement the Parcelable interface
+     */
+    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         long start = dest.dataSize();
         if (wifiSsid != null) {

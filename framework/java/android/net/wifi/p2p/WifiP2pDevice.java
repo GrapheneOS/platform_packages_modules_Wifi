@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -49,7 +50,7 @@ import java.util.regex.Pattern;
  * A class representing a Wi-Fi p2p device
  *
  * Note that the operations are not thread safe
- * {@see WifiP2pManager}
+ * @see WifiP2pManager
  */
 public class WifiP2pDevice implements Parcelable {
 
@@ -73,6 +74,12 @@ public class WifiP2pDevice implements Parcelable {
      * The IP address of the device. This field is valid when the device is a part of the group.
      */
     @Nullable private InetAddress mIpAddress;
+
+    /**
+     * P2P connection info of the current connection.
+     * This field is valid when the device is a part of the group.
+     */
+    @Nullable private WifiP2pConnectionInfo mWifiP2pConnectionInfo;
 
     /**
      * Primary device type identifies the type of device. For example, an application
@@ -123,22 +130,22 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * WPS config methods supported
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int wpsConfigMethodsSupported;
 
     /**
      * Device capability
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int deviceCapability;
 
     /**
      * Group capability
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage
     public int groupCapability;
 
@@ -151,7 +158,7 @@ public class WifiP2pDevice implements Parcelable {
     /** Device connection status */
     public int status = UNAVAILABLE;
 
-    /** @hide */
+    @Hide
     @UnsupportedAppUsage
     public WifiP2pWfdInfo wfdInfo;
 
@@ -203,7 +210,6 @@ public class WifiP2pDevice implements Parcelable {
      * #setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -239,8 +245,8 @@ public class WifiP2pDevice implements Parcelable {
      *  fa:7b:7a:42:02:13
      *
      *  Note: The events formats can be looked up in the wpa_supplicant code
-     * @hide
      */
+    @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     public WifiP2pDevice(String string) throws IllegalArgumentException {
         String[] tokens = string.split("[ \n]");
@@ -327,12 +333,18 @@ public class WifiP2pDevice implements Parcelable {
         return (deviceCapability & DEVICE_CAPAB_SERVICE_DISCOVERY) != 0;
     }
 
-    /** Returns true if the device is capable of invitation {@hide}*/
+    /**
+     * Returns true if the device is capable of invitation
+     */
+    @Hide
     public boolean isInvitationCapable() {
         return (deviceCapability & DEVICE_CAPAB_INVITATION_PROCEDURE) != 0;
     }
 
-    /** Returns true if the device reaches the limit. {@hide}*/
+    /**
+     * Returns true if the device reaches the limit.
+     */
+    @Hide
     public boolean isDeviceLimit() {
         return (deviceCapability & DEVICE_CAPAB_DEVICE_LIMIT) != 0;
     }
@@ -342,7 +354,10 @@ public class WifiP2pDevice implements Parcelable {
         return (groupCapability & GROUP_CAPAB_GROUP_OWNER) != 0;
     }
 
-    /** Returns true if the group reaches the limit. {@hide}*/
+    /**
+     * Returns true if the group reaches the limit.
+     */
+    @Hide
     public boolean isGroupLimit() {
         return (groupCapability & GROUP_CAPAB_GROUP_LIMIT) != 0;
     }
@@ -359,7 +374,10 @@ public class WifiP2pDevice implements Parcelable {
         status = device.status;
     }
 
-    /** Updates details obtained from supplicant @hide */
+    /**
+     * Updates details obtained from supplicant
+     */
+    @Hide
     public void updateSupplicantDetails(WifiP2pDevice device) {
         if (device == null) {
             throw new IllegalArgumentException("device is null");
@@ -382,8 +400,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Set vendor-specific information elements.
-     * @hide
      */
+    @Hide
     public void setVendorElements(
             List<ScanResult.InformationElement> vendorElements) {
         if (vendorElements == null) {
@@ -399,7 +417,6 @@ public class WifiP2pDevice implements Parcelable {
      * @param vendorData List of {@link android.net.wifi.OuiKeyedData} containing the
      *                   vendor-provided configuration data. Note that multiple elements with
      *                   the same OUI are allowed.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -431,16 +448,16 @@ public class WifiP2pDevice implements Parcelable {
      * Get the device interface MAC address if the device is a part of the group; otherwise null.
      *
      * @return the interface MAC address if the device is a part of the group; otherwise null.
-     * @hide
      */
+    @Hide
     @Nullable public MacAddress getInterfaceMacAddress() {
         return mInterfaceMacAddress;
     }
 
     /**
      * Set the device interface MAC address.
-     * @hide
      */
+    @Hide
     public void setInterfaceMacAddress(@Nullable MacAddress interfaceAddress) {
         mInterfaceMacAddress = interfaceAddress;
     }
@@ -467,8 +484,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Set the IP address of the device.
-     * @hide
      */
+    @Hide
     public void setIpAddress(InetAddress ipAddress) {
         mIpAddress = ipAddress;
     }
@@ -545,8 +562,8 @@ public class WifiP2pDevice implements Parcelable {
 
     /**
      * Get the supported pairing bootstrapping methods for framework internal usage.
-     * @hide
      */
+    @Hide
     public int getPairingBootStrappingMethods() {
         if (!Environment.isSdkAtLeastB()) {
             throw new UnsupportedOperationException();
@@ -559,8 +576,8 @@ public class WifiP2pDevice implements Parcelable {
      *
      * @param methods Bitmask of supported
      * {@code WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_*}
-     * @hide
      */
+    @Hide
     public void setPairingBootStrappingMethods(
             @WifiP2pPairingBootstrappingConfig.PairingBootstrappingMethod int methods) {
         if (!Environment.isSdkAtLeastB()) {
@@ -570,10 +587,49 @@ public class WifiP2pDevice implements Parcelable {
     }
 
     /**
+     * Get the P2P connection info (See {@link WifiP2pConnectionInfo} of the connected client
+     * device if the device is a part of the group, otherwise null.
+     * <p>
+     * The application should listen to {@link WifiP2pManager#WIFI_P2P_CONNECTION_CHANGED_ACTION}
+     * broadcast to obtain the connection info of the connected client. When the client gets
+     * connected to the Group Owner, the connected P2P device information
+     * ({@link WifiP2pGroup#getClientList()}) in the group is updated with the connection
+     * information and broadcast the group information using
+     * {@link WifiP2pManager#EXTRA_WIFI_P2P_GROUP} extra of the
+     * {@link WifiP2pManager#WIFI_P2P_CONNECTION_CHANGED_ACTION} broadcast intent.
+     *
+     * Alternatively, the application can request for the group details with
+     * {@link WifiP2pManager#requestGroupInfo} and use ({@link WifiP2pGroup#getClientList()}) to
+     * obtain the connected client details.
+     *
+     * @return the p2p connection info if the device is a part of the group, otherwise null.
+     */
+    @RequiresApi(37)
+    @FlaggedApi(Flags.FLAG_WIFI_P2P_CONNECTION_INFO)
+    @Nullable
+    public WifiP2pConnectionInfo getWifiP2pConnectionInfo() {
+        if (!Environment.isSdkNewerThanB()) {
+            throw new UnsupportedOperationException();
+        }
+        return mWifiP2pConnectionInfo;
+    }
+
+    /**
+     * Set the ConnectionInfo of the device.
+     */
+    @Hide
+    public void setWifiP2pConnectionInfo(WifiP2pConnectionInfo info) {
+        if (!Environment.isSdkNewerThanB()) {
+            throw new UnsupportedOperationException();
+        }
+        mWifiP2pConnectionInfo = info;
+    }
+
+    /**
      * Store the Device Identity Resolution (DIR) Info received in USD frame for framework
      * internal usage.
-     * @hide
      */
+    @Hide
     @Nullable
     public WifiP2pDirInfo dirInfo;
 
@@ -613,6 +669,7 @@ public class WifiP2pDevice implements Parcelable {
         sbuf.append("\n vendorElements: ").append(mVendorElements);
         sbuf.append("\n vendorData: ").append(mVendorData);
         sbuf.append("\n Pairing Bootstrapping Methods: ").append(mPairingBootstrappingMethods);
+        sbuf.append("\n connectionInfo: ").append(mWifiP2pConnectionInfo);
         return sbuf.toString();
     }
 
@@ -643,6 +700,9 @@ public class WifiP2pDevice implements Parcelable {
             }
             mVendorData = new ArrayList<>(source.mVendorData);
             mPairingBootstrappingMethods = source.mPairingBootstrappingMethods;
+            if (Environment.isSdkNewerThanB() && source.mWifiP2pConnectionInfo != null) {
+                mWifiP2pConnectionInfo = new WifiP2pConnectionInfo(source.mWifiP2pConnectionInfo);
+            }
         }
     }
 
@@ -673,6 +733,14 @@ public class WifiP2pDevice implements Parcelable {
         dest.writeTypedList(mVendorElements);
         dest.writeList(mVendorData);
         dest.writeInt(mPairingBootstrappingMethods);
+        if (Environment.isSdkNewerThanB()) {
+            if (mWifiP2pConnectionInfo != null) {
+                dest.writeInt(1);
+                mWifiP2pConnectionInfo.writeToParcel(dest, flags);
+            } else {
+                dest.writeInt(0);
+            }
+        }
     }
 
     /** Implement the Parcelable interface */
@@ -706,6 +774,10 @@ public class WifiP2pDevice implements Parcelable {
                             ScanResult.InformationElement.CREATOR);
                     device.mVendorData = ParcelUtil.readOuiKeyedDataList(in);
                     device.mPairingBootstrappingMethods = in.readInt();
+                    if (Environment.isSdkNewerThanB() && in.readInt() == 1) {
+                        device.mWifiP2pConnectionInfo =
+                                WifiP2pConnectionInfo.CREATOR.createFromParcel(in);
+                    }
                     return device;
             }
 

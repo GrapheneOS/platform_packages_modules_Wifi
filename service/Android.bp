@@ -97,7 +97,7 @@ java_library {
         "android.hardware.wifi.hostapd-V1.2-java",
         "android.hardware.wifi.hostapd-V1.3-java",
         // AIDL supplicant implementation
-        "android.hardware.wifi.supplicant-V4-java",
+        "android.hardware.wifi.supplicant-V5-java",
         // HIDL supplicant implementation
         "android.hardware.wifi.supplicant-V1.0-java",
         "android.hardware.wifi.supplicant-V1.1-java",
@@ -123,12 +123,14 @@ java_library {
         "service-entitlement",
         "wifi-lite-protos",
         "wifi-nano-protos",
-        "com.android.net.flags-aconfig-java-export",
+        "com.android.net.flags-aconfig-java-export-deprecated",
         "android.net.wifi.flags-aconfig-java",
         "android.security.flags-aconfig-java-export",
         "telephony_flags_core_java_exported_lib",
         "net-utils-service-wifi",
         "android.multiuser.flags-aconfig-java-export",
+        "wifi_aconfig_flags_lib",
+        "device_policy_aconfig_flags_java_export",
     ],
     apex_available: ["com.android.wifi"],
 }
@@ -148,10 +150,7 @@ java_library {
         // The profile is updated monthly with the bootclasspath/system_server
         // profiles based on the data from Dogfooders, and before mainline
         // releases. go/boot-image-profiles.
-        profile: select(release_flag("RELEASE_SERVICE_WIFI_SPEED_PROFILE_ART_COMPILATION"), {
-            true: "art-profile",
-            false: "",
-        }),
+        profile: "art-profile",
     },
 
     // need to include `libs` so that Soong doesn't complain about missing classes after jarjaring

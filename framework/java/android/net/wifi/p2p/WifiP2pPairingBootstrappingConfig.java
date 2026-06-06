@@ -17,6 +17,7 @@
 package android.net.wifi.p2p;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -77,7 +78,7 @@ public final class WifiP2pPairingBootstrappingConfig implements Parcelable {
     public static final int PAIRING_BOOTSTRAPPING_METHOD_OUT_OF_BAND = 1 << 5;
 
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = {"PAIRING_BOOTSTRAPPING_METHOD_"}, value = {
             PAIRING_BOOTSTRAPPING_METHOD_OPPORTUNISTIC,
             PAIRING_BOOTSTRAPPING_METHOD_DISPLAY_PINCODE,
@@ -152,7 +153,7 @@ public final class WifiP2pPairingBootstrappingConfig implements Parcelable {
         return mPassword;
     }
 
-    /** @hide */
+    @Hide
     public void setPairingBootstrappingPassword(@NonNull String password) {
         mPassword = password;
     }
@@ -212,9 +213,8 @@ public final class WifiP2pPairingBootstrappingConfig implements Parcelable {
 
     /**
      * Copy Constructor
-     *
-     * @hide
      */
+    @Hide
     public WifiP2pPairingBootstrappingConfig(@NonNull WifiP2pPairingBootstrappingConfig source) {
         if (source != null) {
             mPairingBootstrappingMethod = source.mPairingBootstrappingMethod;

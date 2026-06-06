@@ -16,6 +16,7 @@
 
 package com.android.server.wifi;
 
+import android.annotation.Nullable;
 import android.net.MacAddress;
 import android.net.wifi.WifiConfiguration;
 import android.os.Handler;
@@ -26,6 +27,7 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -59,10 +61,11 @@ public class PmkCacheManager {
      * @param bssid BSSID of the access point to which the station is associated
      * @param expirationTimeInSec the expiration time of the PMK cache since boot.
      * @param serializedEntry the opaque data of the PMK cache.
+     * @param pmkid the PMKID of the PMK cache.
      * @return true when PMK cache is added; otherwise, false.
      */
     public boolean add(MacAddress macAddress, int networkId, MacAddress bssid,
-            long expirationTimeInSec, ArrayList<Byte> serializedEntry) {
+            long expirationTimeInSec, List<Byte> serializedEntry, @Nullable byte[] pmkid) {
         synchronized (mLock) {
             if (WifiConfiguration.INVALID_NETWORK_ID == networkId) return false;
             if (macAddress == null) {
@@ -80,7 +83,8 @@ public class PmkCacheManager {
             }
 
             PmkCacheStoreData newStoreData =
-                    new PmkCacheStoreData(macAddress, bssid, serializedEntry, expirationTimeInSec);
+                    new PmkCacheStoreData(macAddress, bssid, serializedEntry, pmkid,
+                    expirationTimeInSec);
             List<PmkCacheStoreData> pmkDataList = mPmkCacheEntries.get(networkId);
             if (pmkDataList == null) {
                 pmkDataList = new ArrayList<>();
@@ -127,6 +131,29 @@ public class PmkCacheManager {
             }
             updatePmkCacheExpiration();
             return true;
+        }
+    }
+
+    /**
+     * Get the PMKID for the BSSID.
+     *
+     * @param bssid the BSSID to be queried.
+     * @return the PMKID associated with the BSSID; otherwise, null.
+     */
+    public byte[] getPmkid(MacAddress bssid) {
+        synchronized (mLock) {
+            if (bssid == null) return null;
+            final long elapseTimeInSecond = mClock.getElapsedSinceBootMillis() / 1000;
+            for (int i = 0; i < mPmkCacheEntries.size(); i++) {
+                List<PmkCacheStoreData> pmkDataList = mPmkCacheEntries.valueAt(i);
+                for (PmkCacheStoreData pmkData : pmkDataList) {
+                    if (Objects.equals(pmkData.bssid, bssid)
+                            && pmkData.isValid(elapseTimeInSecond)) {
+                        return pmkData.pmkid;
+                    }
+                }
+            }
+            return null;
         }
     }
 
@@ -188,7 +215,7 @@ public class PmkCacheManager {
             List<ArrayList<Byte>> dataList = new ArrayList<>();
             for (PmkCacheStoreData pmkData : pmkDataList) {
                 if (pmkData.isValid(elapseTimeInSecond)) {
-                    dataList.add(pmkData.data);
+                    dataList.add(new ArrayList<>(pmkData.data));
                 }
             }
             return dataList;
@@ -253,17 +280,19 @@ public class PmkCacheManager {
 
     private static class PmkCacheStoreData {
 
-        public MacAddress macAddress;
-        public MacAddress bssid;
-        public ArrayList<Byte> data;
-        public long expirationTimeInSec;
+        MacAddress macAddress;
+        MacAddress bssid;
+        List<Byte> data;
+        byte[] pmkid;
+        long expirationTimeInSec;
 
-        PmkCacheStoreData(MacAddress macAddr, MacAddress bssAddr, ArrayList<Byte> serializedData,
-                long timeInSec) {
+        PmkCacheStoreData(MacAddress macAddr, MacAddress bssAddr, List<Byte> serializedData,
+                @Nullable byte[] pmkid, long timeInSec) {
             macAddress = macAddr;
             bssid = bssAddr;
             data = serializedData;
             expirationTimeInSec = timeInSec;
+            this.pmkid = pmkid;
         }
 
         /**
@@ -284,12 +313,14 @@ public class PmkCacheManager {
             return expirationTimeInSec == storeData.expirationTimeInSec
                     && Objects.equals(macAddress, storeData.macAddress)
                     && Objects.equals(data, storeData.data)
+                    && Arrays.equals(pmkid, storeData.pmkid)
                     && Objects.equals(bssid, storeData.bssid);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(macAddress, data, expirationTimeInSec, bssid);
+            return Objects.hash(macAddress, data, Arrays.hashCode(pmkid), expirationTimeInSec,
+                    bssid);
         }
     }
 }

@@ -16,6 +16,7 @@
 
 package android.net.wifi;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -35,12 +36,12 @@ import java.util.concurrent.Executor;
  * progress) from the Easy Connect operations.
  */
 public abstract class EasyConnectStatusCallback {
+
     /**
      * Easy Connect R1 Success event: Configuration sent (Configurator mode). This is the last
      * and final Easy Connect event when either the local device or remote device implement R1.
      * If both devices implement R2, this event will never be received, and the
      * {@link #EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_APPLIED} will be received.
-     * @hide
      */
     @SystemApi
     public static final int EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_SENT = 0;
@@ -50,12 +51,11 @@ public abstract class EasyConnectStatusCallback {
      * This is the last and final Easy Connect event when both the local device and remote device
      * implement R2. If either the local device or remote device implement R1, this event will never
      * be received, and the {@link #EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_SENT} will be received.
-     * @hide
      */
     @SystemApi
     public static final int EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_APPLIED = 1;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"EASY_CONNECT_EVENT_SUCCESS_"}, value = {
             EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_SENT,
             EASY_CONNECT_EVENT_SUCCESS_CONFIGURATION_APPLIED,
@@ -66,33 +66,29 @@ public abstract class EasyConnectStatusCallback {
 
     /**
      * Easy Connect Progress event: Initial authentication with peer succeeded.
-     * @hide
      */
     @SystemApi
     public static final int EASY_CONNECT_EVENT_PROGRESS_AUTHENTICATION_SUCCESS = 0;
 
     /**
      * Easy Connect Progress event: Peer requires more time to process bootstrapping.
-     * @hide
      */
     @SystemApi
     public static final int EASY_CONNECT_EVENT_PROGRESS_RESPONSE_PENDING = 1;
 
     /**
      * Easy Connect R2 Progress event: Configuration sent to Enrollee, waiting for response
-     * @hide
      */
     @SystemApi
     public static final int EASY_CONNECT_EVENT_PROGRESS_CONFIGURATION_SENT_WAITING_RESPONSE = 2;
 
     /**
      * Easy Connect R2 Progress event: Configuration accepted by Enrollee, waiting for response
-     * @hide
      */
     @SystemApi
     public static final int EASY_CONNECT_EVENT_PROGRESS_CONFIGURATION_ACCEPTED = 3;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"EASY_CONNECT_EVENT_PROGRESS_"}, value = {
             EASY_CONNECT_EVENT_PROGRESS_AUTHENTICATION_SUCCESS,
             EASY_CONNECT_EVENT_PROGRESS_RESPONSE_PENDING,
@@ -179,7 +175,7 @@ public abstract class EasyConnectStatusCallback {
     public static final int EASY_CONNECT_EVENT_FAILURE_ENROLLEE_FAILED_TO_SCAN_NETWORK_CHANNEL =
             -14;
 
-    /** @hide */
+    @Hide
     @IntDef(prefix = {"EASY_CONNECT_EVENT_FAILURE_"}, value = {
             EASY_CONNECT_EVENT_FAILURE_INVALID_URI,
             EASY_CONNECT_EVENT_FAILURE_AUTHENTICATION,
@@ -200,7 +196,6 @@ public abstract class EasyConnectStatusCallback {
     public @interface EasyConnectFailureStatusCode {
     }
 
-    /** @hide */
     @SystemApi
     public EasyConnectStatusCallback() {
         // Fully-static utility classes must not have constructor
@@ -217,7 +212,6 @@ public abstract class EasyConnectStatusCallback {
      * EasyConnectStatusCallback)} .
      *
      * @param newNetworkId New Wi-Fi configuration with a network ID received from the configurator
-     * @hide
      */
     @SystemApi
     public abstract void onEnrolleeSuccess(int newNetworkId);
@@ -231,7 +225,6 @@ public abstract class EasyConnectStatusCallback {
      * int, Executor,EasyConnectStatusCallback)}.
      *
      * @param code Easy Connect success status code.
-     * @hide
      */
     @SystemApi
     public abstract void onConfiguratorSuccess(@EasyConnectSuccessStatusCode int code);
@@ -241,7 +234,6 @@ public abstract class EasyConnectStatusCallback {
      * end of the current Easy Connect session, and no further callbacks will be called.
      *
      * @param code Easy Connect failure status code.
-     * @hide
      */
     @SystemApi
     public void onFailure(@EasyConnectFailureStatusCode int code) {}
@@ -267,7 +259,6 @@ public abstract class EasyConnectStatusCallback {
      * @param operatingClassArray Array of bands the Enrollee supports as expressed as the Global
      *                            Operating Class, see Table E-4 in IEEE Std 802.11-2016 - Global
      *                            operating classes.
-     * @hide
      */
     @SystemApi
     public void onFailure(@EasyConnectFailureStatusCode int code, @Nullable String ssid,
@@ -280,7 +271,6 @@ public abstract class EasyConnectStatusCallback {
      * to show progress.
      *
      * @param code Easy Connect progress status code.
-     * @hide
      */
     @SystemApi
     public abstract void onProgress(@EasyConnectProgressStatusCode int code);
@@ -293,7 +283,6 @@ public abstract class EasyConnectStatusCallback {
      * EasyConnectStatusCallback)} .
      *
      * @param dppUri DPP URI from the supplicant.
-     * @hide
      */
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.S)

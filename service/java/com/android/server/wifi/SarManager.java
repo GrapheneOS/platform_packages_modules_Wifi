@@ -20,6 +20,7 @@ import static android.telephony.TelephonyManager.CALL_STATE_IDLE;
 import static android.telephony.TelephonyManager.CALL_STATE_OFFHOOK;
 import static android.telephony.TelephonyManager.CALL_STATE_RINGING;
 
+import android.annotation.Hide;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -29,6 +30,7 @@ import android.media.AudioDeviceAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.net.wifi.WifiManager;
+import android.net.wifi.util.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.telephony.PhoneStateListener;
@@ -58,9 +60,10 @@ public class SarManager {
     private static final int CHECK_VOICE_STREAM_INTERVAL_MS = 5000;
 
     /**
-     * @hide constants copied over from {@link AudioManager}
+     * constants copied over from {@link AudioManager}
      * TODO(b/144250387): Migrate to public API
      */
+    @Hide
     @VisibleForTesting
     public static final String STREAM_DEVICES_CHANGED_ACTION =
             "android.media.STREAM_DEVICES_CHANGED_ACTION";
@@ -288,7 +291,7 @@ public class SarManager {
                         }
                     }
                 }};
-        if (Flags.monitorIntentForAllUsers()) {
+        if (Flags.monitorIntentForAllUsers() && Environment.isSdkAtLeastC()) {
             mContext.registerReceiverForAllUsers(streamDeviceChangedReceiver, filter,
                     null, mHandler);
         } else {

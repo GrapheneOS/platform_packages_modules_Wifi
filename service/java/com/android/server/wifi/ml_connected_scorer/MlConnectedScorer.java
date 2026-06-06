@@ -17,6 +17,8 @@
 package com.android.server.wifi.ml_connected_scorer;
 
 import static com.android.server.wifi.Clock.INVALID_TIMESTAMP_MS;
+import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_COUNT;
+import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
 import static com.android.server.wifi.ml_connected_scorer.Flags.HYSTERESIS_NETWORK_STATUS_CHANGE_MILLIS;
 import static com.android.server.wifi.ml_connected_scorer.Flags.MIN_TIME_TO_WAIT_BEFORE_BLOCK_BSSID_MILLIS;
 import static com.android.server.wifi.ml_connected_scorer.Flags.RSSI_THRESHOLD_NO_HYSTERESIS_NETWORK_STATUS_CHANGE_DBM;
@@ -24,16 +26,24 @@ import static com.android.server.wifi.ml_connected_scorer.Flags.SCAN_TRIGGERING_
 import static com.android.server.wifi.ml_connected_scorer.Flags.SCORE_BREACHING_RSSI_THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer.Flags.THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer.Flags.THRESHOLD_HYSTERESIS;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_UNKNOWN;
 
 import static java.lang.Math.min;
 
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiUsabilityStatsEntry;
+import android.util.Log;
+
+import androidx.annotation.VisibleForTesting;
 
 import com.android.server.wifi.ConnectedScoreResult;
 import com.android.server.wifi.ConnectedScorer;
+import com.android.server.wifi.WifiDataStallHelper;
+import com.android.wifi.flags.FeatureFlags;
 
-import com.google.common.annotations.VisibleForTesting;
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 
 import java.util.ArrayDeque;
@@ -54,13 +64,27 @@ public class MlConnectedScorer extends ConnectedScorer {
     @VisibleForTesting
     boolean mBlockCurrentBssid = false;
     private boolean mIsScoreTrendingDownwards = false;
-    private WifiUsabilityClassifier mClassifier; // the classifier used to calculate the score
+    private WifiUsabilityClassifierFactory mFactory; // the factory used to get the classifier
     private MlConnectedScorerHelper mHelper;
+    private FeatureFlags mFeatureFlags;
     private String mLastBssid = null;
     private int mLastFrequency = -1;
-    public MlConnectedScorer(WifiUsabilityClassifier classifier, MlConnectedScorerHelper helper) {
-        mClassifier = classifier;
+    // mHasDataStall and mIsVoipDataStall should be set at the same time. At the same time,
+    // mExitDataStallCount should be reset to 0.
+    // When mHasDataStall is true, mIsVoipDataStall indicates whether the current data stall occurs
+    // during a VoIP call.
+    private boolean mHasDataStall = false;
+    // Whether the current data stall occurs during a VoIP call.
+    private boolean mIsVoipDataStall = false;
+    // Used to ensure the BSSID is blocked only once per connection.
+    private boolean mHadBlockedBssid = false;
+    private int mExitDataStallCount = 0;
+
+    public MlConnectedScorer(WifiUsabilityClassifierFactory factory,
+            MlConnectedScorerHelper helper, FeatureFlags featureFlags) {
+        mFactory = factory;
         mHelper = helper;
+        mFeatureFlags = featureFlags;
     }
 
     /**
@@ -87,14 +111,60 @@ public class MlConnectedScorer extends ConnectedScorer {
                 || mHelper.isRssiLowAndLinkSpeedVeryLow(stats);
         }
 
-        return ConnectedScoreResult.builder()
-                .setScore((int) score)
-                .setAdjustedScore((int) adjustedScore)
-                .setIsWifiUsable(mRecommendDefaultNetwork)
-                .setShouldTriggerScan(mIsScoreScanThresholdBreach)
-                .setShouldCheckNud(shouldCheckNud)
-                .setShouldBlockBssid(mBlockCurrentBssid)
-                .build();
+        // Data stall handling
+        if (stats.getStatusDataStall() != TYPE_UNKNOWN) {
+            mHasDataStall = true;
+            mIsVoipDataStall = stats.getStatusDataStall() == TYPE_DATA_STALL_BAD_TX_VOIP
+                    || stats.getStatusDataStall() == TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP
+                    || stats.getStatusDataStall() == TYPE_DATA_STALL_BOTH_VOIP;
+            mExitDataStallCount = 0;
+            Log.i(TAG, "Enter data stall state: "
+                    + WifiDataStallHelper.unusableEventTypeToString(stats.getStatusDataStall()));
+        } else if (mHasDataStall) {
+            int threshold = mIsVoipDataStall ? 2 * EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS
+                    : EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
+            Log.d(TAG, "Check throughput: txKbps: " + wifiInfo.getCalculatedTxKbps()
+                    + " rxKbps: " + wifiInfo.getCalculatedRxKbps() + " threshold: " + threshold);
+            if (wifiInfo.getCalculatedTxKbps() >= threshold
+                    && wifiInfo.getCalculatedRxKbps() >= threshold) {
+                mExitDataStallCount++;
+                Log.d(TAG, "mExitDataStallCount=" + mExitDataStallCount);
+            }
+            if (mExitDataStallCount >= EXIT_DATA_STALL_COUNT) {
+                Log.i(TAG, "Exit data stall state.");
+                mHasDataStall = false;
+                mIsVoipDataStall = false;
+            }
+        }
+
+        if (mFeatureFlags.handleL2DataStallInMlScorer()) {
+            boolean shouldBlockBssid = false;
+            if (!mHadBlockedBssid) {
+                if (mHasDataStall || mBlockCurrentBssid) {
+                    Log.i(TAG, "Block BSSID: shouldBlockBssid=" + mHasDataStall
+                            + " mBlockCurrentBssid=" + mBlockCurrentBssid);
+                    shouldBlockBssid = true;
+                    mHadBlockedBssid = true;
+                }
+            }
+            return ConnectedScoreResult.builder()
+                    .setScore((int) score)
+                    .setAdjustedScore(mHasDataStall ? 0 : (int) adjustedScore)
+                    .setIsWifiUsable(mHasDataStall ? false : mRecommendDefaultNetwork)
+                    .setShouldTriggerScan(mHasDataStall ? true : !mRecommendDefaultNetwork)
+                    .setShouldCheckNud(shouldCheckNud)
+                    .setShouldBlockBssid(shouldBlockBssid)
+                    .build();
+        } else {
+            return ConnectedScoreResult.builder()
+                    .setScore((int) score)
+                    .setAdjustedScore((int) adjustedScore)
+                    .setIsWifiUsable(mRecommendDefaultNetwork)
+                    .setShouldTriggerScan(mIsScoreScanThresholdBreach)
+                    .setShouldCheckNud(shouldCheckNud)
+                    .setShouldBlockBssid(mBlockCurrentBssid)
+                    .build();
+        }
     }
 
     /**
@@ -132,7 +202,13 @@ public class MlConnectedScorer extends ConnectedScorer {
             mBuffer.remove();
         }
         if (mBuffer.size() >= Constants.MIN_BUFFER_SIZE) {
-            double rawScore = mClassifier.calculateScore(mBuffer);
+            WifiUsabilityClassifier classifier =
+                    mFactory.getClassifier(Constants.RANDOM_FOREST_MODEL_ID);
+            if (classifier == null) {
+                Log.e(TAG, "Can't load the ML model!");
+                return Constants.UNCLASSIFIED_SCORE;
+            }
+            double rawScore = classifier.calculateScore(mBuffer);
             rawScore = overrideScoreIfLinkAlreadyBad(
                     rawScore,
                     wrapper.totalTxBad,
@@ -240,5 +316,9 @@ public class MlConnectedScorer extends ConnectedScorer {
         mBlockCurrentBssid = false;
         mLastScoreBreachTimeMillis = INVALID_TIMESTAMP_MS;
         mIsScoreTrendingDownwards = false;
+        mHasDataStall = false;
+        mIsVoipDataStall = false;
+        mExitDataStallCount = 0;
+        mHadBlockedBssid = false;
     }
 }

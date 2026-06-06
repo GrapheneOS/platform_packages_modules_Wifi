@@ -32,8 +32,6 @@ import com.android.wifi.flags.Flags;
 
 /**
  * Defines target wake time (TWT) request class.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -149,7 +147,7 @@ public final class TwtRequest implements Parcelable {
         dest.writeInt(mMinWakeDurationMicros);
         dest.writeInt(mMaxWakeDurationMicros);
         dest.writeLong(mMinWakeIntervalMicros);
-        dest.writeLong(mMinWakeIntervalMicros);
+        dest.writeLong(mMaxWakeIntervalMicros);
         dest.writeInt(mLinkId);
     }
 

@@ -55,6 +55,11 @@
            be checked via NL80211 interface -->
     <bool translatable="false" name="config_wifi11beSupportOverride">false</bool>
 
+    <!-- Indicates whether the Wi-Fi scan result interceptor system API is enabled.
+         When set to true, scan results will be routed to WifiScanResultInterceptor
+         in framework.jar to allow partner customization. -->
+    <bool translatable="false" name="config_wifiScanResultInterceptorEnabled">false</bool>
+
     <!-- Indicates whether networks using the WEP Wi-Fi security protocol is deprecated -->
     <bool translatable="false" name="config_wifiWepDeprecated">false</bool>
 
@@ -195,6 +200,19 @@
     <!-- boolean indicating whether or not to disable shutdown idle instance timer in the bridged mode when connected to a power source -->
     <bool translatable="false" name ="config_wifiFrameworkSoftApDisableBridgedModeShutdownIdleInstanceWhenCharging">false</bool>
 
+    <!-- Integer indicating the idle interval in milliseconds for checking SoftAP traffic status.
+         The default value is 0 (disabled). The mechanism will be enabled when this overlay
+         configuration is set to a non-zero value. The minimal value is required to be larger than 9999 (i.e. at least 10 seconds)
+         to avoid impacting the system. -->
+    <integer translatable="false" name="config_wifiFrameworkSoftApTrafficStatusIdleIntervalMilliseconds">0</integer>
+
+    <!-- Integer indicating the maximum number of packets (Tx + Rx) within the polling interval
+         to be considered as idle traffic. This threshold is used only when
+         config_wifiFrameworkSoftApTrafficStatusPollingIntervalMilliseconds is configured to a non-zero value.
+         For example, if this is set to 5, any packet count (Tx + Rx) greater than 5 within the polling
+         interval will be considered an active session. -->
+    <integer translatable="false" name="config_wifiFrameworkSoftApIdleTrafficThresholdPackets">0</integer>
+
     <!-- Integer indicating maximum hardware supported client number of soft ap -->
     <integer translatable="false" name="config_wifiHardwareSoftapMaxClientCount">16</integer>
 
@@ -220,6 +238,10 @@
          2.4 + 5GHz Bridged if it is currently available and the usable configured bands only
          contain 2.4 or 5Ghz.-->
     <bool translatable="false" name ="config_wifiSoftapUpgradeTetheredTo2g5gBridgedIfBandsAreSubset">false</bool>
+
+    <!-- boolean indicating whether or not to temporarily auto-upgrade tethering softap configured
+         with 6Ghz-single band to 2.4 + 6GHz Bridged if available. -->
+    <bool translatable="false" name ="config_wifiSoftapUpgradeTetheredTo2g6gBridgedIfBandIs6g">false</bool>
 
     <!-- List of allowed channels in 2GHz band for softap. If the device doesn't want to restrict
          channels this should be empty. Values is a comma separated channel string and/or channel
@@ -588,6 +610,11 @@
          in seconds when device is connected and screen is on -->
     <integer translatable="false" name="config_wifiConnectedHighRssiScanMinimumWindowSizeSec"> 600 </integer>
 
+    <!-- For networks that have successfully connected before, require more wrong password failures
+    to happen before permanently disabling it due to wrong password. This overlay configures that
+    threshold.-->
+    <integer translatable="false" name="config_wifiPreviouslyConnectedNetworkWrongPasswordThreshold"> 3 </integer>
+
     <!-- List of constants to indicate how many failures are needed to temporarily disable a network
     from auto-connect -->
     <integer translatable="false" name="config_wifiDisableReasonAssociationRejectionThreshold"> 3 </integer>
@@ -647,10 +674,10 @@
 
     <!-- Base duration to block a BSSID after the external connected scorer sets wifi as unusable.
     The block duration is increased exponentially if the same BSSID is repeated marked as unusable.
-    ie. 0.5/1/2/4/8/16/32/64 minutes - capped at 64 minutes because the default for
+    ie. 5/10/20/40/80/160/320/640 minutes - capped at 640 minutes because the default for
     config_wifiBssidBlocklistMonitorFailureStreakCap is set to 7. The block duration is reset to
     the base value 3 hours after the latest connection to this BSSID. -->
-    <integer translatable="false" name="config_wifiBssidBlocklistMonitorConnectedScoreBaseBlockDurationMs"> 30000 </integer>
+    <integer translatable="false" name="config_wifiBssidBlocklistMonitorConnectedScoreBaseBlockDurationMs"> 300000 </integer>
 
     <!-- The failure streak is the number of times a BSSID consecutively gets blocked without ever
     successfully connecting in between, and is used to calculate the exponentially growing blocklist time.
@@ -870,6 +897,10 @@
     <!-- Enable concurrent internet connectivity + internet connectivity
          Note: this is conditional on the device supporting dual concurrent STAs. -->
     <bool translatable="false" name="config_wifiMultiStaMultiInternetConcurrencyEnabled">false</bool>
+    <!-- Indicates that the device supports multi internet connection to same band -->
+    <bool translatable="false" name="config_wifiMultiInternetSameBandConnectionAllowed">false</bool>
+    <!-- Indicates that the device supports multi internet connection to same bssid -->
+    <bool translatable="false" name="config_wifiMultiInternetSameBssidConnectionAllowed">false</bool>
     <!-- Enable the default coex channel avoidance algorithm and disable the functionality of
          WifiManager#setCoexUnsafeChannels. -->
     <bool translatable="false" name="config_wifiDefaultCoexAlgorithmEnabled">false</bool>
@@ -918,6 +949,11 @@
      Enabling this configuration will restore legacy behavior but may result in incorrect behavior.
      -->
     <bool translatable="false" name="config_wifiAllowMultipleNetworksOnSameAwareNdi">false</bool>
+
+    <!-- Enable Aware NDP session creation even when the number of existing NDP sessions has reached
+     the maximum limit supported by the device.
+     -->
+    <bool translatable="false" name="config_wifiAwareAllowNdpCreationExceedMaxLimit">false</bool>
 
     <!-- Enable Aware NDP interface selection on interface that already has a network to same peer
     set up. Enable this will offload to FW to do the Aware NDP security upgrade. This may result in
@@ -1252,6 +1288,14 @@
          disable of power save to avoid the high latency when chip is in power save mode as part of
          handling the HAL API setLatencyMode(). -->
     <bool translatable="false" name ="config_wifiLowLatencyLockDisableChipPowerSave">true</bool>
+    <!-- Name of the setting that indicates the device tethering configuration state.
+         This is typically used on Wear OS devices (e.g., "tethered_config_state"). -->
+    <string translatable="false" name="config_wifiTetheringConfigStateSettingName"></string>
+
+    <!-- Value of the tethering configuration state that indicates restricted mode.
+         Example: 3 for TETHERED_CONFIG_RESTRICTED on Wear OS. -->
+    <integer translatable="false" name="config_wifiTetheringConfigRestrictedValue">0</integer>
+
     <!-- Boolean indicating whether NIAP mode is enabled by default for Wi-Fi. -->
     <bool translatable="false" name="config_wifiNiapModeEnabled">false</bool>
     <!-- IP address configurations required for P2P GO to assign IP address in EAPOL frame.
@@ -1270,11 +1314,6 @@
          configured, the default range is 192.168.49.128 to 192.168.49.254 -->
     <string translatable="false" name="config_wifiP2pGoEapolIpAddressRangeStart"/>
     <string translatable="false" name="config_wifiP2pGoEapolIpAddressRangeEnd"/>
-    <!-- Boolean indicating whether to disable firmware roaming when the device goes into idle mode.
-         true: firmware roaming will be disabled when the device goes into idle mode and screen
-               is off, and then re-activated when the device exits idle mode or screen is on.
-         false: firmware roaming will not be affected. -->
-    <bool translatable="false" name ="config_wifiDisableFirmwareRoamingInIdleMode">false</bool>
     <!-- Boolean indicating whether the framework updates country from scan results when there is
          no telephony country code. This is applied to all generic cases and might require the
          regulatory approval (for example, FCC pre-approval is required according to "594280 D01
@@ -1331,13 +1370,13 @@
          value should be a multiple of 100 microseconds. Non-zero values in this setting take
          precedence over individual responder settings, effectively enforcing a system-wide minimum
          measurement interval for non-trigger based ranging operations.. -->
-    <integer translatable="false" name="config_wifi80211azMinTimeBetweenNtbMeasurementsMicros">250000</integer>
+    <integer translatable="false" name="config_wifi80211azMinTimeBetweenNtbMeasurementsMicros">0</integer>
     <!-- Integer for maximum time between IEEE 802.11az non-trigger based ranging measurements in
          microseconds. Note that ranging request converts this to units of 10 milliseconds. So the
          value should be a multiple of 10000 microseconds. Non-zero values in this setting take
          precedence over individual responder settings, effectively enforcing a system-wide maximum
          measurement interval for non-trigger based ranging operations. -->
-    <integer translatable="false" name="config_wifi80211azMaxTimeBetweenNtbMeasurementsMicros">15000000</integer>
+    <integer translatable="false" name="config_wifi80211azMaxTimeBetweenNtbMeasurementsMicros">0</integer>
 
     <!-- Boolean indicating whether the device supports d2d allowed control when infra STA is disabled  -->
     <bool translatable="false" name ="config_wifiD2dAllowedControlSupportedWhenInfraStaDisabled">false</bool>
@@ -1383,23 +1422,40 @@
     <!-- Boolean indicating whether the WiFi framework network selection should set the target BSSID. -->
     <bool translatable="false" name="config_wifiNetworkSelectionSetTargetBssid">false</bool>
 
-    <!-- Array containing carrier IDs whose networks should not auto-connect upon initial discovery.
-         These networks are eligible to become network selection candidates if they still appear in
-         the scan results after the delay period has passed. Carriers who have requested this
-         feature are included in the array by default.
-     -->
-    <integer-array translatable="false" name="config_wifiDelayedSelectionCarrierIds">
+    <!-- Boolean indicates whether supplicant-based roaming is supported -->
+    <bool translatable="false" name="config_wifiSupplicantRoamingSupported">false</bool>
 
+    <!-- Array containing carrier IDs whose networks should not be affected by the carrier mobility
+         filter. For any carrier whose ID is not in this blocklist, their networks will be prevented
+         from auto-connecting while the device is in motion (ex. while driving, biking, etc).
+     -->
+    <integer-array translatable="false" name="config_wifiMobilityFilterCarrierIdBlocklist">
         <!-- Below is a sample configuration for this list:
         <item>1234</item>
         <item>5678</item>
         -->
     </integer-array>
 
-    <!-- Delay time in milliseconds for delayed carrier network selection.
-         See also config_wifiDelayedSelectionCarrierIds.
+    <!-- Array containing carrier IDs whose networks should be affected by the carrier mobility
+         filter. For any carrier whose ID is in this list, their networks will be prevented
+         from auto-connecting while the device is in motion (ex. while driving, biking, etc).
      -->
-    <integer translatable="false" name="config_wifiDelayedCarrierSelectionTimeMs">90000</integer>
+    <integer-array translatable="false" name="config_wifiCarrierIdsAffectedByMobilityFilter">
+        <!-- Below is a sample configuration for this list:
+        <item>1234</item>
+        <item>5678</item>
+        -->
+    </integer-array>
+
+    <!-- Boolean indicating whether the carrier mobility filter is enabled by default.
+         If true, the carrier mobility filter will be enabled for all carriers by default.
+         Specific carriers can be exempted from the filter by adding their carrier IDs to
+         config_wifiMobilityFilterCarrierIdBlocklist.
+         If false, the carrier mobility filter will be disabled for all carriers by default.
+         Specific carriers can be affected by the filter by adding their carrier IDs to
+         config_wifiCarrierIdsAffectedByMobilityFilter.
+     -->
+    <bool translatable="false" name="config_wifiEnableCarrierMobilityFilterByDefault">true</bool>
 
     <!-- Boolean indicating whether the device supports Wi-Fi Alliance WPA3 Specification
          version 3.3 Section 14 - RSN Overriding.
@@ -1432,4 +1488,31 @@
     <integer translatable="false" name="config_internalScorerType">1</integer>
     <!-- Configure if the external scorer should take priority over the internal scorer. -->
     <bool translatable="false" name="config_prioritizeExternalScorer">true</bool>
+
+    <!-- Boolean indicating whether the device needs the SDEA header from the framework. -->
+    <bool translatable="false" name="config_wifiAwareSdeaHeaderFromFramework">false</bool>
+    <!-- Boolean indicating whether the Wi-Fi network pre-evaluation is enabled. -->
+    <bool translatable="false" name="config_preEvaluationEnabled">true</bool>
+    <!-- Config if supplicant aware should be enabled. -->
+    <bool translatable="false" name="config_supplicantAwareEnabled">false</bool>
+    <!-- Boolean indicating whether wpa_supplicant is used for Wi-Fi Aware -->
+    <bool translatable="false" name="config_wifiAwareUseSupplicant">false</bool>
+    <!-- Boolean indicating whether wificond migration is enabled . -->
+    <bool translatable="false" name="config_wificondMigrationEnabled">true</bool>
+
+    <!-- The duration in milliseconds of the inactivity timeout for Wi-Fi Aware sessions.
+         If a session has no active discovery (publish or subscribe) operations for this duration,
+         it will be automatically closed by the system to conserve power.
+         A value of 0 indicates no timeout. -->
+    <integer translatable="false" name="config_wifiAwareSessionIdleTimeoutMs">0</integer>
+
+    <!-- Boolean indicating whether to enable dropping the WiFi connection attempt when MAC
+         configuration at the early phase of a connection -->
+    <bool translatable="false" name ="config_wifiDropConnectionWhenMacConfigurationFails">false</bool>
+
+    <!-- Boolean overriding network configuration conflict management to always prefer the shared
+         mechanism. When both a private and shared configuration exist for the same network, this
+         ensures the shared configuration is preferred (i.e. overrides the existing network with
+         the shared settings). -->
+    <bool translatable="false" name="config_wifiAlwaysPreferSharedMechanism">false</bool>
 </resources>

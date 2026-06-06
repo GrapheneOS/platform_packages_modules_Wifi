@@ -35,7 +35,6 @@ import logging
 from typing import Any, Optional, Union
 
 WIFI_SNIPPET_PACKAGE_NAME = "com.google.snippet.wifi"
-WIFI_DIRECT_SNIPPET_PACKAGE_NAME = 'com.google.snippet.wifi.direct'
 
 ACTION_LISTENER_CALLBACK_EVENT = "WifiP2pManagerActionListenerCallback"
 ACTION_LISTENER_ON_SUCCESS = 'onSuccess'
@@ -54,6 +53,7 @@ EXTRA_WIFI_STATE = 'wifi_p2p_state'
 
 ON_CONNECTION_INFO_AVAILABLE = 'WifiP2pOnConnectionInfoAvailable'
 ON_DEVICE_INFO_AVAILABLE = 'WifiP2pOnDeviceInfoAvailable'
+ON_GROUP_INFO_AVAILABLE = 'WifiP2pOnGroupInfoAvailable'
 ON_PERSISTENT_GROUP_INFO_AVAILABLE = 'onPersistentGroupInfoAvailable'
 ON_UPNP_SERVICE_AVAILABLE = 'onUpnpServiceAvailable'
 ON_DNS_SD_SERVICE_AVAILABLE = 'onDnsSdServiceAvailable'
@@ -71,6 +71,8 @@ WIFI_P2P_THIS_DEVICE_CHANGED_ACTION = 'android.net.wifi.p2p.THIS_DEVICE_CHANGED'
 
 ANONYMIZED_MAC_ADDRESS = '02:00:00:00:00:00'
 
+# throughput unit change
+BITS_TO_MBPS = 1000000
 
 @enum.unique
 class ActionListenerOnFailure(enum.IntEnum):
@@ -95,6 +97,11 @@ class Band(enum.IntEnum):
   GROUP_OWNER_BAND_AUTO = 0
   GROUP_OWNER_BAND_2GHZ = 1
   GROUP_OWNER_BAND_5GHZ = 2
+  GROUP_OWNER_BAND_5GHZ_WITH_DFS = 6
+  GROUP_OWNER_BAND_BOTH_WITH_DFS = 7
+  GROUP_OWNER_BAND_24_5_WITH_DFS_6_GHZ = 15
+  GROUP_OWNER_BAND_24_5_WITH_DFS_6_60_GHZ = 31
+
 
 
 @enum.unique
@@ -118,6 +125,34 @@ class ExtraWifiState(enum.IntEnum):
   WIFI_P2P_STATE_UNKNOWN = 0
   WIFI_P2P_STATE_DISABLED = 1
   WIFI_P2P_STATE_ENABLED = 2
+
+
+@enum.unique
+class ChannelWidth(enum.IntEnum):
+  """Indicates the channel width.
+
+  https://developer.android.com/reference/android/net/wifi/ScanResult#CHANNEL_WIDTH_20MHZ
+  """
+
+  CHANNEL_WIDTH_20MHZ = 0
+  CHANNEL_WIDTH_40MHZ = 1
+  CHANNEL_WIDTH_80MHZ = 2
+
+
+@enum.unique
+class WifiStandard(enum.IntEnum):
+  """Indicates the Wi-Fi standard.
+
+  https://developer.android.com/reference/android/net/wifi/ScanResult#WIFI_STANDARD_UNKNOWN
+  """
+
+  WIFI_STANDARD_UNKNOWN = 0
+  WIFI_STANDARD_LEGACY = 1
+  WIFI_STANDARD_11N = 4
+  WIFI_STANDARD_11AC = 5
+  WIFI_STANDARD_11AX = 6
+  WIFI_STANDARD_11AD = 7
+  WIFI_STANDARD_11BE = 8
 
 
 @enum.unique
@@ -148,6 +183,20 @@ class WpsInfo(enum.IntEnum):
   INVALID = 4
 
 
+@enum.unique
+class ConnectionRequestResponse(enum.IntEnum):
+  """Represents connection request response.
+
+  https://developer.android.com/reference/android/net/wifi/p2p/WifiP2pManager#CONNECTION_REQUEST_ACCEPT
+  """
+
+  ACCEPT = 0
+  REJECT = 1
+  DEFER_TO_SERVICE = 2
+  DEFER_SHOW_PIN_TO_SERVICE = 3
+  DEFER_SHOW_PASSWORD_TO_SERVICE = 4
+
+
 @dataclasses.dataclass(frozen=True)
 class WifiP2pConfig:
   """Represents a Wi-Fi P2p configuration for setting up a connection.
@@ -173,6 +222,31 @@ class WifiP2pConfig:
     }
 
 
+@dataclasses.dataclass(frozen=True)
+class WifiP2pConnectionInfo:
+  """Represents a connection information about a Wi-Fi p2p link.
+
+  https://developer.android.com/reference/android/net/wifi/p2p/WifiP2pConnectionInfo
+  """
+
+  wifi_standard: int
+  channel_width: int
+  tx_nss: int
+  rx_nss: int
+
+  @classmethod
+  def from_dict(cls, info: dict[str, Any] | None) -> Optional[WifiP2pConnectionInfo]:
+    """Generates a WifiP2pConnectionInfo object from a dictionary."""
+    if not info:
+      return None
+    return WifiP2pConnectionInfo(
+        wifi_standard=info["wifiStandard"],
+        channel_width=info["channelWidth"],
+        tx_nss=info["txNss"],
+        rx_nss=info["rxNss"],
+    )
+
+
 @dataclasses.dataclass
 class WifiP2pDevice:
   """Represents a Wi-Fi p2p device.
@@ -186,6 +260,7 @@ class WifiP2pDevice:
   status: int
   primary_device_type: str
   secondary_device_type: str
+  connection_info: Optional[WifiP2pConnectionInfo] = None
 
   @classmethod
   def from_dict(cls, device: dict[str, Any]) -> WifiP2pDevice:
@@ -201,6 +276,9 @@ class WifiP2pDevice:
         status=device["status"],
         primary_device_type=device["primaryDeviceType"],
         secondary_device_type=device["secondaryDeviceType"],
+        connection_info=WifiP2pConnectionInfo.from_dict(
+            device.get("connectionInfo")
+        ),
     )
 
   @classmethod
@@ -246,18 +324,26 @@ class WifiP2pGroup:
   owner: WifiP2pDevice
   passphrase: str
   is_group_owner: bool
+  client_connection_info: Optional[WifiP2pConnectionInfo] = None
+  client_list: Sequence[WifiP2pDevice] = dataclasses.field(
+      default_factory=list
+  )
 
   @classmethod
   def from_dict(cls, group: dict[str, Any]) -> WifiP2pGroup:
     """Generates a WifiP2pGroup object from a dictionary."""
     return WifiP2pGroup(
-        frequency=group['frequency'],
-        interface=group['interface'],
-        network_id=group['networkId'],
-        network_name=group['networkName'],
-        owner=WifiP2pDevice.from_dict(group['owner']),
-        passphrase=group['passphrase'],
-        is_group_owner=group['isGroupOwner'],
+        frequency=group["frequency"],
+        interface=group["interface"],
+        network_id=group["networkId"],
+        network_name=group["networkName"],
+        owner=WifiP2pDevice.from_dict(group["owner"]),
+        passphrase=group["passphrase"],
+        is_group_owner=group["isGroupOwner"],
+        client_connection_info=WifiP2pConnectionInfo.from_dict(
+            group.get("clientConnectionInfo")
+        ),
+        client_list=WifiP2pDevice.from_dict_list(group.get("clientList", [])),
     )
 
   @classmethod
@@ -359,3 +445,15 @@ class WifiP2pManagerConstants:
     https://developer.android.com/reference/android/net/wifi/p2p/WifiP2pManager#NO_SERVICE_REQUESTS
     """
     NO_SERVICE_REQUESTS = 3
+
+class WifiAvailableChannelMode:
+    """Constants for WifiAvailableChannel.
+
+    https://developer.android.com/reference/android/net/wifi/WifiAvailableChannel
+    """
+    OP_MODE_STA = 1
+    OP_MODE_SAP = 2
+    OP_MODE_WIFI_DIRECT_CLI = 4
+    OP_MODE_WIFI_DIRECT_GO = 8
+    OP_MODE_WIFI_AWARE = 16
+    OP_MODE_TDLS = 32

@@ -16,6 +16,7 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiAnnotations;
@@ -37,7 +38,7 @@ public final class WifiAwareChannelInfo implements Parcelable {
     private final int mChannelBandwidth;
     private final int mNumSpatialStreams;
 
-    /** @hide **/
+    @Hide
     public WifiAwareChannelInfo(int channelFreq, int channelBandwidth, int numSpatialStreams) {
         mChannelFreq = channelFreq;
         mChannelBandwidth = channelBandwidth;

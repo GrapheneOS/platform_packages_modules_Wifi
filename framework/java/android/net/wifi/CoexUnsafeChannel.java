@@ -20,6 +20,7 @@ import static android.net.wifi.WifiScanner.WIFI_BAND_24_GHZ;
 import static android.net.wifi.WifiScanner.WIFI_BAND_5_GHZ;
 import static android.net.wifi.WifiScanner.WIFI_BAND_6_GHZ;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -36,8 +37,6 @@ import java.util.Objects;
 /**
  * Data structure class representing a Wi-Fi channel that would cause interference to/receive
  * interference from the active cellular channels and should be avoided.
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(Build.VERSION_CODES.S)
@@ -131,13 +130,19 @@ public final class CoexUnsafeChannel implements Parcelable {
         return sj.toString();
     }
 
-    /** Implement the Parcelable interface {@hide} */
+    /**
+     * Implement the Parcelable interface
+     */
+    @Hide
     @Override
     public int describeContents() {
         return 0;
     }
 
-    /** Implement the Parcelable interface {@hide} */
+    /**
+     * Implement the Parcelable interface
+     */
+    @Hide
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mBand);

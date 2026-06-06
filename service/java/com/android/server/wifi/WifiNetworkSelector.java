@@ -28,6 +28,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.content.Context;
 import android.net.MacAddress;
@@ -39,6 +40,7 @@ import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiNetworkSelectionConfig.AssociatedNetworkSelectionOverride;
 import android.net.wifi.WifiSsid;
+import android.net.wifi.util.Environment;
 import android.net.wifi.util.ScanResultUtil;
 import android.telephony.TelephonyManager;
 import android.text.TextUtils;
@@ -55,6 +57,7 @@ import com.android.server.wifi.hotspot2.NetworkDetail;
 import com.android.server.wifi.proto.nano.WifiMetricsProto;
 import com.android.server.wifi.util.InformationElementUtil.BssLoad;
 import com.android.server.wifi.util.WifiPermissionsUtil;
+import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.lang.annotation.Retention;
@@ -89,6 +92,12 @@ public class WifiNetworkSelector {
     public static final int MINIMUM_NETWORK_SELECTION_INTERVAL_MS = 10 * 1000;
 
     /**
+     * Maximum time (10 minutes) since last disconnected to ignore auto join disabled on AAP SSID.
+     */
+    @VisibleForTesting
+    public static final long AAPM_IGNORE_TIMEOUT_MILLIS = 10 * 60 * 1000;
+
+    /**
      * Connected score value used to decide whether a still-connected wifi should be treated
      * as unconnected when filtering scan results.
      */
@@ -121,6 +130,7 @@ public class WifiNetworkSelector {
     private final WifiScoreCard mWifiScoreCard;
     private final ScoringParams mScoringParams;
     private final WifiInjector mWifiInjector;
+    private final WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
     private final ThroughputPredictor mThroughputPredictor;
     private final WifiChannelUtilization mWifiChannelUtilization;
     private final WifiGlobals mWifiGlobals;
@@ -138,6 +148,7 @@ public class WifiNetworkSelector {
     private boolean mScreenOn = false;
     private final WifiNative mWifiNative;
     private final DevicePolicyManager mDevicePolicyManager;
+    private final WifiPermissionsUtil mWifiPermissionsUtil;
 
     /**
      * Interface for WiFi Network Nominator
@@ -239,7 +250,8 @@ public class WifiNetworkSelector {
      */
     public boolean hasSufficientLinkQuality(WifiInfo wifiInfo) {
         int currentRssi = wifiInfo.getRssi();
-        return currentRssi >= mScoringParams.getSufficientRssi(wifiInfo.getFrequency());
+        return currentRssi != WifiInfo.INVALID_RSSI
+                && currentRssi >= mScoringParams.getSufficientRssi(wifiInfo.getFrequency());
     }
 
     /**
@@ -504,6 +516,8 @@ public class WifiNetworkSelector {
             }
         }
 
+        boolean isFlagWepExcludedFromPersonalEnabled =
+                android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly();
         for (ScanDetail scanDetail : scanDetails) {
             ScanResult scanResult = scanDetail.getScanResult();
 
@@ -575,16 +589,24 @@ public class WifiNetworkSelector {
                 boolean securityRestrictionPassed = false;
                 @WifiAnnotations.SecurityType int[] securityTypes = scanResult.getSecurityTypes();
                 for (int type : securityTypes) {
-                    int securityLevel = WifiInfo.convertSecurityTypeToDpmWifiSecurity(type);
+                    int securityLevel = WifiInfo.convertSecurityTypeToDpmWifiSecurity(type,
+                            isFlagWepExcludedFromPersonalEnabled);
 
                     // Skip unknown security type since security level cannot be determined.
                     // If all the security types are unknown when the minimum security level
                     // restriction is set, the scan result is ignored.
                     if (securityLevel == WifiInfo.DPM_SECURITY_TYPE_UNKNOWN) continue;
-
-                    if (adminMinimumSecurityLevel <= securityLevel) {
-                        securityRestrictionPassed = true;
-                        break;
+                    if (isFlagWepExcludedFromPersonalEnabled) {
+                        if (WifiInfo.getSecurityLevelRank(adminMinimumSecurityLevel)
+                                <= WifiInfo.getSecurityLevelRank(securityLevel)) {
+                            securityRestrictionPassed = true;
+                            break;
+                        }
+                    } else {
+                        if (adminMinimumSecurityLevel <= securityLevel) {
+                            securityRestrictionPassed = true;
+                            break;
+                        }
                     }
                 }
                 if (!securityRestrictionPassed) {
@@ -818,8 +840,9 @@ public class WifiNetworkSelector {
      *
      * @return the user chosen {@link WifiConfiguration} if one exists, {@code candidate} otherwise
      */
-    private WifiConfiguration overrideCandidateWithUserConnectChoice(
-            @NonNull WifiConfiguration candidate) {
+    @VisibleForTesting
+    public WifiConfiguration overrideCandidateWithUserConnectChoice(
+            @NonNull WifiConfiguration candidate, int connectedNetworkId) {
         WifiConfiguration tempConfig = Preconditions.checkNotNull(candidate);
         WifiConfiguration originalCandidate = candidate;
         ScanResult scanResultCandidate = candidate.getNetworkSelectionStatus().getCandidate();
@@ -850,8 +873,9 @@ public class WifiNetworkSelector {
                         && tempConfig.hasNoInternetAccess();
                 if (tempStatus.getCandidate() != null && tempStatus.isNetworkEnabled()
                         && !noInternetButInternetIsExpected
-                        && isUserChoiceRssiCloseToOrGreaterThanExpectedValue(
-                                tempStatus.getCandidate().level, userSelectedRssi)) {
+                        && (tempConfig.networkId == connectedNetworkId
+                        || isUserChoiceRssiCloseToOrGreaterThanExpectedValue(
+                                tempStatus.getCandidate().level, userSelectedRssi))) {
                     scanResultCandidate = tempStatus.getCandidate();
                     candidate = tempConfig;
                 }
@@ -1197,12 +1221,28 @@ public class WifiNetworkSelector {
         List<Pair<ScanDetail, WifiConfiguration>> passpointCandidates = mWifiInjector
                 .getPasspointNetworkNominateHelper()
                 .getPasspointNetworkCandidates(new ArrayList<>(mFilteredNetworks));
+        boolean isAapmEnabled = mWifiDeviceStateChangeManager.isAapmEnabled();
+        boolean isDisableInsecureWifiAutojoinEnabled =
+                mWifiDeviceStateChangeManager.isDisableInsecureWifiAutojoinEnabled();
         for (NetworkNominator registeredNominator : mNominators) {
             localLog("About to run " + registeredNominator.getName() + " :");
             registeredNominator.nominateNetworks(
                     new ArrayList<>(mFilteredNetworks), passpointCandidates,
                     untrustedNetworkAllowed, oemPaidNetworkAllowed, oemPrivateNetworkAllowed,
                     restrictedNetworkAllowedUids, (scanDetail, config) -> {
+                        if (Environment.isSdkAtLeastC()
+                                && Flags.disableInsecureWifiAutojoinWhenAapmOn()
+                                && isAapmEnabled
+                                && isDisableInsecureWifiAutojoinEnabled
+                                && !config.isAutoJoinInAdvancedProtectionModeEnabled()) {
+                            long currentTimeMs = mClock.getWallClockMillis();
+                            if ((currentTimeMs - config.lastDisconnected)
+                                        > AAPM_IGNORE_TIMEOUT_MILLIS) {
+                                localLog("Auto join is disabled on AAPM, SSID: " + config.SSID);
+                                return;
+                            }
+                        }
+
                         WifiCandidates.Key key = wifiCandidates.keyFromScanDetailAndConfig(
                                 scanDetail, config);
                         if (key != null) {
@@ -1245,6 +1285,17 @@ public class WifiNetworkSelector {
 
         // Update multi link candidate throughput before network selection.
         updateMultiLinkCandidatesThroughput(wifiCandidates);
+
+        int wifiNetworkSelectionPolicy = mWifiPermissionsUtil.getWifiNetworkSelectionPolicy();
+        if (wifiNetworkSelectionPolicy > PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION) {
+            List<WifiCandidates.Candidate> filteredCandidates =
+                    wifiCandidates.getManagedCandidatesOrAllCandidates(wifiNetworkSelectionPolicy);
+            localLog("WIFI_NETWORK_SELECTION policy is set to "
+                    + wifiNetworkSelectionPolicy + ". Filtered "
+                    + wifiCandidates.size() + " candidates to "
+                    + filteredCandidates.size() + " candidates.");
+            return filteredCandidates;
+        }
 
         return wifiCandidates.getCandidates();
     }
@@ -1574,6 +1625,7 @@ public class WifiNetworkSelector {
         ArrayMap<Integer, Integer> experimentNetworkSelections = new ArrayMap<>(); // for metrics
 
         int selectedNetworkId = WifiConfiguration.INVALID_NETWORK_ID;
+        int currentConnectedNetworkId = wifiCandidates.getConnectedNetworkId();
 
         // Run all the CandidateScorers
         boolean legacyOverrideWanted = true;
@@ -1620,7 +1672,8 @@ public class WifiNetworkSelector {
                 mWifiConfigManager.getConfiguredNetwork(selectedNetworkId);
         if (selectedNetwork != null && legacyOverrideWanted && overrideEnabled
                 && mUserConnectChoiceOverrideEnabled) {
-            selectedNetwork = overrideCandidateWithUserConnectChoice(selectedNetwork);
+            selectedNetwork = overrideCandidateWithUserConnectChoice(selectedNetwork,
+                    currentConnectedNetworkId);
         }
         if (selectedNetwork != null) {
             mLastNetworkSelectionTimeStamp = mClock.getElapsedSinceBootMillis();
@@ -1831,11 +1884,13 @@ public class WifiNetworkSelector {
         mLocalLog = localLog;
         mWifiMetrics = wifiMetrics;
         mWifiInjector = wifiInjector;
+        mWifiDeviceStateChangeManager = wifiInjector.getWifiDeviceStateChangeManager();
         mThroughputPredictor = throughputPredictor;
         mWifiChannelUtilization = wifiChannelUtilization;
         mWifiGlobals = wifiGlobals;
         mScanRequestProxy = scanRequestProxy;
         mWifiNative = wifiNative;
         mDevicePolicyManager = WifiPermissionsUtil.retrieveDevicePolicyManagerFromContext(mContext);
+        mWifiPermissionsUtil = wifiInjector.getWifiPermissionsUtil();
     }
 }

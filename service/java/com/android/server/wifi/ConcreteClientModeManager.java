@@ -42,7 +42,6 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiManager.DeviceMobilityState;
 import android.net.wifi.hotspot2.IProvisioningCallback;
 import android.net.wifi.hotspot2.OsuProvider;
-import android.net.wifi.nl80211.DeviceWiphyCapabilities;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -55,13 +54,16 @@ import android.telephony.CarrierConfigManager;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.ims.ImsException;
+import android.telephony.ims.ImsManager;
 import android.telephony.ims.ImsMmTelManager;
 import android.telephony.ims.ImsReasonInfo;
 import android.telephony.ims.RegistrationManager;
 import android.telephony.ims.feature.MmTelFeature;
 import android.telephony.ims.stub.ImsRegistrationImplBase;
 import android.text.TextUtils;
+import android.util.ArraySet;
 import android.util.Log;
+import android.util.SparseArray;
 
 import androidx.annotation.Keep;
 
@@ -73,6 +75,7 @@ import com.android.server.wifi.WifiNative.InterfaceCallback;
 import com.android.server.wifi.WifiNative.InterfaceEventCallback;
 import com.android.server.wifi.WifiNative.RxFateReport;
 import com.android.server.wifi.WifiNative.TxFateReport;
+import com.android.server.wifi.nl80211.DeviceWiphyCapabilities;
 import com.android.server.wifi.util.ActionListenerWrapper;
 import com.android.server.wifi.util.StateMachineObituary;
 import com.android.wifi.resources.R;
@@ -124,6 +127,7 @@ public class ConcreteClientModeManager implements ClientModeManager {
     private final ClientModeManagerBroadcastQueue mBroadcastQueue;
     private final long mId;
     private final Graveyard mGraveyard = new Graveyard();
+    private final ImsManager mImsManager;
 
     private String mClientInterfaceName;
     private boolean mIfaceIsUp = false;
@@ -142,7 +146,7 @@ public class ConcreteClientModeManager implements ClientModeManager {
     @Nullable
     private RoleChangeInfo mTargetRoleChangeInfo;
     private boolean mVerboseLoggingEnabled = false;
-    private int mActiveSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+    private Set<Integer> mActiveSubIds = new ArraySet<>();
     private boolean mWifiStateChangeBroadcastEnabled = true;
     private boolean mSecondaryInternet = false;
     private boolean mIsDbs = false;
@@ -183,6 +187,7 @@ public class ConcreteClientModeManager implements ClientModeManager {
         mId = id;
         mTargetRoleChangeInfo = new RoleChangeInfo(role, requestorWs, listener);
         mBroadcastQueue = broadcastQueue;
+        mImsManager = mContext.getSystemService(ImsManager.class);
         enableVerboseLogging(verboseLoggingEnabled);
         mStateMachine.sendMessage(ClientModeStateMachine.CMD_START, mTargetRoleChangeInfo);
     }
@@ -263,34 +268,17 @@ public class ConcreteClientModeManager implements ClientModeManager {
 
     private class DeferStopHandler extends Handler {
         private boolean mIsDeferring = false;
-        private ImsMmTelManager mImsMmTelManager = null;
+        private SparseArray<ImsMmTelManager> mImsMmTelManagers = new SparseArray<>();
+        private SparseArray<RegistrationManager.RegistrationCallback> mImsRegistrationCallbacks =
+                new SparseArray<>();
+        private Set<Integer> mImsRegisteredSubIds = new ArraySet<>();
         private Looper mLooper = null;
-        private final Runnable mRunnable = () -> continueToStopWifi();
+        private final Runnable mContinueStopWifiRunnable = () -> continueToStopWifi();
         private int mMaximumDeferringTimeMillis = 0;
         private long mDeferringStartTimeMillis = 0;
         private ConnectivityManager mConnectivityManager = null;
         private List<ImsNetworkCallback> mImsNetworks = new ArrayList<>();
         private boolean mIsImsNetworkUnregistered = false;
-
-        private final RegistrationManager.RegistrationCallback mImsRegistrationCallback =
-                new RegistrationManager.RegistrationCallback() {
-                    @Override
-                    public void onRegistered(int imsRadioTech) {
-                        Log.d(getTag(), "on IMS registered on type " + imsRadioTech);
-                        if (!mIsDeferring) return;
-
-                        if (imsRadioTech != AccessNetworkConstants.TRANSPORT_TYPE_WLAN) {
-                            continueToStopWifi();
-                        }
-                    }
-
-                    @Override
-                    public void onUnregistered(ImsReasonInfo imsReasonInfo) {
-                        Log.d(getTag(), "on IMS unregistered");
-                        mIsImsNetworkUnregistered = true;
-                        checkAndContinueToStopWifi();
-                    }
-                };
 
         private final class ImsNetworkCallback extends NetworkCallback {
             private final int mNetworkType;
@@ -322,16 +310,38 @@ public class ConcreteClientModeManager implements ClientModeManager {
                             + " ,registered IMS network count: " + mRegisteredImsNetworkCount
                             + ", type: " + mNetworkType);
                     mRegisteredImsNetworkCount--;
-                    if (mIsDeferring && mRegisteredImsNetworkCount <= 0) {
-                        mRegisteredImsNetworkCount = 0;
-                        checkAndContinueToStopWifi();
-                    }
+                    if (mRegisteredImsNetworkCount < 0) mRegisteredImsNetworkCount = 0;
                 }
+                checkAndContinueToStopWifi();
             }
 
             public boolean isNetworkLost() {
                 return 0 == mRegisteredImsNetworkCount;
             }
+        }
+
+        private RegistrationManager.RegistrationCallback createImsRegistrationCallback(int subId) {
+            return new RegistrationManager.RegistrationCallback() {
+                @Override
+                public void onRegistered(int imsRadioTech) {
+                    Log.d(getTag(), "on IMS registered on type " + imsRadioTech
+                            + " for subId: " + subId);
+                    if (!mIsDeferring) return;
+
+                    if (imsRadioTech != AccessNetworkConstants.TRANSPORT_TYPE_WLAN) {
+                        mImsRegisteredSubIds.remove(subId);
+                        checkAndContinueToStopWifi();
+                    }
+                }
+
+                @Override
+                public void onUnregistered(ImsReasonInfo imsReasonInfo) {
+                    Log.d(getTag(), "on IMS unregistered for subId: " + subId);
+                    mIsImsNetworkUnregistered = true;
+                    mImsRegisteredSubIds.remove(subId);
+                    checkAndContinueToStopWifi();
+                }
+            };
         }
 
         DeferStopHandler(Looper looper) {
@@ -351,22 +361,39 @@ public class ConcreteClientModeManager implements ClientModeManager {
                 return;
             }
 
-            mImsMmTelManager = ImsMmTelManager.createForSubscriptionId(mActiveSubId);
-            if (mImsMmTelManager == null || !postDelayed(mRunnable, delayMs)) {
+            if (mActiveSubIds.isEmpty() || !postDelayed(mContinueStopWifiRunnable, delayMs)) {
                 // if no delay or failed to add runnable, stop Wifi immediately.
                 continueToStopWifi();
                 return;
             }
 
             mIsDeferring = true;
+            mImsRegisteredSubIds.addAll(mActiveSubIds);
             Log.d(getTag(), "Start DeferWifiOff handler with deferring time "
-                    + delayMs + " ms for subId: " + mActiveSubId);
-            try {
-                mImsMmTelManager.registerImsRegistrationCallback(
-                        new HandlerExecutor(new Handler(mLooper)),
-                        mImsRegistrationCallback);
-            } catch (RuntimeException | ImsException e) {
-                Log.e(getTag(), "registerImsRegistrationCallback failed", e);
+                    + delayMs + " ms for subIds: " + mActiveSubIds);
+
+            for (int subId : mActiveSubIds) {
+                ImsMmTelManager imsMmTelManager = (mImsManager != null)
+                        ? mImsManager.getImsMmTelManager(subId) : null;
+                if (imsMmTelManager == null) {
+                    mImsRegisteredSubIds.remove(subId);
+                    continue;
+                }
+                mImsMmTelManagers.put(subId, imsMmTelManager);
+                RegistrationManager.RegistrationCallback callback =
+                        createImsRegistrationCallback(subId);
+                mImsRegistrationCallbacks.put(subId, callback);
+                try {
+                    imsMmTelManager.registerImsRegistrationCallback(
+                            new HandlerExecutor(new Handler(mLooper)),
+                            callback);
+                } catch (RuntimeException | ImsException e) {
+                    Log.e(getTag(),
+                            "registerImsRegistrationCallback failed for subId: " + subId, e);
+                    mImsRegisteredSubIds.remove(subId);
+                }
+            }
+            if (mImsRegisteredSubIds.isEmpty()) {
                 continueToStopWifi();
                 return;
             }
@@ -387,18 +414,22 @@ public class ConcreteClientModeManager implements ClientModeManager {
         }
 
         private void checkAndContinueToStopWifi() {
-            if (!mIsImsNetworkUnregistered) return;
+            if (!mIsDeferring || !mImsRegisteredSubIds.isEmpty()) return;
 
-            for (ImsNetworkCallback c: mImsNetworks) {
-                if (!c.isNetworkLost()) return;
+            if (mIsImsNetworkUnregistered) {
+                for (ImsNetworkCallback c : mImsNetworks) {
+                    if (!c.isNetworkLost()) return;
+                }
+
+                // Add delay for targets where IMS PDN down at modem takes additional delay.
+                int delay = mContext.getResources()
+                        .getInteger(R.integer.config_wifiDelayDisconnectOnImsLostMs);
+                if (delay > 0 && postDelayed(mContinueStopWifiRunnable, delay)) {
+                    return;
+                }
             }
 
-            // Add delay for targets where IMS PDN down at modem takes additional delay.
-            int delay = mContext.getResources()
-                    .getInteger(R.integer.config_wifiDelayDisconnectOnImsLostMs);
-            if (delay == 0 || !postDelayed(mRunnable, delay)) {
-                continueToStopWifi();
-            }
+            continueToStopWifi();
         }
 
         private void continueToStopWifi() {
@@ -437,14 +468,24 @@ public class ConcreteClientModeManager implements ClientModeManager {
             if (!mIsDeferring) return;
 
             Log.d(getTag(), "Stop DeferWifiOff handler.");
-            removeCallbacks(mRunnable);
-            if (mImsMmTelManager != null) {
-                try {
-                    mImsMmTelManager.unregisterImsRegistrationCallback(mImsRegistrationCallback);
-                } catch (RuntimeException e) {
-                    Log.e(getTag(), "unregisterImsRegistrationCallback failed", e);
+            removeCallbacks(mContinueStopWifiRunnable);
+            for (int i = 0; i < mImsMmTelManagers.size(); i++) {
+                int subId = mImsMmTelManagers.keyAt(i);
+                ImsMmTelManager imsMmTelManager = mImsMmTelManagers.valueAt(i);
+                RegistrationManager.RegistrationCallback callback =
+                        mImsRegistrationCallbacks.get(subId);
+                if (imsMmTelManager != null && callback != null) {
+                    try {
+                        imsMmTelManager.unregisterImsRegistrationCallback(callback);
+                    } catch (RuntimeException e) {
+                        Log.e(getTag(), "unregisterImsRegistrationCallback failed for subId: "
+                                + subId, e);
+                    }
                 }
             }
+            mImsMmTelManagers.clear();
+            mImsRegistrationCallbacks.clear();
+            mImsRegisteredSubIds.clear();
 
             if (mConnectivityManager != null && mImsNetworks.size() > 0) {
                 for (ImsNetworkCallback c: mImsNetworks) {
@@ -459,7 +500,9 @@ public class ConcreteClientModeManager implements ClientModeManager {
     }
 
     private boolean isAnyImsServiceOverWlanAvailable(int subId) {
-        ImsMmTelManager imsMmTelManager = ImsMmTelManager.createForSubscriptionId(subId);
+        ImsMmTelManager imsMmTelManager = (mImsManager != null)
+                ? mImsManager.getImsMmTelManager(subId) : null;
+        if (imsMmTelManager == null) return false;
         try {
             int[] possibleServiceOverWlan = new int[] {
                 MmTelFeature.MmTelCapabilities.CAPABILITY_TYPE_VOICE,
@@ -504,13 +547,16 @@ public class ConcreteClientModeManager implements ClientModeManager {
             return 0;
         }
 
-        // Get the maximum delay for the active subscription latched on IWLAN.
+        // Get the maximum delay for all active subscriptions latched on IWLAN.
         int maxDelay = 0;
+        mActiveSubIds.clear();
         for (SubscriptionInfo subInfo : subInfoList) {
             int curDelay = getWifiOffDeferringTimeMs(subInfo.getSubscriptionId());
-            if (curDelay > maxDelay) {
-                maxDelay = curDelay;
-                mActiveSubId = subInfo.getSubscriptionId();
+            if (curDelay > 0) {
+                mActiveSubIds.add(subInfo.getSubscriptionId());
+                if (curDelay > maxDelay) {
+                    maxDelay = curDelay;
+                }
             }
         }
         return maxDelay;
@@ -1410,6 +1456,11 @@ public class ConcreteClientModeManager implements ClientModeManager {
     }
 
     @Override
+    public void disconnect(int uid) {
+        getClientMode().disconnect(uid);
+    }
+
+    @Override
     public void reconnect(WorkSource ws) {
         getClientMode().reconnect(ws);
     }
@@ -1716,6 +1767,11 @@ public class ConcreteClientModeManager implements ClientModeManager {
     }
 
     @Override
+    public void setRestrictedNetworkDebug(boolean restricted) {
+        getClientMode().setRestrictedNetworkDebug(restricted);
+    }
+
+    @Override
     public String toString() {
         return "ConcreteClientModeManager{id=" + getId()
                 + " iface=" + getInterfaceName()
@@ -1738,10 +1794,6 @@ public class ConcreteClientModeManager implements ClientModeManager {
         return getClientMode().isMlo();
     }
 
-    @Override
-    public void onIdleModeChanged(boolean isIdle) {
-        getClientMode().onIdleModeChanged(isIdle);
-    }
 
     @Override
     public void blockNetwork(BlockingOption option) {

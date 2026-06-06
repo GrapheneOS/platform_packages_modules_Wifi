@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
@@ -29,7 +30,6 @@ import com.android.wifi.flags.Flags;
 
 import java.util.Objects;
 
-/** @hide */
 @SystemApi
 public final class WifiClient implements Parcelable {
 
@@ -63,8 +63,8 @@ public final class WifiClient implements Parcelable {
      * The AP instance identifier is a unique identity which can be used to
      * associate the {@link SoftApInfo} to a specific {@link WifiClient}
      * - see {@link SoftApInfo#getApInstanceIdentifier()}
-     * @hide
      */
+    @Hide
     @NonNull
     public String getApInstanceIdentifier() {
         return mApInstanceIdentifier;
@@ -91,12 +91,12 @@ public final class WifiClient implements Parcelable {
         mDisconnectReason = in.readInt();
     }
 
-    /** @hide */
+    @Hide
     public WifiClient(@NonNull MacAddress macAddress, @NonNull String apInstanceIdentifier) {
         this(macAddress, apInstanceIdentifier, DeauthenticationReasonCode.REASON_UNKNOWN);
     }
 
-    /** @hide */
+    @Hide
     public WifiClient(@NonNull MacAddress macAddress, @NonNull String apInstanceIdentifier,
             @WifiAnnotations.SoftApDisconnectReason int disconnectReason) {
         if (macAddress == null) {

@@ -17,6 +17,7 @@
 package android.net.wifi.aware;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.RequiresApi;
 import android.annotation.SystemApi;
@@ -41,81 +42,80 @@ import java.util.Objects;
  * Note that the actual achieved configuration may be different from the
  * requested configuration - since different applications may request different
  * configurations.
- *
- * @hide
  */
 @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
 @SystemApi
 public final class ConfigRequest implements Parcelable {
+
     /**
      * Lower range of possible cluster ID.
-     * @hide
      */
+    @Hide
     public static final int CLUSTER_ID_MIN = 0;
 
     /**
      * Upper range of possible cluster ID.
-     * @hide
      */
+    @Hide
     public static final int CLUSTER_ID_MAX = 0xFFFF;
 
     /**
      * Indices for configuration variables which are specified per band.
-     * @hide
      */
+    @Hide
     public static final int NAN_BAND_24GHZ = 0;
 
-    /** @hide */
+    @Hide
     public static final int NAN_BAND_5GHZ = 1;
 
-    /** @hide */
+    @Hide
     public static final int NAN_BAND_6GHZ = 2;
 
     /**
      * Magic values for Discovery Window (DW) interval configuration
-     * @hide
      */
+    @Hide
     public static final int DW_INTERVAL_NOT_INIT = -1;
 
-    /** @hide */
+    @Hide
     public static final int DW_DISABLE = 0; // only valid for 5GHz
 
     /**
      * Indicates whether 5G band support is requested.
-     * @hide
      */
+    @Hide
     public final boolean mSupport5gBand;
 
     /**
      * Indicates whether 6G band support is requested.
-     * @hide
      */
+    @Hide
     public final boolean mSupport6gBand;
 
     /**
      * Specifies the desired master preference.
-     * @hide
      */
+    @Hide
     public int mMasterPreference;
 
     /**
      * Specifies the desired lower range of the cluster ID. Must be lower than
      * {@link ConfigRequest#mClusterHigh}.
-     * @hide
      */
+    @Hide
     public final int mClusterLow;
 
     /**
      * Specifies the desired higher range of the cluster ID. Must be higher than
      * {@link ConfigRequest#mClusterLow}.
-     * @hide
      */
+    @Hide
     public final int mClusterHigh;
 
     /**
      * Specifies the discovery window interval for the device on NAN_BAND_*.
-     * @hide
      */
+    @Hide
     public final int mDiscoveryWindowInterval[];
 
     /**
@@ -228,8 +228,8 @@ public final class ConfigRequest implements Parcelable {
     /**
      * Verifies that the contents of the ConfigRequest are valid. Otherwise
      * throws an IllegalArgumentException.
-     * @hide
      */
+    @Hide
     public void validate() throws IllegalArgumentException {
         if (mMasterPreference < 0) {
             throw new IllegalArgumentException(
@@ -287,7 +287,6 @@ public final class ConfigRequest implements Parcelable {
      * Builder#setVendorData(List)}
      *
      * @return Vendor configuration data, or empty list if it does not exist.
-     * @hide
      */
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
@@ -321,8 +320,8 @@ public final class ConfigRequest implements Parcelable {
          *
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
+        @Hide
         public Builder setSupport5gBand(boolean support5gBand) {
             mSupport5gBand = support5gBand;
             return this;
@@ -335,8 +334,8 @@ public final class ConfigRequest implements Parcelable {
          *
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
+        @Hide
         public Builder setSupport6gBand(boolean support6gBand) {
             mSupport6gBand = support6gBand;
             return this;
@@ -350,8 +349,8 @@ public final class ConfigRequest implements Parcelable {
          *
          * @return The builder to facilitate chaining
          *         {@code builder.setXXX(..).setXXX(..)}.
-         * @hide
          */
+        @Hide
         public Builder setMasterPreference(int masterPreference) {
             if (masterPreference < 0) {
                 throw new IllegalArgumentException(
@@ -378,8 +377,8 @@ public final class ConfigRequest implements Parcelable {
          *
          * @return The builder to facilitate chaining
          *         {@code builder.setClusterLow(..).setClusterHigh(..)}.
-         * @hide
          */
+        @Hide
         public Builder setClusterLow(int clusterLow) {
             if (clusterLow < CLUSTER_ID_MIN) {
                 throw new IllegalArgumentException("Cluster specification must be non-negative");
@@ -404,8 +403,8 @@ public final class ConfigRequest implements Parcelable {
          *
          * @return The builder to facilitate chaining
          *         {@code builder.setClusterLow(..).setClusterHigh(..)}.
-         * @hide
          */
+        @Hide
         public Builder setClusterHigh(int clusterHigh) {
             if (clusterHigh < CLUSTER_ID_MIN) {
                 throw new IllegalArgumentException("Cluster specification must be non-negative");
@@ -431,8 +430,8 @@ public final class ConfigRequest implements Parcelable {
          *
          * @return The builder itself to facilitate chaining operations
          *         {@code builder.setDiscoveryWindowInterval(...).setMasterPreference(...)}.
-         * @hide
          */
+        @Hide
         public Builder setDiscoveryWindowInterval(int band, int interval) {
             if (band != NAN_BAND_24GHZ && band != NAN_BAND_5GHZ && band != NAN_BAND_6GHZ) {
                 throw new IllegalArgumentException("Invalid band value");
@@ -455,7 +454,6 @@ public final class ConfigRequest implements Parcelable {
          *                   vendor-provided configuration data. Note that multiple elements with
          *                   the same OUI are allowed.
          * @return Builder for chaining.
-         * @hide
          */
         @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)

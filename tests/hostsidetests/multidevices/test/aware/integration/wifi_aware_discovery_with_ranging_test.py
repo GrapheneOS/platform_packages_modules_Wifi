@@ -36,7 +36,7 @@ RUNTIME_PERMISSIONS = (
     'android.permission.ACCESS_COARSE_LOCATION',
     'android.permission.NEARBY_WIFI_DEVICES',
 )
-PACKAGE_NAME = constants.WIFI_AWARE_SNIPPET_PACKAGE_NAME
+PACKAGE_NAME = constants.WIFI_SNIPPET_PACKAGE_NAME
 
 _CALLBACK_NAME = constants.DiscoverySessionCallbackParamsType.CALLBACK_NAME
 _DEFAULT_TIMEOUT = constants.WAIT_WIFI_STATE_TIME_OUT.total_seconds()
@@ -54,16 +54,15 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
 
   def setup_class(self):
     # Register two Android devices.
-    logging.basicConfig(level=logging.INFO, force=True)
     self.ads = self.register_controller(android_device, min_number=2)
 
     def setup_device(device: android_device.AndroidDevice):
       autils.control_wifi(device, True)
-      device.load_snippet('wifi_aware_snippet', PACKAGE_NAME)
+      device.load_snippet('wifi', PACKAGE_NAME)
       for permission in RUNTIME_PERMISSIONS:
         device.adb.shell(['pm', 'grant', PACKAGE_NAME, permission])
       asserts.abort_all_if(
-          not device.wifi_aware_snippet.wifiAwareIsAvailable(),
+          not device.wifi.wifiAwareIsAvailable(),
           f'{device} Wi-Fi Aware is not available.',
       )
 
@@ -80,10 +79,10 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
     for ad in self.ads:
       ad.log.info('setup_test: open wifi')
       autils.control_wifi(ad, True)
-      aware_avail = ad.wifi_aware_snippet.wifiAwareIsAvailable()
+      aware_avail = ad.wifi.wifiAwareIsAvailable()
       if not aware_avail:
         ad.log.info('Aware not available. Waiting ...')
-        state_handler = ad.wifi_aware_snippet.wifiAwareMonitorStateChange()
+        state_handler = ad.wifi.wifiAwareMonitorStateChange()
         state_handler.waitAndGet(
             constants.WifiAwareBroadcast.WIFI_AWARE_AVAILABLE
         )
@@ -103,8 +102,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
     )
 
   def _teardown_test_on_device(self, ad: android_device.AndroidDevice) -> None:
-    ad.wifi_aware_snippet.wifiAwareCloseAllWifiAwareSession()
-    ad.wifi_aware_snippet.wifiAwareMonitorStopStateChange()
+    ad.wifi.wifiAwareCloseAllWifiAwareSession()
+    ad.wifi.wifiAwareMonitorStopStateChange()
     autils.control_wifi(ad, True)
 
   def on_fail(self, record: records.TestResult) -> None:
@@ -137,12 +136,12 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
 
     # Start the publishing session and return the handler.
     if update_pub:
-      publish_handler = p_dut.wifi_aware_snippet.wifiAwareUpdatePublish(
+      publish_handler = p_dut.wifi.wifiAwareUpdatePublish(
           attach_session_id,
           pub_config.to_dict(),
       )
     else:
-      publish_handler = p_dut.wifi_aware_snippet.wifiAwarePublish(
+      publish_handler = p_dut.wifi.wifiAwarePublish(
           attach_session_id,
           pub_config.to_dict(),
       )
@@ -171,11 +170,11 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
 
     # Start the subscription session and return the handler.
     if update_sub:
-      subscribe_handler = s_dut.wifi_aware_snippet.wifiAwareUpdateSubscribe(
+      subscribe_handler = s_dut.wifi.wifiAwareUpdateSubscribe(
           attach_session_id, sub_config.to_dict()
       )
     else:
-      subscribe_handler = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+      subscribe_handler = s_dut.wifi.wifiAwareSubscribe(
           attach_session_id, sub_config.to_dict()
       )
 
@@ -223,15 +222,15 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
     p_dut.log.info(s_config)
 
     # Publisher+Subscriber: attach and wait for confirmation.
-    p_id = p_dut.wifi_aware_snippet.wifiAwareAttached(False)
+    p_id = p_dut.wifi.wifiAwareAttached(False)
     p_id.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
     time.sleep(self.device_startup_offset)
-    s_id = s_dut.wifi_aware_snippet.wifiAwareAttached(False)
+    s_id = s_dut.wifi.wifiAwareAttached(False)
     s_id.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
 
     # Publisher: start publish and wait for confirmation.
     p_dut.log.info('start publish')
-    p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(p_id.callback_id,
+    p_disc_id = p_dut.wifi.wifiAwarePublish(p_id.callback_id,
                                                           p_config.to_dict())
     p_discovery = p_disc_id.waitAndGet(
         constants.DiscoverySessionCallbackMethodType.DISCOVER_RESULT)
@@ -244,7 +243,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
     time.sleep(1)
     s_dut.log.info('start subscribe')
     # Subscriber: start subscribe and wait for confirmation.
-    s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(s_id.callback_id,
+    s_disc_id = s_dut.wifi.wifiAwareSubscribe(s_id.callback_id,
                                                             s_config.to_dict())
     s_discovery = s_disc_id.waitAndGet(
         constants.DiscoverySessionCallbackMethodType.DISCOVER_RESULT)
@@ -323,9 +322,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -360,9 +359,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -400,9 +399,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -440,9 +439,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -480,9 +479,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -520,9 +519,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -561,9 +560,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=True,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -602,9 +601,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=True,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -645,9 +644,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=True,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -686,9 +685,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=True,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -727,9 +726,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=True,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -770,9 +769,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=True,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -808,9 +807,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -848,9 +847,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -888,9 +887,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -926,9 +925,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -965,9 +964,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         expect_discovery=True,
         expect_range=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   @ApiTest(
@@ -1005,9 +1004,9 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=False,
     )
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    p_dut.wifi.wifiAwareCloseDiscoverSession(
         p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(
+    s_dut.wifi.wifiAwareCloseDiscoverSession(
         s_disc_id.callback_id)
 
   def run_discovery_prange_sminmax_outofrange(
@@ -1082,11 +1081,11 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
     # try to perform reconfiguration at same time (and wait once for all
     # confirmations)
     if p_config is not None:
-        p_dut.wifi_aware_snippet.wifiAwareUpdatePublish(
+        p_dut.wifi.wifiAwareUpdatePublish(
             p_disc_id.callback_id,
             p_config.to_dict())
     if s_config is not None:
-        s_dut.wifi_aware_snippet.wifiAwareUpdateSubscribe(
+        s_dut.wifi.wifiAwareUpdateSubscribe(
             s_disc_id.callback_id,
             s_config.to_dict())
 
@@ -1185,8 +1184,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=True,
         expect_range=True)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1227,8 +1226,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         s_config=None,  # no updates
         expect_discovery=True,
         expect_range=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1269,8 +1268,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=True,
         expect_range=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1311,8 +1310,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
             max_distance_mm=_LARGE_ENOUGH_DISTANCE_MM+1,
         ),
         expect_discovery=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1351,8 +1350,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         s_config=None,  # no updates
         expect_discovery=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1425,8 +1424,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=True,
         expect_range=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1471,8 +1470,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=True,
         expect_range=True)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1512,8 +1511,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         s_config=None,  # no updates
         expect_discovery=True,
         expect_range=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1552,8 +1551,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=True,
         expect_range=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1595,8 +1594,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
             max_distance_mm=_LARGE_ENOUGH_DISTANCE_MM + 1,
         ),
         expect_discovery=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1635,8 +1634,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         s_config=None,  # no updates
         expect_discovery=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   def _read_discovery_result(
       self,
@@ -1752,8 +1751,8 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         ),
         expect_discovery=True,
         expect_range=False)
-    p_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
-    s_dut.wifi_aware_snippet.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
+    p_dut.wifi.wifiAwareCloseDiscoverSession(p_disc_id.callback_id)
+    s_dut.wifi.wifiAwareCloseDiscoverSession(s_disc_id.callback_id)
 
   @ApiTest(
     apis = [
@@ -1786,14 +1785,14 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
     s_dut.pretty_name = 'Subscriber'
 
     # Publisher+Subscriber: attach and wait for confirmation
-    p_id = p_dut.wifi_aware_snippet.wifiAwareAttached(False)
+    p_id = p_dut.wifi.wifiAwareAttached(False)
     p_id.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
     time.sleep(self.device_startup_offset)
-    s_id = s_dut.wifi_aware_snippet.wifiAwareAttached(False)
+    s_id = s_dut.wifi.wifiAwareAttached(False)
     s_id.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
 
     # Subscriber: start sessions
-    aa_s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+    aa_s_disc_id = s_dut.wifi.wifiAwareSubscribe(
         s_id.callback_id,
         constants.SubscribeConfig(
             service_name='AA',
@@ -1803,7 +1802,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
             max_distance_mm=_LARGE_ENOUGH_DISTANCE_MM + 1,
         ).to_dict())
 
-    bb_s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+    bb_s_disc_id = s_dut.wifi.wifiAwareSubscribe(
         s_id.callback_id,
         constants.SubscribeConfig(
             service_name='BB',
@@ -1813,14 +1812,14 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
             max_distance_mm=_LARGE_ENOUGH_DISTANCE_MM,
         ).to_dict())
 
-    cc_s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+    cc_s_disc_id = s_dut.wifi.wifiAwareSubscribe(
         s_id.callback_id,
         constants.SubscribeConfig(
             service_name='CC',
             subscribe_type=constants.SubscribeType.PASSIVE,
             service_specific_info=self.getname().encode()).to_dict())
 
-    dd_s_disc_id = s_dut.wifi_aware_snippet.wifiAwareSubscribe(
+    dd_s_disc_id = s_dut.wifi.wifiAwareSubscribe(
         s_id.callback_id,
         constants.SubscribeConfig(
             service_name='DD',
@@ -1869,7 +1868,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         f'{s_dut} dd subscribe failed, got callback: {callback_name}.',
         )
     # Publisher: start sessions
-    aa_p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+    aa_p_disc_id = p_dut.wifi.wifiAwarePublish(
         p_id.callback_id,
         constants.PublishConfig(
             service_name='AA',
@@ -1877,7 +1876,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
             service_specific_info=self.getname().encode(),
             ranging_enabled=True,
         ).to_dict())
-    bb_p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+    bb_p_disc_id = p_dut.wifi.wifiAwarePublish(
         p_id.callback_id,
         constants.PublishConfig(
             service_name='BB',
@@ -1885,7 +1884,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
             service_specific_info=self.getname().encode(),
             ranging_enabled=True,
         ).to_dict())
-    cc_p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+    cc_p_disc_id = p_dut.wifi.wifiAwarePublish(
         p_id.callback_id,
         constants.PublishConfig(
             service_name='CC',
@@ -1893,7 +1892,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
             service_specific_info=self.getname().encode(),
             ranging_enabled=True,
         ).to_dict())
-    dd_p_disc_id = p_dut.wifi_aware_snippet.wifiAwarePublish(
+    dd_p_disc_id = p_dut.wifi.wifiAwarePublish(
         p_id.callback_id,
         constants.PublishConfig(
             service_name='DD',
@@ -2116,7 +2115,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
   ):
     """Performs ranging and checks the ranging result."""
     ad.log.debug('Starting ranging with request: %s', request)
-    ranging_cb_handler = ad.wifi_aware_snippet.wifiAwareStartRanging(
+    ranging_cb_handler = ad.wifi.wifiAwareStartRanging(
         request.to_dict()
     )
     event = ranging_cb_handler.waitAndGet(
@@ -2167,10 +2166,10 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
     dut2.pretty_name = 'DUT2'
 
     # DUTs: attach and wait for confirmation
-    dut1_id = dut1.wifi_aware_snippet.wifiAwareAttached(False)
+    dut1_id = dut1.wifi.wifiAwareAttached(False)
     dut1_id.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
     time.sleep(self.device_startup_offset)
-    dut2_id = dut2.wifi_aware_snippet.wifiAwareAttached(True)
+    dut2_id = dut2.wifi.wifiAwareAttached(True)
     dut2_id.waitAndGet(constants.AttachCallBackMethodType.ATTACHED)
     identity_changed_event = dut2_id.waitAndGet(
         event_name=constants.AttachCallBackMethodType.ID_CHANGED,
@@ -2255,7 +2254,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
         self._extract_stats(results21, 0, 0, 0),
     ]
     # Update XXX to be within range
-    dut2.wifi_aware_snippet.wifiAwareUpdateSubscribe(
+    dut2.wifi.wifiAwareUpdateSubscribe(
         xxx_s_id.callback_id,
         constants.SubscribeConfig(
             service_name='XXX',
