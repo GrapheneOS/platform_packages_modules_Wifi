@@ -1944,6 +1944,33 @@ public class WifiManagerTest {
         assertEquals(TEST_TETHERING_REQUEST, softApState.getTetheringRequest());
     }
 
+    @Test
+    public void softApStateReasonGettersAndParceling() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastB());
+        SoftApState state = new SoftApState(WifiManager.WIFI_AP_STATE_DISABLED,
+                WifiManager.SAP_DISABLE_REASON_CODE_GENERAL,
+                SdkLevel.isAtLeastV() ? TEST_TETHERING_REQUEST : null, TEST_INTERFACE_NAME);
+        assertEquals(WifiManager.WIFI_AP_STATE_DISABLED, state.getState());
+        assertEquals(WifiManager.SAP_DISABLE_REASON_CODE_GENERAL, state.getReason());
+        assertEquals(TEST_INTERFACE_NAME, state.getIface());
+        // TetheringRequest's equal function had a known issue on V build (fixed),
+        // but it will cause TH fail when executing this test in V, Add SDK B check to pass TH
+        assertEquals(TEST_TETHERING_REQUEST, state.getTetheringRequest());
+        try {
+            state.getFailureReason();
+            fail("getFailureReason should throw if not in FAILED state");
+        } catch (IllegalStateException e) {
+            // Pass.
+        }
+
+        android.os.Parcel parcel = android.os.Parcel.obtain();
+        state.writeToParcel(parcel, 0);
+        parcel.setDataPosition(0);
+        SoftApState deserializedState = SoftApState.CREATOR.createFromParcel(parcel);
+        assertEquals(state, deserializedState);
+        assertEquals(WifiManager.SAP_DISABLE_REASON_CODE_GENERAL, deserializedState.getReason());
+    }
+
     /**
      * Verify that the handler provided by the caller is used for registering soft AP callback.
      */

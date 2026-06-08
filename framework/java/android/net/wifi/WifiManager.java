@@ -1374,6 +1374,48 @@ public class WifiManager {
     public static final int SAP_START_FAILURE_USER_REJECTED = 3;
 
     @Hide
+    @IntDef(flag = false, prefix = { "SAP_" }, value = {
+        SAP_START_FAILURE_GENERAL,
+        SAP_START_FAILURE_NO_CHANNEL,
+        SAP_START_FAILURE_UNSUPPORTED_CONFIGURATION,
+        SAP_START_FAILURE_USER_REJECTED,
+        SAP_DISABLE_REASON_CODE_GENERAL,
+        SAP_DISABLE_REASON_CODE_INACTIVE_SESSION,
+        SAP_DISABLE_REASON_CODE_IDLE_SESSION,
+        SAP_DISABLE_REASON_CODE_INTERFACE_ERROR
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface SapStateReason {}
+
+    /**
+     * Soft AP disabled for a general reason.
+     */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_SOFTAP_TRAFFIC_MONITOR)
+    public static final int SAP_DISABLE_REASON_CODE_GENERAL = 4;
+
+    /**
+     * Soft AP disabled due to inactive session.
+     */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_SOFTAP_TRAFFIC_MONITOR)
+    public static final int SAP_DISABLE_REASON_CODE_INACTIVE_SESSION = 5;
+
+    /**
+     * Soft AP disabled due to idle session.
+     */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_SOFTAP_TRAFFIC_MONITOR)
+    public static final int SAP_DISABLE_REASON_CODE_IDLE_SESSION = 6;
+
+    /**
+     * Soft AP disabled due to interface error.
+     */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_SOFTAP_TRAFFIC_MONITOR)
+    public static final int SAP_DISABLE_REASON_CODE_INTERFACE_ERROR = 7;
+
+    @Hide
     @IntDef(flag = false, prefix = { "SAP_CLIENT_BLOCKED_REASON_" }, value = {
         SAP_CLIENT_BLOCK_REASON_CODE_BLOCKED_BY_USER,
         SAP_CLIENT_BLOCK_REASON_CODE_NO_MORE_STAS,
@@ -6951,16 +6993,20 @@ public class WifiManager {
         /**
          * Called when soft AP state changes.
          *
-         * @param state         the new AP state. One of {@link #WIFI_AP_STATE_DISABLED},
-         *                      {@link #WIFI_AP_STATE_DISABLING}, {@link #WIFI_AP_STATE_ENABLED},
-         *                      {@link #WIFI_AP_STATE_ENABLING}, {@link #WIFI_AP_STATE_FAILED}
-         * @param failureReason reason when in failed state. One of
-         *                      {@link #SAP_START_FAILURE_GENERAL},
-         *                      {@link #SAP_START_FAILURE_NO_CHANNEL},
-         *                      {@link #SAP_START_FAILURE_UNSUPPORTED_CONFIGURATION},
-         *                      {@link #SAP_START_FAILURE_USER_REJECTED}
+         * @param state  the new AP state. One of {@link #WIFI_AP_STATE_DISABLED},
+         *               {@link #WIFI_AP_STATE_DISABLING}, {@link #WIFI_AP_STATE_ENABLED},
+         *               {@link #WIFI_AP_STATE_ENABLING}, {@link #WIFI_AP_STATE_FAILED}
+         * @param reason reason when in failed/disabled/disabling state. One of
+         *               {@link #SAP_START_FAILURE_GENERAL},
+         *               {@link #SAP_START_FAILURE_NO_CHANNEL},
+         *               {@link #SAP_START_FAILURE_UNSUPPORTED_CONFIGURATION},
+         *               {@link #SAP_START_FAILURE_USER_REJECTED},
+         *               {@link #SAP_DISABLE_REASON_CODE_GENERAL},
+         *               {@link #SAP_DISABLE_REASON_CODE_INACTIVE_SESSION},
+         *               {@link #SAP_DISABLE_REASON_CODE_IDLE_SESSION},
+         *               {@link #SAP_DISABLE_REASON_CODE_INTERFACE_ERROR}
          */
-        default void onStateChanged(@WifiApState int state, @SapStartFailure int failureReason) {}
+        default void onStateChanged(@WifiApState int state, @SapStateReason int reason) {}
 
         /**
          * Called when soft AP state changes.
@@ -6974,7 +7020,7 @@ public class WifiManager {
          */
         @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
         default void onStateChanged(@NonNull SoftApState state) {
-            onStateChanged(state.mState, state.mFailureReason);
+            onStateChanged(state.mState, state.mStateChangedReason);
         }
 
         /**

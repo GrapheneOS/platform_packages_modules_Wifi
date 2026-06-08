@@ -279,6 +279,7 @@ public class SoftApManager implements ActiveModeManager {
     private final long mSoftApIdleTrafficThresholdPackets;
     private long[] mPacketCounts = new long[4];
     private int mPacketCountIndex = 0;
+    private int mSapDisableReason = WifiManager.SAP_DISABLE_REASON_CODE_GENERAL;
 
     private final boolean mIsDisableShutDownBridgedModeIdleInstanceTimerWhenPlugged;
 
@@ -806,13 +807,23 @@ public class SoftApManager implements ActiveModeManager {
      *
      * @param newState     new AP state
      * @param currentState current AP state
-     * @param reason       Failure reason if the new AP state is in failure state
+     * @param reason       Failure or disabled reason if the new AP state is in failure state
      */
     private void updateApState(int newState, int currentState, int reason) {
         mCurrentApState = newState;
+        int reportedReason = reason;
+        if (!mFeatureFlags.softapTrafficMonitor()) {
+            if (newState == WifiManager.WIFI_AP_STATE_DISABLING
+                    || newState == WifiManager.WIFI_AP_STATE_DISABLED) {
+                reportedReason = 0;
+            }
+        }
+        if (newState == WifiManager.WIFI_AP_STATE_DISABLING) {
+            mSapDisableReason = reportedReason;
+        }
         mSoftApCallback.onStateChanged(new SoftApState(
                 newState,
-                reason,
+                reportedReason,
                 mSpecifiedModeConfiguration.getTetheringRequest(),
                 mApInterfaceName));
 
@@ -2062,7 +2073,7 @@ public class SoftApManager implements ActiveModeManager {
                         mDefaultShutdownTimeoutMillis,
                         isBridgeRequired());
                 updateApState(WifiManager.WIFI_AP_STATE_DISABLED,
-                        WifiManager.WIFI_AP_STATE_DISABLING, 0);
+                        WifiManager.WIFI_AP_STATE_DISABLING, mSapDisableReason);
 
                 mSarManager.setSapWifiState(WifiManager.WIFI_AP_STATE_DISABLED);
 
@@ -2142,10 +2153,12 @@ public class SoftApManager implements ActiveModeManager {
                     case CMD_STOP:
                         if (mIfaceIsUp) {
                             updateApState(WifiManager.WIFI_AP_STATE_DISABLING,
-                                    WifiManager.WIFI_AP_STATE_ENABLED, 0);
+                                    WifiManager.WIFI_AP_STATE_ENABLED,
+                                    WifiManager.SAP_DISABLE_REASON_CODE_GENERAL);
                         } else {
                             updateApState(WifiManager.WIFI_AP_STATE_DISABLING,
-                                    WifiManager.WIFI_AP_STATE_ENABLING, 0);
+                                    WifiManager.WIFI_AP_STATE_ENABLING,
+                                    WifiManager.SAP_DISABLE_REASON_CODE_GENERAL);
                         }
                         writeSoftApStoppedEvent(STOP_EVENT_STOPPED);
                         quitNow();
@@ -2167,7 +2180,8 @@ public class SoftApManager implements ActiveModeManager {
                         mSoftApNotifier.showSoftApShutdownTimeoutExpiredNotification();
                         Log.i(getTag(), "Timeout message received. Stopping soft AP.");
                         updateApState(WifiManager.WIFI_AP_STATE_DISABLING,
-                                WifiManager.WIFI_AP_STATE_ENABLED, 0);
+                                WifiManager.WIFI_AP_STATE_ENABLED,
+                                WifiManager.SAP_DISABLE_REASON_CODE_INACTIVE_SESSION);
                         writeSoftApStoppedEvent(STOP_EVENT_NO_USAGE_TIMEOUT);
                         quitNow();
                         break;
@@ -2199,7 +2213,8 @@ public class SoftApManager implements ActiveModeManager {
                             break;
                         }
                         updateApState(WifiManager.WIFI_AP_STATE_DISABLING,
-                                WifiManager.WIFI_AP_STATE_ENABLED, 0);
+                                WifiManager.WIFI_AP_STATE_ENABLED,
+                                WifiManager.SAP_DISABLE_REASON_CODE_INTERFACE_ERROR);
                         mIfaceIsDestroyed = true;
                         writeSoftApStoppedEvent(STOP_EVENT_INTERFACE_DESTROYED);
                         quitNow();
@@ -2240,7 +2255,8 @@ public class SoftApManager implements ActiveModeManager {
                                 WifiManager.WIFI_AP_STATE_ENABLED,
                                 WifiManager.SAP_START_FAILURE_GENERAL);
                         updateApState(WifiManager.WIFI_AP_STATE_DISABLING,
-                                WifiManager.WIFI_AP_STATE_FAILED, 0);
+                                WifiManager.WIFI_AP_STATE_FAILED,
+                                WifiManager.SAP_DISABLE_REASON_CODE_INTERFACE_ERROR);
                         writeSoftApStoppedEvent(STOP_EVENT_INTERFACE_DOWN);
                         quitNow();
                         break;
@@ -2424,6 +2440,9 @@ public class SoftApManager implements ActiveModeManager {
                         if (mPacketCounts[mPacketCountIndex] != 0
                                 && packetDelta <= mSoftApIdleTrafficThresholdPackets) {
                             Log.i(getTag(), "Soft AP idle traffic detected. Shutting down.");
+                            updateApState(WifiManager.WIFI_AP_STATE_DISABLING,
+                                    WifiManager.WIFI_AP_STATE_ENABLED,
+                                    WifiManager.SAP_DISABLE_REASON_CODE_IDLE_SESSION);
                             quitNow();
                         }
                         sendMessageDelayed(CMD_POLL_PACKETS,
