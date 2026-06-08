@@ -89,14 +89,17 @@ public class WifiPowerStatsManagerTest {
         buffer.putInt(1);
 
         // RADIO_INFO
-        buffer.putShort((short) (TLV_HEADER_SIZE + 24));
+        buffer.putShort((short) (TLV_HEADER_SIZE + 84));
         buffer.putShort((short) 2);
         buffer.putInt(0); // coreIndex
         buffer.putInt(1000); // radioOnTimeMs
         buffer.putInt(200); // txTimeMs
         buffer.putInt(300); // rxTimeMs
         buffer.putInt(1); // rxListeningLevelsNum
-        buffer.putInt(100); // rxListeningTimeMsPerLevels
+        buffer.putInt(100); // rxListeningTimeMsPerLevels (level 0)
+        for (int i = 1; i < 16; i++) {
+            buffer.putInt(0); // levels 1 to 15 (padding)
+        }
 
         // TX_RATE_INFO
         buffer.putShort((short) (TLV_HEADER_SIZE + 28));
@@ -121,11 +124,14 @@ public class WifiPowerStatsManagerTest {
         buffer.putInt(50); // count
 
         // CHIP_POWER_STATS
-        buffer.putShort((short) (TLV_HEADER_SIZE + 12));
+        buffer.putShort((short) (TLV_HEADER_SIZE + 24));
         buffer.putShort((short) 5);
         buffer.putInt(5000); // wlanPwrOnTimeMs
         buffer.putInt(1); // sleepLevelsNum
-        buffer.putInt(1000); // sleepTimeMsPerLevels
+        buffer.putInt(1000); // sleepTimeMsPerLevels (level 0)
+        for (int i = 1; i < 4; i++) {
+            buffer.putInt(0); // levels 1 to 3 (padding)
+        }
 
         buffer.flip();
         return buffer;
