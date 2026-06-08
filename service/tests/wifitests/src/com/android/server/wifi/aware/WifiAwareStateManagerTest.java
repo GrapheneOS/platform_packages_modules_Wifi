@@ -1260,8 +1260,9 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                                 CHANNEL_WIDTH_80MHZ),
                         new WifiAvailableChannel(5745, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
                                 CHANNEL_WIDTH_80MHZ)));
-        when(mMockWifiManager.getUsableChannels(WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
-                WifiAvailableChannel.OP_MODE_WIFI_AWARE))
+        when(mWifiNative.getUsableChannels(WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
+                WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                WifiAvailableChannel.getUsableFilter()))
                 .thenReturn(List.of(new WifiAvailableChannel(5220,
                         WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ)));
         mActiveCountryCodeChangedCallback.onActiveCountryCodeChanged("US");
@@ -1356,8 +1357,9 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 WifiAvailableChannel.FILTER_NAN_INSTANT_MODE))
                 .thenReturn(List.of(new WifiAvailableChannel(5220,
                         WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ)));
-        when(mMockWifiManager.getUsableChannels(WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
-                WifiAvailableChannel.OP_MODE_WIFI_AWARE))
+        when(mWifiNative.getUsableChannels(WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
+                WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                WifiAvailableChannel.getUsableFilter()))
                 .thenReturn(List.of(new WifiAvailableChannel(5220,
                         WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ)));
         mActiveCountryCodeChangedCallback.onActiveCountryCodeChanged("US");

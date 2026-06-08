@@ -86,6 +86,7 @@ import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
+import android.net.wifi.ScanResult;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiScanner;
@@ -142,6 +143,7 @@ import com.android.net.module.util.netlink.NetlinkUtils;
 import com.android.server.wifi.Clock;
 import com.android.server.wifi.HalDeviceManager;
 import com.android.server.wifi.InterfaceConflictManager;
+import com.android.server.wifi.MainlineSupplicantAidlManager;
 import com.android.server.wifi.RunnerState;
 import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
@@ -169,6 +171,7 @@ import java.net.UnknownHostException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -889,14 +892,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             if (mLastCountryCode != countryCode) {
                 mLastCountryCode = countryCode;
                 if (SdkLevel.isAtLeastS()) {
-                    try {
-                        mIs5gAwareSupported = !mWifiManager.getUsableChannels(
-                                WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
-                                WifiAvailableChannel.OP_MODE_WIFI_AWARE).isEmpty();
-                    } catch (UnsupportedOperationException e) {
-                        Log.e(TAG, "Failed to get usable channels: " + e);
-                        mIs5gAwareSupported = false;
-                    }
+                    mIs5gAwareSupported = !getUsableChannelsForAware(
+                            WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS).isEmpty();
                     mAwareMetrics.setIsAwareBandSupported(WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
                             mIs5gAwareSupported);
                 }
@@ -5746,14 +5743,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         if (mIs5gAwareSupported == null) {
             // Update 5g aware support status if not already set
             if (SdkLevel.isAtLeastS()) {
-                try {
-                    mIs5gAwareSupported = !mWifiManager.getUsableChannels(
-                            WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
-                            WifiAvailableChannel.OP_MODE_WIFI_AWARE).isEmpty();
-                } catch (UnsupportedOperationException e) {
-                    Log.e(TAG, "Failed to get usable channels: " + e);
-                    mIs5gAwareSupported = false;
-                }
+                mIs5gAwareSupported = !getUsableChannelsForAware(
+                        WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS).isEmpty();
                 mAwareMetrics.setIsAwareBandSupported(WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS,
                     mIs5gAwareSupported);
             }
@@ -6618,6 +6609,14 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         return mAwareBand5InstantCommunicationChannelFreq == 0
                 ? AWARE_BAND_2_INSTANT_COMMUNICATION_CHANNEL_FREQ
                 : mAwareBand5InstantCommunicationChannelFreq;
+    }
+
+    private List<WifiAvailableChannel> getUsableChannelsForAware(
+            @WifiScanner.WifiBand int band) {
+        List<WifiAvailableChannel> channels = mWifiInjector.getWifiNative().getUsableChannels(band,
+                        WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                        WifiAvailableChannel.getUsableFilter());
+        return channels != null ? channels : Collections.emptyList();
     }
 
     private boolean isAwareOffloading() {
