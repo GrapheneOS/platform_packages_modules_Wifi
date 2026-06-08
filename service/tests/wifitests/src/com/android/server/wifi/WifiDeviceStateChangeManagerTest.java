@@ -328,4 +328,44 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
         mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(false, 0);
         inOrder.verify(mStateChangeCallback).onStaConnectionStateChanged(false, 0);
     }
+
+    @Test
+    public void testCallbackWhenDeviceIdleModeChanged() {
+        mWifiDeviceStateChangeManager.registerStateChangeCallback(mStateChangeCallback);
+        verify(mStateChangeCallback, never()).onDeviceIdleModeChanged(anyBoolean());
+
+        when(mPowerManager.isDeviceIdleMode()).thenReturn(false);
+        mWifiDeviceStateChangeManager.handleBootCompleted();
+
+        verify(mContext, atLeastOnce())
+                .registerReceiver(mBroadcastReceiverCaptor.capture(), argThat(filter ->
+                        filter.hasAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)));
+
+        verify(mStateChangeCallback).onDeviceIdleModeChanged(false);
+
+        // Simulate Doze On
+        reset(mStateChangeCallback);
+        setDeviceIdleMode(true);
+        verify(mStateChangeCallback).onDeviceIdleModeChanged(true);
+
+        // Simulate Doze Off
+        reset(mStateChangeCallback);
+        setDeviceIdleMode(false);
+        verify(mStateChangeCallback).onDeviceIdleModeChanged(false);
+
+        // Unregister
+        reset(mStateChangeCallback);
+        mWifiDeviceStateChangeManager.unregisterStateChangeCallback(mStateChangeCallback);
+        setDeviceIdleMode(true);
+        verify(mStateChangeCallback, never()).onDeviceIdleModeChanged(anyBoolean());
+    }
+
+    private void setDeviceIdleMode(boolean isIdle) {
+        BroadcastReceiver broadcastReceiver = mBroadcastReceiverCaptor.getValue();
+        assertNotNull(broadcastReceiver);
+        when(mPowerManager.isDeviceIdleMode()).thenReturn(isIdle);
+        Intent intent = new Intent(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
+        broadcastReceiver.onReceive(mContext, intent);
+        mLooper.dispatchAll();
+    }
 }

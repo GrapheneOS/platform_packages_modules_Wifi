@@ -145,6 +145,7 @@ import com.android.server.wifi.HalDeviceManager;
 import com.android.server.wifi.InterfaceConflictManager;
 import com.android.server.wifi.MainlineSupplicantAidlManager;
 import com.android.server.wifi.RunnerState;
+import com.android.server.wifi.WifiDeviceStateChangeManager;
 import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.WifiLockManager;
@@ -786,31 +787,26 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
      */
     public void startLate() {
         delayedInitialization();
-        IntentFilter intentFilter = new IntentFilter();
-        intentFilter.addAction(Intent.ACTION_SCREEN_ON);
-        intentFilter.addAction(Intent.ACTION_SCREEN_OFF);
-        intentFilter.addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
-        mContext.registerReceiver(
-                new BroadcastReceiver() {
+        mWifiInjector.getWifiDeviceStateChangeManager().registerStateChangeCallback(
+                new WifiDeviceStateChangeManager.StateChangeCallback() {
                     @Override
-                    public void onReceive(Context context, Intent intent) {
-                        String action = intent.getAction();
+                    public void onScreenStateChanged(boolean screenOn) {
                         if (mVerboseLoggingEnabled) {
-                            Log.v(TAG, "BroadcastReceiver: action=" + action);
+                            Log.v(TAG, "onScreenStateChanged: screenOn=" + screenOn);
                         }
-                        if (action.equals(Intent.ACTION_SCREEN_ON)
-                                || action.equals(Intent.ACTION_SCREEN_OFF)) {
-                            mHandler.post(() -> reconfigure());
-                        }
-
-                        if (action.equals(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)) {
-                            mHandler.post(() -> reconfigure());
-                        }
+                        reconfigure();
                     }
-                },
-                intentFilter);
 
-        intentFilter = new IntentFilter();
+                    @Override
+                    public void onDeviceIdleModeChanged(boolean isIdle) {
+                        if (mVerboseLoggingEnabled) {
+                            Log.v(TAG, "onDeviceIdleModeChanged: isIdle=" + isIdle);
+                        }
+                        reconfigure();
+                    }
+                });
+
+        IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(LocationManager.MODE_CHANGED_ACTION);
         mContext.registerReceiverForAllUsers(
                 new BroadcastReceiver() {

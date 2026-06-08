@@ -106,6 +106,7 @@ import com.android.server.wifi.HalDeviceManager;
 import com.android.server.wifi.InterfaceConflictManager;
 import com.android.server.wifi.MockResources;
 import com.android.server.wifi.WifiBaseTest;
+import com.android.server.wifi.WifiDeviceStateChangeManager;
 import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.WifiLockManager;
@@ -183,6 +184,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
     @Mock private FeatureFlags mFeatureFlags;
     @Mock private WifiSettingsConfigStore mWifiSettingsConfigStore;
     @Mock private WifiGlobals mWifiGlobals;
+    @Mock private WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
 
     @Rule
     public ErrorCollector collector = new ErrorCollector();
@@ -236,7 +238,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         // by default pretend to be an old API: i.e. allow Responders configured as *ANY*. This
         // allows older (more extrensive) tests to run.
         when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(), anyInt(), anyInt()))
-            .thenReturn(true);
+                .thenReturn(true);
         when(mWifiPermissionsUtil.isLocationModeEnabled()).thenReturn(true);
         when(mWifiPermissionsUtil.getWifiCallerType(anyInt(), anyString())).thenReturn(6);
         if (SdkLevel.isAtLeastS()) {
@@ -246,6 +248,8 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         when(mDeviceConfigFacade.getFeatureFlags()).thenReturn(mFeatureFlags);
         when(mWifiInjector.getSettingsConfigStore()).thenReturn(mWifiSettingsConfigStore);
         when(mWifiInjector.getWifiGlobals()).thenReturn(mWifiGlobals);
+        when(mWifiInjector.getWifiDeviceStateChangeManager())
+                .thenReturn(mWifiDeviceStateChangeManager);
         mDut = new WifiAwareStateManager(mWifiInjector, mPairingConfigManager);
         mDut.setNative(mMockNativeManager, mMockNative);
         mDut.start(mMockContext, mMockLooper.getLooper(), mAwareMetricsMock,
@@ -1892,7 +1896,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         if (immediateHalFailure) {
             when(mMockNative.initiateDataPath(anyShort(), anyInt(), anyInt(), anyInt(), any(),
                      any(), anyBoolean(), any(), any(), any(), anyByte(), anyBoolean()))
-                .thenReturn(false);
+                    .thenReturn(false);
 
         }
 
@@ -2372,9 +2376,9 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         nc.clearAll();
         nc.addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
         nc.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED);
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED);
         nc.setNetworkSpecifier(ns);
         nc.setLinkUpstreamBandwidthKbps(1);
         nc.setLinkDownstreamBandwidthKbps(1);
