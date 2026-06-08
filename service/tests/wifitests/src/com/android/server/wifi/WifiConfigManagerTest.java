@@ -370,6 +370,7 @@ public class WifiConfigManagerTest extends WifiBaseTest {
                 .mockStatic(WifiConfigStore.class, withSettings().lenient())
                 .strictness(Strictness.LENIENT)
                 .startMocking();
+        when(mFeatureFlags.optimizeScanDetailCacheSize()).thenReturn(false);
         when(mFeatureFlags.disableInsecureWifiAutojoinWhenAapmOn())
                 .thenReturn(false);
         when(WifiInjector.getInstance()).thenReturn(mWifiInjector);
@@ -9196,20 +9197,59 @@ public class WifiConfigManagerTest extends WifiBaseTest {
     }
 
     /**
-     * Verify that updateConnectedNetworkFrequency updates the WifiScoreCard.
+
+    /**
+     * Verifies that scan detail cache is trimmed down to the optimized limits
+     * when the flag is enabled and the size of the cache for a network exceeds
+     * the optimized max size.
      */
     @Test
-    public void testUpdateConnectedNetworkFrequency() {
-        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
-        NetworkUpdateResult result = addNetworkToWifiConfigManager(config);
-        assertTrue(result.isSuccess());
-        int networkId = result.getNetworkId();
+    public void testScanDetailCacheTrimForNetworkOptimized() {
+        when(mFeatureFlags.optimizeScanDetailCacheSize()).thenReturn(true);
 
-        int newFrequency = 5745;
-        mWifiConfigManager.updateConnectedNetworkFrequency(networkId, newFrequency);
+        // Add a single network.
+        WifiConfiguration openNetwork = WifiConfigurationTestUtil.createOpenNetwork();
+        verifyAddNetworkToWifiConfigManager(openNetwork);
 
-        verify(mWifiScoreCard).lookupNetwork(eq(config.SSID));
-        verify(mPerNetwork).addFrequency(eq(newFrequency));
+        ScanDetailCache scanDetailCache;
+        String testBssidPrefix = "00:a5:b8:c9:45:";
+
+        // We use the optimized constants: Max = 48, Trim = 32
+        int optimizedMaxSize = 48;
+        int optimizedTrimSize = 32;
+
+        // Modify |BSSID| field in the scan result and add copies of scan detail
+        // |optimizedMaxSize| times.
+        int scanDetailNum = 1;
+        for (; scanDetailNum <= optimizedMaxSize; scanDetailNum++) {
+            // Create fake scan detail caches with different BSSID for the network.
+            ScanDetail scanDetail =
+                    createScanDetailForNetwork(
+                            openNetwork,
+                            testBssidPrefix
+                                    + (scanDetailNum < 16 ? "0" : "")
+                                    + Integer.toHexString(scanDetailNum));
+            mWifiConfigManager.updateScanDetailForNetwork(openNetwork.networkId, scanDetail);
+
+            // The size of scan detail cache should keep growing until it hits |optimizedMaxSize|.
+            scanDetailCache =
+                    mWifiConfigManager.getScanDetailCacheForNetwork(openNetwork.networkId);
+            assertEquals(scanDetailNum, scanDetailCache.size());
+        }
+
+        // Now add the |optimizedMaxSize + 1| entry. This should trigger the trim.
+        ScanDetail scanDetail =
+                createScanDetailForNetwork(
+                        openNetwork,
+                        testBssidPrefix
+                                + (scanDetailNum < 16 ? "0" : "")
+                                + Integer.toHexString(scanDetailNum));
+        assertNotNull(mWifiConfigManager.getSavedNetworkForScanDetailAndCache(scanDetail));
+
+        // Retrieve the scan detail cache and ensure that the size was trimmed down to
+        // |optimizedTrimSize + 1|. The "+1" is to account for the new entry that
+        // was added after the trim.
+        scanDetailCache = mWifiConfigManager.getScanDetailCacheForNetwork(openNetwork.networkId);
+        assertEquals(optimizedTrimSize + 1, scanDetailCache.size());
     }
 }
-

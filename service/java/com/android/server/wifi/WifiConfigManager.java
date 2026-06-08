@@ -245,6 +245,18 @@ public class WifiConfigManager {
     @VisibleForTesting
     public static final int SCAN_CACHE_ENTRIES_TRIM_SIZE = 128;
     /**
+     * Optimized max size of scan details to cache in {@link #mScanDetailCaches}
+     * under go/project-pym.
+     */
+    @VisibleForTesting
+    public static final int SCAN_CACHE_ENTRIES_MAX_SIZE_OPTIMIZED = 48;
+    /**
+     * Optimized trim size of scan details to cache in {@link #mScanDetailCaches}
+     * under go/project-pym.
+     */
+    @VisibleForTesting
+    public static final int SCAN_CACHE_ENTRIES_TRIM_SIZE_OPTIMIZED = 32;
+    /**
      * Link networks only if they have less than this number of scan cache entries.
      */
     @VisibleForTesting
@@ -3024,8 +3036,11 @@ public class WifiConfigManager {
         if (config == null) return null;
         ScanDetailCache cache = getScanDetailCacheForNetwork(config.networkId);
         if (cache == null && config.networkId != WifiConfiguration.INVALID_NETWORK_ID) {
-            cache = new ScanDetailCache(
-                    config, SCAN_CACHE_ENTRIES_MAX_SIZE, SCAN_CACHE_ENTRIES_TRIM_SIZE);
+            int maxSize = mFeatureFlags.optimizeScanDetailCacheSize()
+                    ? SCAN_CACHE_ENTRIES_MAX_SIZE_OPTIMIZED : SCAN_CACHE_ENTRIES_MAX_SIZE;
+            int trimSize = mFeatureFlags.optimizeScanDetailCacheSize()
+                    ? SCAN_CACHE_ENTRIES_TRIM_SIZE_OPTIMIZED : SCAN_CACHE_ENTRIES_TRIM_SIZE;
+            cache = new ScanDetailCache(config, maxSize, trimSize);
             mScanDetailCaches.put(config.networkId, cache);
         }
         return cache;

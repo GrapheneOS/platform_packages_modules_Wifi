@@ -598,3 +598,10 @@ flag {
     description: "Add new APIs to replace functionality provided by wificond/WifiNl80211Manager"
     bug: "514838447"
 }
+
+flag {
+    name: "optimize_scan_detail_cache_size"
+    namespace: "wifi"
+    description: "Optimize ScanDetailCache size limits to reduce system_server heap usage."
+    bug: "520488015"
+}
