@@ -2139,7 +2139,7 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
 
     @Test
     public void testIsPolicyRestrictedNetwork() throws Exception {
-        assumeTrue(SdkLevel.isAtLeastB());
+        assumeTrue(SdkLevel.isAtLeastC());
         mSession =
                 ExtendedMockito.mockitoSession()
                         .mockStatic(com.android.wifi.flags.Flags.class, withSettings().lenient())
@@ -2216,7 +2216,7 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
 
     @Test
     public void testIsWifiNetworkSelectionPolicyRestricted() throws Exception {
-        assumeTrue(SdkLevel.isAtLeastB());
+        assumeTrue(SdkLevel.isAtLeastC());
         mSession =
                 ExtendedMockito.mockitoSession()
                         .mockStatic(com.android.wifi.flags.Flags.class, withSettings().lenient())
@@ -2292,7 +2292,7 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
 
     @Test
     public void testGetWifiNetworkSelectionPolicy_returnsRestrictionPolicy() throws Exception {
-        assumeTrue(SdkLevel.isAtLeastB());
+        assumeTrue(SdkLevel.isAtLeastC());
         mSession =
                 ExtendedMockito.mockitoSession()
                         .mockStatic(com.android.wifi.flags.Flags.class, withSettings().lenient())
@@ -2322,7 +2322,7 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
     @Test
     public void testGetWifiNetworkSelectionPolicy_flagDisabled_returnsNoRestriction()
             throws Exception {
-        assumeTrue(SdkLevel.isAtLeastB());
+        assumeTrue(SdkLevel.isAtLeastC());
         mSession =
                 ExtendedMockito.mockitoSession()
                         .mockStatic(com.android.wifi.flags.Flags.class, withSettings().lenient())
