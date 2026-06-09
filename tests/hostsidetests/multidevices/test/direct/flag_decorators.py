@@ -17,6 +17,9 @@
 import functools
 import logging
 
+from android.platform.test.flag import flag_value_provider
+from mobly import asserts
+
 
 def enable_compat_flag(compat_id: int, package_name: str):
     """Class decorator to enable an Android compat override during Mobly lifecycle.
@@ -48,35 +51,29 @@ def enable_compat_flag(compat_id: int, package_name: str):
 
 
 def requires_aconfig_flag(flag_name: str):
-    """Decorator to skip a test or test class if an aconfig flag is disabled.
+    """Decorator to skip a test method if an aconfig flag is disabled.
 
-    Can be applied to either a test class or a test method.
+    Note: Class-level decoration is not supported because raising TestSkip in
+    setup_class causes TradeFed's Mobly parser to treat it as a run failure
+    (b/519864838). Use method-level decoration instead.
     """
     def decorator(target):
         if isinstance(target, type):
-            orig_setup_class = getattr(target, 'setup_class', None)
+            raise TypeError(
+                '@requires_aconfig_flag cannot be applied to a class. '
+                'Use it on test methods instead to avoid TradeFed run failures.'
+            )
+        @functools.wraps(target)
+        def wrapper(self, *args, **kwargs):
+            for ad in getattr(self, 'ads', []):
+                provider = flag_value_provider.FlagValueProvider(ad)
+                is_enabled = provider.get_boolean(flag_name)
+                asserts.skip_if(
+                    not is_enabled,
+                    f'Aconfig flag {flag_name} is disabled on {ad.serial}',
+                )
+            return target(self, *args, **kwargs)
 
-            def wrapped_setup_class(self):
-                if orig_setup_class:
-                    orig_setup_class(self)
-                from mobly import signals
-                for ad in getattr(self, 'ads', []):
-                    flag_output = ad.adb.shell(f'aflags list | grep {flag_name}').decode('utf-8')
-                    if 'disabled' in flag_output:
-                        raise signals.TestSkip(f'Aconfig flag {flag_name} is disabled on {ad.serial}')
-
-            target.setup_class = wrapped_setup_class
-            return target
-        else:
-            @functools.wraps(target)
-            def wrapper(self, *args, **kwargs):
-                from mobly import signals
-                for ad in getattr(self, 'ads', []):
-                    flag_output = ad.adb.shell(f'aflags list | grep {flag_name}').decode('utf-8')
-                    if 'disabled' in flag_output:
-                        raise signals.TestSkip(f'Aconfig flag {flag_name} is disabled on {ad.serial}')
-                return target(self, *args, **kwargs)
-
-            return wrapper
+        return wrapper
 
     return decorator

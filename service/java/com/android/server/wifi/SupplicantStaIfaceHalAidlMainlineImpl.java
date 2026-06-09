@@ -31,7 +31,6 @@ import android.util.Log;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.wifi.mainline_supplicant.ServiceManagerWrapper;
-import com.android.wifi.flags.Flags;
 
 import java.io.PrintWriter;
 
@@ -149,7 +148,6 @@ public class SupplicantStaIfaceHalAidlMainlineImpl extends SupplicantStaIfaceHal
         PackageManager packageManager = context.getPackageManager();
         return isEnabledInOverlay && (Environment.isSdkAtLeastC()
                 || packageManager.hasSystemFeature(PackageManager.FEATURE_PC))
-                && Flags.mainlineSupplicant()
                 && Environment.isMainlineSupplicantBinaryInWifiApex()
                 && !isUnsupportedDevice(context);
     }

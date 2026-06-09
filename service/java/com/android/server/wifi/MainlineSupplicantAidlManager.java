@@ -31,7 +31,6 @@ import android.util.Log;
 import com.android.server.wifi.WifiNative.SupplicantDeathEventHandler;
 import com.android.server.wifi.aware.AwareIfaceAidlSupplicantImpl;
 import com.android.server.wifi.mainline_supplicant.ServiceManagerWrapper;
-import com.android.wifi.flags.Flags;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -267,7 +266,6 @@ public class MainlineSupplicantAidlManager {
         // TODO (b/477990462): Remove the PC exception after PC moves to Android 17.
         return isEnabledInOverlay && (Environment.isSdkAtLeastC()
                 || hasPcFeature(context))
-                && Flags.mainlineSupplicant()
                 && Environment.isMainlineSupplicantBinaryInWifiApex()
                 && !isUnsupportedDevice(context);
     }

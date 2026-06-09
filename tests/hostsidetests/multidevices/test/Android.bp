@@ -165,6 +165,8 @@ python_test_host {
         "wifi_test_utils",
         "wifi_direct_test_utils",
         "platform-test-py-annotations",
+        "flag-py-test-lib",
+        "wifi-flags-py-lib",
         "py-snippet-uiautomator",
         "net-tests-utils-host-python-common",
     ],
