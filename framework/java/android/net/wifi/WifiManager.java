@@ -7835,7 +7835,6 @@ public class WifiManager {
      * @param callback Listener to register
      * @throws UnsupportedOperationException if this API is not supported on this SDK version.
      */
-    @FlaggedApi(Flags.FLAG_RESTRICT_AUTOJOIN_CALLBACK_API)
     @SystemApi
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_SETTINGS,
@@ -7878,7 +7877,6 @@ public class WifiManager {
      * @param callback RestrictAutoJoinToSubIdCallback to unregister
      * @throws UnsupportedOperationException if this API is not supported on this SDK version.
      */
-    @FlaggedApi(Flags.FLAG_RESTRICT_AUTOJOIN_CALLBACK_API)
     @SystemApi
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_SETTINGS,
@@ -7917,7 +7915,6 @@ public class WifiManager {
      * @see #startRestrictingAutoJoinToSubscriptionId(int)
      * @see #stopRestrictingAutoJoinToSubscriptionId()
      */
-    @FlaggedApi(Flags.FLAG_RESTRICT_AUTOJOIN_CALLBACK_API)
     @SystemApi
     @RequiresApi(Build.VERSION_CODES.S)
     public interface RestrictAutoJoinToSubscriptionIdCallback {
