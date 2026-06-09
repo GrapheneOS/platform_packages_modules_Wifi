@@ -322,15 +322,14 @@ public final class RangingRequest implements Parcelable {
          * {@link #getMaxRttBurstSize()} inclusively, or a
          * {@link java.lang.IllegalArgumentException} will be thrown.
          *
-         * Note: RTT burst size is applicable to IEEE 802.11mc, and for one special case it is
-         * also applicable to IEEE 802.11az to generate multiple NTB ranging requests per
-         * measurement. It is applicable for IEEE 802.11az based ranging requests when MIMO is
-         * not available, with the transmit and receive spatial streams between the initiator and
-         * responder station is equal to 1. See
-         * {@link RangingResult#get80211azNumberOfRxSpatialStreams()} and
-         * {@link RangingResult#get80211azNumberOfTxSpatialStreams()}.
+         * Note: RTT burst size is primarily applicable to IEEE 802.11mc, but it can also
+         * be used with IEEE 802.11az to generate multiple NTB ranging requests per
+         * measurement. This is used when multiple very rapid range measurements are
+         * needed to improve accuracy during motion, without the overhead of a new
+         * application level ranging request.
          *
-         * @param rttBurstSize The number of FTM packets used to estimate a range.
+         * @param rttBurstSize The number of FTM packets, or NTB repetitions, used to estimate
+         * a range.
          * @return The builder to facilitate chaining
          * {@code builder.setXXX(..).setXXX(..)}.
          */
