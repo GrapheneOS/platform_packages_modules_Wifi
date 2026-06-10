@@ -5016,6 +5016,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         int minRange = -1;
         int maxRange = -1;
         AwarePairingConfig pairingConfig;
+        boolean isFrameworkOffloadedPairingEnabled = false;
+        byte[] selfServiceSpecificInfo;
         if (isPublish) {
             PublishConfig publishConfig = completedCommand.getData().getParcelable(
                     MESSAGE_BUNDLE_KEY_CONFIG);
@@ -5024,6 +5026,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             isSuspendable = SdkLevel.isAtLeastU() && publishConfig.isSuspendable();
             instantModeBand = publishConfig.getInstantCommunicationBand();
             pairingConfig = publishConfig.getPairingConfig();
+            if (SdkLevel.isAtLeastU()) {
+                isFrameworkOffloadedPairingEnabled =
+                        publishConfig.isFrameworkOffloadedPairingEnabled();
+            }
+            selfServiceSpecificInfo = publishConfig.mServiceSpecificInfo;
         } else {
             SubscribeConfig subscribeConfig = completedCommand.getData().getParcelable(
                     MESSAGE_BUNDLE_KEY_CONFIG);
@@ -5040,6 +5047,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             enableInstantMode = subscribeConfig.isInstantCommunicationModeEnabled();
             instantModeBand = subscribeConfig.getInstantCommunicationBand();
             pairingConfig = subscribeConfig.getPairingConfig();
+            if (SdkLevel.isAtLeastU()) {
+                isFrameworkOffloadedPairingEnabled =
+                        subscribeConfig.isFrameworkOffloadedPairingEnabled();
+            }
+            selfServiceSpecificInfo = subscribeConfig.mServiceSpecificInfo;
         }
 
         if (completedCommand.arg1 == COMMAND_TYPE_PUBLISH
@@ -5072,6 +5084,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     mWifiAwareNativeApi, sessionId, pubSubId, callback, isPublish, isRangingEnabled,
                     SystemClock.elapsedRealtime(), enableInstantMode, instantModeBand,
                     isSuspendable, pairingConfig, mAwareMetrics, clientId);
+            session.setFrameworkOffloadedPairingEnabled(isFrameworkOffloadedPairingEnabled);
+            session.setSelfServiceSpecificInfo(selfServiceSpecificInfo);
             session.enableVerboseLogging(mVerboseLoggingEnabled);
             client.addSession(session);
 
@@ -5116,6 +5130,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             session.setRangingEnabled(isRangingEnabled);
             session.setInstantModeEnabled(enableInstantMode);
             session.setInstantModeBand(instantModeBand);
+            session.setFrameworkOffloadedPairingEnabled(isFrameworkOffloadedPairingEnabled);
+            session.setSelfServiceSpecificInfo(selfServiceSpecificInfo);
             mAwareMetrics.recordDiscoveryStatus(client.getUid(), NanStatusCode.SUCCESS,
                     completedCommand.arg1 == COMMAND_TYPE_UPDATE_PUBLISH,
                     client.mCallerType, client.mCallingFeatureId);

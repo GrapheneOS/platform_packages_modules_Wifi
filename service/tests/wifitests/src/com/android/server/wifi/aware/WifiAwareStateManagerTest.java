@@ -32,17 +32,18 @@ import static com.android.server.wifi.WifiSettingsConfigStore.D2D_ALLOWED_WHEN_I
 import static com.android.server.wifi.aware.WifiAwareDiscoverySessionState.INVALID_INSTANCE_ID;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_CAPABILITIES;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_CAPABILITIES__IS_PERIODIC_RANGING_SUPPORTED__TRI_STATE_FALSE;
-import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_CAPABILITIES__IS_PERIODIC_RANGING_SUPPORTED__TRI_STATE_TRUE;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_PEER_FOUND_REPORTED__RESULT__EXPIRED;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_PEER_FOUND_REPORTED__RESULT__PEER_FOUND;
 
 import static org.hamcrest.core.IsEqual.equalTo;
 import static org.hamcrest.core.IsNull.notNullValue;
 import static org.hamcrest.core.IsNull.nullValue;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -71,8 +72,6 @@ import static org.mockito.Mockito.when;
 
 import android.app.AppOpsManager;
 import android.app.StatsManager;
-import android.net.wifi.IMapListener;
-import android.util.StatsEvent;
 import android.app.test.MockAnswerUtil;
 import android.app.test.TestAlarmManager;
 import android.content.AttributionSource;
@@ -88,6 +87,7 @@ import android.net.MacAddress;
 import android.net.ip.IIpClient;
 import android.net.ip.IpClientCallbacks;
 import android.net.wifi.IBooleanListener;
+import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
@@ -125,6 +125,7 @@ import android.os.WorkSource;
 import android.os.test.TestLooper;
 import android.util.Log;
 import android.util.SparseArray;
+import android.util.StatsEvent;
 
 import androidx.test.filters.SmallTest;
 
@@ -184,7 +185,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-
 
 /**
  * Unit test harness for WifiAwareStateManager.
@@ -6535,6 +6535,35 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
     }
 
     @Test
+    public void testDiscoverySessionStateFrameworkOffloadedPairing() {
+        WifiAwareDiscoverySessionState session =
+                new WifiAwareDiscoverySessionState(
+                        /* wifiAwareNativeApi= */ null,
+                        /* sessionId= */ 100,
+                        /* pubSubId= */ (byte) 0,
+                        /* callback= */ null,
+                        /* isPublishSession= */ true,
+                        /* isRangingEnabled= */ false,
+                        /* creationTime= */ 1234L,
+                        /* instantModeEnabled= */ false,
+                        /* instantModeBand= */ 0,
+                        /* isSuspendable= */ false,
+                        /* pairingConfig= */ null,
+                        /* wifiAwareMetrics= */ mAwareMetricsMock,
+                        /* clientId= */ 10);
+
+        assertFalse(session.isFrameworkOffloadedPairingEnabled());
+        assertNull(session.getSelfServiceSpecificInfo());
+
+        byte[] ssi = new byte[] {10, 20, 30};
+        session.setFrameworkOffloadedPairingEnabled(true);
+        session.setSelfServiceSpecificInfo(ssi);
+
+        assertTrue(session.isFrameworkOffloadedPairingEnabled());
+        assertArrayEquals(ssi, session.getSelfServiceSpecificInfo());
+    }
+
+    @Test
     public void testHandleUserSwitch() {
         assumeTrue(Environment.isSdkAtLeastC());
         int userId = 20;
@@ -7335,5 +7364,194 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.removePairedDevicePrivileged("pkg", "alias1");
         mMockLooper.dispatchAll();
         verify(mPairingConfigManager).removePairedDevicePrivileged("pkg", "alias1");
+    }
+
+    @Test
+    public void testPublishFrameworkOffloadedPairing() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastU());
+        final int clientId = 2005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        final byte publishId = 15;
+        final byte[] ssi = new byte[] {1, 2, 3};
+
+        ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
+        PublishConfig publishConfig =
+                new PublishConfig.Builder()
+                        .setServiceName("service")
+                        .setFrameworkOffloadedPairingEnabled(true)
+                        .setServiceSpecificInfo(ssi)
+                        .build();
+
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+        IWifiAwareDiscoverySessionCallback mockSessionCallback =
+                mock(IWifiAwareDiscoverySessionCallback.class);
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        ArgumentCaptor<Integer> sessionId = ArgumentCaptor.forClass(Integer.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(
+                clientId,
+                uid,
+                pid,
+                callingPackage,
+                callingFeature,
+                mockCallback,
+                configRequest,
+                false,
+                mExtras,
+                false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative)
+                .enableAndConfigure(
+                        transactionId.capture(),
+                        eq(configRequest),
+                        eq(true),
+                        eq(true),
+                        eq(false),
+                        eq(false),
+                        eq(false),
+                        anyInt(),
+                        anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+
+        mDut.onClusterChangeNotification(
+                IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED, CLUSTER_ID);
+        mMockLooper.dispatchAll();
+
+        mDut.publish(clientId, publishConfig, mockSessionCallback);
+        mMockLooper.dispatchAll();
+        verify(mMockNative)
+                .publish(transactionId.capture(), eq((byte) 0), eq(publishConfig), isNull());
+
+        mDut.onSessionConfigSuccessResponse(transactionId.getValue(), true, publishId);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onSessionStarted(sessionId.capture());
+
+        WifiAwareClientState client = getInternalClientState(mDut, clientId);
+        WifiAwareDiscoverySessionState session =
+                getInternalSessionState(client, sessionId.getValue());
+        assertNotNull(session);
+        assertTrue(session.isFrameworkOffloadedPairingEnabled());
+        assertArrayEquals(ssi, session.getSelfServiceSpecificInfo());
+
+        final byte[] ssi2 = new byte[] {11, 12, 13};
+        PublishConfig publishConfig2 =
+                new PublishConfig.Builder()
+                        .setServiceName("service")
+                        .setFrameworkOffloadedPairingEnabled(false)
+                        .setServiceSpecificInfo(ssi2)
+                        .build();
+        mDut.updatePublish(clientId, sessionId.getValue(), publishConfig2);
+        mMockLooper.dispatchAll();
+        verify(mMockNative)
+                .publish(transactionId.capture(), eq(publishId), eq(publishConfig2), isNull());
+
+        mDut.onSessionConfigSuccessResponse(transactionId.getValue(), true, publishId);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onSessionConfigSuccess();
+
+        assertFalse(session.isFrameworkOffloadedPairingEnabled());
+        assertArrayEquals(ssi2, session.getSelfServiceSpecificInfo());
+    }
+
+    @Test
+    public void testSubscribeFrameworkOffloadedPairing() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastU());
+        final int clientId = 2005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        final byte subscribeId = 15;
+        final byte[] ssi = new byte[] {4, 5, 6};
+
+        ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
+        SubscribeConfig subscribeConfig =
+                new SubscribeConfig.Builder()
+                        .setServiceName("service")
+                        .setFrameworkOffloadedPairingEnabled(true)
+                        .setServiceSpecificInfo(ssi)
+                        .build();
+
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+        IWifiAwareDiscoverySessionCallback mockSessionCallback =
+                mock(IWifiAwareDiscoverySessionCallback.class);
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        ArgumentCaptor<Integer> sessionId = ArgumentCaptor.forClass(Integer.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(
+                clientId,
+                uid,
+                pid,
+                callingPackage,
+                callingFeature,
+                mockCallback,
+                configRequest,
+                false,
+                mExtras,
+                false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative)
+                .enableAndConfigure(
+                        transactionId.capture(),
+                        eq(configRequest),
+                        eq(true),
+                        eq(true),
+                        eq(false),
+                        eq(false),
+                        eq(false),
+                        anyInt(),
+                        anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+
+        mDut.onClusterChangeNotification(
+                IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED, CLUSTER_ID);
+        mMockLooper.dispatchAll();
+
+        mDut.subscribe(clientId, subscribeConfig, mockSessionCallback);
+        mMockLooper.dispatchAll();
+        verify(mMockNative)
+                .subscribe(transactionId.capture(), eq((byte) 0), eq(subscribeConfig), isNull());
+
+        mDut.onSessionConfigSuccessResponse(transactionId.getValue(), false, subscribeId);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onSessionStarted(sessionId.capture());
+
+        WifiAwareClientState client = getInternalClientState(mDut, clientId);
+        WifiAwareDiscoverySessionState session =
+                getInternalSessionState(client, sessionId.getValue());
+        assertNotNull(session);
+        assertTrue(session.isFrameworkOffloadedPairingEnabled());
+        assertArrayEquals(ssi, session.getSelfServiceSpecificInfo());
+
+        final byte[] ssi2 = new byte[] {14, 15, 16};
+        SubscribeConfig subscribeConfig2 =
+                new SubscribeConfig.Builder()
+                        .setServiceName("service")
+                        .setFrameworkOffloadedPairingEnabled(false)
+                        .setServiceSpecificInfo(ssi2)
+                        .build();
+        mDut.updateSubscribe(clientId, sessionId.getValue(), subscribeConfig2);
+        mMockLooper.dispatchAll();
+        verify(mMockNative)
+                .subscribe(
+                        transactionId.capture(), eq(subscribeId), eq(subscribeConfig2), isNull());
+
+        mDut.onSessionConfigSuccessResponse(transactionId.getValue(), false, subscribeId);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onSessionConfigSuccess();
+
+        assertFalse(session.isFrameworkOffloadedPairingEnabled());
+        assertArrayEquals(ssi2, session.getSelfServiceSpecificInfo());
     }
 }

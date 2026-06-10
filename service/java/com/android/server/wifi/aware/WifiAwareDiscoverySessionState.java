@@ -87,6 +87,8 @@ public class WifiAwareDiscoverySessionState {
     private boolean mInstantModeEnabled;
     private int mInstantModeBand;
     private AwarePairingConfig mPairingConfig;
+    private boolean mIsFrameworkOffloadedPairingEnabled;
+    private byte[] mSelfServiceSpecificInfo;
     private boolean mIsSuspendable;
     private boolean mIsSuspended;
     private final HashSet<String> mPairedPeers = new HashSet<>();
@@ -184,6 +186,22 @@ public class WifiAwareDiscoverySessionState {
      */
     public AwarePairingConfig getPairingConfig() {
         return mPairingConfig;
+    }
+
+    public boolean isFrameworkOffloadedPairingEnabled() {
+        return mIsFrameworkOffloadedPairingEnabled;
+    }
+
+    public void setFrameworkOffloadedPairingEnabled(boolean enabled) {
+        mIsFrameworkOffloadedPairingEnabled = enabled;
+    }
+
+    public byte[] getSelfServiceSpecificInfo() {
+        return mSelfServiceSpecificInfo;
+    }
+
+    public void setSelfServiceSpecificInfo(byte[] serviceSpecificInfo) {
+        mSelfServiceSpecificInfo = serviceSpecificInfo;
     }
 
     /**
