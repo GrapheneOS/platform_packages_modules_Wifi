@@ -179,8 +179,16 @@ cc_prebuilt_binary {
 
     arch: {
         arm64: {
-            srcs: ["prebuilts/version_202605-0/arm64/wpa_supplicant_mainline"],
-            enabled: true,
+            srcs: select(release_flag("RELEASE_WIFI_MAINLINE_SUPPLICANT_VERSION"), {
+                "": [],
+                any @ version: ["prebuilts/version_" + version + "/arm64/wpa_supplicant_mainline"],
+                default: [],
+            }),
+            enabled: select(release_flag("RELEASE_WIFI_MAINLINE_SUPPLICANT_VERSION"), {
+                "": false,
+                any: true,
+                default: false,
+            }),
         },
     },
 
