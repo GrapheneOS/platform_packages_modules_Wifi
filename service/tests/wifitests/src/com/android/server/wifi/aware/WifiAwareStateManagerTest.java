@@ -142,6 +142,7 @@ import com.android.server.wifi.HalDeviceManager;
 import com.android.server.wifi.InterfaceConflictManager;
 import com.android.server.wifi.MockResources;
 import com.android.server.wifi.WifiBaseTest;
+import com.android.server.wifi.WifiDeviceStateChangeManager;
 import com.android.server.wifi.WifiDiagnostics;
 import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
@@ -215,6 +216,10 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
     private BroadcastReceiver mWifiStateChangedReceiver;
     @Mock private WifiAwareDataPathStateManager mMockAwareDataPathStatemanager;
     @Mock private WifiInjector mWifiInjector;
+    @Mock private WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
+    @Captor ArgumentCaptor<WifiDeviceStateChangeManager.StateChangeCallback>
+            mStateChangeCallbackCaptor;
+    private WifiDeviceStateChangeManager.StateChangeCallback mStateChangeCallback;
     @Mock private PairingConfigManager mPairingConfigManager;
     @Mock private StatsManager mStatsManager;
     @Mock private DeviceConfigFacade mDeviceConfigFacade;
@@ -317,6 +322,8 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         when(mWifiInjector.getWifiGlobals()).thenReturn(mWifiGlobals);
         when(mWifiInjector.getWifiDiagnostics()).thenReturn(mMockWifiDiagnostics);
         when(mWifiInjector.getFrameworkFacade()).thenReturn(mFrameworkFacade);
+        when(mWifiInjector.getWifiDeviceStateChangeManager())
+                .thenReturn(mWifiDeviceStateChangeManager);
         doAnswer(inv -> {
             mIpClientCallback.onQuit();
             return null;
@@ -344,13 +351,15 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                         bcastRxCaptor.capture(),
                         argThat(filter -> filter.hasAction(LocationManager.MODE_CHANGED_ACTION)),
                         isNull(), isNull());
-        verify(mMockContext, times(2))
+        verify(mMockContext, times(1))
                 .registerReceiver(
                         bcastRxCaptor.capture(),
                         any(IntentFilter.class));
         mLocationModeReceiver = bcastRxCaptor.getAllValues().get(0);
-        mPowerBcastReceiver = bcastRxCaptor.getAllValues().get(1);
-        mWifiStateChangedReceiver = bcastRxCaptor.getAllValues().get(2);
+        mWifiStateChangedReceiver = bcastRxCaptor.getAllValues().get(1);
+        verify(mWifiDeviceStateChangeManager).registerStateChangeCallback(
+                mStateChangeCallbackCaptor.capture());
+        mStateChangeCallback = mStateChangeCallbackCaptor.getValue();
         verify(mWifiSettingsConfigStore).registerChangeListener(
                 eq(D2D_ALLOWED_WHEN_INFRA_STA_DISABLED),
                 mD2dAllowedSettingChangedListenerCaptor.capture(),
@@ -6148,9 +6157,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
      */
     private void simulatePowerStateChangeDoze(boolean isDozeOn) {
         when(mMockPowerManager.isDeviceIdleMode()).thenReturn(isDozeOn);
-
-        Intent intent = new Intent(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
-        mPowerBcastReceiver.onReceive(mMockContext, intent);
+        mStateChangeCallback.onDeviceIdleModeChanged(isDozeOn);
     }
 
     /**
@@ -6159,10 +6166,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
      */
     private void simulatePowerStateChangeInteractive(boolean isInteractive) {
         when(mMockPowerManager.isInteractive()).thenReturn(isInteractive);
-
-        Intent intent = new Intent(
-                isInteractive ? Intent.ACTION_SCREEN_ON : Intent.ACTION_SCREEN_OFF);
-        mPowerBcastReceiver.onReceive(mMockContext, intent);
+        mStateChangeCallback.onScreenStateChanged(isInteractive);
     }
 
     /**

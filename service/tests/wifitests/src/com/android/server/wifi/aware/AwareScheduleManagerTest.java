@@ -18,6 +18,8 @@ package com.android.server.wifi.aware;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.net.MacAddress;
@@ -58,6 +60,7 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         assertEquals(1, schedules.length);
         assertEquals(2437, schedules[0].mCommittedSchedules[0].mChannelFrequency);
         assertEquals("01000000", schedules[0].mCommittedSchedules[0].mBitmap);
+        assertNull(schedules[0].mPotentialSchedules);
     }
 
     @Test
@@ -368,9 +371,11 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         assertEquals(0, schedules[0].mMapId);
         assertEquals(2437, schedules[0].mCommittedSchedules[0].mChannelFrequency);
         assertEquals("01000000", schedules[0].mCommittedSchedules[0].mBitmap);
+        assertNull(schedules[0].mPotentialSchedules);
         assertEquals(1, schedules[1].mMapId);
         assertEquals(5745, schedules[1].mCommittedSchedules[0].mChannelFrequency);
         assertEquals("00ff0000", schedules[1].mCommittedSchedules[0].mBitmap);
+        assertNull(schedules[1].mPotentialSchedules);
     }
 
     @Test
@@ -380,5 +385,125 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         mDut.addPeerSchedule(peerMac, schedule);
         mDut.removePeerSchedule(peerMac);
         // No crash/exception means it's working as expected
+    }
+
+    /**
+     * Test potential schedule generation when device does not support DBS.
+     * Potential schedule should be added to mapId 1 regardless of STA band.
+     */
+    @Test
+    public void testGetLocalSchedulePotentialScheduleNonDbs() {
+        mDut.setDbsSupported(false);
+        List<WifiAvailableChannel> channels = new ArrayList<>();
+        channels.add(new WifiAvailableChannel(2437, WifiAvailableChannel.OP_MODE_WIFI_AWARE));
+        channels.add(new WifiAvailableChannel(5180, WifiAvailableChannel.OP_MODE_WIFI_AWARE));
+        mDut.setUsableChannels(channels);
+        mDut.setStaFrequency(5180);
+
+        NDLSchedule[] schedules = mDut.getLocalSchedule();
+        assertNotNull(schedules);
+        assertEquals(1, schedules.length);
+        assertEquals(1, schedules[0].mMapId);
+        assertNotNull(schedules[0].mPotentialSchedules);
+        assertEquals(1, schedules[0].mPotentialSchedules.length);
+        assertEquals(5180, schedules[0].mPotentialSchedules[0].mChannelFrequency);
+        assertEquals(3, schedules[0].mPotentialSchedules[0].mPreference);
+        assertTrue(schedules[0].mPotentialSchedules[0].mIsFrequencySet);
+    }
+
+    /**
+     * Test potential schedule generation when device supports DBS and STA is on 2.4GHz.
+     * Potential schedule should be added to mapId 0 (2.4GHz), and mapId 1 should have no potential
+     * schedule.
+     */
+    @Test
+    public void testGetLocalSchedulePotentialScheduleDbsSta2g() {
+        mDut.setDbsSupported(true);
+        List<WifiAvailableChannel> channels = new ArrayList<>();
+        channels.add(new WifiAvailableChannel(2437, WifiAvailableChannel.OP_MODE_WIFI_AWARE));
+        channels.add(new WifiAvailableChannel(5180, WifiAvailableChannel.OP_MODE_WIFI_AWARE));
+        mDut.setUsableChannels(channels);
+        mDut.setStaFrequency(2437);
+
+        NDLSchedule[] schedules = mDut.getLocalSchedule();
+        assertNotNull(schedules);
+        assertEquals(2, schedules.length);
+        assertEquals(0, schedules[0].mMapId);
+        assertNotNull(schedules[0].mPotentialSchedules);
+        assertEquals(1, schedules[0].mPotentialSchedules.length);
+        assertEquals(2437, schedules[0].mPotentialSchedules[0].mChannelFrequency);
+        assertEquals(3, schedules[0].mPotentialSchedules[0].mPreference);
+        assertTrue(schedules[0].mPotentialSchedules[0].mIsFrequencySet);
+
+        assertEquals(1, schedules[1].mMapId);
+        assertNull(schedules[1].mPotentialSchedules);
+    }
+
+    /**
+     * Test potential schedule generation when device supports DBS and STA is on 5GHz.
+     * Potential schedule should be added to mapId 1 (5GHz), and mapId 0 should have no potential
+     * schedule.
+     */
+    @Test
+    public void testGetLocalSchedulePotentialScheduleDbsSta5g() {
+        mDut.setDbsSupported(true);
+        List<WifiAvailableChannel> channels = new ArrayList<>();
+        channels.add(new WifiAvailableChannel(2437, WifiAvailableChannel.OP_MODE_WIFI_AWARE));
+        channels.add(new WifiAvailableChannel(5180, WifiAvailableChannel.OP_MODE_WIFI_AWARE));
+        mDut.setUsableChannels(channels);
+        mDut.setStaFrequency(5180);
+
+        NDLSchedule[] schedules = mDut.getLocalSchedule();
+        assertNotNull(schedules);
+        assertEquals(2, schedules.length);
+        assertEquals(0, schedules[0].mMapId);
+        assertNull(schedules[0].mPotentialSchedules);
+
+        assertEquals(1, schedules[1].mMapId);
+        assertNotNull(schedules[1].mPotentialSchedules);
+        assertEquals(1, schedules[1].mPotentialSchedules.length);
+        assertEquals(5180, schedules[1].mPotentialSchedules[0].mChannelFrequency);
+        assertEquals(3, schedules[1].mPotentialSchedules[0].mPreference);
+        assertTrue(schedules[1].mPotentialSchedules[0].mIsFrequencySet);
+    }
+
+    @Test
+    public void testGetLocalSchedulePotentialScheduleNonDbsSta2g() {
+        mDut.setDbsSupported(false);
+        List<WifiAvailableChannel> channels = new ArrayList<>();
+        channels.add(new WifiAvailableChannel(2437, WifiAvailableChannel.OP_MODE_WIFI_AWARE));
+        mDut.setUsableChannels(channels);
+        mDut.setStaFrequency(2437);
+
+        NDLSchedule[] schedules = mDut.getLocalSchedule();
+        assertNotNull(schedules);
+        assertEquals(1, schedules.length);
+        assertEquals(1, schedules[0].mMapId);
+        assertNotNull(schedules[0].mPotentialSchedules);
+        assertEquals(1, schedules[0].mPotentialSchedules.length);
+        assertEquals(2437, schedules[0].mPotentialSchedules[0].mChannelFrequency);
+        assertEquals(3, schedules[0].mPotentialSchedules[0].mPreference);
+        assertTrue(schedules[0].mPotentialSchedules[0].mIsFrequencySet);
+    }
+
+    @Test
+    public void testGetLocalSchedulePotentialScheduleDisconnected() {
+        mDut.setDbsSupported(true);
+
+        // Test -1
+        mDut.setStaFrequency(-1);
+        NDLSchedule[] schedules = mDut.getLocalSchedule();
+        assertNotNull(schedules);
+        for (NDLSchedule schedule : schedules) {
+            assertNull(schedule.mPotentialSchedules);
+        }
+
+        // Test 0
+        mDut.setStaFrequency(0);
+        schedules = mDut.getLocalSchedule();
+        assertNotNull(schedules);
+        for (NDLSchedule schedule : schedules) {
+            assertNull(schedule.mPotentialSchedules);
+        }
     }
 }

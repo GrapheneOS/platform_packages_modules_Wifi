@@ -33,6 +33,7 @@ public class AwareScheduleManager {
 
     private static final int CHANNEL_2G = 2437;
     private static final int TOTAL_SLOTS_NUM = 32;
+    private static final int STA_POTENTIAL_SCHEDULE_PREFERENCE = 3;
     private boolean mIsDbsSupported;
     private int mStaFrequency;
     private final Set<Integer> mChannels = new ArraySet<>();
@@ -224,13 +225,13 @@ public class AwareScheduleManager {
      */
     private int updatePotential(int[] schedule,
             Set<ScheduleBitmap> potentialWithFrequency, int staChannel) {
-        if (!mChannels.contains(staChannel) && staChannel != 0) {
+        if (!mChannels.contains(staChannel) && staChannel > 0) {
             // Local connects to non-support channel, allocate 16 slots for it
             return fillInChannel(staChannel, schedule, 16, TOTAL_SLOTS_NUM);
         }
         if (potentialWithFrequency.isEmpty()) {
             // All peer has no other STA channel fill in STA channel if possible
-            if (staChannel == 0) {
+            if (staChannel <= 0) {
                 return 0;
             }
             return fillInChannel(staChannel, schedule, 0, TOTAL_SLOTS_NUM);
@@ -243,7 +244,7 @@ public class AwareScheduleManager {
                 return fillInChannel(channel, schedule, 16, TOTAL_SLOTS_NUM);
             }
 
-            if (staChannel == 0) {
+            if (staChannel <= 0) {
                 return fillInChannel(channel, schedule, 0, TOTAL_SLOTS_NUM);
             } else {
                 // Other peer has single STA channel, will fill half-and-half
@@ -256,7 +257,7 @@ public class AwareScheduleManager {
                 }
             }
         }
-        if (staChannel == 0) {
+        if (staChannel <= 0) {
             return 0;
         }
         // Other peer has multiple STA channel, will fill the last 8 slot with local STA channel
@@ -284,6 +285,28 @@ public class AwareScheduleManager {
         NDLSchedule schedule = new NDLSchedule();
         schedule.mCommittedSchedules = bitmaps;
         schedule.mMapId = mapId;
+        // Add potential schedule for local STA channel if present.
+        // For DBS devices, mapId 0 corresponds to 2.4GHz and mapId 1 corresponds to 5GHz.
+        // For non-DBS devices, mapId 1 is used for both bands.
+        if (mStaFrequency > 0) {
+            boolean addPotential = false;
+            if (mIsDbsSupported) {
+                if (mapId == 0 && ScanResult.is24GHz(mStaFrequency)) {
+                    addPotential = true;
+                } else if (mapId == 1 && !ScanResult.is24GHz(mStaFrequency)) {
+                    addPotential = true;
+                }
+            } else if (mapId == 1) {
+                addPotential = true;
+            }
+            if (addPotential) {
+                ScheduleBitmap potential = new ScheduleBitmap();
+                potential.mChannelFrequency = mStaFrequency;
+                potential.mIsFrequencySet = true;
+                potential.mPreference = STA_POTENTIAL_SCHEDULE_PREFERENCE;
+                schedule.mPotentialSchedules = new ScheduleBitmap[] {potential};
+            }
+        }
         return schedule;
     }
 
@@ -309,7 +332,7 @@ public class AwareScheduleManager {
                 for (ScheduleBitmap bitmap : peerSchedule.mPotentialSchedules) {
                     if (bitmap == null) continue;
                     // Currently only take preference == 3 into consideration
-                    if (bitmap.mPreference != 3) continue;
+                    if (bitmap.mPreference != STA_POTENTIAL_SCHEDULE_PREFERENCE) continue;
                     if (bitmap.mIsFrequencySet) {
                         if (bitmap.mChannelFrequency == mStaFrequency) continue;
                         if (ScanResult.is24GHz(bitmap.mChannelFrequency)) {
