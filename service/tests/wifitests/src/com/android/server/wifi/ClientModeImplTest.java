@@ -12610,7 +12610,6 @@ public class ClientModeImplTest extends WifiBaseTest {
     @Test
     public void testConnectivityDiagnosticsCallbackForPrimary() throws Exception {
         when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
-        when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         connect();
 
         assertNotNull(mCmi.mConnectivityDiagnosticsCallback);
@@ -12640,7 +12639,6 @@ public class ClientModeImplTest extends WifiBaseTest {
     @Test
     public void testConnectivityDiagnosticsCallbackWhenRoleChanges() throws Exception {
         when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
-        when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         connect();
 
         assertNotNull(mCmi.mConnectivityDiagnosticsCallback);
@@ -12662,38 +12660,12 @@ public class ClientModeImplTest extends WifiBaseTest {
     }
 
     /**
-     * Verify that ConnectivityDiagnosticsCallback is not registered and unregistered for primary
-     * role when the flag is disabled.
-     */
-    @Test
-    public void testConnectivityDiagnosticsCallbackForPrimaryWithoutFlag() throws Exception {
-        when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
-        when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(false);
-        connect();
-
-        assertNull(mCmi.mConnectivityDiagnosticsCallback);
-        verify(mConnectivityDiagnosticsManager, never())
-                .registerConnectivityDiagnosticsCallback(any(), any(), any());
-
-        mCmi.disconnect();
-        mLooper.dispatchAll();
-        mCmi.sendMessage(WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT, 0, 0,
-                new StateChangeResult(0, WifiSsid.fromUtf8Text(mConnectedNetwork.SSID),
-                        TEST_BSSID_STR, sFreq, SupplicantState.DISCONNECTED));
-        mLooper.dispatchAll();
-
-        verify(mConnectivityDiagnosticsManager, never())
-                .unregisterConnectivityDiagnosticsCallback(any());
-    }
-
-    /**
      * Verify that ConnectivityDiagnosticsCallback is not registered and unregistered for secondary
      * long-lived role.
      */
     @Test
     public void testConnectivityDiagnosticsCallbackForSecondary() throws Exception {
         when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_SECONDARY_LONG_LIVED);
-        when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         connect();
 
         assertNull(mCmi.mConnectivityDiagnosticsCallback);
@@ -12714,7 +12686,6 @@ public class ClientModeImplTest extends WifiBaseTest {
     @Test
     public void testConnectivityDiagnosticsManagerIsNull() throws Exception {
         when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
-        when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         when(mContext.getSystemService(ConnectivityDiagnosticsManager.class)).thenReturn(null);
 
         connect();
@@ -12728,7 +12699,6 @@ public class ClientModeImplTest extends WifiBaseTest {
     @Test
     public void testOnDataStallSuspected() throws Exception {
         when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
-        when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         connect();
 
         assertNotNull(mCmi.mConnectivityDiagnosticsCallback);
@@ -12746,7 +12716,6 @@ public class ClientModeImplTest extends WifiBaseTest {
     @Test
     public void testRegisterConnectivityDiagnosticsCallbackAgain() throws Exception {
         when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
-        when(com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()).thenReturn(true);
         connect();
         verify(mConnectivityDiagnosticsManager)
                 .registerConnectivityDiagnosticsCallback(any(), any(), any());

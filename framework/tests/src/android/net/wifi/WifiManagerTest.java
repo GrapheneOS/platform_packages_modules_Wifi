@@ -3647,7 +3647,6 @@ public class WifiManagerTest {
                 .blocklistCurrentBssid(eq(TEST_SESSION_ID));
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
     @Test
     public void scoreUpdateObserverProxy_UnblockAllBssids() throws Exception {
         ScoreUpdateObserver scoreUpdateObserver = getScoreUpdateObserver();
@@ -3657,7 +3656,6 @@ public class WifiManagerTest {
         verify(mMockIScoreUpdateObserver).unblockAllBssids();
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
     @Test
     public void scoreUpdateObserverProxy_setPreEvaluationEnabled() throws Exception {
         ScoreUpdateObserver scoreUpdateObserver = getScoreUpdateObserver();

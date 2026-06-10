@@ -7927,12 +7927,10 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             WifiConfiguration config = getConnectedWifiConfigurationInternal();
             if (mWifiScoreReport.startConnectedNetworkScorer(
                     mNetworkAgent.getNetwork().getNetId(), isRecentlySelectedByTheUser(config))) {
-                if (com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()) {
-                    mPreEvaluationActive = true;
-                    updateCapabilities();
-                    mNetworkPreEvaluationManager.startPreEvaluation(
-                            config.getProfileKey(), mPreEvaluationResultCallback);
-                }
+                mPreEvaluationActive = true;
+                updateCapabilities();
+                mNetworkPreEvaluationManager.startPreEvaluation(
+                        config.getProfileKey(), mPreEvaluationResultCallback);
             };
             mWifiScoreCard.noteIpConfiguration(mWifiInfo);
             // too many places to record L3 failure with too many failure reasons.
@@ -7957,10 +7955,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
 
         @VisibleForTesting
         void registerConnectivityDiagnosticsCallbackIfNeeded() {
-            if (!com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()) {
-                return;
-            }
-
             ConnectivityDiagnosticsManager manager = getConnectivityDiagnosticsManager();
             if (manager == null) {
                 return;
@@ -9539,10 +9533,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     }
 
     private void unregisterConnectivityDiagnosticsCallbackIfNeeded() {
-        if (!com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()) {
-            return;
-        }
-
         if (mConnectivityDiagnosticsCallback == null) {
             return;
         }
