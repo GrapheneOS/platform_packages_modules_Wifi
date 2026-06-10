@@ -148,6 +148,8 @@ public class WifiScoreReport {
     private final ConnectedScorerHelper mConnectedScorerHelper;
     private final NetworkPreEvaluationManager mNetworkPreEvaluationManager;
 
+    private WifiUsabilityStatsEntry mParcelableStatsEntry;
+
     /**
      * Callback from {@link ExternalScoreUpdateObserverProxy}
      *
@@ -167,8 +169,6 @@ public class WifiScoreReport {
             }
             long millis = mClock.getWallClockMillis();
             mLegacyIntScore = score;
-            // Only primary network can have external scorer.
-            updateWifiMetrics(millis, SCORER_TYPE_INVALID, -1, -1, "NA", score);
         }
 
         @Override
@@ -230,10 +230,10 @@ public class WifiScoreReport {
             // TODO(b/153075963): This should not be plumbed through WifiMetrics
             com.android.server.wifi.proto.nano.WifiMetricsProto.WifiUsabilityStatsEntry statsEntry =
                     mWifiMetrics.buildStatsEntry(mInterfaceName, mWifiInfo, stats, false, 0);
-            WifiUsabilityStatsEntry parcelableStatsEntry =
+            mParcelableStatsEntry =
                     mWifiMetrics.createNewWifiUsabilityStatsEntryParcelable(statsEntry,
                             stats, mWifiInfo);
-            mWifiMetrics.sendWifiUsabilityStats(statsEntry, parcelableStatsEntry);
+            mWifiMetrics.sendWifiUsabilityStats(statsEntry, mParcelableStatsEntry);
             mWifiMetrics.addWifiUsabilityStatsEntries(statsEntry);
         }
 
@@ -295,6 +295,16 @@ public class WifiScoreReport {
             mWifiMetrics.setScorerPredictedWifiUsabilityState(mInterfaceName,
                     mIsUsable ? WifiMetrics.WifiUsabilityState.USABLE
                             : WifiMetrics.WifiUsabilityState.UNUSABLE);
+            // Only primary network can have external scorer.
+            // Call notifyScoreUpdate() before this to update the mLegacyIntScore.
+            if (mParcelableStatsEntry != null) {
+                updateWifiMetrics(mClock.getWallClockMillis(),
+                        mParcelableStatsEntry.getInternalScorerType(), -1,
+                        mParcelableStatsEntry.getInternalScore(), "NA", mLegacyIntScore,
+                        String.valueOf(mIsUsable));
+            } else {
+                Log.w(TAG, "mParcelableStatsEntry is null");
+            }
         }
 
         @Override
@@ -691,6 +701,7 @@ public class WifiScoreReport {
         int adjustedScore = scoreResult.adjustedScore();
         statsEntry.setInternalScore(adjustedScore);
         statsEntry.setInternalScorerType(internalScorerType);
+        mParcelableStatsEntry = statsEntry;
 
         mLastInternalScorerType = internalScorerType;
         mAospScorerPredictionStatusForEvaluation =
@@ -744,7 +755,7 @@ public class WifiScoreReport {
         }
 
         updateWifiMetrics(millis, internalScorerType, scoreResult.score(), adjustedScore,
-                String.valueOf(mIsUsable), -1);
+                String.valueOf(mIsUsable));
     }
 
     private boolean enoughTimePassedSinceLastLowConnectedScoreScan() {
@@ -787,11 +798,18 @@ public class WifiScoreReport {
     }
 
     private void updateWifiMetrics(long now, int internalScorerType, int internalScore,
-             int internalAdjustedScore, String internalIsUsable, int externalScore) {
+            int internalAdjustedScore, String internalIsUsable) {
+        updateWifiMetrics(now, internalScorerType, internalScore, internalAdjustedScore,
+                internalIsUsable, -1, "N/A");
+    }
+
+    private void updateWifiMetrics(long now, int internalScorerType, int internalScore,
+            int internalAdjustedScore, String internalIsUsable, int externalScore,
+            String externalIsUsable) {
         int netId = getCurrentNetId();
 
         logLinkMetrics(now, netId, internalScorerType, internalScore, internalAdjustedScore,
-                internalIsUsable, externalScore);
+                internalIsUsable, externalScore, externalIsUsable);
         mWifiMetrics.incrementWifiScoreCount(mInterfaceName,
                 internalScorerType == SCORER_TYPE_INVALID ? externalScore : internalAdjustedScore);
     }
@@ -823,7 +841,8 @@ public class WifiScoreReport {
      * Data logging for dumpsys
      */
     private void logLinkMetrics(long now, int netId, int internalScorerType, int internalScore,
-            int internalAdjustedScore, String internalIsUsable, int externalScore) {
+            int internalAdjustedScore, String internalIsUsable, int externalScore,
+            String externalIsUsable) {
         if (now < FIRST_REASONABLE_WALL_CLOCK) return;
         double filteredRssi = -1;
         double rssiThreshold = -1;
@@ -867,6 +886,7 @@ public class WifiScoreReport {
         stats.add(Integer.toString(internalAdjustedScore));
         stats.add(internalIsUsable);
         stats.add(Integer.toString(externalScore));
+        stats.add(externalIsUsable);
         // MLO stats
         for (MloLink link : mWifiInfo.getAffiliatedMloLinks()) {
             StringJoiner mloStats = new StringJoiner(",", "{", "}");
@@ -929,7 +949,7 @@ public class WifiScoreReport {
                     + "rxLinkSpeed,txTput,rxTput,calculatedTx,calculatedRx,bcnCnt,tx_good,"
                     + "tx_retry,tx_bad,rx_pps,nudrq,nuds,"
                     + "internalScorerType, internalScore, internalAdjustedScore, internalIsUsable,"
-                    + " externalScore,"
+                    + " externalScore, externalIsUsable,"
                     + "{linkId,linkRssi,linkFreq,txLinkSpeed,rxLinkSpeed,linkBcnCnt,"
                     + "linkTxGood,linkTxRetry,linkTxBad,linkRxGood,linkMloState,linkUsageState}");
         for (String line : history) {
