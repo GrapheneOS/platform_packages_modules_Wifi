@@ -500,6 +500,7 @@ flag {
     namespace: "wifi"
     description: "Monitoring softap traffic stats and shut it down when there is no active packets "
     bug: "475658391"
+    is_exported: true
 }
 
 flag {

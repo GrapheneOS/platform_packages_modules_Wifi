@@ -40,8 +40,8 @@ public final class SoftApState implements Parcelable {
 
     @WifiManager.WifiApState
     final int mState;
-    @WifiManager.SapStartFailure
-    final int mFailureReason;
+    @WifiManager.SapStateReason
+    final int mStateChangedReason;
     @Nullable
     final TetheringManager.TetheringRequest mTetheringRequest;
     @Nullable
@@ -51,26 +51,25 @@ public final class SoftApState implements Parcelable {
      * SoftApState constructor.
      *
      * @param state Current state of the Soft AP.
-     * @param failureReason Failure reason if the current state is
-     *                      {@link WifiManager#WIFI_AP_STATE_FAILED}.
+     * @param reason Failure or disable reason.
      * @param tetheringRequest TetheringRequest if one was specified when Soft AP was requested,
      *                         else {@code null}.
      * @param iface Interface name if an interface was created, else {@code null}.
      */
     @Hide
     public SoftApState(@WifiManager.WifiApState int state,
-            @WifiManager.SapStartFailure int failureReason,
+            @WifiManager.SapStateReason int reason,
             @Nullable TetheringManager.TetheringRequest tetheringRequest,
             @Nullable String iface) {
         mState = state;
-        mFailureReason = failureReason;
+        mStateChangedReason = reason;
         mTetheringRequest = tetheringRequest;
         mIface = iface;
     }
 
     private SoftApState(@NonNull Parcel in) {
         mState = in.readInt();
-        mFailureReason = in.readInt();
+        mStateChangedReason = in.readInt();
         if (SdkLevel.isAtLeastV()) {
             // TetheringRequest is parcelable starting in V.
             mTetheringRequest = in.readParcelable(
@@ -84,7 +83,7 @@ public final class SoftApState implements Parcelable {
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeInt(mState);
-        dest.writeInt(mFailureReason);
+        dest.writeInt(mStateChangedReason);
         if (SdkLevel.isAtLeastV()) {
             // TetheringRequest is parcelable starting in V.
             dest.writeParcelable(mTetheringRequest, flags);
@@ -135,7 +134,7 @@ public final class SoftApState implements Parcelable {
      *                {@link WifiManager#SAP_START_FAILURE_USER_REJECTED}
      * @throws IllegalStateException if the state is not {@link WifiManager#WIFI_AP_STATE_FAILED}.
      */
-    @WifiManager.SapStartFailure
+    @WifiManager.SapStateReason
     public int getFailureReason() {
         if (mState != WifiManager.WIFI_AP_STATE_FAILED) {
             throw new IllegalStateException("Called getFailureReason() when state is not"
@@ -144,10 +143,22 @@ public final class SoftApState implements Parcelable {
         return getFailureReasonInternal();
     }
 
+    /**
+     * Get the state reason.
+     *
+     * @return One of {@link WifiManager.SapStateReason}.
+     */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_SOFTAP_TRAFFIC_MONITOR)
+    @WifiManager.SapStateReason
+    public int getReason() {
+        return mStateChangedReason;
+    }
+
     @Hide
-    @WifiManager.SapStartFailure
+    @WifiManager.SapStateReason
     public int getFailureReasonInternal() {
-        return mFailureReason;
+        return mStateChangedReason;
     }
 
     /**
@@ -175,7 +186,7 @@ public final class SoftApState implements Parcelable {
     public String toString() {
         return "SoftApState{"
                 + "mState=" + mState
-                + ", mFailureReason=" + mFailureReason
+                + ", mStateChangedReason=" + mStateChangedReason
                 + ", mTetheringRequest=" + mTetheringRequest
                 + ", mIface='" + mIface + '\''
                 + '}';
@@ -185,13 +196,13 @@ public final class SoftApState implements Parcelable {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof SoftApState stateInfo)) return false;
-        return mState == stateInfo.mState && mFailureReason == stateInfo.mFailureReason
+        return mState == stateInfo.mState && mStateChangedReason == stateInfo.mStateChangedReason
                 && Objects.equals(mTetheringRequest, stateInfo.mTetheringRequest)
                 && Objects.equals(mIface, stateInfo.mIface);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mState, mFailureReason, mTetheringRequest, mIface);
+        return Objects.hash(mState, mStateChangedReason, mTetheringRequest, mIface);
     }
 }
