@@ -1104,6 +1104,14 @@ public class WifiConfigManager {
         if (internalConfig != null) {
             return internalConfig;
         }
+        // For private networks, ensure the creatorUserId is set to the current
+        // user before attempting to find by configKey, as the configKey
+        // calculation depends on it.
+        if (Environment.isSdkAtLeastC()
+                && mFeatureFlags.multiUserWifiEnhancement() && !config.shared
+                && config.getStoredCreatorUserId() == -2) {
+            config.setCreatorUserId(mCurrentUserId);
+        }
         internalConfig = mConfiguredNetworks.getByConfigKeyForCurrentUser(
                 config.getProfileKey());
         if (internalConfig != null) {

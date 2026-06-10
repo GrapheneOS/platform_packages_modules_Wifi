@@ -7087,6 +7087,33 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         verifyAddUpgradableNetwork(baseConfig, upgradableConfig);
     }
 
+    @Test
+    public void testMergeOweToOpenNetwork_Private_MultiUser() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(true);
+        when(mContext.createContextAsUser(any(), anyInt())).thenReturn(mContext);
+        when(mWifiPermissionsUtil.areTwoAppsFromSameUser(anyInt(), anyInt())).thenReturn(true);
+
+        int userOtherUid = TEST_OTHER_USER_UID;
+        int userOther = UserHandle.getUserId(userOtherUid);
+        mWifiConfigManager.handleUserSwitch(userOther);
+
+        WifiConfiguration oweConfig = WifiConfigurationTestUtil.createOweNetwork(TEST_SSID);
+        oweConfig.shared = false;
+        NetworkUpdateResult result = addNetworkToWifiConfigManager(oweConfig, userOtherUid);
+        int baseConfigId = result.getNetworkId();
+        assertTrue(result.getNetworkId() != WifiConfiguration.INVALID_NETWORK_ID);
+        assertTrue(result.isNewNetwork());
+
+        WifiConfiguration openConfig = WifiConfigurationTestUtil.createOpenNetwork(TEST_SSID);
+        openConfig.shared = false;
+        openConfig.creatorUid = -1;
+
+        result = addNetworkToWifiConfigManager(openConfig, userOtherUid);
+        assertEquals(baseConfigId, result.getNetworkId());
+        assertFalse(result.isNewNetwork());
+    }
+
     private void verifyAddDowngradableNetwork(
             WifiConfiguration baseConfig,
             WifiConfiguration downgradableConfig) {
