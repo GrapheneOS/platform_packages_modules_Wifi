@@ -41,6 +41,7 @@ import static org.mockito.Mockito.when;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.util.Environment;
 import android.os.Handler;
 import android.os.PowerManager;
@@ -71,6 +72,9 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
     @Mock WifiInjector mWifiInjector;
     @Mock DeviceConfigFacade mDeviceConfigFacade;
     @Mock FeatureFlags mFeatureFlags;
+    @Mock ActiveModeWarden mActiveModeWarden;
+    @Mock ClientModeManager mClientModeManager;
+    @Mock WifiInfo mWifiInfo;
 
     @Captor ArgumentCaptor<BroadcastReceiver> mBroadcastReceiverCaptor;
     private TestLooper mLooper;
@@ -367,5 +371,23 @@ public class WifiDeviceStateChangeManagerTest extends WifiBaseTest {
         Intent intent = new Intent(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
         broadcastReceiver.onReceive(mContext, intent);
         mLooper.dispatchAll();
+    }
+
+    @Test
+    public void testStaConnectionStateChanged_fallbackToOtherCmm() {
+        when(mWifiInjector.getActiveModeWarden()).thenReturn(mActiveModeWarden);
+        when(mActiveModeWarden.getClientModeManagers()).thenReturn(Arrays.asList(mClientModeManager));
+        when(mClientModeManager.isConnected()).thenReturn(true);
+        when(mClientModeManager.getConnectionInfo()).thenReturn(mWifiInfo);
+        when(mWifiInfo.getFrequency()).thenReturn(5180);
+
+        mWifiDeviceStateChangeManager.registerStateChangeCallback(mStateChangeCallback);
+        mWifiDeviceStateChangeManager.handleBootCompleted();
+        reset(mStateChangeCallback);
+
+        // Simulate STA disconnection, but another CMM is still connected
+        mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(false, 0);
+
+        verify(mStateChangeCallback).onStaConnectionStateChanged(true, 5180);
     }
 }
