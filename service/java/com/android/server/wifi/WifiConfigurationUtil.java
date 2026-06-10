@@ -820,7 +820,7 @@ public class WifiConfigurationUtil {
         if (!validateSecurityParameters(config.getSecurityParamsList())) {
             return false;
         }
-        if (!validatePasspoint(config)) {
+        if (!validatePasspoint(config, isAdd)) {
             return false;
         }
         if (!validateNetworkSelectionStatus(config.getNetworkSelectionStatus())) {
@@ -888,7 +888,10 @@ public class WifiConfigurationUtil {
         return field == null || field.length() <= maxLength;
     }
 
-    private static boolean validatePasspoint(WifiConfiguration config) {
+    private static boolean validatePasspoint(WifiConfiguration config, boolean isAdd) {
+        if (isAdd && !config.isPasspoint() && config.getPasspointUniqueId() != null) {
+            return false;
+        }
         if (!validateStringField(config.FQDN, PasspointConfiguration.MAX_STRING_LENGTH)) {
             return false;
         }
