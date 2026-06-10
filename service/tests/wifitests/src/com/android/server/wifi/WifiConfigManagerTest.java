@@ -762,6 +762,33 @@ public class WifiConfigManagerTest extends WifiBaseTest {
     }
 
     /**
+     * Verify that add or update networks when WifiConfiguration has carrier or privileged settings
+     * (oemPaid, oemPrivate, carrierMerged, restricted, carrierId, subscriptionId, subscriptionGroup)
+     * set, requires Network Settings, Network Carrier Provisioning, or Carrier Privileges.
+     */
+    @Test
+    public void testAddOrUpdateNetworkCarrierOrPrivilegedSettings() throws Exception {
+        // Create an open network
+        WifiConfiguration openNetwork = WifiConfigurationTestUtil.createOpenNetwork();
+        openNetwork.oemPaid = true;
+
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(false);
+        when(mWifiPermissionsUtil.checkNetworkCarrierProvisioningPermission(anyInt()))
+                .thenReturn(false);
+        when(mWifiCarrierInfoManager.getCarrierIdForPackageWithCarrierPrivileges(any()))
+                .thenReturn(TelephonyManager.UNKNOWN_CARRIER_ID);
+
+        NetworkUpdateResult result = addNetworkToWifiConfigManager(openNetwork);
+        assertEquals(WifiConfiguration.INVALID_NETWORK_ID, result.getNetworkId());
+
+        // Now try with the permission is granted
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(true);
+
+        result = addNetworkToWifiConfigManager(openNetwork);
+        assertNotEquals(WifiConfiguration.INVALID_NETWORK_ID, result.getNetworkId());
+    }
+
+    /**
      * Verifies the modification of a single network using
      * {@link WifiConfigManager#addOrUpdateNetwork(WifiConfiguration, int)}
      */

@@ -1748,6 +1748,21 @@ public class WifiConfigManager {
                     existingInternalConfig);
         }
 
+        if (WifiConfigurationUtil.hasCarrierOrPrivilegedSettingsChanged(existingInternalConfig,
+                newInternalConfig) && !config.fromWifiNetworkSuggestion
+                && !mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)
+                && !mWifiPermissionsUtil.checkNetworkCarrierProvisioningPermission(uid)
+                && (packageName == null
+                || mWifiCarrierInfoManager.getCarrierIdForPackageWithCarrierPrivileges(
+                packageName) == TelephonyManager.UNKNOWN_CARRIER_ID)) {
+            Log.e(TAG, "UID " + uid + " does not have permission to modify carrier or privileged "
+                    + "settings " + config.getProfileKey() + ". Must have NETWORK_SETTINGS, "
+                    + "NETWORK_CARRIER_PROVISIONING, or carrier privileges.");
+            return new Pair<>(
+                    new NetworkUpdateResult(WifiConfiguration.INVALID_NETWORK_ID),
+                    existingInternalConfig);
+        }
+
         if (config.isEnterprise()
                 && config.enterpriseConfig.isEapMethodServerCertUsed()
                 && !config.enterpriseConfig.isMandatoryParameterSetForServerCertValidation()

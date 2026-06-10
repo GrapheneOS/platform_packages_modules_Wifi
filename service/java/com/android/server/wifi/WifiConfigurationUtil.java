@@ -39,6 +39,8 @@ import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.hotspot2.PasspointConfiguration;
 import android.os.PatternMatcher;
+import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.Pair;
@@ -300,6 +302,35 @@ public class WifiConfigurationUtil {
             return !newConfig.isSendDhcpHostnameEnabled();
         }
         return newConfig.isSendDhcpHostnameEnabled() != existingConfig.isSendDhcpHostnameEnabled();
+    }
+
+    /**
+     * Compare existing and new WifiConfiguration objects after a network update and return if
+     * carrier or privileged settings (oemPaid, oemPrivate, carrierMerged, restricted, carrierId,
+     * subscriptionId, subscriptionGroup) have changed.
+     * @param existingConfig Existing WifiConfiguration object corresponding to the network.
+     * @param newConfig      New WifiConfiguration object corresponding to the network.
+     * @return true if any carrier or privileged setting changed.
+     */
+    public static boolean hasCarrierOrPrivilegedSettingsChanged(WifiConfiguration existingConfig,
+            WifiConfiguration newConfig) {
+        if (existingConfig == null) {
+            return newConfig.oemPaid
+                    || newConfig.oemPrivate
+                    || newConfig.carrierMerged
+                    || newConfig.restricted
+                    || newConfig.carrierId != TelephonyManager.UNKNOWN_CARRIER_ID
+                    || newConfig.subscriptionId != SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                    || newConfig.getSubscriptionGroup() != null;
+        }
+        return newConfig.oemPaid != existingConfig.oemPaid
+                || newConfig.oemPrivate != existingConfig.oemPrivate
+                || newConfig.carrierMerged != existingConfig.carrierMerged
+                || newConfig.restricted != existingConfig.restricted
+                || newConfig.carrierId != existingConfig.carrierId
+                || newConfig.subscriptionId != existingConfig.subscriptionId
+                || !Objects.equals(newConfig.getSubscriptionGroup(),
+                existingConfig.getSubscriptionGroup());
     }
 
     /**
