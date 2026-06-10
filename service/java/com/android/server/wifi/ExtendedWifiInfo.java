@@ -24,6 +24,10 @@ import android.net.wifi.WifiInfo;
  * Extends WifiInfo with the methods for computing the averaged packet rates
  */
 public class ExtendedWifiInfo extends WifiInfo {
+    public static final int INVALID_PACKET_ERROR_RATE = -1;
+    public static final int INVALID_CHANNEL_UTILIZATION = -1;
+    public static final int INVALID_FRAME_RETRY_RATE = -1;
+
     private static final long RESET_TIME_STAMP = Long.MIN_VALUE;
     private static final double FILTER_TIME_CONSTANT = 3000.0;
     private static final int SOURCE_UNKNOWN = 0;
@@ -49,6 +53,9 @@ public class ExtendedWifiInfo extends WifiInfo {
         if (mWifiGlobals.isConnectedMacRandomizationEnabled()) {
             setMacAddress(DEFAULT_MAC_ADDRESS);
         }
+        mChannelUtilization = INVALID_CHANNEL_UTILIZATION;
+        mTxPacketErrorRate = INVALID_PACKET_ERROR_RATE;
+        mTxFrameRetryRate = INVALID_FRAME_RETRY_RATE;
     }
 
     /**
@@ -172,6 +179,52 @@ public class ExtendedWifiInfo extends WifiInfo {
         rxSuccess = rxgood;
         txRetries = txretries;
         mLastPacketCountUpdateTimeStamp = timeStamp;
+    }
+
+    private int mChannelUtilization = INVALID_CHANNEL_UTILIZATION;
+    private int mTxPacketErrorRate = INVALID_PACKET_ERROR_RATE;
+    private int mTxFrameRetryRate = INVALID_FRAME_RETRY_RATE;
+
+    /**
+     * Set the channel utilization in percentage.
+     */
+    public void setChannelUtilization(int channelUtilization) {
+        mChannelUtilization = channelUtilization;
+    }
+
+    /**
+     * Get the channel utilization in percentage.
+     */
+    public int getChannelUtilization() {
+        return mChannelUtilization;
+    }
+
+    /**
+     * Set the TX packet error rate in percentage.
+     */
+    public void setTxPacketErrorRate(int txPer) {
+        mTxPacketErrorRate = txPer;
+    }
+
+    /**
+     * Get the TX packet error rate in percentage.
+     */
+    public int getTxPacketErrorRate() {
+        return mTxPacketErrorRate;
+    }
+
+    /**
+     * Set the TX frame retry rate in percentage.
+     */
+    public void setTxFrameRetryRate(int txFrr) {
+        mTxFrameRetryRate = txFrr;
+    }
+
+    /**
+     * Get the TX frame retry rate in percentage.
+     */
+    public int getTxFrameRetryRate() {
+        return mTxFrameRetryRate;
     }
 
     public String getIfaceName() {

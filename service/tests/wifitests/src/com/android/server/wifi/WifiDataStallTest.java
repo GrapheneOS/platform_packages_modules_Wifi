@@ -83,7 +83,7 @@ public class WifiDataStallTest extends WifiBaseTest {
     WifiDataStall mWifiDataStall;
     @Mock Clock mClock;
     @Mock DeviceConfigFacade mDeviceConfigFacade;
-    @Mock WifiInfo mWifiInfo;
+    @Mock ExtendedWifiInfo mWifiInfo;
     @Mock TelephonyManager mTelephonyManager;
     @Mock Handler mHandler;
     @Mock ThroughputPredictor mThroughputPredictor;
@@ -132,10 +132,10 @@ public class WifiDataStallTest extends WifiBaseTest {
                 DeviceConfigFacade.DEFAULT_DATA_STALL_TX_TPUT_THR_KBPS);
         when(mDeviceConfigFacade.getDataStallRxTputThrKbps()).thenReturn(
                 DeviceConfigFacade.DEFAULT_DATA_STALL_RX_TPUT_THR_KBPS);
-        when(mDeviceConfigFacade.getDataStallTxPerThr()).thenReturn(
-                DeviceConfigFacade.DEFAULT_DATA_STALL_TX_PER_THR);
-        when(mDeviceConfigFacade.getDataStallCcaLevelThr()).thenReturn(
-                DeviceConfigFacade.DEFAULT_DATA_STALL_CCA_LEVEL_THR);
+        when(mDeviceConfigFacade.getDataStallTxFrrThr()).thenReturn(
+                DeviceConfigFacade.DEFAULT_DATA_STALL_TX_FRR_THR);
+        when(mDeviceConfigFacade.getChannelUtilizationThr()).thenReturn(
+                DeviceConfigFacade.DEFAULT_DATA_STALL_CHANNEL_UTILIZATION_THR);
         when(mDeviceConfigFacade.getTxTputSufficientLowThrKbps()).thenReturn(
                 DeviceConfigFacade.DEFAULT_TX_TPUT_SUFFICIENT_THR_LOW_KBPS);
         when(mDeviceConfigFacade.getTxTputSufficientHighThrKbps()).thenReturn(
@@ -191,8 +191,8 @@ public class WifiDataStallTest extends WifiBaseTest {
                 .thenReturn(mMockDeltas);
         when(mMockDeltas.getTimeStampDeltaMs())
                 .thenReturn(DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
-        when(mMockWifiDataStallHelper.getCcaLevel(any(), any(), anyInt()))
-                .thenReturn(TEST_CCA_LEVEL);
+        when(mMockWifiDataStallHelper.getChannelUtilization(any(), any(), anyInt()))
+                .thenReturn(Math.round((float) TEST_CCA_LEVEL * 100 / 256));
         when(mMockWifiDataStallHelper.getThroughput(anyInt(), anyInt(), anyInt()))
                 .thenReturn(mMockTxThroughput);
         when(mMockWifiDataStallHelper.getThroughput(anyInt(), anyInt()))
@@ -787,25 +787,44 @@ public class WifiDataStallTest extends WifiBaseTest {
     public void testLinkLayerStatsDeltas_getTxPer() {
         WifiDataStall.LinkLayerStatsDeltas deltas = new WifiDataStall.LinkLayerStatsDeltas(
                 100, 50, 0, 0, 1000, 10, 10);
-        assertEquals(5, deltas.getTxPer(false));
+        assertEquals(-1, deltas.getTxPer(false));
 
         WifiDataStall.LinkLayerStatsDeltas noTx = new WifiDataStall.LinkLayerStatsDeltas(
                 0, 0, 0, 0, 1000, 10, 10);
-        assertEquals(5, noTx.getTxPer(true));
+        assertEquals(-1, noTx.getTxPer(true));
 
         WifiDataStall.LinkLayerStatsDeltas lowTx = new WifiDataStall.LinkLayerStatsDeltas(
                 5, 4, 0, 0, 1000, 10, 10);
-        assertEquals(5, lowTx.getTxPer(true));
+        assertEquals(-1, lowTx.getTxPer(true));
+
+        WifiDataStall.LinkLayerStatsDeltas highTx = new WifiDataStall.LinkLayerStatsDeltas(
+                100, 50, 10, 0, 1000, 10, 10);
+        assertEquals(6, highTx.getTxPer(true));
+    }
+
+    @Test
+    public void testLinkLayerStatsDeltas_getTxFrr() {
+        WifiDataStall.LinkLayerStatsDeltas deltas = new WifiDataStall.LinkLayerStatsDeltas(
+                100, 50, 0, 0, 1000, 10, 10);
+        assertEquals(-1, deltas.getTxFrr(false));
+
+        WifiDataStall.LinkLayerStatsDeltas noTx = new WifiDataStall.LinkLayerStatsDeltas(
+                0, 0, 0, 0, 1000, 10, 10);
+        assertEquals(-1, noTx.getTxFrr(true));
+
+        WifiDataStall.LinkLayerStatsDeltas lowTx = new WifiDataStall.LinkLayerStatsDeltas(
+                5, 4, 0, 0, 1000, 10, 10);
+        assertEquals(-1, lowTx.getTxFrr(true));
 
         WifiDataStall.LinkLayerStatsDeltas highTx = new WifiDataStall.LinkLayerStatsDeltas(
                 100, 50, 0, 0, 1000, 10, 10);
-        assertEquals(33, highTx.getTxPer(true));
+        assertEquals(33, highTx.getTxFrr(true));
     }
 
     @Test
     public void testThroughput_getDataStall_Rx() {
         when(mDeviceConfigFacade.getDataStallRxTputThrKbps()).thenReturn(100);
-        when(mDeviceConfigFacade.getDataStallCcaLevelThr()).thenReturn(50);
+        when(mDeviceConfigFacade.getChannelUtilizationThr()).thenReturn(50);
 
         WifiDataStall.Throughput rxLowTput = new WifiDataStall.Throughput(
                 mDeviceConfigFacade, 99, 10);
@@ -823,8 +842,8 @@ public class WifiDataStallTest extends WifiBaseTest {
     @Test
     public void testThroughput_getDataStall_Tx() {
         when(mDeviceConfigFacade.getDataStallTxTputThrKbps()).thenReturn(100);
-        when(mDeviceConfigFacade.getDataStallCcaLevelThr()).thenReturn(50);
-        when(mDeviceConfigFacade.getDataStallTxPerThr()).thenReturn(30);
+        when(mDeviceConfigFacade.getChannelUtilizationThr()).thenReturn(50);
+        when(mDeviceConfigFacade.getDataStallTxFrrThr()).thenReturn(30);
 
         WifiDataStall.Throughput txLowTput = new WifiDataStall.Throughput(
                 mDeviceConfigFacade, 99, 10, 10);

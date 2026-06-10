@@ -38,10 +38,6 @@ import com.android.server.wifi.util.InformationElementUtil.BssLoad;
 public class WifiDataStallHelper {
     private static final String TAG = "WifiDataStallHelper";
 
-    // Default CCA level when CCA stats are not available
-    public static final int DEFAULT_CCA_LEVEL_2G = CHANNEL_UTILIZATION_SCALE * 16 / 100;
-    public static final int DEFAULT_CCA_LEVEL_ABOVE_2G = CHANNEL_UTILIZATION_SCALE * 6 / 100;
-
     private final DeviceConfigFacade mDeviceConfigFacade;
     private boolean mVerboseLoggingEnabled = false;
 
@@ -88,56 +84,52 @@ public class WifiDataStallHelper {
     }
 
     /**
-     * Refresh the channel stats and channel utilization and get the CCA level from the link layer
-     * stats.
+     * Refresh the channel stats and channel utilization and get the channel utilization in
+     * percentage.
      * @param wifiChannelUtilization the wifi channel utilization object
      * @param newStats the new WifiLinkLayerStats object
      * @param currFrequency the current frequency
-     * @return the cca level
+     * @return the channel utilization in percentage, or BssLoad.INVALID if not available.
      */
-    int getCcaLevel(@NonNull WifiChannelUtilization wifiChannelUtilization,
+    int getChannelUtilization(@NonNull WifiChannelUtilization wifiChannelUtilization,
             @NonNull WifiLinkLayerStats newStats,
             int currFrequency) {
         wifiChannelUtilization.refreshChannelStatsAndChannelUtilization(newStats, currFrequency);
         int ccaLevel = wifiChannelUtilization.getUtilizationRatio(currFrequency);
         if (ccaLevel == BssLoad.INVALID) {
-            ccaLevel = is24GHz(currFrequency) ? DEFAULT_CCA_LEVEL_2G : DEFAULT_CCA_LEVEL_ABOVE_2G;
-            if (mVerboseLoggingEnabled) {
-                Log.d(TAG, " use default CCA Level = " + ccaLevel);
-            }
-        } else if (mVerboseLoggingEnabled) {
-            Log.d(TAG, " ccaLevel = " + ccaLevel);
+            return BssLoad.INVALID;
         }
-        return ccaLevel;
+        int percentage = (ccaLevel * 100) / CHANNEL_UTILIZATION_SCALE;
+        if (mVerboseLoggingEnabled) {
+            Log.d(TAG, " channelUtilization percentage = " + percentage);
+        }
+        return percentage;
     }
 
     /**
-     * Get the throughput from the link speed, traffic high flag, cca level and packet error rate.
+     * Get the throughput from the link speed, channel utilization and frame retry rate.
      * level.
      * @param linkSpeedMbps the tx link speed in Mbps
-     * @param ccaLevel the cca level
-     * @param per the packet error rate(TX only)
+     * @param channelUtilization the channel utilization percentage
+     * @param frr the frame retry rate in percentage
      * @return the throughput
      */
-    Throughput getThroughput(int linkSpeedMbps, int ccaLevel, int per) {
-        long tput = (long) linkSpeedMbps * 1000 * (100 - per) / 100;
-        tput = tput * (CHANNEL_UTILIZATION_SCALE - ccaLevel)
-                / CHANNEL_UTILIZATION_SCALE;
-        return new Throughput(mDeviceConfigFacade, (int) tput, ccaLevel, per);
+    Throughput getThroughput(int linkSpeedMbps, int channelUtilization, int frr) {
+        long tput = (long) linkSpeedMbps * 1000 * (100 - channelUtilization) / 100
+                * (100 - frr) / 100;
+        return new Throughput(mDeviceConfigFacade, (int) tput, channelUtilization, frr);
     }
 
     /**
-     * Get the throughput from the link speed, traffic high flag and cca level.
+     * Get the throughput from the link speed and channel utilization.
      * This is used for Rx throughput calculation without PER.
      * @param linkSpeedMbps the tx link speed in Mbps
-     * @param ccaLevel the cca level
+     * @param channelUtilization the channel utilization percentage
      * @return the throughput
      */
-    Throughput getThroughput(int linkSpeedMbps, int ccaLevel) {
-        long tput = (long) linkSpeedMbps * 1000;
-        tput = tput * (CHANNEL_UTILIZATION_SCALE - ccaLevel)
-                / CHANNEL_UTILIZATION_SCALE;
-        return new Throughput(mDeviceConfigFacade, (int) tput, ccaLevel);
+    Throughput getThroughput(int linkSpeedMbps, int channelUtilization) {
+        long tput = (long) linkSpeedMbps * 1000 * (100 - channelUtilization) / 100;
+        return new Throughput(mDeviceConfigFacade, (int) tput, channelUtilization);
     }
 
     public static String unusableEventTypeToString(int type) {
