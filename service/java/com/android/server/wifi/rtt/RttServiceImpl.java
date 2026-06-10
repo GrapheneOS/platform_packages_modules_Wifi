@@ -888,7 +888,8 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
 
         // check if only Aware APs are ranged.
         boolean onlyAwareApRanged = request.mRttPeers.stream().allMatch(
-                config -> config.responderType == ResponderConfig.RESPONDER_AWARE);
+                config -> config.responderType == ResponderConfig.RESPONDER_AWARE
+                && (config.peerHandle != null || workSource != null));
         final Object attributionSource;
         if (onlyAwareApRanged && SdkLevel.isAtLeastT()) {
             // Special case: if only aware APs are ranged, then allow this request if the caller
@@ -2138,7 +2139,8 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             }
 
             boolean onlyAwareApRanged = topOfQueueRequest.request.mRttPeers.stream().allMatch(
-                    config -> config.responderType == ResponderConfig.RESPONDER_AWARE);
+                    config -> config.responderType == ResponderConfig.RESPONDER_AWARE
+                    && (config.peerHandle != null || topOfQueueRequest.isCalledFromPrivilegedContext));
             boolean permissionGranted = false;
             if (onlyAwareApRanged && SdkLevel.isAtLeastT()) {
                 // Special case: if only aware APs are ranged, then allow this request if the caller
