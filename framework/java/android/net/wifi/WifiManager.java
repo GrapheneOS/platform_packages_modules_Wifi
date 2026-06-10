@@ -10735,7 +10735,6 @@ public class WifiManager {
          * Called by applications to unblocklist all BSSIDs that were blocked by the external
          * scorer via {@link #blocklistCurrentBssid(int)}.
          */
-        @FlaggedApi(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
         default void unblockAllBssids() {}
 
         /**
@@ -10774,7 +10773,6 @@ public class WifiManager {
          * @param enabled {@code true} to enable pre-evaluation for the next connection to the
          * current network; {@code false} to disable it.
          */
-        @FlaggedApi(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
         default void setPreEvaluationEnabled(boolean enabled) {}
     }
 
@@ -10932,7 +10930,6 @@ public class WifiManager {
          * @param sessionId The ID to indicate current Wi-Fi network connection obtained from
          *                  {@link WifiConnectedNetworkScorer#onStart(int)}.
          */
-        @FlaggedApi(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
         default void onL3DataStallSuspected(int sessionId) {
             // No-op.
         }
