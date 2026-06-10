@@ -231,13 +231,10 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
     public @interface ScorerType {}
 
     /** Invalid scorer */
-    @FlaggedApi(Flags.FLAG_FEED_INTERNAL_SCORE_TO_EXTERNAL_SCORER)
     public static final int SCORER_TYPE_INVALID = -1;
     /** Velocity based scorer which is the traditional AOSP scorer */
-    @FlaggedApi(Flags.FLAG_FEED_INTERNAL_SCORE_TO_EXTERNAL_SCORER)
     public static final int SCORER_TYPE_VELOCITY = 0;
     /** Machine learning scorer */
-    @FlaggedApi(Flags.FLAG_FEED_INTERNAL_SCORE_TO_EXTERNAL_SCORER)
     public static final int SCORER_TYPE_ML = 1;
 
     /**
@@ -2089,7 +2086,6 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * class. Any external scorer can then use this score as a reference for their final Wi-Fi
      * usability decision.
      */
-    @FlaggedApi(Flags.FLAG_FEED_INTERNAL_SCORE_TO_EXTERNAL_SCORER)
     public @IntRange(from = 0, to = 100) int getInternalScore() {
         return mInternalScore;
     }
@@ -2104,7 +2100,6 @@ public final class WifiUsabilityStatsEntry implements Parcelable {
      * Get the type of the internal scorer that calculates the score returned by
      * {@link #getInternalScore()}
      */
-    @FlaggedApi(Flags.FLAG_FEED_INTERNAL_SCORE_TO_EXTERNAL_SCORER)
     public @ScorerType int getInternalScorerType() {
         return mInternalScorerType;
     }
