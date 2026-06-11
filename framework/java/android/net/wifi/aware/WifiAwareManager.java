@@ -1423,6 +1423,11 @@ public class WifiAwareManager {
     /**
      * Get all paired devices alias configured for all apps.
      * This is for Settings app use to display paired devices to the user.
+     * <p>
+     * Note: This method is not {@link android.annotation.UserHandleAware} and always returns the
+     * pairing configuration corresponding to the currently active user, regardless of the user
+     * associated with the calling context.
+     *
      * @param executor The executor on which callback will be invoked.
      * @param resultsCallback An asynchronous callback that will return a map of package names to
      *                        the list of their paired devices' alias.
@@ -1452,6 +1457,10 @@ public class WifiAwareManager {
     /**
      * Remove the target paired device for a specific package. This is for Settings app use to
      * remove paired devices for a specific package on behalf of the user.
+     * <p>
+     * Note: This method is not {@link android.annotation.UserHandleAware} and always operates on
+     * the pairing configuration corresponding to the currently active user, regardless of the user
+     * associated with the calling context.
      *
      * @param packageName The package name of the application.
      * @param alias The alias set by the application or null to remove all paired devices. If the
