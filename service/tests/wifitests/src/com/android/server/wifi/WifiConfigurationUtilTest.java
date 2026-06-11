@@ -764,6 +764,21 @@ public class WifiConfigurationUtilTest extends WifiBaseTest {
     }
 
     /**
+     * Verify that the validate method fails to validate WifiConfiguration with mPasspointUniqueId
+     * set on a non-Passpoint config.
+     */
+    @Test
+    public void testValidateNegativeCases_InvalidPasspointUniqueId() {
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        assertTrue(WifiConfigurationUtil.validate(config, SUPPORTED_FEATURES_ALL,
+                WifiConfigurationUtil.VALIDATE_FOR_ADD));
+
+        config.setPasspointUniqueId("some_unique_id");
+        assertFalse(WifiConfigurationUtil.validate(config, SUPPORTED_FEATURES_ALL,
+                WifiConfigurationUtil.VALIDATE_FOR_ADD));
+    }
+
+    /**
      * Verify that the validate method successfully validates good WifiNetworkSpecifier with
      * only ssid pattern set.
      */
