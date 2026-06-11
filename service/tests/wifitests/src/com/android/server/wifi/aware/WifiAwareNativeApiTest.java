@@ -368,7 +368,7 @@ public class WifiAwareNativeApiTest extends WifiBaseTest {
         when(mWifiAwareNativeManagerMock.getSupplicantNanIface()).thenReturn(null);
         byte[] peer = new byte[]{1, 2, 3, 4, 5, 6};
         mDut.initiateDataPath((short) 1, 12, 0, 2437, peer, "aware0", true, null, null, null,
-                (byte) 1, false);
+                (byte) 1, false, null);
         verify(mWifiNanIfaceMock).initiateDataPath(eq((short) 1), eq(12), eq(0), eq(2437),
                 eq(MacAddress.fromBytes(peer)), eq("aware0"), eq(true), eq(null), eq(null),
                 eq(null), eq((byte) 1), eq(false));
@@ -378,17 +378,17 @@ public class WifiAwareNativeApiTest extends WifiBaseTest {
     public void testInitiateDataPathWithSupplicant() {
         byte[] peer = new byte[]{1, 2, 3, 4, 5, 6};
         mDut.initiateDataPath((short) 1, 12, 0, 2437, peer, "aware0", true, null, null, null,
-                (byte) 1, false);
+                (byte) 1, false, null);
         verify(mAwareIfaceAidlSupplicantImplMock).initiateDataPath(eq((short) 1), eq(12), eq(0),
                 eq(2437), eq(MacAddress.fromBytes(peer)), eq("aware0"), eq(true), eq(null),
-                eq(null), eq((byte) 1), eq(false));
+                eq(null), eq((byte) 1), eq(false), eq(null));
     }
 
     @Test
     public void testRespondToDataPathRequest() {
         when(mWifiAwareNativeManagerMock.getSupplicantNanIface()).thenReturn(null);
         mDut.respondToDataPathRequest((short) 1, true, 123, "aware0", null, true, null, null,
-                (byte) 1, false, null, null);
+                (byte) 1, false, null, null, null);
         verify(mWifiNanIfaceMock).respondToDataPathRequest(eq((short) 1), eq(true), eq(123),
                 eq("aware0"), eq(null), eq(true), eq(null), eq(null), eq((byte) 1), eq(false),
                 eq(null), eq(null));
@@ -397,10 +397,10 @@ public class WifiAwareNativeApiTest extends WifiBaseTest {
     @Test
     public void testRespondToDataPathRequestWithSupplicant() {
         mDut.respondToDataPathRequest((short) 1, true, 123, "aware0", null, true, null, null,
-                (byte) 1, false, null, null);
+                (byte) 1, false, null, null, null);
         verify(mAwareIfaceAidlSupplicantImplMock).respondToDataPathRequest(eq((short) 1), eq(true),
                 eq(123), eq("aware0"), eq(null), eq(true), eq(null), eq((byte) 1), eq(false),
-                eq(null), eq(null));
+                eq(null), eq(null), eq(null));
     }
 
     @Test

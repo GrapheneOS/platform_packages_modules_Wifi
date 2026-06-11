@@ -465,7 +465,7 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
 
         assertTrue(mDut.initiateDataPath(transactionId, peerId, channelRequestType, channel, peer,
                 interfaceName, isOutOfBand, appInfo, securityConfig, pubSubId,
-                frameProtectionEnabled));
+                frameProtectionEnabled, null));
         verify(mMockSupplicantNanIface).initiateDataPathRequest(eq((char) transactionId),
                 any(NanInitiateDataPathRequest.class));
     }
@@ -488,7 +488,7 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
                 .initiateDataPathRequest(anyChar(), any());
         assertFalse(mDut.initiateDataPath(transactionId, peerId, channelRequestType, channel, peer,
                 interfaceName, isOutOfBand, appInfo, securityConfig, pubSubId,
-                frameProtectionEnabled));
+                frameProtectionEnabled, null));
     }
 
     @Test
@@ -509,7 +509,7 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
                 .initiateDataPathRequest(anyChar(), any());
         assertFalse(mDut.initiateDataPath(transactionId, peerId, channelRequestType, channel, peer,
                 interfaceName, isOutOfBand, appInfo, securityConfig, pubSubId,
-                frameProtectionEnabled));
+                frameProtectionEnabled, null));
     }
 
     @Test
@@ -526,7 +526,7 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
 
         assertTrue(mDut.respondToDataPathRequest(transactionId, accept, ndpId, interfaceName,
                 appInfo, isOutOfBand, securityConfig, pubSubId, frameProtectionEnabled,
-		null, null));
+                null, null, null));
         verify(mMockSupplicantNanIface).respondToDataPathIndicationRequest(
                 eq((char) transactionId), any(NanRespondToDataPathIndicationRequest.class));
     }
@@ -547,7 +547,7 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
                 .respondToDataPathIndicationRequest(anyChar(), any());
         assertFalse(mDut.respondToDataPathRequest(transactionId, accept, ndpId, interfaceName,
                 appInfo, isOutOfBand, securityConfig, pubSubId, frameProtectionEnabled,
-		null, null));
+                null, null, null));
     }
 
     @Test
@@ -566,7 +566,7 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
                 .respondToDataPathIndicationRequest(anyChar(), any());
         assertFalse(mDut.respondToDataPathRequest(transactionId, accept, ndpId, interfaceName,
                 appInfo, isOutOfBand, securityConfig, pubSubId, frameProtectionEnabled,
-		null, null));
+                null, null, null));
     }
 
     @Test
@@ -1050,7 +1050,7 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
 
         assertTrue(mDut.initiateDataPath(transactionId, peerId, channelRequestType, channel, peer,
                 interfaceName, isOutOfBand, appInfo, securityConfig, pubSubId,
-                frameProtectionEnabled));
+                frameProtectionEnabled, null));
         ArgumentCaptor<NanInitiateDataPathRequest> captor =
                 ArgumentCaptor.forClass(NanInitiateDataPathRequest.class);
         verify(mMockSupplicantNanIface).initiateDataPathRequest(eq((char) transactionId),
@@ -1079,7 +1079,7 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
 
         assertTrue(mDut.respondToDataPathRequest(transactionId, accept, ndpId, interfaceName,
                 appInfo, isOutOfBand, securityConfig, pubSubId, frameProtectionEnabled,
-		null, null));
+                null, null, null));
         ArgumentCaptor<NanRespondToDataPathIndicationRequest> captor =
                 ArgumentCaptor.forClass(NanRespondToDataPathIndicationRequest.class);
         verify(mMockSupplicantNanIface).respondToDataPathIndicationRequest(

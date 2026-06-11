@@ -18,6 +18,7 @@ package com.android.server.wifi.aware;
 
 import static android.hardware.wifi.NanStatusCode.FOLLOWUP_TX_QUEUE_FULL;
 import static android.hardware.wifi.V1_0.NanRangingIndication.EGRESS_MET_MASK;
+import static android.net.wifi.ScanResult.CHANNEL_WIDTH_20MHZ;
 import static android.net.wifi.ScanResult.CHANNEL_WIDTH_80MHZ;
 import static android.net.wifi.WifiAvailableChannel.OP_MODE_WIFI_AWARE;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128;
@@ -1375,7 +1376,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
                 any(), eq(false), eq(true), eq(false), eq(false), eq(true),
-                eq(5220), anyInt());
+                eq(5745), anyInt());
         verify(mAwareMetricsMock).setIsAwareBandSupported(eq(WifiScanner.WIFI_BAND_5_GHZ_WITH_DFS),
                 eq(true));
         mDut.onConfigSuccessResponse(transactionId.getValue());
@@ -5021,7 +5022,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         // Verify the enhanced framework protection is enabled.
         inOrder.verify(mMockNative).respondToDataPathRequest(transactionId.capture(), eq(true),
                 eq(1), eq("aware_data0"), eq(new byte[0]), eq(false),
-                any(), any(), anyByte(), eq(true), any(), any());
+                any(), any(), anyByte(), eq(true), any(), any(), any());
         mDut.onRespondToDataPathSetupRequestResponse(transactionId.getValue(), true, 0);
         mMockLooper.dispatchAll();
         verify(mMockAwareDataPathStatemanager)
@@ -5179,7 +5180,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         // Verify the enhanced framework protection is enabled.
         inOrder.verify(mMockNative).respondToDataPathRequest(transactionId.capture(), eq(true),
                 eq(1), eq("aware_data0"), eq(new byte[0]), eq(false),
-                any(), any(), anyByte(), eq(true), any(), any());
+                any(), any(), anyByte(), eq(true), any(), any(), any());
         mDut.onRespondToDataPathSetupRequestResponse(transactionId.getValue(), true, 0);
         mMockLooper.dispatchAll();
         verify(mMockAwareDataPathStatemanager)
@@ -5347,7 +5348,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         // Verify the enhanced framework protection is enabled.
         inOrder.verify(mMockNative).initiateDataPath(transactionId.capture(), eq(peerId), eq(0),
                 eq(0), any(), eq("aware_data0"), eq(false), isNull(), any(), any(),
-                eq(subscribeId), eq(true));
+                eq(subscribeId), eq(true), any());
         mDut.onInitiateDataPathResponseSuccess(transactionId.getValue(), 1);
         mMockLooper.dispatchAll();
 
@@ -5496,7 +5497,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         // Verify the enhanced framework protection is enabled.
         inOrder.verify(mMockNative).initiateDataPath(transactionId.capture(), eq(peerId), eq(0),
                 eq(0), any(), eq("aware_data0"), eq(false), isNull(), any(), any(),
-                eq(subscribeId), eq(true));
+                eq(subscribeId), eq(true), any());
         mDut.onInitiateDataPathResponseSuccess(transactionId.getValue(), 1);
         mMockLooper.dispatchAll();
 
@@ -6748,7 +6749,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         // Verify the enhanced framework protection is enabled.
         inOrder.verify(mMockNative).respondToDataPathRequest(transactionId.capture(), eq(true),
                 eq(ndpId), eq("aware_data0"), eq(new byte[0]), eq(false),
-                any(), any(), anyByte(), eq(true), any(), any());
+                any(), any(), anyByte(), eq(true), any(), any(), any());
         mDut.onRespondToDataPathSetupRequestResponse(transactionId.getValue(), true, 0);
         mMockLooper.dispatchAll();
         verify(mMockAwareDataPathStatemanager, never())
@@ -6803,7 +6804,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNative).respondToDataPathRequest(transactionId.capture(), eq(false),
                 eq(ndpId), eq("aware_data0"), eq(new byte[0]), eq(false),
-                any(), any(), anyByte(), eq(true), any(), any());
+                any(), any(), anyByte(), eq(true), any(), any(), any());
         mDut.onRespondToDataPathSetupRequestResponse(transactionId.getValue(), false, 0);
         mMockLooper.dispatchAll();
         verify(mMockAwareDataPathStatemanager, never())
@@ -6976,7 +6977,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         // Verify the enhanced framework protection is enabled.
         inOrder.verify(mMockNative).initiateDataPath(transactionId.capture(), eq(peerId), anyInt(),
                 anyInt(), any(), eq("aware_data0"), eq(false), isNull(), any(), any(),
-                eq(subscribeId), eq(true));
+                eq(subscribeId), eq(true), any());
         mDut.onInitiateDataPathResponseSuccess(transactionId.getValue(), ndpId);
         mMockLooper.dispatchAll();
 
@@ -7005,7 +7006,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         // Verify the enhanced framework protection is enabled.
         inOrder.verify(mMockNative).initiateDataPath(transactionId.capture(), eq(peerId), anyInt(),
                 anyInt(), any(), eq("aware_data0"), eq(false), isNull(), any(), any(),
-                eq(subscribeId), eq(true));
+                eq(subscribeId), eq(true), any());
         mDut.onInitiateDataPathResponseSuccess(transactionId.getValue(), ndpId + 1);
         mMockLooper.dispatchAll();
 
@@ -7275,6 +7276,210 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         assertFalse(mDut.isDeviceAttached());
         validateInternalClientInfoCleanedUp(clientId);
+    }
+
+    @Test
+    public void testStaConnectionStateChangedUpdatesSchedule() throws Exception {
+        final int clientId = 1005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        final byte subscribeId = 15;
+        final int peerId = 20;
+        final byte[] peerMac = HexEncoding.decode("060708090A0B".toCharArray(), false);
+
+        ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
+        SubscribeConfig subscribeConfig = new SubscribeConfig.Builder().build();
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+        IWifiAwareDiscoverySessionCallback mockSessionCallback = mock(
+                IWifiAwareDiscoverySessionCallback.class);
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        ArgumentCaptor<Integer> sessionIdCapture = ArgumentCaptor.forClass(Integer.class);
+        ArgumentCaptor<Integer> peerIdCaptor = ArgumentCaptor.forClass(Integer.class);
+
+        // Mock usable channels to include 2412 (STA) and 5745 (Social)
+        when(mWifiNative.getUsableChannels(WifiScanner.WIFI_BAND_BOTH_WITH_DFS,
+                OP_MODE_WIFI_AWARE, WifiAvailableChannel.FILTER_REGULATORY))
+                .thenReturn(List.of(
+                        new WifiAvailableChannel(2412, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                                CHANNEL_WIDTH_20MHZ),
+                        new WifiAvailableChannel(5745, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                                CHANNEL_WIDTH_20MHZ)));
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        // Trigger country code change to update usable channels in AwareScheduleManager
+        if (SdkLevel.isAtLeastT()) {
+            mActiveCountryCodeChangedCallback.onActiveCountryCodeChanged("US");
+            mMockLooper.dispatchAll();
+        }
+
+        // 1. Connect
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).enableAndConfigure(transactionId.capture(), eq(configRequest),
+                eq(true), eq(true), eq(false), eq(false), eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+        mDut.onClusterChangeNotification(IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED,
+                CLUSTER_ID);
+        mMockLooper.dispatchAll();
+
+        // 2. Subscribe to get a session
+        mDut.subscribe(clientId, subscribeConfig, mockSessionCallback);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).subscribe(transactionId.capture(), eq((byte) 0),
+                eq(subscribeConfig), isNull());
+        mDut.onSessionConfigSuccessResponse(transactionId.getValue(), false, subscribeId);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onSessionStarted(sessionIdCapture.capture());
+        int sessionId = sessionIdCapture.getValue();
+
+        // 3. Match peer to get a peerId
+        mDut.onMatchNotification(subscribeId, peerId, peerMac, null, null, 0, 0, null, 0, null,
+                null, null, null);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onMatch(peerIdCaptor.capture(), isNull(), isNull(), anyInt(),
+                isNull(), isNull(), isNull(), isNull());
+
+        // 4. Trigger STA connection change to 2.4GHz (2412)
+        mStateChangeCallback.onStaConnectionStateChanged(true, 2412);
+        mMockLooper.dispatchAll();
+
+        // 5. Initiate data path
+        WifiAwareDataPathSecurityConfig config = new WifiAwareDataPathSecurityConfig(
+                WIFI_AWARE_CIPHER_SUITE_NCS_SK_128, null, null, null);
+        WifiAwareNetworkSpecifier ns = new WifiAwareNetworkSpecifier(NETWORK_SPECIFIER_TYPE_IB,
+                WIFI_AWARE_DATA_PATH_ROLE_INITIATOR, clientId, sessionId,
+                peerIdCaptor.getValue(), null, 0, -1, 0, false, config);
+        mDut.initiateDataPathSetup(ns, peerIdCaptor.getValue(), 0, 0, peerMac,
+                "aware_data0", false, null, clientId, sessionId, null);
+        mMockLooper.dispatchAll();
+
+        // 6. Verify initiateDataPath is called with a schedule containing the STA frequency
+        ArgumentCaptor<NDLSchedule[]> schedulesCaptor =
+                ArgumentCaptor.forClass(NDLSchedule[].class);
+        verify(mMockNative).initiateDataPath(anyShort(), eq(peerId), anyInt(),
+                anyInt(), any(), eq("aware_data0"), eq(false), isNull(), any(), any(),
+                eq(subscribeId), eq(false), schedulesCaptor.capture());
+
+        NDLSchedule[] schedules = schedulesCaptor.getValue();
+        assertNotNull(schedules);
+        assertEquals(1, schedules.length);
+        assertEquals(1, schedules[0].mMapId);
+        assertNotNull(schedules[0].mCommittedSchedules);
+        assertEquals(1, schedules[0].mCommittedSchedules.length); // Only 5745
+        assertEquals(5745, schedules[0].mCommittedSchedules[0].mChannelFrequency);
+
+        assertNotNull(schedules[0].mPotentialSchedules);
+        assertEquals(1, schedules[0].mPotentialSchedules.length);
+        assertEquals(2412, schedules[0].mPotentialSchedules[0].mChannelFrequency);
+    }
+
+    @Test
+    public void testStaConnectionStateChangedClearsSchedule() throws Exception {
+        final int clientId = 1005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        final byte subscribeId = 15;
+        final int peerId = 20;
+        final byte[] peerMac = HexEncoding.decode("060708090A0B".toCharArray(), false);
+
+        ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
+        SubscribeConfig subscribeConfig = new SubscribeConfig.Builder().build();
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+        IWifiAwareDiscoverySessionCallback mockSessionCallback = mock(
+                IWifiAwareDiscoverySessionCallback.class);
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        ArgumentCaptor<Integer> sessionIdCapture = ArgumentCaptor.forClass(Integer.class);
+        ArgumentCaptor<Integer> peerIdCaptor = ArgumentCaptor.forClass(Integer.class);
+
+        // Mock usable channels to include 2412 (STA) and 5745 (Social)
+        when(mWifiNative.getUsableChannels(WifiScanner.WIFI_BAND_BOTH_WITH_DFS,
+                OP_MODE_WIFI_AWARE, WifiAvailableChannel.FILTER_REGULATORY))
+                .thenReturn(List.of(
+                        new WifiAvailableChannel(2412, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                                CHANNEL_WIDTH_20MHZ),
+                        new WifiAvailableChannel(5745, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                                CHANNEL_WIDTH_20MHZ)));
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        // Trigger country code change to update usable channels in AwareScheduleManager
+        if (SdkLevel.isAtLeastT()) {
+            mActiveCountryCodeChangedCallback.onActiveCountryCodeChanged("US");
+            mMockLooper.dispatchAll();
+        }
+
+        // 1. Connect
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).enableAndConfigure(transactionId.capture(), eq(configRequest),
+                eq(true), eq(true), eq(false), eq(false), eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+        mDut.onClusterChangeNotification(IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED,
+                CLUSTER_ID);
+        mMockLooper.dispatchAll();
+
+        // 2. Subscribe to get a session
+        mDut.subscribe(clientId, subscribeConfig, mockSessionCallback);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).subscribe(transactionId.capture(), eq((byte) 0),
+                eq(subscribeConfig), isNull());
+        mDut.onSessionConfigSuccessResponse(transactionId.getValue(), false, subscribeId);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onSessionStarted(sessionIdCapture.capture());
+        int sessionId = sessionIdCapture.getValue();
+
+        // 3. Match peer to get a peerId
+        mDut.onMatchNotification(subscribeId, peerId, peerMac, null, null, 0, 0, null, 0, null,
+                null, null, null);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onMatch(peerIdCaptor.capture(), isNull(), isNull(), anyInt(),
+                isNull(), isNull(), isNull(), isNull());
+
+        // 4. Trigger STA connection change to 2.4GHz (2412) and then disconnect (0)
+        mStateChangeCallback.onStaConnectionStateChanged(true, 2412);
+        mMockLooper.dispatchAll();
+        mStateChangeCallback.onStaConnectionStateChanged(false, 0);
+        mMockLooper.dispatchAll();
+
+        // 5. Initiate data path
+        WifiAwareDataPathSecurityConfig config = new WifiAwareDataPathSecurityConfig(
+                WIFI_AWARE_CIPHER_SUITE_NCS_SK_128, null, null, null);
+        WifiAwareNetworkSpecifier ns = new WifiAwareNetworkSpecifier(NETWORK_SPECIFIER_TYPE_IB,
+                WIFI_AWARE_DATA_PATH_ROLE_INITIATOR, clientId, sessionId,
+                peerIdCaptor.getValue(), null, 0, -1, 0, false, config);
+        mDut.initiateDataPathSetup(ns, peerIdCaptor.getValue(), 0, 0, peerMac,
+                "aware_data0", false, null, clientId, sessionId, null);
+        mMockLooper.dispatchAll();
+
+        // 6. Verify initiateDataPath is called with a schedule NOT containing the STA frequency
+        ArgumentCaptor<NDLSchedule[]> schedulesCaptor =
+                ArgumentCaptor.forClass(NDLSchedule[].class);
+        verify(mMockNative).initiateDataPath(anyShort(), eq(peerId), anyInt(),
+                anyInt(), any(), eq("aware_data0"), eq(false), isNull(), any(), any(),
+                eq(subscribeId), eq(false), schedulesCaptor.capture());
+
+        NDLSchedule[] schedules = schedulesCaptor.getValue();
+        assertNotNull(schedules);
+        assertEquals(1, schedules.length);
+        assertEquals(1, schedules[0].mMapId);
+        assertNotNull(schedules[0].mCommittedSchedules);
+        assertEquals(1, schedules[0].mCommittedSchedules.length); // Only 5745 (social)
+
+        // Verify none of the committed schedules has 2412
+        for (ScheduleBitmap bitmap : schedules[0].mCommittedSchedules) {
+            assertNotEquals(2412, bitmap.mChannelFrequency);
+        }
     }
 
     @Test

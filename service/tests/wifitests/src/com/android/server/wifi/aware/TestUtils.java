@@ -108,7 +108,7 @@ public class TestUtils {
                 int channel, byte[] peer, String interfaceName,
                 boolean isOutOfBand, byte[] appInfo, Capabilities capabilities,
                 WifiAwareDataPathSecurityConfig securityConfig, byte pubSubId,
-                boolean frameProtectionEnabled) {
+                boolean frameProtectionEnabled, NDLSchedule[] schedules) {
             addTransactionId(transactionId);
             return true;
         }
@@ -117,7 +117,8 @@ public class TestUtils {
                 String interfaceName, byte[] appInfo,
                 boolean isOutOfBand, Capabilities capabilities,
                 WifiAwareDataPathSecurityConfig securityConfig, byte pubSubId,
-                boolean frameProtectionEnabled, byte[] peerMac, byte[] ndiInitMac) {
+                boolean frameProtectionEnabled, byte[] peerMac, byte[] ndiInitMac,
+                NDLSchedule[] schedules) {
             addTransactionId(transactionId);
             return true;
         }
