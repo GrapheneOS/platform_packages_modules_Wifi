@@ -157,10 +157,12 @@ import android.net.wifi.BlockingOption;
 import android.net.wifi.CoexUnsafeChannel;
 import android.net.wifi.IActionListener;
 import android.net.wifi.IBooleanListener;
+import android.net.wifi.IBooleanListenerWithFailure;
 import android.net.wifi.IByteArrayListener;
 import android.net.wifi.ICoexCallback;
 import android.net.wifi.IDppCallback;
 import android.net.wifi.IIntegerListener;
+import android.net.wifi.IIntegerListenerWithFailure;
 import android.net.wifi.IInterfaceCreationInfoCallback;
 import android.net.wifi.ILastCallerListener;
 import android.net.wifi.IListListener;
@@ -187,6 +189,7 @@ import android.net.wifi.ITrafficStateCallback;
 import android.net.wifi.ITwtCallback;
 import android.net.wifi.ITwtCapabilitiesListener;
 import android.net.wifi.ITwtStatsListener;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiBandsListener;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.IWifiLowLatencyLockListener;
@@ -14667,5 +14670,583 @@ public class WifiServiceImplTest extends WifiBaseTest {
 
         verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
         verify(mClientModeManager, never()).querySignalPoll(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters throws a SecurityException when the caller does
+     * not have the NETWORK_SETTINGS or NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryTxPacketCountersThrowsSecurityExceptionOnMissingPermissions() {
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.queryTxPacketCounters(callback));
+        verify(mClientModeManager, never()).queryTxPacketCounters(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETTINGS permission.
+     */
+    @Test
+    public void testQueryTxPacketCountersSucceedsWithNetworkSettings() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mWifiServiceImpl.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryTxPacketCounters(eq(callback));
+    }
+
+    /**
+     * Verify that queryTxPacketCounters throws a NullPointerException when the
+     * callback is null.
+     */
+    @Test
+    public void testQueryTxPacketCountersThrowsNullPointerExceptionOnNullCallback() {
+        assertThrows(NullPointerException.class,
+                () -> mWifiServiceImpl.queryTxPacketCounters(null));
+    }
+
+    /**
+     * Verify that queryTxPacketCounters fails with ERROR_WIFI_DISABLED when Wi-Fi is
+     * disabled.
+     */
+    @Test
+    public void testQueryTxPacketCountersFailsWhenWifiDisabled() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mWifiServiceImpl.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(mClientModeManager, never()).queryTxPacketCounters(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryTxPacketCountersSucceedsWithNetworkSetupWizard() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mWifiServiceImpl.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryTxPacketCounters(eq(callback));
+    }
+
+    /**
+     * Verify that queryTxPacketCounters handles RemoteException when calling onFailure
+     * due to Wi-Fi disabled.
+     */
+    @Test
+    public void testQueryTxPacketCountersHandlesRemoteExceptionOnWifiDisabled() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mWifiServiceImpl.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+    }
+
+    /**
+     * Verify that queryChannelWidthSupported throws a SecurityException when the caller does
+     * not have the NETWORK_SETTINGS or NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryChannelWidthSupportedThrowsSecurityExceptionOnMissingPermissions() {
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.queryChannelWidthSupported(
+                        ScanResult.CHANNEL_WIDTH_160MHZ, callback));
+        verify(mClientModeManager, never()).queryChannelWidthSupported(anyInt(), any());
+    }
+
+    /**
+     * Verify that queryChannelWidthSupported succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETTINGS permission.
+     */
+    @Test
+    public void testQueryChannelWidthSupportedSucceedsWithNetworkSettings() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        mWifiServiceImpl.queryChannelWidthSupported(
+                ScanResult.CHANNEL_WIDTH_160MHZ, callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryChannelWidthSupported(
+                eq(ScanResult.CHANNEL_WIDTH_160MHZ), eq(callback));
+    }
+
+    /**
+     * Verify that queryChannelWidthSupported throws a NullPointerException when the
+     * callback is null.
+     */
+    @Test
+    public void testQueryChannelWidthSupportedThrowsNullPointerExceptionOnNullCallback() {
+        assertThrows(NullPointerException.class,
+                () -> mWifiServiceImpl.queryChannelWidthSupported(
+                        ScanResult.CHANNEL_WIDTH_160MHZ, null));
+    }
+
+    /**
+     * Verify that queryChannelWidthSupported fails with ERROR_WIFI_DISABLED when Wi-Fi is
+     * disabled.
+     */
+    @Test
+    public void testQueryChannelWidthSupportedFailsWhenWifiDisabled() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        mWifiServiceImpl.queryChannelWidthSupported(
+                ScanResult.CHANNEL_WIDTH_160MHZ, callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(
+                WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(mClientModeManager, never()).queryChannelWidthSupported(anyInt(), any());
+    }
+
+    /**
+     * Verify that queryChannelWidthSupported succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryChannelWidthSupportedSucceedsWithNetworkSetupWizard() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        mWifiServiceImpl.queryChannelWidthSupported(
+                ScanResult.CHANNEL_WIDTH_160MHZ, callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryChannelWidthSupported(
+                eq(ScanResult.CHANNEL_WIDTH_160MHZ), eq(callback));
+    }
+
+    /**
+     * Verify that queryChannelWidthSupported handles RemoteException when calling onFailure
+     * due to Wi-Fi disabled.
+     */
+    @Test
+    public void testQueryChannelWidthSupportedHandlesRemoteExceptionOnWifiDisabled()
+            throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mWifiServiceImpl.queryChannelWidthSupported(
+                ScanResult.CHANNEL_WIDTH_160MHZ, callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+    }
+
+    /**
+     * Verify that queryMaxNumberTxSpatialStreams throws a SecurityException when the caller does
+     * not have the NETWORK_SETTINGS or NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreamsThrowsSecurityExceptionOnMissingPermissions() {
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.queryMaxNumberTxSpatialStreams(callback));
+        verify(mClientModeManager, never()).queryMaxNumberTxSpatialStreams(any());
+    }
+
+    /**
+     * Verify that queryMaxNumberTxSpatialStreams succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETTINGS permission.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreamsSucceedsWithNetworkSettings() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberTxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryMaxNumberTxSpatialStreams(eq(callback));
+    }
+
+    /**
+     * Verify that queryMaxNumberTxSpatialStreams throws a NullPointerException when the
+     * callback is null.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreamsThrowsNullPointerExceptionOnNullCallback() {
+        assertThrows(NullPointerException.class,
+                () -> mWifiServiceImpl.queryMaxNumberTxSpatialStreams(null));
+    }
+
+    /**
+     * Verify that queryMaxNumberTxSpatialStreams fails with ERROR_WIFI_DISABLED when Wi-Fi is
+     * disabled.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreamsFailsWhenWifiDisabled() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberTxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(
+                WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(mClientModeManager, never()).queryMaxNumberTxSpatialStreams(any());
+    }
+
+    /**
+     * Verify that queryMaxNumberTxSpatialStreams succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreamsSucceedsWithNetworkSetupWizard()
+            throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberTxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryMaxNumberTxSpatialStreams(eq(callback));
+    }
+
+    /**
+     * Verify that queryMaxNumberTxSpatialStreams handles RemoteException when calling onFailure
+     * due to Wi-Fi disabled.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreamsHandlesRemoteExceptionOnWifiDisabled()
+            throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mWifiServiceImpl.queryMaxNumberTxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+    }
+
+    /**
+     * Verify that queryMaxNumberRxSpatialStreams throws a SecurityException when the caller does
+     * not have the NETWORK_SETTINGS or NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreamsThrowsSecurityExceptionOnMissingPermissions() {
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.queryMaxNumberRxSpatialStreams(callback));
+        verify(mClientModeManager, never()).queryMaxNumberRxSpatialStreams(any());
+    }
+
+    /**
+     * Verify that queryMaxNumberRxSpatialStreams succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETTINGS permission.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreamsSucceedsWithNetworkSettings() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberRxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryMaxNumberRxSpatialStreams(eq(callback));
+    }
+
+    /**
+     * Verify that queryMaxNumberRxSpatialStreams throws a NullPointerException when the
+     * callback is null.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreamsThrowsNullPointerExceptionOnNullCallback() {
+        assertThrows(NullPointerException.class,
+                () -> mWifiServiceImpl.queryMaxNumberRxSpatialStreams(null));
+    }
+
+    /**
+     * Verify that queryMaxNumberRxSpatialStreams fails with ERROR_WIFI_DISABLED when Wi-Fi is
+     * disabled.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreamsFailsWhenWifiDisabled() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberRxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(
+                WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(mClientModeManager, never()).queryMaxNumberRxSpatialStreams(any());
+    }
+
+    /**
+     * Verify that queryMaxNumberRxSpatialStreams succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreamsSucceedsWithNetworkSetupWizard()
+            throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberRxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryMaxNumberRxSpatialStreams(eq(callback));
+    }
+
+    /**
+     * Verify that queryMaxNumberRxSpatialStreams handles RemoteException when calling onFailure
+     * due to Wi-Fi disabled.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreamsHandlesRemoteExceptionOnWifiDisabled()
+            throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mWifiServiceImpl.queryMaxNumberRxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+    }
+
+    /**
+     * Verify that queryMaxNumberAkms throws a SecurityException when the caller does
+     * not have the NETWORK_SETTINGS or NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryMaxNumberAkmsThrowsSecurityExceptionOnMissingPermissions() {
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.queryMaxNumberAkms(callback));
+        verify(mClientModeManager, never()).queryMaxNumberAkms(any());
+    }
+
+    /**
+     * Verify that queryMaxNumberAkms succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETTINGS permission.
+     */
+    @Test
+    public void testQueryMaxNumberAkmsSucceedsWithNetworkSettings() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberAkms(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryMaxNumberAkms(eq(callback));
+    }
+
+    /**
+     * Verify that queryMaxNumberAkms throws a NullPointerException when the
+     * callback is null.
+     */
+    @Test
+    public void testQueryMaxNumberAkmsThrowsNullPointerExceptionOnNullCallback() {
+        assertThrows(NullPointerException.class,
+                () -> mWifiServiceImpl.queryMaxNumberAkms(null));
+    }
+
+    /**
+     * Verify that queryMaxNumberAkms fails with ERROR_WIFI_DISABLED when Wi-Fi is
+     * disabled.
+     */
+    @Test
+    public void testQueryMaxNumberAkmsFailsWhenWifiDisabled() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberAkms(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(
+                WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        verify(mClientModeManager, never()).queryMaxNumberAkms(any());
+    }
+
+    /**
+     * Verify that queryMaxNumberAkms succeeds and routes to primary manager when the
+     * caller holds the NETWORK_SETUP_WIZARD permission.
+     */
+    @Test
+    public void testQueryMaxNumberAkmsSucceedsWithNetworkSetupWizard() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_ENABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETUP_WIZARD))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        mWifiServiceImpl.queryMaxNumberAkms(callback);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).queryMaxNumberAkms(eq(callback));
+    }
+
+    /**
+     * Verify that queryMaxNumberAkms handles RemoteException when calling onFailure
+     * due to Wi-Fi disabled.
+     */
+    @Test
+    public void testQueryMaxNumberAkmsHandlesRemoteExceptionOnWifiDisabled() throws Exception {
+        when(mActiveModeWarden.getWifiState()).thenReturn(WIFI_STATE_DISABLED);
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mWifiServiceImpl.queryMaxNumberAkms(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
     }
 }

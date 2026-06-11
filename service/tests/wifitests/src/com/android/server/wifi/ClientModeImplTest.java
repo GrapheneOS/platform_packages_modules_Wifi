@@ -71,6 +71,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -128,11 +129,15 @@ import android.net.vcn.VcnManager;
 import android.net.vcn.VcnNetworkPolicyResult;
 import android.net.wifi.BlockingOption;
 import android.net.wifi.IActionListener;
+import android.net.wifi.IBooleanListenerWithFailure;
+import android.net.wifi.IIntegerListenerWithFailure;
 import android.net.wifi.ISignalPollCallback;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
 import android.net.wifi.SupplicantState;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiConfiguration.KeyMgmt;
 import android.net.wifi.WifiContext;
@@ -158,6 +163,7 @@ import android.os.Looper;
 import android.os.Messenger;
 import android.os.PowerManager;
 import android.os.Process;
+import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.test.TestLooper;
 import android.provider.Settings;
@@ -12877,5 +12883,382 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
         verify(callback, never()).onResult(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters triggers FAILURE with ERROR_NOT_CONNECTED
+     * when ClientModeImpl is in the DisconnectedState.
+     */
+    @Test
+    public void testQueryTxPacketCounters_disconnected_expectFailure() throws Exception {
+        // CMI is disconnected by default (or we trigger disconnect first to be safe)
+        mCmi.sendMessage(ClientModeImpl.CMD_DISCONNECT, StaEvent.DISCONNECT_GENERIC);
+        mLooper.dispatchAll();
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+        verify(callback, never()).onResult(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters queries WifiNative and triggers onResult with valid results
+     * when ClientModeImpl is in a ConnectedState.
+     */
+    @Test
+    public void testQueryTxPacketCounters_connected_expectSuccess() throws Exception {
+        connect();
+        reset(mWifiNative); // Clear setup WifiNative calls
+
+        TxPacketCounters wifiNativeResults = new TxPacketCounters(500, 10);
+        when(mWifiNative.getTxPacketCounters(eq(WIFI_IFACE_NAME))).thenReturn(wifiNativeResults);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        // Verify mWifiNative.getTxPacketCounters was invoked
+        verify(mWifiNative, times(1)).getTxPacketCounters(eq(WIFI_IFACE_NAME));
+
+        // Capture the result passed to the callback
+        ArgumentCaptor<TxPacketCounters> resultCaptor =
+                ArgumentCaptor.forClass(TxPacketCounters.class);
+        verify(callback).onResult(resultCaptor.capture());
+        verify(callback, never()).onFailure(anyInt());
+
+        TxPacketCounters frameworkResults = resultCaptor.getValue();
+        assertNotNull(frameworkResults);
+        assertEquals(500, frameworkResults.getTxPacketSucceeded());
+        assertEquals(10, frameworkResults.getTxPacketFailed());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters triggers FAILURE with ERROR_UNKNOWN
+     * when ClientModeImpl is in a ConnectedState but WifiNative getTxPacketCounters fails.
+     */
+    @Test
+    public void testQueryTxPacketCounters_connected_wifiNativeFailure_expectFailure()
+            throws Exception {
+        connect();
+        reset(mWifiNative); // Clear setup WifiNative calls
+
+        // Mock WifiNative to return null (failure)
+        when(mWifiNative.getTxPacketCounters(eq(WIFI_IFACE_NAME))).thenReturn(null);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        // Verify mWifiNative.getTxPacketCounters was invoked
+        verify(mWifiNative, times(1)).getTxPacketCounters(eq(WIFI_IFACE_NAME));
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+        verify(callback, never()).onResult(any());
+    }
+
+    /**
+     * Verify that queryTxPacketCounters handles RemoteException when callback.onFailure fails.
+     */
+    @Test
+    public void testQueryTxPacketCounters_disconnected_remoteException_expectNoCrash()
+            throws Exception {
+        mCmi.sendMessage(ClientModeImpl.CMD_DISCONNECT, StaEvent.DISCONNECT_GENERIC);
+        mLooper.dispatchAll();
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+    }
+
+    /**
+     * Verify that queryTxPacketCounters handles RemoteException when callback.onResult fails.
+     */
+    @Test
+    public void testQueryTxPacketCounters_connected_remoteException_expectNoCrash()
+            throws Exception {
+        connect();
+        reset(mWifiNative);
+
+        TxPacketCounters wifiNativeResults = new TxPacketCounters(500, 10);
+        when(mWifiNative.getTxPacketCounters(eq(WIFI_IFACE_NAME))).thenReturn(wifiNativeResults);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        doThrow(new RemoteException()).when(callback).onResult(any());
+
+        // Should not crash
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(eq(wifiNativeResults));
+    }
+
+    /**
+     * Verify that queryTxPacketCounters handles RemoteException when callback.onFailure fails
+     * in connected state (wifiNative failure).
+     */
+    @Test
+    public void testQueryTxPacketCounters_connected_wifiNativeFail_remoteException_expectNoCrash()
+            throws Exception {
+        connect();
+        reset(mWifiNative);
+
+        // Mock WifiNative to return null (failure)
+        when(mWifiNative.getTxPacketCounters(eq(WIFI_IFACE_NAME))).thenReturn(null);
+
+        ITxPacketCountersCallback callback = mock(ITxPacketCountersCallback.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mCmi.queryTxPacketCounters(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+    }
+
+    /*
+     * Verify that queryChannelWidthSupported queries WifiNative capabilities
+     * and triggers onResult.
+     */
+    @Test
+    public void testQueryChannelWidthSupported_success() throws Exception {
+        when(mDeviceWiphyCapabilities.isChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ))
+                .thenReturn(true);
+
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        mCmi.queryChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ, callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(true);
+        verify(callback, never()).onFailure(anyInt());
+    }
+
+    /**
+     * Verify that queryChannelWidthSupported triggers onFailure(ERROR_UNKNOWN)
+     * when capabilities are null.
+     */
+    @Test
+    public void testQueryChannelWidthSupported_nullCapabilities_expectFailure() throws Exception {
+        when(mWifiNative.getDeviceWiphyCapabilities(any(), anyBoolean())).thenReturn(null);
+
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        mCmi.queryChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ, callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+        verify(callback, never()).onResult(anyBoolean());
+    }
+
+    /**
+     * Verify that queryMaxNumberTxSpatialStreams queries WifiNative capabilities and triggers
+     * onResult.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreams_success() throws Exception {
+        when(mDeviceWiphyCapabilities.getMaxNumberTxSpatialStreams()).thenReturn(2);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        mCmi.queryMaxNumberTxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(2);
+        verify(callback, never()).onFailure(anyInt());
+    }
+
+    /**
+     * Verify that queryMaxNumberTxSpatialStreams triggers onFailure(ERROR_UNKNOWN) when
+     * capabilities are null.
+     */
+    @Test
+    public void testQueryMaxNumberTxSpatialStreams_nullCapabilities_expectFailure()
+            throws Exception {
+        when(mWifiNative.getDeviceWiphyCapabilities(any(), anyBoolean())).thenReturn(null);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        mCmi.queryMaxNumberTxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(
+                WifiManager.CALLBACK_ERROR_UNKNOWN);
+        verify(callback, never()).onResult(anyInt());
+    }
+
+    /**
+     * Verify that queryMaxNumberRxSpatialStreams queries WifiNative capabilities and triggers
+     * onResult.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreams_success() throws Exception {
+        when(mDeviceWiphyCapabilities.getMaxNumberRxSpatialStreams()).thenReturn(2);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        mCmi.queryMaxNumberRxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(2);
+        verify(callback, never()).onFailure(anyInt());
+    }
+
+    /**
+     * Verify that queryMaxNumberRxSpatialStreams triggers onFailure(ERROR_UNKNOWN) when
+     * capabilities are null.
+     */
+    @Test
+    public void testQueryMaxNumberRxSpatialStreams_nullCapabilities_expectFailure()
+            throws Exception {
+        when(mWifiNative.getDeviceWiphyCapabilities(any(), anyBoolean())).thenReturn(null);
+
+        IIntegerListenerWithFailure callback =
+                mock(IIntegerListenerWithFailure.class);
+        mCmi.queryMaxNumberRxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(
+                WifiManager.CALLBACK_ERROR_UNKNOWN);
+        verify(callback, never()).onResult(anyInt());
+    }
+
+    /**
+     * Verify that queryMaxNumberAkms queries WifiNative capabilities and triggers onResult.
+     */
+    @Test
+    public void testQueryMaxNumberAkms_success() throws Exception {
+        when(mDeviceWiphyCapabilities.getMaxNumberAkms()).thenReturn(3);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        mCmi.queryMaxNumberAkms(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(3);
+        verify(callback, never()).onFailure(anyInt());
+    }
+
+    /**
+     * Verify that queryMaxNumberAkms triggers onFailure(ERROR_UNKNOWN) when capabilities are null.
+     */
+    @Test
+    public void testQueryMaxNumberAkms_nullCapabilities_expectFailure() throws Exception {
+        when(mWifiNative.getDeviceWiphyCapabilities(any(), anyBoolean())).thenReturn(null);
+
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        mCmi.queryMaxNumberAkms(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+        verify(callback, never()).onResult(anyInt());
+    }
+
+    @Test
+    public void testQueryChannelWidthSupported_RemoteExceptionOnResult() throws Exception {
+        when(mDeviceWiphyCapabilities.isChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ))
+                .thenReturn(true);
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onResult(anyBoolean());
+
+        // Should not crash
+        mCmi.queryChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ, callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(true);
+    }
+
+    @Test
+    public void testQueryChannelWidthSupported_RemoteExceptionOnFailure() throws Exception {
+        when(mWifiNative.getDeviceWiphyCapabilities(any(), anyBoolean())).thenReturn(null);
+        IBooleanListenerWithFailure callback = mock(IBooleanListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mCmi.queryChannelWidthSupported(ScanResult.CHANNEL_WIDTH_160MHZ, callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+    }
+
+    @Test
+    public void testQueryMaxNumberTxSpatialStreams_RemoteExceptionOnResult() throws Exception {
+        when(mDeviceWiphyCapabilities.getMaxNumberTxSpatialStreams()).thenReturn(2);
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onResult(anyInt());
+
+        // Should not crash
+        mCmi.queryMaxNumberTxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(2);
+    }
+
+    @Test
+    public void testQueryMaxNumberTxSpatialStreams_RemoteExceptionOnFailure() throws Exception {
+        when(mWifiNative.getDeviceWiphyCapabilities(any(), anyBoolean())).thenReturn(null);
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mCmi.queryMaxNumberTxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+    }
+
+    @Test
+    public void testQueryMaxNumberRxSpatialStreams_RemoteExceptionOnResult() throws Exception {
+        when(mDeviceWiphyCapabilities.getMaxNumberRxSpatialStreams()).thenReturn(2);
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onResult(anyInt());
+
+        // Should not crash
+        mCmi.queryMaxNumberRxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(2);
+    }
+
+    @Test
+    public void testQueryMaxNumberRxSpatialStreams_RemoteExceptionOnFailure() throws Exception {
+        when(mWifiNative.getDeviceWiphyCapabilities(any(), anyBoolean())).thenReturn(null);
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mCmi.queryMaxNumberRxSpatialStreams(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+    }
+
+    @Test
+    public void testQueryMaxNumberAkms_RemoteExceptionOnResult() throws Exception {
+        when(mDeviceWiphyCapabilities.getMaxNumberAkms()).thenReturn(3);
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onResult(anyInt());
+
+        // Should not crash
+        mCmi.queryMaxNumberAkms(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onResult(3);
+    }
+
+    @Test
+    public void testQueryMaxNumberAkms_RemoteExceptionOnFailure() throws Exception {
+        when(mWifiNative.getDeviceWiphyCapabilities(any(), anyBoolean())).thenReturn(null);
+        IIntegerListenerWithFailure callback = mock(IIntegerListenerWithFailure.class);
+        doThrow(new RemoteException()).when(callback).onFailure(anyInt());
+
+        // Should not crash
+        mCmi.queryMaxNumberAkms(callback);
+        mLooper.dispatchAll();
+
+        verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
     }
 }

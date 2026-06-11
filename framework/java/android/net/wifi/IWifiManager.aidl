@@ -24,10 +24,12 @@ import android.net.wifi.BlockingOption;
 import android.net.wifi.CoexUnsafeChannel;
 import android.net.wifi.IActionListener;
 import android.net.wifi.IBooleanListener;
+import android.net.wifi.IBooleanListenerWithFailure;
 import android.net.wifi.IByteArrayListener;
 import android.net.wifi.ICoexCallback;
 import android.net.wifi.IDppCallback;
 import android.net.wifi.IIntegerListener;
+import android.net.wifi.IIntegerListenerWithFailure;
 import android.net.wifi.IInterfaceCreationInfoCallback;
 import android.net.wifi.ILastCallerListener;
 import android.net.wifi.IListListener;
@@ -54,6 +56,7 @@ import android.net.wifi.ITrafficStateCallback;
 import android.net.wifi.ITwtCallback;
 import android.net.wifi.ITwtCapabilitiesListener;
 import android.net.wifi.ITwtStatsListener;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiBandsListener;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.IWifiLowLatencyLockListener;
@@ -591,4 +594,10 @@ interface IWifiManager {
     void getSupportedInterfaceNames(in IListListener listener);
 
     void querySignalPoll(in ISignalPollCallback callback);
+
+    void queryTxPacketCounters(in ITxPacketCountersCallback callback);
+    void queryChannelWidthSupported(int channelWidth, in IBooleanListenerWithFailure callback);
+    void queryMaxNumberTxSpatialStreams(in IIntegerListenerWithFailure callback);
+    void queryMaxNumberRxSpatialStreams(in IIntegerListenerWithFailure callback);
+    void queryMaxNumberAkms(in IIntegerListenerWithFailure callback);
 }
