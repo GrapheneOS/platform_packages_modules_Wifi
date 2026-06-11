@@ -17,8 +17,6 @@
 package com.android.server.wifi;
 
 import static com.google.common.truth.Truth.assertThat;
-import static com.android.server.wifi.WifiDataStallHelper.DEFAULT_CCA_LEVEL_2G;
-import static com.android.server.wifi.WifiDataStallHelper.DEFAULT_CCA_LEVEL_ABOVE_2G;
 import static com.android.server.wifi.util.InformationElementUtil.BssLoad.CHANNEL_UTILIZATION_SCALE;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -115,60 +113,48 @@ public class WifiDataStallHelperTest extends WifiBaseTest {
     }
 
     @Test
-    public void getCcaLevel_validUtilizationRatio() {
+    public void getChannelUtilization_validUtilizationRatio() {
         WifiLinkLayerStats newStats = createTestStats(100, 1000);
-        int expectedCcaLevel = 50;
+        int ccaLevel = 77; // Corresponding to 30% channel utilization: (77 * 100) / 256 = 30
+        int expectedPercentage = 30;
         when(mMockWifiChannelUtilization.getUtilizationRatio(FREQUENCY_5GHZ))
-                .thenReturn(expectedCcaLevel);
+                .thenReturn(ccaLevel);
 
-        int ccaLevel = mWifiDataStallHelper.getCcaLevel(mMockWifiChannelUtilization, newStats,
-                FREQUENCY_5GHZ);
+        int channelUtilization = mWifiDataStallHelper.getChannelUtilization(
+                mMockWifiChannelUtilization, newStats, FREQUENCY_5GHZ);
 
-        assertThat(ccaLevel).isEqualTo(expectedCcaLevel);
+        assertThat(channelUtilization).isEqualTo(expectedPercentage);
         verify(mMockWifiChannelUtilization).refreshChannelStatsAndChannelUtilization(newStats,
                 FREQUENCY_5GHZ);
     }
 
     @Test
-    public void getCcaLevel_invalidUtilizationRatio_2G() {
+    public void getChannelUtilization_invalidUtilizationRatio() {
         WifiLinkLayerStats newStats = createTestStats(100, 1000);
         when(mMockWifiChannelUtilization.getUtilizationRatio(FREQUENCY_24GHZ))
                 .thenReturn(BssLoad.INVALID);
 
-        int ccaLevel = mWifiDataStallHelper.getCcaLevel(mMockWifiChannelUtilization, newStats,
-                FREQUENCY_24GHZ);
+        int channelUtilization = mWifiDataStallHelper.getChannelUtilization(
+                mMockWifiChannelUtilization, newStats, FREQUENCY_24GHZ);
 
-        assertThat(ccaLevel).isEqualTo(DEFAULT_CCA_LEVEL_2G);
+        assertThat(channelUtilization).isEqualTo(BssLoad.INVALID);
         verify(mMockWifiChannelUtilization).refreshChannelStatsAndChannelUtilization(newStats,
                 FREQUENCY_24GHZ);
-    }
-
-    @Test
-    public void getCcaLevel_invalidUtilizationRatio_5G() {
-        WifiLinkLayerStats newStats = createTestStats(100, 1000);
-        when(mMockWifiChannelUtilization.getUtilizationRatio(FREQUENCY_5GHZ))
-                .thenReturn(BssLoad.INVALID);
-
-        int ccaLevel = mWifiDataStallHelper.getCcaLevel(mMockWifiChannelUtilization, newStats,
-                FREQUENCY_5GHZ);
-
-        assertThat(ccaLevel).isEqualTo(DEFAULT_CCA_LEVEL_ABOVE_2G);
-        verify(mMockWifiChannelUtilization).refreshChannelStatsAndChannelUtilization(newStats,
-                FREQUENCY_5GHZ);
     }
 
     @Test
     public void getThroughput_withPer_calculatesCorrectly() {
         int linkSpeedMbps = 100;
-        int ccaLevel = 25; // Example CCA level
+        int channelUtilization = 25; // Example channel utilization percentage
         int per = 10;    // 10% packet error rate
 
         // Expected calculation:
-        // long tput = (long) 100 * 1000 * (100 - 10) / 100;  => 90000
-        // tput = 90000 * (256 - 25) / 256; => 90000 * 231 / 256 => 81210
-        int expectedTputKbps = 81210;
+        // long tput = (long) 100 * 1000 * (100 - 25) / 100;  => 75000
+        // tput = 75000 * (100 - 10) / 100; => 67500
+        int expectedTputKbps = 67500;
 
-        Throughput throughput = mWifiDataStallHelper.getThroughput(linkSpeedMbps, ccaLevel, per);
+        Throughput throughput = mWifiDataStallHelper.getThroughput(linkSpeedMbps,
+                channelUtilization, per);
 
         assertThat(throughput.getTputKbps()).isEqualTo(expectedTputKbps);
     }
@@ -182,7 +168,7 @@ public class WifiDataStallHelperTest extends WifiBaseTest {
     @Test
     public void getThroughput_withPer_maxCca() {
         Throughput throughput =
-                mWifiDataStallHelper.getThroughput(100, CHANNEL_UTILIZATION_SCALE, 10);
+                mWifiDataStallHelper.getThroughput(100, 100, 10);
         assertThat(throughput.getTputKbps()).isEqualTo(0);
     }
 
@@ -195,14 +181,15 @@ public class WifiDataStallHelperTest extends WifiBaseTest {
     @Test
     public void getThroughput_withoutPer_calculatesCorrectly() {
         int linkSpeedMbps = 100;
-        int ccaLevel = 25;
+        int channelUtilization = 25;
 
         // Expected calculation:
         // long tput = (long) 100 * 1000; => 100000
-        // tput = 100000 * (256 - 25) / 256; => 100000 * 231 / 256 => 90234
-        int expectedTputKbps = 90234;
+        // tput = 100000 * (100 - 25) / 100; => 75000
+        int expectedTputKbps = 75000;
 
-        Throughput throughput = mWifiDataStallHelper.getThroughput(linkSpeedMbps, ccaLevel);
+        Throughput throughput = mWifiDataStallHelper.getThroughput(linkSpeedMbps,
+                channelUtilization);
 
         assertThat(throughput.getTputKbps()).isEqualTo(expectedTputKbps);
     }
@@ -215,7 +202,7 @@ public class WifiDataStallHelperTest extends WifiBaseTest {
 
     @Test
     public void getThroughput_withoutPer_maxCca() {
-        Throughput throughput = mWifiDataStallHelper.getThroughput(100, CHANNEL_UTILIZATION_SCALE);
+        Throughput throughput = mWifiDataStallHelper.getThroughput(100, 100);
         assertThat(throughput.getTputKbps()).isEqualTo(0);
     }
 
