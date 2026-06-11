@@ -32,7 +32,6 @@ import static com.android.server.wifi.WifiSettingsConfigStore.D2D_ALLOWED_WHEN_I
 import static com.android.server.wifi.aware.WifiAwareDiscoverySessionState.INVALID_INSTANCE_ID;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_CAPABILITIES;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_CAPABILITIES__IS_PERIODIC_RANGING_SUPPORTED__TRI_STATE_FALSE;
-import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_CAPABILITIES__IS_PERIODIC_RANGING_SUPPORTED__TRI_STATE_TRUE;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_PEER_FOUND_REPORTED__RESULT__EXPIRED;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_PEER_FOUND_REPORTED__RESULT__PEER_FOUND;
 
@@ -71,8 +70,6 @@ import static org.mockito.Mockito.when;
 
 import android.app.AppOpsManager;
 import android.app.StatsManager;
-import android.net.wifi.IMapListener;
-import android.util.StatsEvent;
 import android.app.test.MockAnswerUtil;
 import android.app.test.TestAlarmManager;
 import android.content.AttributionSource;
@@ -88,6 +85,7 @@ import android.net.MacAddress;
 import android.net.ip.IIpClient;
 import android.net.ip.IpClientCallbacks;
 import android.net.wifi.IBooleanListener;
+import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
@@ -125,6 +123,7 @@ import android.os.WorkSource;
 import android.os.test.TestLooper;
 import android.util.Log;
 import android.util.SparseArray;
+import android.util.StatsEvent;
 
 import androidx.test.filters.SmallTest;
 
@@ -5081,7 +5080,8 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         when(mPairingConfigManager.getNikForCallingPackage(callingPackage)).thenReturn(mNik);
         when(mPairingConfigManager.getPairedDeviceAlias(eq(callingPackage), any(), any(), any()))
                 .thenReturn(alias);
-        when(mPairingConfigManager.getSecurityInfoPairedDevice(anyString())).thenReturn(
+        when(mPairingConfigManager.getSecurityInfoPairedDevice(anyString(), anyString()))
+                .thenReturn(
                 new PairingConfigManager.PairingSecurityAssociationInfo(mPeerNik, mNik, mPmk,
                         WifiAwareStateManager.NAN_PAIRING_AKM_SAE,
                         WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128));
@@ -5411,7 +5411,8 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         when(mPairingConfigManager.getNikForCallingPackage(callingPackage)).thenReturn(mNik);
         when(mPairingConfigManager.getPairedDeviceAlias(eq(callingPackage), any(), any(), any()))
                 .thenReturn(alias);
-        when(mPairingConfigManager.getSecurityInfoPairedDevice(anyString())).thenReturn(
+        when(mPairingConfigManager.getSecurityInfoPairedDevice(anyString(), anyString()))
+                .thenReturn(
                 new PairingConfigManager.PairingSecurityAssociationInfo(mPeerNik, mNik, mPmk,
                         WifiAwareStateManager.NAN_PAIRING_AKM_SAE,
                         WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128));
