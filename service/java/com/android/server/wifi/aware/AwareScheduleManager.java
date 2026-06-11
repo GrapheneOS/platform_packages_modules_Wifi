@@ -107,6 +107,14 @@ public class AwareScheduleManager {
     }
 
     /**
+     * Clear all peer schedules and reset STA frequency.
+     */
+    public void clear() {
+        mAwareScheduleMap.clear();
+        mStaFrequency = 0;
+    }
+
+    /**
      * Set the current connected STA frequency.
      */
     public void setStaFrequency(int frequency) {

@@ -78,11 +78,14 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
     private static final int CB_EV_DATA_PATH_TERMINATED = 10;
     private static final int CB_EV_DATA_PATH_SCHED_UPDATE = 11;
 
+    private final Object mLock = new Object();
     private final SparseIntArray mCallbackCounter = new SparseIntArray();
     private final SparseArray<List<WifiAwareChannelInfo>> mChannelInfoPerNdp = new SparseArray<>();
 
     private void incrementCbCount(int callbackId) {
-        mCallbackCounter.put(callbackId, mCallbackCounter.get(callbackId) + 1);
+        synchronized (mLock) {
+            mCallbackCounter.put(callbackId, mCallbackCounter.get(callbackId) + 1);
+        }
     }
 
     /**
@@ -111,17 +114,19 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
 
                 JSONObject j = new JSONObject();
                 try {
-                    for (int i = 0; i < mCallbackCounter.size(); ++i) {
-                        j.put(Integer.toString(mCallbackCounter.keyAt(i)),
-                                mCallbackCounter.valueAt(i));
+                    synchronized (mLock) {
+                        for (int i = 0; i < mCallbackCounter.size(); ++i) {
+                            j.put(Integer.toString(mCallbackCounter.keyAt(i)),
+                                    mCallbackCounter.valueAt(i));
+                        }
+                        if (reset) {
+                            mCallbackCounter.clear();
+                        }
                     }
                 } catch (JSONException e) {
                     Log.e(TAG, "onCommand: get_cb_count e=" + e);
                 }
                 pwo.println(j.toString());
-                if (reset) {
-                    mCallbackCounter.clear();
-                }
                 return 0;
             }
             case  "get_channel_info": {
@@ -379,30 +384,34 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
 
     @Override
     public void eventDataPathRequest(byte discoverySessionId, byte[] peerDiscMacAddr,
-            int ndpInstanceId, byte[] appInfo, byte[] ndiInitMac) {
+            int ndpInstanceId, byte[] appInfo, byte[] ndiInitMac, NDLSchedule schedule) {
         incrementCbCount(CB_EV_DATA_PATH_REQUEST);
         mWifiAwareStateManager.onDataPathRequestNotification(discoverySessionId,
-                peerDiscMacAddr, ndpInstanceId, appInfo, ndiInitMac);
+                peerDiscMacAddr, ndpInstanceId, appInfo, ndiInitMac, schedule);
     }
 
     @Override
     public void eventDataPathConfirm(int status, int ndpInstanceId, boolean dataPathSetupSuccess,
             byte[] peerNdiMacAddr, byte[] appInfo,
-            List<WifiAwareChannelInfo> channelInfos) {
+            List<WifiAwareChannelInfo> channelInfos, NDLSchedule schedule) {
         incrementCbCount(CB_EV_DATA_PATH_CONFIRM);
-        if (channelInfos != null) {
-            mChannelInfoPerNdp.put(ndpInstanceId, channelInfos);
+        synchronized (mLock) {
+            if (channelInfos != null) {
+                mChannelInfoPerNdp.put(ndpInstanceId, channelInfos);
+            }
         }
         mWifiAwareStateManager.onDataPathConfirmNotification(ndpInstanceId,
-                peerNdiMacAddr, dataPathSetupSuccess, status, appInfo, channelInfos);
+                peerNdiMacAddr, dataPathSetupSuccess, status, appInfo, channelInfos, schedule);
     }
 
     @Override
     public void eventDataPathScheduleUpdate(byte[] peerDiscoveryAddress,
             ArrayList<Integer> ndpInstanceIds, List<WifiAwareChannelInfo> channelInfo) {
         incrementCbCount(CB_EV_DATA_PATH_SCHED_UPDATE);
-        for (int ndpInstanceId : ndpInstanceIds) {
-            mChannelInfoPerNdp.put(ndpInstanceId, channelInfo);
+        synchronized (mLock) {
+            for (int ndpInstanceId : ndpInstanceIds) {
+                mChannelInfoPerNdp.put(ndpInstanceId, channelInfo);
+            }
         }
         mWifiAwareStateManager.onDataPathScheduleUpdateNotification(peerDiscoveryAddress,
                 ndpInstanceIds, channelInfo);
@@ -411,7 +420,9 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
     @Override
     public void eventDataPathTerminated(int ndpInstanceId) {
         incrementCbCount(CB_EV_DATA_PATH_TERMINATED);
-        mChannelInfoPerNdp.remove(ndpInstanceId);
+        synchronized (mLock) {
+            mChannelInfoPerNdp.remove(ndpInstanceId);
+        }
         mWifiAwareStateManager.onDataPathEndNotification(ndpInstanceId);
     }
 
@@ -457,11 +468,23 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
         mWifiAwareStateManager.onPairingSecurityAssociationReceived(pairingId, npksa);
     }
 
+    @Override
+    public void eventPeerScheduleUpdated(byte[] peerDiscMacAddr, NDLSchedule schedule) {
+        mWifiAwareStateManager.eventPeerScheduleUpdated(peerDiscMacAddr, schedule);
+    }
+
+    @Override
+    public void notifyScheduleUpdated(short id, int status) {
+        mWifiAwareStateManager.notifyScheduleUpdated(id, status);
+    }
+
     /**
      * Reset the channel info when Aware is down.
      */
     /* package */ void resetChannelInfo() {
-        mChannelInfoPerNdp.clear();
+        synchronized (mLock) {
+            mChannelInfoPerNdp.clear();
+        }
     }
 
     /**
@@ -469,8 +492,10 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
      */
     public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
         pw.println("WifiAwareNativeCallback:");
-        pw.println("  mCallbackCounter: " + mCallbackCounter);
-        pw.println("  mChannelInfoPerNdp: " + mChannelInfoPerNdp);
+        synchronized (mLock) {
+            pw.println("  mCallbackCounter: " + mCallbackCounter);
+            pw.println("  mChannelInfoPerNdp: " + mChannelInfoPerNdp);
+        }
     }
 
 
@@ -485,16 +510,19 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
     private String convertChannelInfoToJsonString() {
         JSONObject channelInfoJson = new JSONObject();
         try {
-            for (int i = 0; i < mChannelInfoPerNdp.size(); i++) {
-                JSONArray infoJsonArray = new JSONArray();
-                for (WifiAwareChannelInfo info : mChannelInfoPerNdp.valueAt(i)) {
-                    JSONObject j = new JSONObject();
-                    j.put("channelFreq", info.getChannelFrequencyMhz());
-                    j.put("channelBandwidth", info.getChannelBandwidth());
-                    j.put("numSpatialStreams", info.getSpatialStreamCount());
-                    infoJsonArray.put(j);
+            synchronized (mLock) {
+                for (int i = 0; i < mChannelInfoPerNdp.size(); i++) {
+                    JSONArray infoJsonArray = new JSONArray();
+                    for (WifiAwareChannelInfo info : mChannelInfoPerNdp.valueAt(i)) {
+                        JSONObject j = new JSONObject();
+                        j.put("channelFreq", info.getChannelFrequencyMhz());
+                        j.put("channelBandwidth", info.getChannelBandwidth());
+                        j.put("numSpatialStreams", info.getSpatialStreamCount());
+                        infoJsonArray.put(j);
+                    }
+                    channelInfoJson.put(Integer.toString(mChannelInfoPerNdp.keyAt(i)),
+                            infoJsonArray);
                 }
-                channelInfoJson.put(Integer.toString(mChannelInfoPerNdp.keyAt(i)), infoJsonArray);
             }
         } catch (JSONException e) {
             Log.e(TAG, "onCommand: get_channel_info e=" + e);

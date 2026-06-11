@@ -599,7 +599,7 @@ public class WifiNanIfaceCallbackAidlImpl extends IWifiNanIfaceEventCallback.Stu
                     + event.ndpInstanceId + ", appInfo.size()=" + event.appInfo.length);
         }
         mWifiNanIface.getFrameworkCallback().eventDataPathRequest(event.discoverySessionId,
-                event.peerDiscMacAddr, event.ndpInstanceId, event.appInfo, null);
+                event.peerDiscMacAddr, event.ndpInstanceId, event.appInfo, null, null);
     }
 
     @Override
@@ -617,7 +617,7 @@ public class WifiNanIfaceCallbackAidlImpl extends IWifiNanIfaceEventCallback.Stu
         mWifiNanIface.getFrameworkCallback().eventDataPathConfirm(
                 WifiNanIface.NanStatusCode.fromAidl(event.status.status), event.ndpInstanceId,
                 event.dataPathSetupSuccess, event.peerNdiMacAddr, event.appInfo,
-                wifiAwareChannelInfos);
+                wifiAwareChannelInfos, null);
     }
 
     @Override

@@ -1275,6 +1275,14 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 WifiAvailableChannel.getUsableFilter()))
                 .thenReturn(List.of(new WifiAvailableChannel(5220,
                         WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ)));
+        when(mWifiNative.getUsableChannels(WifiScanner.WIFI_BAND_BOTH_WITH_DFS,
+                OP_MODE_WIFI_AWARE,
+                WifiAvailableChannel.getUsableFilter()))
+                .thenReturn(List.of(
+                        new WifiAvailableChannel(5220,
+                                WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ),
+                        new WifiAvailableChannel(5745,
+                                WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ)));
         mActiveCountryCodeChangedCallback.onActiveCountryCodeChanged("US");
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
@@ -1372,6 +1380,14 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 WifiAvailableChannel.getUsableFilter()))
                 .thenReturn(List.of(new WifiAvailableChannel(5220,
                         WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ)));
+        when(mWifiNative.getUsableChannels(WifiScanner.WIFI_BAND_BOTH_WITH_DFS,
+                OP_MODE_WIFI_AWARE,
+                WifiAvailableChannel.getUsableFilter()))
+                .thenReturn(List.of(
+                        new WifiAvailableChannel(5220,
+                                WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ),
+                        new WifiAvailableChannel(5745,
+                                WifiAvailableChannel.OP_MODE_WIFI_AWARE, CHANNEL_WIDTH_80MHZ)));
         mActiveCountryCodeChangedCallback.onActiveCountryCodeChanged("US");
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(),
@@ -6740,7 +6756,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         // (8) try to response a data path request.
         mDut.onDataPathRequestNotification(publishId, peerMac1, ndpId, null,
-                peerDataPathMac);
+                peerDataPathMac, null);
         mMockLooper.dispatchAll();
         inOrder.verify(mockSessionCallback).onDataPathRequestReceived(peerIdCaptor.capture());
 
@@ -6758,7 +6774,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 .onRespondToDataPathRequest(eq(1), eq(true), eq(0), any());
 
         mDut.onDataPathConfirmNotification(ndpId, peerDataPathMac, true, 0, null,
-                List.of(AWARE_CHANNEL_INFO));
+                List.of(AWARE_CHANNEL_INFO), null);
         mMockLooper.dispatchAll();
         verify(mIpClient).startProvisioning(any());
         mMockLooper.dispatchAll();
@@ -6796,7 +6812,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         // (10) another data path request
         mDut.onDataPathRequestNotification(publishId, peerMac1, ndpId, null,
-                peerDataPathMac);
+                peerDataPathMac, null);
         mMockLooper.dispatchAll();
         inOrder.verify(mockSessionCallback).onDataPathRequestReceived(peerIdCaptor.capture());
 
@@ -6984,7 +7000,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
 
         mDut.onDataPathConfirmNotification(ndpId, peerDataPathMac, true, 0, null,
-                List.of(AWARE_CHANNEL_INFO));
+                List.of(AWARE_CHANNEL_INFO), null);
         mMockLooper.dispatchAll();
         inOrder.verify(mIpClient).startProvisioning(any());
         mMockLooper.dispatchAll();
@@ -7013,7 +7029,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
 
         mDut.onDataPathConfirmNotification(ndpId + 1, peerDataPathMac, true, 0, null,
-                List.of(AWARE_CHANNEL_INFO));
+                List.of(AWARE_CHANNEL_INFO), null);
         mMockLooper.dispatchAll();
         inOrder.verify(mIpClient, never()).startProvisioning(any());
         verify(mMockAwareDataPathStatemanager, never())
@@ -7290,6 +7306,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         final byte subscribeId = 15;
         final int peerId = 20;
         final byte[] peerMac = HexEncoding.decode("060708090A0B".toCharArray(), false);
+        final byte[] nmiMac = HexEncoding.decode("000102030405".toCharArray(), false);
 
         ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
         SubscribeConfig subscribeConfig = new SubscribeConfig.Builder().build();
@@ -7302,7 +7319,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         // Mock usable channels to include 2412 (STA) and 5745 (Social)
         when(mWifiNative.getUsableChannels(WifiScanner.WIFI_BAND_BOTH_WITH_DFS,
-                OP_MODE_WIFI_AWARE, WifiAvailableChannel.FILTER_REGULATORY))
+                OP_MODE_WIFI_AWARE, WifiAvailableChannel.getUsableFilter()))
                 .thenReturn(List.of(
                         new WifiAvailableChannel(2412, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
                                 CHANNEL_WIDTH_20MHZ),
@@ -7328,6 +7345,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         mDut.onClusterChangeNotification(IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED,
                 CLUSTER_ID);
+        mDut.onInterfaceAddressChangeNotification(nmiMac);
         mMockLooper.dispatchAll();
 
         // 2. Subscribe to get a session
@@ -7391,6 +7409,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         final byte subscribeId = 15;
         final int peerId = 20;
         final byte[] peerMac = HexEncoding.decode("060708090A0B".toCharArray(), false);
+        final byte[] nmiMac = HexEncoding.decode("000102030405".toCharArray(), false);
 
         ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
         SubscribeConfig subscribeConfig = new SubscribeConfig.Builder().build();
@@ -7403,7 +7422,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         // Mock usable channels to include 2412 (STA) and 5745 (Social)
         when(mWifiNative.getUsableChannels(WifiScanner.WIFI_BAND_BOTH_WITH_DFS,
-                OP_MODE_WIFI_AWARE, WifiAvailableChannel.FILTER_REGULATORY))
+                OP_MODE_WIFI_AWARE, WifiAvailableChannel.getUsableFilter()))
                 .thenReturn(List.of(
                         new WifiAvailableChannel(2412, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
                                 CHANNEL_WIDTH_20MHZ),
@@ -7429,6 +7448,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         mDut.onClusterChangeNotification(IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED,
                 CLUSTER_ID);
+        mDut.onInterfaceAddressChangeNotification(nmiMac);
         mMockLooper.dispatchAll();
 
         // 2. Subscribe to get a session
