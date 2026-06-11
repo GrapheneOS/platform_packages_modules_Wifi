@@ -23,6 +23,7 @@ import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_AWARE_VERBOSE
 
 import android.Manifest;
 import android.annotation.NonNull;
+import android.content.AttributionSource;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.wifi.IBooleanListener;
@@ -946,7 +947,8 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
             mWifiPermissionsUtil.enforceLocationPermission(callingPackage, callingFeatureId, uid);
         } else {
             mWifiPermissionsUtil.enforceNearbyDevicesPermission(extras.getParcelable(
-                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE), true, message);
+                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE, AttributionSource.class),
+                    true, message);
         }
     }
 

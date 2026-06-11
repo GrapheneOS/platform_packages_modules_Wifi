@@ -24,6 +24,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
+import android.content.AttributionSource;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -152,7 +153,10 @@ public class WifiScanningServiceImpl extends IWifiScanner.Stub {
             }
         } else {
             mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                    extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
+                    SdkLevel.isAtLeastT() ?
+                        extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                            AttributionSource.class)
+                        : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
                     true, TAG + " getAvailableChannels");
         }
         ChannelSpec[][] channelSpecs = mWifiThreadRunner.call(() -> {

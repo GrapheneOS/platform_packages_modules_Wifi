@@ -3418,7 +3418,11 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 }
             } else {
                 mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                        extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
+                        SdkLevel.isAtLeastT() ? extras.getParcelable(
+                            WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                                        AttributionSource.class)
+                                : extras.getParcelable(
+                                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
                         false, TAG + " startLocalOnlyHotspot");
             }
         } else {
@@ -3428,7 +3432,12 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 }
             } else {
                 mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                        extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
+                        SdkLevel.isAtLeastT()
+                                ? extras.getParcelable(
+                                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                                        AttributionSource.class)
+                                : extras.getParcelable(
+                                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
                         false, TAG + " startLocalOnlyHotspot");
             }
         }
@@ -3507,7 +3516,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
 
         AttributionSource attributionSource =
-                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
+                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                        AttributionSource.class);
         mWifiPermissionsUtil.enforceNearbyDevicesPermission(attributionSource,
                 false, TAG + " registerLocalOnlyHotspotSoftApCallback");
 
@@ -3526,13 +3536,16 @@ public class WifiServiceImpl extends IWifiManager.Stub {
 
     @Override
     public void unregisterLocalOnlyHotspotSoftApCallback(ISoftApCallback callback, Bundle extras) {
+        if (!SdkLevel.isAtLeastT()) {
+            throw new UnsupportedOperationException();
+        }
         // verify arguments
         if (callback == null) {
             throw new IllegalArgumentException("Callback must not be null");
         }
-
         mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
+                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                        AttributionSource.class),
                 false, TAG + " registerLocalOnlyHotspotSoftApCallback");
 
         if (mVerboseLoggingEnabled) {
@@ -4026,7 +4039,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         } else {
             try {
                 mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                        extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
+                        SdkLevel.isAtLeastT() ?
+                        extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                                AttributionSource.class)
+                        : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
                         false, TAG + " getPrivilegedConfiguredNetworks");
             } catch (SecurityException e) {
                 Log.w(TAG, "Permission violation - getPrivilegedConfiguredNetworks not allowed"
@@ -4060,7 +4076,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     null);
         } else {
             mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                    extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
+                    SdkLevel.isAtLeastT() ?
+                    extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                            AttributionSource.class)
+                        : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
                     true, TAG + " getPrivilegedConnectedNetwork");
         }
         if (mVerboseLoggingEnabled) {
@@ -5422,7 +5441,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             throw new IllegalArgumentException("listener should not be null");
         }
         mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE), false,
+                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                        AttributionSource.class), false,
                 TAG + " getChannelData");
         mWifiThreadRunner.post(() -> {
             try {
@@ -8551,7 +8571,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             }
         } else {
             mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                    extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
+                    SdkLevel.isAtLeastT() ?
+                            extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                                    AttributionSource.class)
+                            : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
                     true, TAG + " getUsableChannels");
         }
         if (mVerboseLoggingEnabled) {
@@ -9979,7 +10002,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         Objects.requireNonNull(extras, "extras cannot be null");
         enforceReadCredentialPermission();
         mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE),
+                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                        AttributionSource.class),
                 false, TAG + " queryPrivilegedConfiguredNetworks");
         mWifiThreadRunner.post(() -> {
             try {
