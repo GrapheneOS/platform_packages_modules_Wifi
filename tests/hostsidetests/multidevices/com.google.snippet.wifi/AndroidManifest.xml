@@ -21,7 +21,7 @@
   <uses-permission android:name="android.permission.NETWORK_STACK"/>
   <uses-permission android:name="android.permission.READ_WIFI_CREDENTIAL"/>
   <uses-permission android:name="android.permission.OVERRIDE_WIFI_CONFIG"/>
-  <application android:label="CtsWifiSnippetApp">
+  <application android:label="CtsWifiSnippetApp" android:debuggable="true">
     <meta-data
         android:name="mobly-snippets"
         tools:replace="android:value"
