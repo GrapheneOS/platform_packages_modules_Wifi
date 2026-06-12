@@ -84,7 +84,9 @@ import com.android.server.wifi.util.HalAidlUtil;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -421,13 +423,13 @@ public class AwareIfaceAidlSupplicantImpl {
             int channel, MacAddress peer, String interfaceName,
             boolean isOutOfBand, byte[] appInfo,
             WifiAwareDataPathSecurityConfig securityConfig, byte pubSubId,
-            boolean frameProtectionEnabled) {
+            boolean frameProtectionEnabled, NDLSchedule[] schedules) {
         final String methodStr = "initiateDataPath";
         try {
             if (!checkIfaceAndLogFailure(methodStr)) return false;
             NanInitiateDataPathRequest req = createNanInitiateDataPathRequest(
                     peerId, channelRequestType, channel, peer, interfaceName, isOutOfBand,
-                    appInfo, securityConfig, pubSubId, frameProtectionEnabled);
+                    appInfo, securityConfig, pubSubId, frameProtectionEnabled, schedules);
             mWifiNanIface.initiateDataPathRequest((char) transactionId, req);
             return true;
         } catch (RemoteException e) {
@@ -447,14 +449,15 @@ public class AwareIfaceAidlSupplicantImpl {
     public boolean respondToDataPathRequest(short transactionId, boolean accept, int ndpId,
             String interfaceName, byte[] appInfo, boolean isOutOfBand,
             WifiAwareDataPathSecurityConfig securityConfig, byte pubSubId,
-            boolean frameProtectionEnabled, byte[] peerMac, byte[] ndiInitMac) {
+            boolean frameProtectionEnabled, byte[] peerMac, byte[] ndiInitMac,
+            NDLSchedule[] schedules) {
         final String methodStr = "respondToDataPathRequest";
         try {
             if (!checkIfaceAndLogFailure(methodStr)) return false;
             NanRespondToDataPathIndicationRequest req =
                     createNanRespondToDataPathIndicationRequest(accept, ndpId, interfaceName,
                             appInfo, isOutOfBand, securityConfig, pubSubId,
-                            frameProtectionEnabled,peerMac, ndiInitMac);
+                            frameProtectionEnabled, peerMac, ndiInitMac, schedules);
             mWifiNanIface.respondToDataPathIndicationRequest((char) transactionId, req);
             return true;
         } catch (RemoteException e) {
@@ -986,10 +989,68 @@ public class AwareIfaceAidlSupplicantImpl {
         return req;
     }
 
+    private static NanSchedule[] createNanSchedule(NDLSchedule[] schedules) {
+        if (schedules == null) return new NanSchedule[0];
+        List<NanSchedule> result = new ArrayList<>();
+        for (int i = 0; i < schedules.length; i++) {
+            NDLSchedule in = schedules[i];
+            if (in == null) {
+                Log.e(TAG, "createNanSchedule: null schedule at index " + i);
+                continue;
+            }
+            NanSchedule out = new NanSchedule();
+            out.mapId = in.mMapId;
+            if (in.mCommittedSchedules != null) {
+                List<android.system.wifi.mainline_supplicant.ScheduleBitmap> committed =
+                        new ArrayList<>();
+                for (int j = 0; j < in.mCommittedSchedules.length; j++) {
+                    com.android.server.wifi.aware.ScheduleBitmap c = in.mCommittedSchedules[j];
+                    if (c == null) continue;
+                    android.system.wifi.mainline_supplicant.ScheduleBitmap sc =
+                            new android.system.wifi.mainline_supplicant.ScheduleBitmap();
+                    sc.slotsBitmap = c.mBitmap == null ? "" : c.mBitmap;
+                    sc.isFrequencySet = c.mIsFrequencySet;
+                    sc.channelFrequency = c.mChannelFrequency;
+                    sc.band = c.mBand;
+                    sc.preference = c.mPreference;
+                    committed.add(sc);
+                }
+                out.committedSchedule = committed.toArray(
+                        new android.system.wifi.mainline_supplicant.ScheduleBitmap[0]);
+            } else {
+                out.committedSchedule = new android.system.wifi.mainline_supplicant
+                        .ScheduleBitmap[0];
+            }
+            if (in.mPotentialSchedules != null) {
+                List<android.system.wifi.mainline_supplicant.ScheduleBitmap> potential =
+                        new ArrayList<>();
+                for (int j = 0; j < in.mPotentialSchedules.length; j++) {
+                    com.android.server.wifi.aware.ScheduleBitmap p = in.mPotentialSchedules[j];
+                    if (p == null) continue;
+                    android.system.wifi.mainline_supplicant.ScheduleBitmap sp =
+                            new android.system.wifi.mainline_supplicant.ScheduleBitmap();
+                    sp.slotsBitmap = p.mBitmap == null ? "" : p.mBitmap;
+                    sp.isFrequencySet = p.mIsFrequencySet;
+                    sp.channelFrequency = p.mChannelFrequency;
+                    sp.band = p.mBand;
+                    sp.preference = p.mPreference;
+                    potential.add(sp);
+                }
+                out.potentialSchedule = potential.toArray(
+                        new android.system.wifi.mainline_supplicant.ScheduleBitmap[0]);
+            } else {
+                out.potentialSchedule = new android.system.wifi.mainline_supplicant
+                        .ScheduleBitmap[0];
+            }
+            result.add(out);
+        }
+        return result.toArray(new NanSchedule[0]);
+    }
+
     private static NanInitiateDataPathRequest createNanInitiateDataPathRequest(
             int peerId, int channelRequestType, int channel, MacAddress peer, String interfaceName,
             boolean isOutOfBand, byte[] appInfo, WifiAwareDataPathSecurityConfig securityConfig,
-            byte pubSubId, boolean frameProtectionEnabled) {
+            byte pubSubId, boolean frameProtectionEnabled, NDLSchedule[] schedules) {
         NanInitiateDataPathRequest req = new NanInitiateDataPathRequest();
         req.peerId = peerId;
         req.peerDiscMacAddr = peer.toByteArray();
@@ -1027,7 +1088,7 @@ public class AwareIfaceAidlSupplicantImpl {
         if (frameProtectionEnabled) {
             enableFrameProtection(req.securityConfig);
         }
-        req.schedule = new NanSchedule[0];
+        req.schedule = createNanSchedule(schedules);
         return req;
     }
 
@@ -1035,7 +1096,8 @@ public class AwareIfaceAidlSupplicantImpl {
             createNanRespondToDataPathIndicationRequest(boolean accept, int ndpId,
             String interfaceName, byte[] appInfo, boolean isOutOfBand,
             WifiAwareDataPathSecurityConfig securityConfig, byte pubSubId,
-            boolean frameProtectionEnabled, byte[] peerMac, byte[] ndiInitMac) {
+            boolean frameProtectionEnabled, byte[] peerMac, byte[] ndiInitMac,
+            NDLSchedule[] schedules) {
         NanRespondToDataPathIndicationRequest req = new NanRespondToDataPathIndicationRequest();
         req.acceptRequest = accept;
         req.ndpInstanceId = ndpId;
@@ -1071,7 +1133,7 @@ public class AwareIfaceAidlSupplicantImpl {
         if (frameProtectionEnabled) {
             enableFrameProtection(req.securityConfig);
         }
-        req.schedule = new NanSchedule[0];
+        req.schedule = createNanSchedule(schedules);
         return req;
     }
 

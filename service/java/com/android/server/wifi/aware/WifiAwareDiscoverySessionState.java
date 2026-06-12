@@ -694,7 +694,8 @@ public class WifiAwareDiscoverySessionState {
      */
     public boolean initiateDataPath(short transactionId, int peerId, int channelRequestType,
             int channel, String interfaceName, byte[] appInfo, Capabilities capabilities,
-            WifiAwareDataPathSecurityConfig securityConfig, boolean isLegacyApi) {
+            WifiAwareDataPathSecurityConfig securityConfig, boolean isLegacyApi,
+            NDLSchedule[] schedules) {
         if (interfaceName == null && !isLegacyApi) {
             Log.e(TAG, "initiateDataPath: no interface");
             onDataPathRequestFailure(peerId, DATA_PATH_CONNECTION_FAILURE_REASON_NO_RESOURCE);
@@ -711,7 +712,7 @@ public class WifiAwareDiscoverySessionState {
         byte[] peer = peerInfo.mMac;
         boolean success = mWifiAwareNativeApi.initiateDataPath(transactionId, peerInfo.mInstanceId,
                 channelRequestType, channel, peer, interfaceName, false,
-                appInfo, capabilities, securityConfig, mPubSubId, isPeerPaired(peer));
+                appInfo, capabilities, securityConfig, mPubSubId, isPeerPaired(peer), schedules);
         if (!success && !isLegacyApi) {
             onDataPathRequestFailure(peerId, DATA_PATH_CONNECTION_FAILURE_REASON_INTERNAL_FAILURE);
         }
@@ -726,7 +727,7 @@ public class WifiAwareDiscoverySessionState {
     public boolean respondToDataPathRequest(short transactionId, int peerId, boolean accept,
             int ndpId, String interfaceName, Capabilities capabilities,
             WifiAwareDataPathSecurityConfig securityConfig, boolean isLegacyApi, byte[] appInfo,
-            byte[] peerMac, byte[] ndiInitMac) {
+            byte[] peerMac, byte[] ndiInitMac, NDLSchedule[] schedules) {
         byte[] peer = peerMac;
         if (!isLegacyApi) {
             if (interfaceName == null) {
@@ -748,7 +749,7 @@ public class WifiAwareDiscoverySessionState {
         }
         boolean success = mWifiAwareNativeApi.respondToDataPathRequest(transactionId, accept, ndpId,
                 interfaceName, appInfo, false, capabilities, securityConfig, mPubSubId,
-                isPeerPaired(peer), peer, ndiInitMac);
+                isPeerPaired(peer), peer, ndiInitMac, schedules);
         if (!success && !isLegacyApi) {
             onDataPathRequestFailure(peerId, DATA_PATH_CONNECTION_FAILURE_REASON_INTERNAL_FAILURE);
         }
