@@ -1405,6 +1405,14 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
     }
 
     /**
+     * OOB Data-path (direct) setup fails due to a timeout (no confirmation).
+     */
+    @Test
+    public void testDataPathOobInitiatorTimeout() throws Exception {
+        testDataPathInitiatorUtility(true, true, true, false, false, false);
+    }
+
+    /**
      * Verify that an TLV configuration with large port/transport-protocol work correctly.
      */
     @Test
@@ -3009,6 +3017,55 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
         // failure if there's further activity
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper);
+    }
+
+    /**
+     * Passphrase, and Native API returns success, but asynchronous response is a failure
+     */
+    @Test
+    public void testDataPathInitiatorAsyncResponseFail() throws Exception {
+        final int clientId = 123;
+        final byte pubSubId = 58;
+        final int requestorId = 1341234;
+        final int failReason = NanStatusCode.INTERNAL_FAILURE;
+        final byte[] peerDiscoveryMac = HexEncoding.decode("000102030405".toCharArray(), false);
+
+        InOrder inOrder = inOrder(mMockNative, mMockCm, mMockCallback, mMockSessionCallback);
+        InOrder inOrderM = inOrder(mAwareMetricsMock);
+
+        // (0) initialize
+        DataPathEndPointInfo res = initDataPathEndPoint(true, clientId, pubSubId, requestorId,
+                peerDiscoveryMac, inOrder, inOrderM, false);
+
+        // (1) request network
+        NetworkRequest nr = getSessionNetworkRequest(clientId, res.mSessionId, res.mPeerHandle,
+                null, null, false, 1);
+
+        Message reqNetworkMsg = Message.obtain();
+        reqNetworkMsg.what = NetworkProvider.CMD_REQUEST_NETWORK;
+        reqNetworkMsg.obj = nr;
+        reqNetworkMsg.arg1 = 0;
+        res.mMessenger.send(reqNetworkMsg);
+        mMockLooper.dispatchAll();
+        inOrderM.verify(mAwareMetricsMock).recordNdpRequestType(
+                WifiAwareNetworkSpecifier.NETWORK_SPECIFIER_TYPE_IB);
+
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        inOrder.verify(mMockNative).initiateDataPath(transactionId.capture(),
+                eq(requestorId),
+                eq(NanDataPathChannelCfg.CHANNEL_NOT_REQUESTED), anyInt(), eq(peerDiscoveryMac),
+                eq(sAwareInterfacePrefix + "0"), eq(false), any(), any(),
+                any(), eq(pubSubId), eq(false), any());
+
+        // (2) simulate response fail from HAL
+        mDut.onInitiateDataPathResponseFail(transactionId.getValue(), failReason);
+        mMockLooper.dispatchAll();
+
+        inOrderM.verify(mAwareMetricsMock).recordNdpStatus(eq(failReason), eq(false),
+                eq(WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_INITIATOR), anyLong(), anyInt());
+        verifyRequestDeclaredUnfullfillable(nr);
+        verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verifyNoMoreInteractions(mMockNative, mAwareMetricsMock);
     }
 
     @Test
