@@ -67,10 +67,10 @@ public class DeviceConfigFacade {
      * in Kbps.
      */
     public static final int DEFAULT_DATA_STALL_RX_TPUT_THR_VOIP_KBPS = 18000;
-    // Default threshold of Tx packet error rate above which to trigger a data stall in percentage
-    public static final int DEFAULT_DATA_STALL_TX_PER_THR = 90;
-    // Default threshold of CCA level above which to trigger a data stall
-    public static final int DEFAULT_DATA_STALL_CCA_LEVEL_THR = CHANNEL_UTILIZATION_SCALE;
+    // Default threshold of Tx frame retry rate above which to trigger a data stall in percentage
+    public static final int DEFAULT_DATA_STALL_TX_FRR_THR = 90;
+    // Default threshold of channel utilization percentage above which to trigger a data stall
+    public static final int DEFAULT_DATA_STALL_CHANNEL_UTILIZATION_THR = 100;
     // Default low threshold of L2 sufficient Tx throughput in Kbps
     public static final int DEFAULT_TX_TPUT_SUFFICIENT_THR_LOW_KBPS = 2000;
     // Default high threshold of L2 sufficient Tx throughput in Kbps
@@ -168,8 +168,8 @@ public class DeviceConfigFacade {
     private int mDataStallTxTputThrVoipKbps;
     private int mDataStallRxTputThrKbps;
     private int mDataStallRxTputThrVoipKbps;
-    private int mDataStallTxPerThr;
-    private int mDataStallCcaLevelThr;
+    private int mDataStallTxFrrThr;
+    private int mChannelUtilizationThr;
     private int mTxTputSufficientLowThrKbps;
     private int mTxTputSufficientHighThrKbps;
     private int mRxTputSufficientLowThrKbps;
@@ -263,15 +263,13 @@ public class DeviceConfigFacade {
                 "data_stall_tx_tput_thr_voip_kbps", DEFAULT_DATA_STALL_TX_TPUT_THR_VOIP_KBPS);
         mDataStallRxTputThrVoipKbps = DeviceConfig.getInt(NAMESPACE,
                 "data_stall_rx_tput_thr_voip_kbps", DEFAULT_DATA_STALL_RX_TPUT_THR_VOIP_KBPS);
-        mDataStallTxPerThr = DeviceConfig.getInt(NAMESPACE,
-                "data_stall_tx_per_thr", DEFAULT_DATA_STALL_TX_PER_THR);
-        mDataStallCcaLevelThr = DeviceConfig.getInt(NAMESPACE,
-                "data_stall_cca_level_thr", DEFAULT_DATA_STALL_CCA_LEVEL_THR);
+        mDataStallTxFrrThr = DeviceConfig.getInt(NAMESPACE,
+                "data_stall_tx_frr_thr", DEFAULT_DATA_STALL_TX_FRR_THR);
+        mChannelUtilizationThr = DeviceConfig.getInt(NAMESPACE,
+                "data_stall_channel_utilization_thr", DEFAULT_DATA_STALL_CHANNEL_UTILIZATION_THR);
         mWifiMetrics.setDataStallDurationMs(mDataStallDurationMs);
         mWifiMetrics.setDataStallTxTputThrKbps(mDataStallTxTputThrKbps);
         mWifiMetrics.setDataStallRxTputThrKbps(mDataStallRxTputThrKbps);
-        mWifiMetrics.setDataStallTxPerThr(mDataStallTxPerThr);
-        mWifiMetrics.setDataStallCcaLevelThr(mDataStallCcaLevelThr);
 
         mTxTputSufficientLowThrKbps = DeviceConfig.getInt(NAMESPACE,
                 "tput_sufficient_low_thr_kbps", DEFAULT_TX_TPUT_SUFFICIENT_THR_LOW_KBPS);
@@ -512,17 +510,17 @@ public class DeviceConfigFacade {
     }
 
     /**
-     * Gets the threshold of Tx packet error rate above which to trigger a data stall.
+     * Gets the threshold of Tx frame retry rate above which to trigger a data stall.
      */
-    public int getDataStallTxPerThr() {
-        return mDataStallTxPerThr;
+    public int getDataStallTxFrrThr() {
+        return mDataStallTxFrrThr;
     }
 
     /**
-     * Gets the threshold of CCA level above which to trigger a data stall.
+     * Gets the threshold of channel utilization percentage above which to trigger a data stall.
      */
-    public int getDataStallCcaLevelThr() {
-        return mDataStallCcaLevelThr;
+    public int getChannelUtilizationThr() {
+        return mChannelUtilizationThr;
     }
 
     /**
@@ -975,8 +973,8 @@ public class DeviceConfigFacade {
         pw.println("mDataStallTxTputThrVoipKbps = " + mDataStallTxTputThrVoipKbps);
         pw.println("mDataStallRxTputThrKbps = " + mDataStallRxTputThrKbps);
         pw.println("mDataStallRxTputThrVoipKbps = " + mDataStallRxTputThrVoipKbps);
-        pw.println("mDataStallTxPerThr = " + mDataStallTxPerThr);
-        pw.println("mDataStallCcaLevelThr = " + mDataStallCcaLevelThr);
+        pw.println("mDataStallTxFrrThr = " + mDataStallTxFrrThr);
+        pw.println("mChannelUtilizationThr = " + mChannelUtilizationThr);
         pw.println("mTxTputSufficientLowThrKbps = " + mTxTputSufficientLowThrKbps);
         pw.println("mTxTputSufficientHighThrKbps = " + mTxTputSufficientHighThrKbps);
         pw.println("mRxTputSufficientLowThrKbps = " + mRxTputSufficientLowThrKbps);

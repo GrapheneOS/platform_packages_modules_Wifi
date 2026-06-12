@@ -39,6 +39,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 /** A centralized manager to handle all the device state changes */
 public class WifiDeviceStateChangeManager {
@@ -54,12 +55,13 @@ public class WifiDeviceStateChangeManager {
     private AdvancedProtectionManager mAdvancedProtectionManager;
     private FeatureFlags mFeatureFlags;
 
-    private final Set<StateChangeCallback> mChangeCallbackList = new ArraySet<>();
+    private final Set<StateChangeCallback> mChangeCallbackList = new CopyOnWriteArraySet<>();
     private boolean mIsWifiServiceStarted = false;
     private boolean mLastScreenOn;
     private String mLastActiveScreenStateQuery = "";
     private boolean mIsStaConnected = false;
     private int mStaFrequency = 0;
+    private boolean mLastDeviceIdle;
     /**
      * Callback to receive the device state change event. Caller should implement the method to
      * listen to the interested event
@@ -86,6 +88,13 @@ public class WifiDeviceStateChangeManager {
          * @param frequency the frequency of the connected network in MHz, or 0 if disconnected
          */
         default void onStaConnectionStateChanged(boolean connected, int frequency) {}
+
+        /**
+         * Called when the device idle mode state changes
+         *
+         * @param isIdle true for idle, false otherwise
+         */
+        default void onDeviceIdleModeChanged(boolean isIdle) {}
     }
 
     /** Create the instance of WifiDeviceStateChangeManager. */
@@ -122,6 +131,7 @@ public class WifiDeviceStateChangeManager {
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
 
         BroadcastReceiver screenChangedReceiver =
                 new BroadcastReceiver() {
@@ -133,6 +143,11 @@ public class WifiDeviceStateChangeManager {
                             mWifiThreadRunner.post(() ->
                                     handleScreenStateChanged(TextUtils.equals(action,
                                             Intent.ACTION_SCREEN_ON)), TAG + "SCREEN_CHANGE");
+                        } else if (TextUtils.equals(action,
+                                PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)) {
+                            mWifiThreadRunner.post(() ->
+                                    handleDeviceIdleModeChanged(mPowerManager.isDeviceIdleMode()),
+                                    TAG + "IDLE_CHANGE");
                         }
                     }
                 };
@@ -143,6 +158,7 @@ public class WifiDeviceStateChangeManager {
             mContext.registerReceiver(screenChangedReceiver, filter);
         }
         handleScreenStateChanged(mPowerManager.isInteractive());
+        handleDeviceIdleModeChanged(mPowerManager.isDeviceIdleMode());
         if (Environment.isSdkAtLeastB() && isAapmApiFlagEnabled()) {
             mAdvancedProtectionManager =
                     mContext.getSystemService(AdvancedProtectionManager.class);
@@ -231,6 +247,7 @@ public class WifiDeviceStateChangeManager {
             callback.onAdvancedProtectionModeStateChanged(false);
         }
         callback.onStaConnectionStateChanged(mIsStaConnected, mStaFrequency);
+        callback.onDeviceIdleModeChanged(mPowerManager.isDeviceIdleMode());
     }
 
     /**
@@ -250,6 +267,7 @@ public class WifiDeviceStateChangeManager {
         pw.println("mLastScreenOn: " + mLastScreenOn);
         pw.println("mIsStaConnected: " + mIsStaConnected);
         pw.println("mStaFrequency: " + mStaFrequency);
+        pw.println("mLastDeviceIdle: " + mLastDeviceIdle);
         pw.println("WifiDeviceStateChangeManager - Log End ----");
     }
 
@@ -268,6 +286,13 @@ public class WifiDeviceStateChangeManager {
             callback.onScreenStateChanged(screenOn);
         }
         maybeScheduleDelayedScreenStateQuery(screenOn);
+    }
+
+    private void handleDeviceIdleModeChanged(boolean isIdle) {
+        mLastDeviceIdle = isIdle;
+        for (StateChangeCallback callback : mChangeCallbackList) {
+            callback.onDeviceIdleModeChanged(isIdle);
+        }
     }
 
     private void handleAdvancedProtectionModeStateChanged(boolean apmOn) {

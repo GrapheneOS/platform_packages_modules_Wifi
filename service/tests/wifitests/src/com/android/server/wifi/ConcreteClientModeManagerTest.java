@@ -47,6 +47,7 @@ import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.ConnectivityManager.NetworkCallback;
 import android.net.NetworkRequest;
+import android.net.wifi.ISignalPollCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
@@ -1675,5 +1676,16 @@ public class ConcreteClientModeManagerTest extends WifiBaseTest {
         when(mClientModeImpl.hasQuit()).thenReturn(true);
         mClientModeManager.onClientModeImplQuit();
         verify(mListener).onStopped(mClientModeManager);
+    }
+
+    /**
+     * Verify that querySignalPoll delegates to ClientModeImpl.
+     */
+    @Test
+    public void testQuerySignalPollDelegation() throws Exception {
+        startClientInConnectModeAndVerifyEnabled();
+        ISignalPollCallback callback = mock(ISignalPollCallback.class);
+        mClientModeManager.querySignalPoll(callback);
+        verify(mClientModeImpl).querySignalPoll(eq(callback));
     }
 }

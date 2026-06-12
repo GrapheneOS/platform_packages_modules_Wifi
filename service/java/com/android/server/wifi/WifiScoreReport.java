@@ -37,6 +37,7 @@ import android.net.wifi.WifiConnectedSessionInfo;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiScanner;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiUsabilityStatsEntry;
 import android.os.Build;
 import android.os.IBinder;
@@ -48,13 +49,11 @@ import android.util.Log;
 import androidx.annotation.RequiresApi;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ActiveModeManager.ClientRole;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
 import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.server.wifi.util.RssiUtil;
 import com.android.server.wifi.util.StringUtil;
-import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.io.FileDescriptor;
@@ -149,6 +148,8 @@ public class WifiScoreReport {
     private final ConnectedScorerHelper mConnectedScorerHelper;
     private final NetworkPreEvaluationManager mNetworkPreEvaluationManager;
 
+    private WifiUsabilityStatsEntry mParcelableStatsEntry;
+
     /**
      * Callback from {@link ExternalScoreUpdateObserverProxy}
      *
@@ -168,8 +169,6 @@ public class WifiScoreReport {
             }
             long millis = mClock.getWallClockMillis();
             mLegacyIntScore = score;
-            // Only primary network can have external scorer.
-            updateWifiMetrics(millis, SCORER_TYPE_INVALID, -1, -1, "NA", score);
         }
 
         @Override
@@ -191,20 +190,20 @@ public class WifiScoreReport {
             // redundant codes below and in ClientModeImpl#fetchRssiLinkSpeedAndFrequencyNative.
             WifiSignalPollResults pollResults = mWifiNative.signalPoll(mInterfaceName);
             if (pollResults != null) {
-                int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi());
-                int newTxLinkSpeed = pollResults.getTxLinkSpeed();
-                int newFrequency = pollResults.getFrequency();
-                int newRxLinkSpeed = pollResults.getRxLinkSpeed();
+                int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm());
+                int newTxLinkSpeed = pollResults.getTxLinkSpeedMbps();
+                int newFrequency = pollResults.getFrequencyMhz();
+                int newRxLinkSpeed = pollResults.getRxLinkSpeedMbps();
 
                 /* Set link specific signal poll results */
                 for (MloLink link : mWifiInfo.getAffiliatedMloLinks()) {
                     int linkId = link.getLinkId();
-                    link.setRssi(pollResults.getRssi(linkId));
-                    link.setTxLinkSpeedMbps(pollResults.getTxLinkSpeed(linkId));
-                    link.setRxLinkSpeedMbps(pollResults.getRxLinkSpeed(linkId));
+                    link.setRssi(pollResults.getRssiDbm(linkId));
+                    link.setTxLinkSpeedMbps(pollResults.getTxLinkSpeedMbps(linkId));
+                    link.setRxLinkSpeedMbps(pollResults.getRxLinkSpeedMbps(linkId));
                     link.setChannel(ScanResult.convertFrequencyMhzToChannelIfSupported(
-                            pollResults.getFrequency(linkId)));
-                    link.setBand(ScanResult.toBand(pollResults.getFrequency(linkId)));
+                            pollResults.getFrequencyMhz(linkId)));
+                    link.setBand(ScanResult.toBand(pollResults.getFrequencyMhz(linkId)));
                 }
 
                 if (newRssi > WifiInfo.INVALID_RSSI) {
@@ -231,10 +230,10 @@ public class WifiScoreReport {
             // TODO(b/153075963): This should not be plumbed through WifiMetrics
             com.android.server.wifi.proto.nano.WifiMetricsProto.WifiUsabilityStatsEntry statsEntry =
                     mWifiMetrics.buildStatsEntry(mInterfaceName, mWifiInfo, stats, false, 0);
-            WifiUsabilityStatsEntry parcelableStatsEntry =
+            mParcelableStatsEntry =
                     mWifiMetrics.createNewWifiUsabilityStatsEntryParcelable(statsEntry,
                             stats, mWifiInfo);
-            mWifiMetrics.sendWifiUsabilityStats(statsEntry, parcelableStatsEntry);
+            mWifiMetrics.sendWifiUsabilityStats(statsEntry, mParcelableStatsEntry);
             mWifiMetrics.addWifiUsabilityStatsEntries(statsEntry);
         }
 
@@ -296,6 +295,16 @@ public class WifiScoreReport {
             mWifiMetrics.setScorerPredictedWifiUsabilityState(mInterfaceName,
                     mIsUsable ? WifiMetrics.WifiUsabilityState.USABLE
                             : WifiMetrics.WifiUsabilityState.UNUSABLE);
+            // Only primary network can have external scorer.
+            // Call notifyScoreUpdate() before this to update the mLegacyIntScore.
+            if (mParcelableStatsEntry != null) {
+                updateWifiMetrics(mClock.getWallClockMillis(),
+                        mParcelableStatsEntry.getInternalScorerType(), -1,
+                        mParcelableStatsEntry.getInternalScore(), "NA", mLegacyIntScore,
+                        String.valueOf(mIsUsable));
+            } else {
+                Log.w(TAG, "mParcelableStatsEntry is null");
+            }
         }
 
         @Override
@@ -692,6 +701,7 @@ public class WifiScoreReport {
         int adjustedScore = scoreResult.adjustedScore();
         statsEntry.setInternalScore(adjustedScore);
         statsEntry.setInternalScorerType(internalScorerType);
+        mParcelableStatsEntry = statsEntry;
 
         mLastInternalScorerType = internalScorerType;
         mAospScorerPredictionStatusForEvaluation =
@@ -745,7 +755,7 @@ public class WifiScoreReport {
         }
 
         updateWifiMetrics(millis, internalScorerType, scoreResult.score(), adjustedScore,
-                String.valueOf(mIsUsable), -1);
+                String.valueOf(mIsUsable));
     }
 
     private boolean enoughTimePassedSinceLastLowConnectedScoreScan() {
@@ -788,11 +798,18 @@ public class WifiScoreReport {
     }
 
     private void updateWifiMetrics(long now, int internalScorerType, int internalScore,
-             int internalAdjustedScore, String internalIsUsable, int externalScore) {
+            int internalAdjustedScore, String internalIsUsable) {
+        updateWifiMetrics(now, internalScorerType, internalScore, internalAdjustedScore,
+                internalIsUsable, -1, "N/A");
+    }
+
+    private void updateWifiMetrics(long now, int internalScorerType, int internalScore,
+            int internalAdjustedScore, String internalIsUsable, int externalScore,
+            String externalIsUsable) {
         int netId = getCurrentNetId();
 
         logLinkMetrics(now, netId, internalScorerType, internalScore, internalAdjustedScore,
-                internalIsUsable, externalScore);
+                internalIsUsable, externalScore, externalIsUsable);
         mWifiMetrics.incrementWifiScoreCount(mInterfaceName,
                 internalScorerType == SCORER_TYPE_INVALID ? externalScore : internalAdjustedScore);
     }
@@ -824,7 +841,8 @@ public class WifiScoreReport {
      * Data logging for dumpsys
      */
     private void logLinkMetrics(long now, int netId, int internalScorerType, int internalScore,
-            int internalAdjustedScore, String internalIsUsable, int externalScore) {
+            int internalAdjustedScore, String internalIsUsable, int externalScore,
+            String externalIsUsable) {
         if (now < FIRST_REASONABLE_WALL_CLOCK) return;
         double filteredRssi = -1;
         double rssiThreshold = -1;
@@ -851,6 +869,9 @@ public class WifiScoreReport {
         stats.add(Long.toString(network.getRxLinkBandwidthKbps() / 1000));
         stats.add(mWifiInfo.getCalculatedTxKbps() / 1000 + "Mbps");
         stats.add(mWifiInfo.getCalculatedRxKbps() / 1000 + "Mbps");
+        stats.add(Integer.toString(mWifiInfo.getChannelUtilization()) + "%");
+        stats.add(Integer.toString(mWifiInfo.getTxFrameRetryRate()) + "%");
+        stats.add(Integer.toString(mWifiInfo.getTxPacketErrorRate()) + "%");
         stats.add(Long.toString(mWifiMetrics.getTotalBeaconRxCount()));
         stats.add(StringUtil.doubleToString(mWifiInfo.getSuccessfulTxPacketsPerSecond(), 2));
         stats.add(StringUtil.doubleToString(mWifiInfo.getRetriedTxPacketsPerSecond(), 2));
@@ -868,6 +889,7 @@ public class WifiScoreReport {
         stats.add(Integer.toString(internalAdjustedScore));
         stats.add(internalIsUsable);
         stats.add(Integer.toString(externalScore));
+        stats.add(externalIsUsable);
         // MLO stats
         for (MloLink link : mWifiInfo.getAffiliatedMloLinks()) {
             StringJoiner mloStats = new StringJoiner(",", "{", "}");
@@ -927,10 +949,10 @@ public class WifiScoreReport {
         // link2UsageState}, ..etc.
         pw.println(
                 "time,session,netid,rssi,filtered_rssi,rssi_threshold,freq,txLinkSpeed,"
-                    + "rxLinkSpeed,txTput,rxTput,calculatedTx,calculatedRx,bcnCnt,tx_good,"
-                    + "tx_retry,tx_bad,rx_pps,nudrq,nuds,"
+                    + "rxLinkSpeed,txTput,rxTput,calculatedTx,calculatedRx,CU,FRR,PER,bcnCnt,"
+                    + "tx_good,tx_retry,tx_bad,rx_pps,nudrq,nuds,"
                     + "internalScorerType, internalScore, internalAdjustedScore, internalIsUsable,"
-                    + " externalScore,"
+                    + " externalScore, externalIsUsable,"
                     + "{linkId,linkRssi,linkFreq,txLinkSpeed,rxLinkSpeed,linkBcnCnt,"
                     + "linkTxGood,linkTxRetry,linkTxBad,linkRxGood,linkMloState,linkUsageState}");
         for (String line : history) {

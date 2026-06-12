@@ -47,6 +47,7 @@ import android.net.wifi.QosPolicyParams;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
 import android.net.wifi.SoftApConfiguration;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiConfiguration;
@@ -55,6 +56,7 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiManager.RoamingMode;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiScanner.ScanData;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.nl80211.NativeWifiClient;
 import android.net.wifi.nl80211.WifiNl80211Manager;
@@ -1701,9 +1703,6 @@ public class WifiNative {
      * Return true when the device supports multiple Wi-Fi 7 multi-link devices (MLD) on SoftAp.
      */
     public boolean isMultipleMLDSupportedOnSap() {
-        if (!Flags.multipleMldOnSapSupported()) {
-            return false;
-        }
         BitSet cachedFeatureSet = getCompleteFeatureSetFromConfigStore();
         return cachedFeatureSet.get(WifiManager.WIFI_FEATURE_MULTIPLE_MLD_ON_SAP);
     }
@@ -5182,6 +5181,17 @@ public class WifiNative {
             }
             return iface.phyCapabilities.isWifiStandardSupported(standard);
         }
+    }
+
+    /**
+     * Get packet transmission counters for this interface.
+     *
+     * @param ifaceName Name of the interface.
+     * @return TxPacketCounters or null on failure.
+     */
+    @Nullable
+    public TxPacketCounters getTxPacketCounters(@NonNull String ifaceName) {
+        return mNl80211Native.getTxPacketCounters(ifaceName);
     }
 
     /**

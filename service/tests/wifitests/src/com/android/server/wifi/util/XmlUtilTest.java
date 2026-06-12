@@ -119,6 +119,8 @@ public class XmlUtilTest extends WifiBaseTest {
                 .startMocking();
         when(Flags.disableInsecureWifiAutojoinWhenAapmOn())
                 .thenReturn(false);
+        when(Flags.managedWifiForMum())
+                .thenReturn(false);
         when(ActivityManager.getCurrentUser()).thenReturn(UserHandle.getUserId(TEST_UID));
     }
 
@@ -575,7 +577,7 @@ public class XmlUtilTest extends WifiBaseTest {
      * @throws XmlPullParserException
      */
     @Test
-    public void testCaptivePortalNeverDetected_DefaultToFalse()
+    public void testCaptivePortalNeverDetectedDefaultToFalse()
             throws IOException, XmlPullParserException {
         // First generate XML data that only has the header filled in
         final XmlSerializer out = new FastXmlSerializer();
@@ -1055,7 +1057,7 @@ public class XmlUtilTest extends WifiBaseTest {
      * corresponding field defaults to false for insecure networks.
      */
     @Test
-    public void testAllowedAutoJoinInAdvancedProtection_DefaultToFalseForInsecure()
+    public void testAllowedAutoJoinInAdvancedProtectionDefaultToFalseForInsecure()
             throws IOException, XmlPullParserException {
         assumeTrue(Environment.isSdkAtLeastC());
         when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
@@ -1088,7 +1090,7 @@ public class XmlUtilTest extends WifiBaseTest {
      * corresponding field defaults to true for secure networks.
      */
     @Test
-    public void testAllowedAutoJoinInAdvancedProtection_DefaultToTrueForSecure()
+    public void testAllowedAutoJoinInAdvancedProtectionDefaultToTrueForSecure()
             throws IOException, XmlPullParserException {
         assumeTrue(Environment.isSdkAtLeastC());
         when(Flags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
@@ -1120,7 +1122,7 @@ public class XmlUtilTest extends WifiBaseTest {
      * corresponding field defaults to true for insecure networks when creator is DO or PO
      */
     @Test
-    public void testAllowedAutoJoinInAdvancedProtection_DefaultToTrueForInsecureButCreatedByDOPO()
+    public void testAllowedAutoJoinInAdvancedProtectionDefaultToTrueForInsecureButCreatedByDOPO()
             throws IOException, XmlPullParserException {
         assumeTrue(Environment.isSdkAtLeastC());
         when(mWifiPermissionsUtil.isDeviceOwner(anyInt(), any())).thenReturn(true);
@@ -1147,5 +1149,82 @@ public class XmlUtilTest extends WifiBaseTest {
 
         // Verify that isAutoJoinInAdvancedProtectionModeEnabled returns true.
         assertTrue(retrieved.second.isAutoJoinInAdvancedProtectionModeEnabled());
+    }
+
+    /**
+     * Verify that the IsManaged field is serialized and deserialized correctly when provided.
+     */
+    @Test
+    public void testWifiConfigurationWithIsManaged() throws Exception {
+        when(Flags.managedWifiForMum()).thenReturn(true);
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.setManaged(true);
+        serializeDeserializeWifiConfiguration(config);
+        config.setManaged(false);
+        serializeDeserializeWifiConfiguration(config);
+    }
+
+    /**
+     * Verify that when IsManaged is not in the XML file, the
+     * corresponding field defaults to false.
+     */
+    @Test
+    public void testIsManagedDefaultToFalse()
+            throws IOException, XmlPullParserException {
+        when(Flags.managedWifiForMum()).thenReturn(true);
+        // First generate XML data that only has the header filled in
+        final XmlSerializer out = new FastXmlSerializer();
+        final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        out.setOutput(outputStream, StandardCharsets.UTF_8.name());
+        XmlUtil.writeDocumentStart(out, mXmlDocHeader);
+        XmlUtil.writeDocumentEnd(out, mXmlDocHeader);
+
+        // Deserialize the data
+        Pair<String, WifiConfiguration> retrieved =
+                deserializeWifiConfiguration(outputStream.toByteArray(), false);
+
+        // Verify that isManaged() returns false.
+        assertFalse(retrieved.second.isManaged());
+    }
+
+    /**
+     * Verify that when IsManaged is not in the XML file, the
+     * corresponding field defaults to true if creator is DO or PO.
+     */
+    @Test
+    public void testIsManagedDefaultToTrueForDOPO()
+            throws IOException, XmlPullParserException {
+        when(Flags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.isDeviceOwner(anyInt(), any())).thenReturn(true);
+        // First generate XML data that only has the header filled in
+        final XmlSerializer out = new FastXmlSerializer();
+        final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        out.setOutput(outputStream, StandardCharsets.UTF_8.name());
+        XmlUtil.writeDocumentStart(out, mXmlDocHeader);
+        XmlUtil.writeDocumentEnd(out, mXmlDocHeader);
+
+        // Deserialize the data
+        Pair<String, WifiConfiguration> retrieved =
+                deserializeWifiConfiguration(outputStream.toByteArray(), false);
+
+        // Verify that isManaged() returns true.
+        assertTrue(retrieved.second.isManaged());
+    }
+
+    /**
+     * Verify that the IsManaged and ManagedUid fields are serialized and deserialized
+     * correctly when provided.
+     */
+    @Test
+    public void testWifiConfigurationWithIsManagedAndManagedUid() throws Exception {
+        when(Flags.managedWifiForMum()).thenReturn(true);
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.setManaged(true);
+        config.managedUid = 12345;
+        serializeDeserializeWifiConfiguration(config);
+
+        config.setManaged(false);
+        config.managedUid = -1;
+        serializeDeserializeWifiConfiguration(config);
     }
 }

@@ -40,6 +40,7 @@ import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.argThat;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.atMost;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -65,6 +66,7 @@ import android.net.wifi.WifiConnectedSessionInfo;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiScanner;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiUsabilityStatsEntry;
 import android.os.Handler;
 import android.os.IBinder;
@@ -76,7 +78,6 @@ import androidx.test.filters.SmallTest;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
 import com.android.server.wifi.proto.WifiStatsLog;
-import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import org.junit.After;
@@ -135,6 +136,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
     private static final int ADJUSTED_SCORE = 50;
     private static final long TEST_WALL_CLOCK_MILLIS_1 = 12345678L;
     private static final long TEST_WALL_CLOCK_MILLIS_2 = 22345678L;
+    private static final int TEST_INTERNAL_ADJUSTED_SCORE = 89;
+    private static final int TEST_INTERNAL_SCORER_TYPE = SCORER_TYPE_VELOCITY;
 
     FakeClock mClock;
     @Mock Clock mMockClock;
@@ -1564,9 +1567,9 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReport.startConnectedNetworkScorer(TEST_NETWORK_ID, TEST_USER_SELECTED);
 
         mExternalScoreUpdateObserverCbCaptor.getValue().notifyScoreUpdate(
-                scorerImpl.mSessionId, 59);
+                scorerImpl.mSessionId, TEST_SCORE);
         mLooper.dispatchAll();
-        verify(mWifiMetrics).incrementWifiScoreCount(eq(TEST_IFACE_NAME), anyInt());
+        assertEquals(TEST_SCORE, mWifiScoreReport.mLegacyIntScore);
     }
 
     /**
@@ -1627,6 +1630,54 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 mWifiScoreReport.getExternalScorerPredictionStatusForEvaluation());
         verify(mWifiConnectivityManager).disableNetworkSwitchDialog(
                 TEST_NETWORK_SWITCH_DIALOG_DISABLED_MS);
+    }
+
+    /**
+     * Verify that notifyStatusUpdate() adds log entry in wifi metrics history.
+     */
+    @Test
+    public void testNotifyStatusUpdateUpdatesWifiMetrics() throws Exception {
+        when(mMockWifiUsabilityStatsEntry.getInternalScore())
+                .thenReturn(TEST_INTERNAL_ADJUSTED_SCORE);
+        when(mMockWifiUsabilityStatsEntry.getInternalScorerType())
+                .thenReturn(TEST_INTERNAL_SCORER_TYPE);
+        WifiConnectedNetworkScorerImpl scorerImpl = new WifiConnectedNetworkScorerImpl();
+        mWifiScoreReport.setWifiConnectedNetworkScorer(mAppBinder, scorerImpl, TEST_UID);
+        verify(mExternalScoreUpdateObserverProxy).registerCallback(
+                mExternalScoreUpdateObserverCbCaptor.capture());
+        when(mNetwork.getNetId()).thenReturn(TEST_NETWORK_ID);
+        mWifiScoreReport.startConnectedNetworkScorer(TEST_NETWORK_ID, TEST_USER_SELECTED);
+
+        // Populate mParcelableStatsEntry by calling calculateAndReportScore
+        mWifiInfo.setRssi(-65);
+        mWifiInfo.setLinkSpeed(300);
+        mWifiInfo.setFrequency(5220);
+        mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
+
+        // Call notifyScoreUpdate() first and then notifyStatusUpdate()
+        mExternalScoreUpdateObserverCbCaptor.getValue().notifyScoreUpdate(
+                scorerImpl.mSessionId, TEST_SCORE);
+        mExternalScoreUpdateObserverCbCaptor.getValue().notifyStatusUpdate(
+                scorerImpl.mSessionId, false);
+        mLooper.dispatchAll();
+
+        // Dump and verify the printed history contains expected log entry
+        ArgumentCaptor<String> printCaptor = ArgumentCaptor.forClass(String.class);
+        mWifiScoreReport.dump(null, mPrintWriter, null);
+        verify(mPrintWriter, atLeastOnce()).println(printCaptor.capture());
+
+        List<String> printedLines = printCaptor.getAllValues();
+        boolean foundNotifyStatusUpdateLog = false;
+        for (String line : printedLines) {
+            if (line.contains("false") && line.contains("NA")
+                    && line.contains(String.valueOf(TEST_SCORE))
+                    && line.contains(String.valueOf(TEST_INTERNAL_ADJUSTED_SCORE))
+                    && line.contains("Velocity")) {
+                foundNotifyStatusUpdateLog = true;
+                break;
+            }
+        }
+        assertTrue(foundNotifyStatusUpdateLog);
     }
 
     /**

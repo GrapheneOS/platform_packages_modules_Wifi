@@ -22,6 +22,10 @@ import android.net.DhcpResultsParcelable;
 import android.net.MacAddress;
 import android.net.Network;
 import android.net.wifi.BlockingOption;
+import android.net.wifi.IBooleanListenerWithFailure;
+import android.net.wifi.IIntegerListenerWithFailure;
+import android.net.wifi.ISignalPollCallback;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiInfo;
@@ -31,7 +35,9 @@ import android.net.wifi.hotspot2.IProvisioningCallback;
 import android.net.wifi.hotspot2.OsuProvider;
 import android.os.IBinder;
 import android.os.Message;
+import android.os.RemoteException;
 import android.os.WorkSource;
+import android.util.Log;
 
 import com.android.server.wifi.nl80211.DeviceWiphyCapabilities;
 import com.android.server.wifi.util.ActionListenerWrapper;
@@ -46,6 +52,8 @@ import java.util.Set;
  * Default implementations for {@link ClientMode} APIs.
  */
 public interface ClientModeDefaults extends ClientMode {
+    String TAG = "ClientModeDefaults";
+
     default void dump(FileDescriptor fd, PrintWriter pw, String[] args) { }
 
     default void connectNetwork(NetworkUpdateResult result, ActionListenerWrapper wrapper,
@@ -294,4 +302,61 @@ public interface ClientModeDefaults extends ClientMode {
 
     @Override
     default void blockNetwork(BlockingOption option) { }
+
+    @Override
+    default void querySignalPoll(@NonNull ISignalPollCallback callback) {
+        try {
+            callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to call querySignalPoll callback", e);
+        }
+    }
+
+    @Override
+    default void queryTxPacketCounters(@NonNull ITxPacketCountersCallback callback) {
+        try {
+            callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to call queryTxPacketCounters callback", e);
+        }
+    }
+
+    @Override
+    default void queryChannelWidthSupported(int channelWidth,
+            @NonNull IBooleanListenerWithFailure callback) {
+        try {
+            callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to call queryChannelWidthSupported callback", e);
+        }
+    }
+
+    @Override
+    default void queryMaxNumberTxSpatialStreams(
+            @NonNull IIntegerListenerWithFailure callback) {
+        try {
+            callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to call queryMaxNumberTxSpatialStreams callback", e);
+        }
+    }
+
+    @Override
+    default void queryMaxNumberRxSpatialStreams(
+            @NonNull IIntegerListenerWithFailure callback) {
+        try {
+            callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to call queryMaxNumberRxSpatialStreams callback", e);
+        }
+    }
+
+    @Override
+    default void queryMaxNumberAkms(@NonNull IIntegerListenerWithFailure callback) {
+        try {
+            callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to call queryMaxNumberAkms callback", e);
+        }
+    }
 }

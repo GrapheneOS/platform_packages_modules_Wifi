@@ -130,10 +130,10 @@ public class DeviceConfigFacadeTest extends WifiBaseTest {
                 mDeviceConfigFacade.getDataStallTxTputThrKbps());
         assertEquals(DeviceConfigFacade.DEFAULT_DATA_STALL_RX_TPUT_THR_KBPS,
                 mDeviceConfigFacade.getDataStallRxTputThrKbps());
-        assertEquals(DeviceConfigFacade.DEFAULT_DATA_STALL_TX_PER_THR,
-                mDeviceConfigFacade.getDataStallTxPerThr());
-        assertEquals(DeviceConfigFacade.DEFAULT_DATA_STALL_CCA_LEVEL_THR,
-                mDeviceConfigFacade.getDataStallCcaLevelThr());
+        assertEquals(DeviceConfigFacade.DEFAULT_DATA_STALL_TX_FRR_THR,
+                mDeviceConfigFacade.getDataStallTxFrrThr());
+        assertEquals(DeviceConfigFacade.DEFAULT_DATA_STALL_CHANNEL_UTILIZATION_THR,
+                mDeviceConfigFacade.getChannelUtilizationThr());
         assertEquals(DeviceConfigFacade.DEFAULT_TX_TPUT_SUFFICIENT_THR_LOW_KBPS,
                 mDeviceConfigFacade.getTxTputSufficientLowThrKbps());
         assertEquals(DeviceConfigFacade.DEFAULT_TX_TPUT_SUFFICIENT_THR_HIGH_KBPS,
@@ -252,9 +252,9 @@ public class DeviceConfigFacadeTest extends WifiBaseTest {
                 anyInt())).thenReturn(1000);
         when(DeviceConfig.getInt(anyString(), eq("data_stall_rx_tput_thr_kbps"),
                 anyInt())).thenReturn(1500);
-        when(DeviceConfig.getInt(anyString(), eq("data_stall_tx_per_thr"),
+        when(DeviceConfig.getInt(anyString(), eq("data_stall_tx_frr_thr"),
                 anyInt())).thenReturn(95);
-        when(DeviceConfig.getInt(anyString(), eq("data_stall_cca_level_thr"),
+        when(DeviceConfig.getInt(anyString(), eq("data_stall_channel_utilization_thr"),
                 anyInt())).thenReturn(80);
         when(DeviceConfig.getInt(anyString(), eq("tput_sufficient_low_thr_kbps"),
                 anyInt())).thenReturn(4000);
@@ -390,8 +390,8 @@ public class DeviceConfigFacadeTest extends WifiBaseTest {
         assertEquals(0, mDeviceConfigFacade.getDataStallDurationMs());
         assertEquals(1000, mDeviceConfigFacade.getDataStallTxTputThrKbps());
         assertEquals(1500, mDeviceConfigFacade.getDataStallRxTputThrKbps());
-        assertEquals(95, mDeviceConfigFacade.getDataStallTxPerThr());
-        assertEquals(80, mDeviceConfigFacade.getDataStallCcaLevelThr());
+        assertEquals(95, mDeviceConfigFacade.getDataStallTxFrrThr());
+        assertEquals(80, mDeviceConfigFacade.getChannelUtilizationThr());
         assertEquals(4000, mDeviceConfigFacade.getTxTputSufficientLowThrKbps());
         assertEquals(8000, mDeviceConfigFacade.getTxTputSufficientHighThrKbps());
         assertEquals(5000, mDeviceConfigFacade.getRxTputSufficientLowThrKbps());

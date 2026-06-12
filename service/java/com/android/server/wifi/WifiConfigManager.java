@@ -245,6 +245,18 @@ public class WifiConfigManager {
     @VisibleForTesting
     public static final int SCAN_CACHE_ENTRIES_TRIM_SIZE = 128;
     /**
+     * Optimized max size of scan details to cache in {@link #mScanDetailCaches}
+     * under go/project-pym.
+     */
+    @VisibleForTesting
+    public static final int SCAN_CACHE_ENTRIES_MAX_SIZE_OPTIMIZED = 48;
+    /**
+     * Optimized trim size of scan details to cache in {@link #mScanDetailCaches}
+     * under go/project-pym.
+     */
+    @VisibleForTesting
+    public static final int SCAN_CACHE_ENTRIES_TRIM_SIZE_OPTIMIZED = 32;
+    /**
      * Link networks only if they have less than this number of scan cache entries.
      */
     @VisibleForTesting
@@ -1092,6 +1104,14 @@ public class WifiConfigManager {
         if (internalConfig != null) {
             return internalConfig;
         }
+        // For private networks, ensure the creatorUserId is set to the current
+        // user before attempting to find by configKey, as the configKey
+        // calculation depends on it.
+        if (Environment.isSdkAtLeastC()
+                && mFeatureFlags.multiUserWifiEnhancement() && !config.shared
+                && config.getStoredCreatorUserId() == -2) {
+            config.setCreatorUserId(mCurrentUserId);
+        }
         internalConfig = mConfiguredNetworks.getByConfigKeyForCurrentUser(
                 config.getProfileKey());
         if (internalConfig != null) {
@@ -1537,6 +1557,7 @@ public class WifiConfigManager {
         }
         newInternalConfig.creatorName = newInternalConfig.lastUpdateName =
                 packageName != null ? packageName : mContext.getPackageManager().getNameForUid(uid);
+        updateManagedState(newInternalConfig);
         newInternalConfig.lastUpdated = mClock.getWallClockMillis();
         newInternalConfig.numRebootsSinceLastUse = 0;
         initRandomizedMacForInternalConfig(newInternalConfig);
@@ -1590,7 +1611,37 @@ public class WifiConfigManager {
                 newInternalConfig.setCreatorUserId(mCurrentUserId);
             }
         }
+        updateManagedState(newInternalConfig);
         return newInternalConfig;
+    }
+
+    private void updateManagedState(WifiConfiguration config) {
+        if (mFeatureFlags.managedWifiForMum()) {
+            // TODO: b/454116188 - We will add UC or DC role in future.
+            boolean wasManaged = config.isManaged();
+            boolean creatorIsDoPo = isDeviceOwnerProfileOwner(
+                    config.creatorUid, config.creatorName);
+            boolean updaterIsDoPo = isDeviceOwnerProfileOwner(
+                    config.lastUpdateUid, config.lastUpdateName);
+
+            config.setManaged(wasManaged || creatorIsDoPo || updaterIsDoPo);
+
+            if (config.isManaged()) {
+                if (config.managedUid == -1) {
+                    if (updaterIsDoPo) {
+                        config.managedUid = config.lastUpdateUid;
+                    } else if (creatorIsDoPo) {
+                        config.managedUid = config.creatorUid;
+                    }
+                } else {
+                    // If already has a valid managedUid, we keep it unless the updater itself
+                    // is a DO/PO, in which case we can update managedUid to the new DO/PO.
+                    if (updaterIsDoPo) {
+                        config.managedUid = config.lastUpdateUid;
+                    }
+                }
+            }
+        }
     }
 
     private void logUserActionEvents(WifiConfiguration before, WifiConfiguration after) {
@@ -1743,6 +1794,21 @@ public class WifiConfigManager {
             Log.e(TAG, "UID " + uid + " does not have permission to modify send DHCP hostname "
                     + "setting " + config.getProfileKey() + ". Must have "
                     + "NETWORK_SETTINGS or NETWORK_SETUP_WIZARD.");
+            return new Pair<>(
+                    new NetworkUpdateResult(WifiConfiguration.INVALID_NETWORK_ID),
+                    existingInternalConfig);
+        }
+
+        if (WifiConfigurationUtil.hasCarrierOrPrivilegedSettingsChanged(existingInternalConfig,
+                newInternalConfig) && !config.fromWifiNetworkSuggestion
+                && !mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)
+                && !mWifiPermissionsUtil.checkNetworkCarrierProvisioningPermission(uid)
+                && (packageName == null
+                || mWifiCarrierInfoManager.getCarrierIdForPackageWithCarrierPrivileges(
+                packageName) == TelephonyManager.UNKNOWN_CARRIER_ID)) {
+            Log.e(TAG, "UID " + uid + " does not have permission to modify carrier or privileged "
+                    + "settings " + config.getProfileKey() + ". Must have NETWORK_SETTINGS, "
+                    + "NETWORK_CARRIER_PROVISIONING, or carrier privileges.");
             return new Pair<>(
                     new NetworkUpdateResult(WifiConfiguration.INVALID_NETWORK_ID),
                     existingInternalConfig);
@@ -3024,8 +3090,11 @@ public class WifiConfigManager {
         if (config == null) return null;
         ScanDetailCache cache = getScanDetailCacheForNetwork(config.networkId);
         if (cache == null && config.networkId != WifiConfiguration.INVALID_NETWORK_ID) {
-            cache = new ScanDetailCache(
-                    config, SCAN_CACHE_ENTRIES_MAX_SIZE, SCAN_CACHE_ENTRIES_TRIM_SIZE);
+            int maxSize = mFeatureFlags.optimizeScanDetailCacheSize()
+                    ? SCAN_CACHE_ENTRIES_MAX_SIZE_OPTIMIZED : SCAN_CACHE_ENTRIES_MAX_SIZE;
+            int trimSize = mFeatureFlags.optimizeScanDetailCacheSize()
+                    ? SCAN_CACHE_ENTRIES_TRIM_SIZE_OPTIMIZED : SCAN_CACHE_ENTRIES_TRIM_SIZE;
+            cache = new ScanDetailCache(config, maxSize, trimSize);
             mScanDetailCaches.put(config.networkId, cache);
         }
         return cache;

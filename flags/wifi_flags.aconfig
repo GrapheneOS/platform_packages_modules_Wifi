@@ -215,15 +215,6 @@ flag {
 
 
 flag {
-    name: "multiple_mld_on_sap_supported"
-    is_exported: false
-    namespace: "wifi"
-    description: "Check driver capability when determining the number of supported MLD"
-    bug: "382023801"
-    is_fixed_read_only: true
-}
-
-flag {
     name: "monitor_intent_for_all_users"
     is_exported: false
     namespace: "wifi"
@@ -589,4 +580,19 @@ flag {
     metadata {
         purpose: PURPOSE_BUGFIX
     }
+}
+
+flag {
+    name: "wificond_replacement_apis"
+    is_exported: true
+    namespace: "wifi"
+    description: "Add new APIs to replace functionality provided by wificond/WifiNl80211Manager"
+    bug: "514838447"
+}
+
+flag {
+    name: "optimize_scan_detail_cache_size"
+    namespace: "wifi"
+    description: "Optimize ScanDetailCache size limits to reduce system_server heap usage."
+    bug: "520488015"
 }

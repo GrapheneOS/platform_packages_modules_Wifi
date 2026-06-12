@@ -145,6 +145,7 @@ import com.android.server.wifi.HalDeviceManager;
 import com.android.server.wifi.InterfaceConflictManager;
 import com.android.server.wifi.MainlineSupplicantAidlManager;
 import com.android.server.wifi.RunnerState;
+import com.android.server.wifi.WifiDeviceStateChangeManager;
 import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.WifiLockManager;
@@ -786,31 +787,26 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
      */
     public void startLate() {
         delayedInitialization();
-        IntentFilter intentFilter = new IntentFilter();
-        intentFilter.addAction(Intent.ACTION_SCREEN_ON);
-        intentFilter.addAction(Intent.ACTION_SCREEN_OFF);
-        intentFilter.addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
-        mContext.registerReceiver(
-                new BroadcastReceiver() {
+        mWifiInjector.getWifiDeviceStateChangeManager().registerStateChangeCallback(
+                new WifiDeviceStateChangeManager.StateChangeCallback() {
                     @Override
-                    public void onReceive(Context context, Intent intent) {
-                        String action = intent.getAction();
+                    public void onScreenStateChanged(boolean screenOn) {
                         if (mVerboseLoggingEnabled) {
-                            Log.v(TAG, "BroadcastReceiver: action=" + action);
+                            Log.v(TAG, "onScreenStateChanged: screenOn=" + screenOn);
                         }
-                        if (action.equals(Intent.ACTION_SCREEN_ON)
-                                || action.equals(Intent.ACTION_SCREEN_OFF)) {
-                            mHandler.post(() -> reconfigure());
-                        }
-
-                        if (action.equals(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)) {
-                            mHandler.post(() -> reconfigure());
-                        }
+                        reconfigure();
                     }
-                },
-                intentFilter);
 
-        intentFilter = new IntentFilter();
+                    @Override
+                    public void onDeviceIdleModeChanged(boolean isIdle) {
+                        if (mVerboseLoggingEnabled) {
+                            Log.v(TAG, "onDeviceIdleModeChanged: isIdle=" + isIdle);
+                        }
+                        reconfigure();
+                    }
+                });
+
+        IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(LocationManager.MODE_CHANGED_ACTION);
         mContext.registerReceiverForAllUsers(
                 new BroadcastReceiver() {
@@ -5013,6 +5009,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         int minRange = -1;
         int maxRange = -1;
         AwarePairingConfig pairingConfig;
+        boolean isFrameworkOffloadedPairingEnabled = false;
+        byte[] selfServiceSpecificInfo;
         if (isPublish) {
             PublishConfig publishConfig = completedCommand.getData().getParcelable(
                     MESSAGE_BUNDLE_KEY_CONFIG);
@@ -5021,6 +5019,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             isSuspendable = SdkLevel.isAtLeastU() && publishConfig.isSuspendable();
             instantModeBand = publishConfig.getInstantCommunicationBand();
             pairingConfig = publishConfig.getPairingConfig();
+            if (SdkLevel.isAtLeastU()) {
+                isFrameworkOffloadedPairingEnabled =
+                        publishConfig.isFrameworkOffloadedPairingEnabled();
+            }
+            selfServiceSpecificInfo = publishConfig.mServiceSpecificInfo;
         } else {
             SubscribeConfig subscribeConfig = completedCommand.getData().getParcelable(
                     MESSAGE_BUNDLE_KEY_CONFIG);
@@ -5037,6 +5040,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             enableInstantMode = subscribeConfig.isInstantCommunicationModeEnabled();
             instantModeBand = subscribeConfig.getInstantCommunicationBand();
             pairingConfig = subscribeConfig.getPairingConfig();
+            if (SdkLevel.isAtLeastU()) {
+                isFrameworkOffloadedPairingEnabled =
+                        subscribeConfig.isFrameworkOffloadedPairingEnabled();
+            }
+            selfServiceSpecificInfo = subscribeConfig.mServiceSpecificInfo;
         }
 
         if (completedCommand.arg1 == COMMAND_TYPE_PUBLISH
@@ -5069,6 +5077,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     mWifiAwareNativeApi, sessionId, pubSubId, callback, isPublish, isRangingEnabled,
                     SystemClock.elapsedRealtime(), enableInstantMode, instantModeBand,
                     isSuspendable, pairingConfig, mAwareMetrics, clientId);
+            session.setFrameworkOffloadedPairingEnabled(isFrameworkOffloadedPairingEnabled);
+            session.setSelfServiceSpecificInfo(selfServiceSpecificInfo);
             session.enableVerboseLogging(mVerboseLoggingEnabled);
             client.addSession(session);
 
@@ -5113,6 +5123,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             session.setRangingEnabled(isRangingEnabled);
             session.setInstantModeEnabled(enableInstantMode);
             session.setInstantModeBand(instantModeBand);
+            session.setFrameworkOffloadedPairingEnabled(isFrameworkOffloadedPairingEnabled);
+            session.setSelfServiceSpecificInfo(selfServiceSpecificInfo);
             mAwareMetrics.recordDiscoveryStatus(client.getUid(), NanStatusCode.SUCCESS,
                     completedCommand.arg1 == COMMAND_TYPE_UPDATE_PUBLISH,
                     client.mCallerType, client.mCallingFeatureId);

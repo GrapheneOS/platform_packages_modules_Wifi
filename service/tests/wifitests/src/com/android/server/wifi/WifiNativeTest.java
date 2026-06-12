@@ -53,6 +53,7 @@ import android.net.MacAddress;
 import android.net.wifi.CoexUnsafeChannel;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SoftApConfiguration;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiContext;
@@ -60,6 +61,7 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiMigration;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiScanner.ScanData;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.nl80211.WifiNl80211Manager;
 import android.os.Bundle;
@@ -989,11 +991,11 @@ public class WifiNativeTest extends WifiBaseTest {
         when(mStaIfaceHal.getSignalPollResults(WIFI_IFACE_NAME)).thenReturn(null);
 
         WifiSignalPollResults pollResults = mWifiNative.signalPoll(WIFI_IFACE_NAME);
-        assertEquals(SIGNAL_POLL_RESULT.currentRssiDbm, pollResults.getRssi());
-        assertEquals(SIGNAL_POLL_RESULT.txBitrateMbps, pollResults.getTxLinkSpeed());
+        assertEquals(SIGNAL_POLL_RESULT.currentRssiDbm, pollResults.getRssiDbm());
+        assertEquals(SIGNAL_POLL_RESULT.txBitrateMbps, pollResults.getTxLinkSpeedMbps());
         assertEquals(SIGNAL_POLL_RESULT.associationFrequencyMHz,
-                pollResults.getFrequency());
-        assertEquals(SIGNAL_POLL_RESULT.rxBitrateMbps, pollResults.getRxLinkSpeed());
+                pollResults.getFrequencyMhz());
+        assertEquals(SIGNAL_POLL_RESULT.rxBitrateMbps, pollResults.getRxLinkSpeedMbps());
 
         verify(mNl80211Native).signalPoll(WIFI_IFACE_NAME);
     }
@@ -2198,6 +2200,20 @@ public class WifiNativeTest extends WifiBaseTest {
                 WIFI_IFACE_NAME, /* isBridgedAp */ false);
         assertEquals(internalCap,
                 DeviceWiphyCapabilities.Builder.createFromWificondCapabilities(legacyCap).build());
+    }
+
+    /**
+     * Verify that WifiNative.getTxPacketCounters delegates to Nl80211Native.
+     */
+    @Test
+    public void testGetTxPacketCountersDelegation() {
+        TxPacketCounters expectedCounters = new TxPacketCounters(100, 5);
+        when(mNl80211Native.getTxPacketCounters(WIFI_IFACE_NAME)).thenReturn(expectedCounters);
+
+        TxPacketCounters actualCounters = mWifiNative.getTxPacketCounters(WIFI_IFACE_NAME);
+
+        assertEquals(expectedCounters, actualCounters);
+        verify(mNl80211Native).getTxPacketCounters(WIFI_IFACE_NAME);
     }
 
     /**

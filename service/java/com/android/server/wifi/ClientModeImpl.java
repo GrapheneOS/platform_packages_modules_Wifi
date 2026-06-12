@@ -95,11 +95,16 @@ import android.net.shared.ProvisioningConfiguration.ScanResultInfo;
 import android.net.vcn.VcnManager;
 import android.net.vcn.VcnNetworkPolicyResult;
 import android.net.wifi.BlockingOption;
+import android.net.wifi.IBooleanListenerWithFailure;
+import android.net.wifi.IIntegerListenerWithFailure;
+import android.net.wifi.ISignalPollCallback;
+import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
 import android.net.wifi.SupplicantState;
+import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiAnnotations.WifiStandard;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiContext;
@@ -109,6 +114,7 @@ import android.net.wifi.WifiManager;
 import android.net.wifi.WifiManager.DeviceMobilityState;
 import android.net.wifi.WifiNetworkAgentSpecifier;
 import android.net.wifi.WifiNetworkSpecifier;
+import android.net.wifi.WifiSignalPollResults;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.flags.Flags;
 import android.net.wifi.hotspot2.IProvisioningCallback;
@@ -124,6 +130,7 @@ import android.os.Message;
 import android.os.Messenger;
 import android.os.PowerManager;
 import android.os.Process;
+import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.WorkSource;
 import android.provider.Settings;
@@ -628,6 +635,8 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
      * Delayed MAC randomization to avoid aborting initial scan.
      */
     static final int CMD_DELAYED_MAC_RANDOMIZATION                      = BASE + 303;
+    static final int CMD_QUERY_SIGNAL_POLL                              = BASE + 304;
+    static final int CMD_QUERY_TX_PACKET_COUNTERS                       = BASE + 305;
 
     /* Tracks if suspend optimizations need to be disabled by DHCP,
      * screen or due to high perf mode.
@@ -2176,6 +2185,91 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         disconnect();
     }
 
+    @Override
+    public void querySignalPoll(@NonNull ISignalPollCallback callback) {
+        sendMessage(CMD_QUERY_SIGNAL_POLL, callback);
+    }
+
+    @Override
+    public void queryTxPacketCounters(@NonNull ITxPacketCountersCallback callback) {
+        sendMessage(CMD_QUERY_TX_PACKET_COUNTERS, callback);
+    }
+
+    @Override
+    public void queryChannelWidthSupported(int channelWidth,
+            @NonNull IBooleanListenerWithFailure callback) {
+        DeviceWiphyCapabilities capabilities = getDeviceWiphyCapabilities();
+        if (capabilities != null) {
+            try {
+                callback.onResult(capabilities.isChannelWidthSupported(channelWidth));
+            } catch (RemoteException e) {
+                loge("Failed to call queryChannelWidthSupported callback: " + e);
+            }
+        } else {
+            try {
+                callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+            } catch (RemoteException e) {
+                loge("Failed to call queryChannelWidthSupported callback: " + e);
+            }
+        }
+    }
+
+    @Override
+    public void queryMaxNumberTxSpatialStreams(
+            @NonNull IIntegerListenerWithFailure callback) {
+        DeviceWiphyCapabilities capabilities = getDeviceWiphyCapabilities();
+        if (capabilities != null) {
+            try {
+                callback.onResult(capabilities.getMaxNumberTxSpatialStreams());
+            } catch (RemoteException e) {
+                loge("Failed to call queryMaxNumberTxSpatialStreams callback: " + e);
+            }
+        } else {
+            try {
+                callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+            } catch (RemoteException e) {
+                loge("Failed to call queryMaxNumberTxSpatialStreams callback: " + e);
+            }
+        }
+    }
+
+    @Override
+    public void queryMaxNumberRxSpatialStreams(
+            @NonNull IIntegerListenerWithFailure callback) {
+        DeviceWiphyCapabilities capabilities = getDeviceWiphyCapabilities();
+        if (capabilities != null) {
+            try {
+                callback.onResult(capabilities.getMaxNumberRxSpatialStreams());
+            } catch (RemoteException e) {
+                loge("Failed to call queryMaxNumberRxSpatialStreams callback: " + e);
+            }
+        } else {
+            try {
+                callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+            } catch (RemoteException e) {
+                loge("Failed to call queryMaxNumberRxSpatialStreams callback: " + e);
+            }
+        }
+    }
+
+    @Override
+    public void queryMaxNumberAkms(@NonNull IIntegerListenerWithFailure callback) {
+        DeviceWiphyCapabilities capabilities = getDeviceWiphyCapabilities();
+        if (capabilities != null) {
+            try {
+                callback.onResult(capabilities.getMaxNumberAkms());
+            } catch (RemoteException e) {
+                loge("Failed to call queryMaxNumberAkms callback: " + e);
+            }
+        } else {
+            try {
+                callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+            } catch (RemoteException e) {
+                loge("Failed to call queryMaxNumberAkms callback: " + e);
+            }
+        }
+    }
+
     /**
      * Initiate a reconnection to AP
      */
@@ -2902,15 +2996,15 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     private void updateMloLinkFromPollResults(MloLink link, WifiSignalPollResults pollResults) {
         if (link == null) return;
         int linkId = link.getLinkId();
-        int rssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi(linkId));
+        int rssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm(linkId));
         if (rssi > WifiInfo.INVALID_RSSI) {
             link.setRssi(rssi);
         }
-        link.setTxLinkSpeedMbps(pollResults.getTxLinkSpeed(linkId));
-        link.setRxLinkSpeedMbps(pollResults.getRxLinkSpeed(linkId));
+        link.setTxLinkSpeedMbps(pollResults.getTxLinkSpeedMbps(linkId));
+        link.setRxLinkSpeedMbps(pollResults.getRxLinkSpeedMbps(linkId));
         link.setChannel(ScanResult.convertFrequencyMhzToChannelIfSupported(
-                pollResults.getFrequency(linkId)));
-        link.setBand(ScanResult.toBand(pollResults.getFrequency(linkId)));
+                pollResults.getFrequencyMhz(linkId)));
+        link.setBand(ScanResult.toBand(pollResults.getFrequencyMhz(linkId)));
         if (mVerboseLoggingEnabled) {
             logd("updateMloLinkFromPollResults: linkId=" + linkId + " rssi=" + link.getRssi()
                     + " channel=" + link.getChannel()
@@ -2948,10 +3042,10 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             return stats;
         }
 
-        int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi());
-        int newTxLinkSpeed = pollResults.getTxLinkSpeed();
-        int newFrequency = pollResults.getFrequency();
-        int newRxLinkSpeed = pollResults.getRxLinkSpeed();
+        int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm());
+        int newTxLinkSpeed = pollResults.getTxLinkSpeedMbps();
+        int newFrequency = pollResults.getFrequencyMhz();
+        int newRxLinkSpeed = pollResults.getRxLinkSpeedMbps();
         boolean updateNetworkCapabilities = false;
         float previousTxSpeed = mWifiInfo.getTxLinkSpeedMbps();
         float previousRxSpeed = mWifiInfo.getRxLinkSpeedMbps();
@@ -3445,7 +3539,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             if (state == SupplicantState.ASSOCIATED) {
                 WifiSignalPollResults pollResults = mWifiNative.signalPoll(mInterfaceName);
                 if (pollResults != null) {
-                    int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi());
+                    int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm());
                     if (newRssi > WifiInfo.INVALID_RSSI) {
                         int oldRssi = mWifiInfo.getRssi();
                         mWifiInfo.setRssi(newRssi);
@@ -5186,6 +5280,26 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                 case CMD_RECONNECT: {
                     WorkSource workSource = (WorkSource) message.obj;
                     mWifiConnectivityManager.forceConnectivityScan(workSource);
+                    break;
+                }
+                case CMD_QUERY_SIGNAL_POLL: {
+                    ISignalPollCallback callback = (ISignalPollCallback) message.obj;
+                    try {
+                        callback.onFailure(
+                                WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+                    } catch (RemoteException e) {
+                        loge("Failed to call querySignalPoll callback: " + e);
+                    }
+                    break;
+                }
+                case CMD_QUERY_TX_PACKET_COUNTERS: {
+                    ITxPacketCountersCallback callback = (ITxPacketCountersCallback) message.obj;
+                    try {
+                        callback.onFailure(
+                                WifiManager.CALLBACK_ERROR_NOT_CONNECTED);
+                    } catch (RemoteException e) {
+                        loge("Failed to call queryTxPacketCounters callback: " + e);
+                    }
                     break;
                 }
                 case CMD_REASSOCIATE: {
@@ -7056,6 +7170,42 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                     }
                     break;
                 }
+                case CMD_QUERY_SIGNAL_POLL: {
+                    ISignalPollCallback callback = (ISignalPollCallback) message.obj;
+                    WifiSignalPollResults results = mWifiNative.signalPoll(mInterfaceName);
+                    if (results == null) {
+                        try {
+                            callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+                        } catch (RemoteException e) {
+                            loge("Failed to call querySignalPoll callback: " + e);
+                        }
+                        break;
+                    }
+                    try {
+                        callback.onResult(results);
+                    } catch (RemoteException e) {
+                        loge("Failed to call querySignalPoll callback: " + e);
+                    }
+                    break;
+                }
+                case CMD_QUERY_TX_PACKET_COUNTERS: {
+                    ITxPacketCountersCallback callback = (ITxPacketCountersCallback) message.obj;
+                    TxPacketCounters counters = mWifiNative.getTxPacketCounters(mInterfaceName);
+                    if (counters == null) {
+                        try {
+                            callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
+                        } catch (RemoteException e) {
+                            loge("Failed to call queryTxPacketCounters callback: " + e);
+                        }
+                        break;
+                    }
+                    try {
+                        callback.onResult(counters);
+                    } catch (RemoteException e) {
+                        loge("Failed to call queryTxPacketCounters callback: " + e);
+                    }
+                    break;
+                }
                 case CMD_POST_DHCP_ACTION: {
                     if (!isFromCurrentIpClientCallbacks(message)) break;
                     handlePostDhcpSetup();
@@ -7890,12 +8040,10 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             WifiConfiguration config = getConnectedWifiConfigurationInternal();
             if (mWifiScoreReport.startConnectedNetworkScorer(
                     mNetworkAgent.getNetwork().getNetId(), isRecentlySelectedByTheUser(config))) {
-                if (com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()) {
-                    mPreEvaluationActive = true;
-                    updateCapabilities();
-                    mNetworkPreEvaluationManager.startPreEvaluation(
-                            config.getProfileKey(), mPreEvaluationResultCallback);
-                }
+                mPreEvaluationActive = true;
+                updateCapabilities();
+                mNetworkPreEvaluationManager.startPreEvaluation(
+                        config.getProfileKey(), mPreEvaluationResultCallback);
             };
             mWifiScoreCard.noteIpConfiguration(mWifiInfo);
             // too many places to record L3 failure with too many failure reasons.
@@ -7920,10 +8068,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
 
         @VisibleForTesting
         void registerConnectivityDiagnosticsCallbackIfNeeded() {
-            if (!com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()) {
-                return;
-            }
-
             ConnectivityDiagnosticsManager manager = getConnectivityDiagnosticsManager();
             if (manager == null) {
                 return;
@@ -8225,7 +8369,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             Log.d(getTag(), "RSSI is stale, performing a one-shot poll before blocklisting.");
             WifiSignalPollResults pollResults = mWifiNative.signalPoll(mInterfaceName);
             if (pollResults != null) {
-                int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssi());
+                int newRssi = RssiUtil.calculateAdjustedRssi(pollResults.getRssiDbm());
                 if (newRssi > mWifiInfo.INVALID_RSSI) {
                     mWifiInfo.setRssi(newRssi);
                 }
@@ -9502,10 +9646,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     }
 
     private void unregisterConnectivityDiagnosticsCallbackIfNeeded() {
-        if (!com.android.wifi.flags.Flags.feedMoreDataToExternalScorer()) {
-            return;
-        }
-
         if (mConnectivityDiagnosticsCallback == null) {
             return;
         }

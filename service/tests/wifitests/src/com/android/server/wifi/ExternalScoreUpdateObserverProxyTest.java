@@ -111,7 +111,6 @@ public class ExternalScoreUpdateObserverProxyTest extends WifiBaseTest {
         verifyNoMoreInteractions(mCallback);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
     @Test
     public void testCallbackForUnblockAllBssidsApi() throws Exception {
         mExternalScoreUpdateObserverProxy.registerCallback(mCallback);
@@ -127,7 +126,6 @@ public class ExternalScoreUpdateObserverProxyTest extends WifiBaseTest {
         verifyNoMoreInteractions(mCallback);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
     @Test
     public void testNullCallbackForUnblockAllBssidsApi() throws Exception {
         mExternalScoreUpdateObserverProxy.unblockAllBssids();
@@ -136,7 +134,6 @@ public class ExternalScoreUpdateObserverProxyTest extends WifiBaseTest {
         assertEquals(mExternalScoreUpdateObserverProxy.mCountNullCallback, 1);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
     @Test
     public void testCallbackForSetPreEvaluationEnabledApi() throws Exception {
         mExternalScoreUpdateObserverProxy.registerCallback(mCallback);
@@ -156,7 +153,6 @@ public class ExternalScoreUpdateObserverProxyTest extends WifiBaseTest {
         verifyNoMoreInteractions(mCallback);
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
     @Test
     public void testNullCallbackForSetPreEvaluationEnabledApi() throws Exception {
         mExternalScoreUpdateObserverProxy.setPreEvaluationEnabled(true);

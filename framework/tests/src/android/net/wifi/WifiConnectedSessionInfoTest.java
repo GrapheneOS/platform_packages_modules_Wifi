@@ -74,17 +74,11 @@ public class WifiConnectedSessionInfoTest {
     }
 
     private static WifiConnectedSessionInfo createResult() {
-        if (Flags.feedMoreDataToExternalScorer()) {
-            return new WifiConnectedSessionInfo.Builder(101)
-                    .setUserSelected(true)
-                    .setPreEvaluationActive(true)
-                    .setCarrierNetwork(true)
-                    .build();
-        } else {
-            return new WifiConnectedSessionInfo.Builder(101)
-                    .setUserSelected(true)
-                    .build();
-        }
+        return new WifiConnectedSessionInfo.Builder(101)
+                .setUserSelected(true)
+                .setPreEvaluationActive(true)
+                .setCarrierNetwork(true)
+                .build();
     }
 
     private static void assertWifiConnectedSessionInfoEquals(
@@ -92,9 +86,7 @@ public class WifiConnectedSessionInfoTest {
             WifiConnectedSessionInfo actual) {
         assertEquals(expected.getSessionId(), actual.getSessionId());
         assertEquals(expected.isUserSelected(), actual.isUserSelected());
-        if (Flags.feedMoreDataToExternalScorer()) {
-            assertEquals(expected.isPreEvaluationActive(), actual.isPreEvaluationActive());
-            assertEquals(expected.isCarrierNetwork(), actual.isCarrierNetwork());
-        }
+        assertEquals(expected.isPreEvaluationActive(), actual.isPreEvaluationActive());
+        assertEquals(expected.isCarrierNetwork(), actual.isCarrierNetwork());
     }
 }

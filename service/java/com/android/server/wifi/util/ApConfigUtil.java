@@ -989,7 +989,7 @@ public class ApConfigUtil {
         int numberOfMLDSupported = context.getResourceCache()
                 .getInteger(R.integer.config_wifiSoftApMaxNumberMLDSupported);
         if (numberOfMLDSupported > 0) {
-            if (Flags.multipleMldOnSapSupported() && !chipSupportsMultipleMld) {
+            if (!chipSupportsMultipleMld) {
                 // Chip doesn't support multiple mld on SoftAp
                 return 1;
             }

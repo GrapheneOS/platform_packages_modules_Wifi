@@ -170,6 +170,13 @@ public class WifiManager {
     @EnabledAfter(targetSdkVersion = Build.VERSION_CODES.S_V2)
     public static final long NOT_OVERRIDE_EXISTING_NETWORKS_ON_RESTORE = 234793325L;
 
+    @Hide
+    public static final int CALLBACK_ERROR_UNKNOWN = 0;
+    @Hide
+    public static final int CALLBACK_ERROR_WIFI_DISABLED = 1;
+    @Hide
+    public static final int CALLBACK_ERROR_NOT_CONNECTED = 2;
+
     // Supplicant error codes:
     /**
      * The error code if there was a problem authenticating.
@@ -5087,6 +5094,349 @@ public class WifiManager {
             } finally {
                 sActiveCountryCodeChangedCallbackMap.remove(callbackIdentifier);
             }
+        }
+    }
+
+    private static class SignalPollCallbackProxy extends ISignalPollCallback.Stub {
+        private final Executor mExecutor;
+        private final OutcomeReceiver<WifiSignalPollResults, Exception> mReceiver;
+
+        SignalPollCallbackProxy(
+                Executor executor, OutcomeReceiver<WifiSignalPollResults, Exception> receiver) {
+            mExecutor = executor;
+            mReceiver = receiver;
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onResult(WifiSignalPollResults results) {
+            Binder.clearCallingIdentity();
+            mExecutor.execute(() -> mReceiver.onResult(results));
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onFailure(int errorCode) {
+            Binder.clearCallingIdentity();
+            Exception ex;
+            switch (errorCode) {
+                case CALLBACK_ERROR_WIFI_DISABLED -> {
+                    ex = new IllegalStateException("Wi-Fi is disabled");
+                }
+                case CALLBACK_ERROR_NOT_CONNECTED -> {
+                    ex = new IllegalStateException("Wi-Fi is not connected");
+                }
+                default -> {
+                    ex = new Exception("Unknown internal error");
+                }
+            }
+            mExecutor.execute(() -> mReceiver.onError(ex));
+        }
+    }
+
+    /**
+     * Query the current Wi-Fi signal poll results immediately.
+     * <p>
+     * This triggers an immediate signal poll to the hardware and returns the results.
+     * If Wi-Fi is disabled or not connected, {@link IllegalStateException} will be reported to the
+     * callback's {@link OutcomeReceiver#onError(Exception)}.
+     *
+     * @param executor The Executor on which to run the callback.
+     * @param callback The OutcomeReceiver to receive the results.
+     */
+    @SystemApi
+    @RequiresPermission(anyOf = {
+            android.Manifest.permission.NETWORK_SETTINGS,
+            android.Manifest.permission.NETWORK_SETUP_WIZARD
+    })
+    @FlaggedApi(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void querySignalPoll(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull OutcomeReceiver<WifiSignalPollResults, Exception> callback) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "querySignalPoll: callback=" + callback + ", executor=" + executor);
+        }
+        try {
+            mService.querySignalPoll(new SignalPollCallbackProxy(executor, callback));
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    private static class TxPacketCountersCallbackProxy extends ITxPacketCountersCallback.Stub {
+        private final Executor mExecutor;
+        private final OutcomeReceiver<TxPacketCounters, Exception> mReceiver;
+
+        TxPacketCountersCallbackProxy(
+                Executor executor, OutcomeReceiver<TxPacketCounters, Exception> receiver) {
+            mExecutor = executor;
+            mReceiver = receiver;
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onResult(TxPacketCounters counters) {
+            Binder.clearCallingIdentity();
+            mExecutor.execute(() -> mReceiver.onResult(counters));
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onFailure(int errorCode) {
+            Binder.clearCallingIdentity();
+            Exception ex;
+            switch (errorCode) {
+                case CALLBACK_ERROR_WIFI_DISABLED -> {
+                    ex = new IllegalStateException("Wi-Fi is disabled");
+                }
+                case CALLBACK_ERROR_NOT_CONNECTED -> {
+                    ex = new IllegalStateException("Wi-Fi is not connected");
+                }
+                default -> {
+                    ex = new Exception("Unknown internal error");
+                }
+            }
+            mExecutor.execute(() -> mReceiver.onError(ex));
+        }
+    }
+
+    /**
+     * Query packet transmission counters for the primary interface immediately.
+     * <p>
+     * This returns the count of successfully transmitted packets and transmission failures.
+     * These counters are cumulative since the current association (connection to the current AP).
+     * If Wi-Fi is disabled or not connected, {@link IllegalStateException} will be reported to the
+     * callback's {@link OutcomeReceiver#onError(Exception)}.
+     *
+     * @param executor The Executor on which to run the callback.
+     * @param callback The OutcomeReceiver to receive the results.
+     */
+    @SystemApi
+    @RequiresPermission(anyOf = {
+            android.Manifest.permission.NETWORK_SETTINGS,
+            android.Manifest.permission.NETWORK_SETUP_WIZARD
+    })
+    @FlaggedApi(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void queryTxPacketCounters(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull OutcomeReceiver<TxPacketCounters, Exception> callback) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "queryTxPacketCounters: callback=" + callback + ", executor=" + executor);
+        }
+        try {
+            mService.queryTxPacketCounters(new TxPacketCountersCallbackProxy(executor, callback));
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+
+    private static class BooleanListenerWithFailureProxy
+            extends IBooleanListenerWithFailure.Stub {
+        private final Executor mExecutor;
+        private final OutcomeReceiver<Boolean, Exception> mReceiver;
+
+        BooleanListenerWithFailureProxy(
+                Executor executor, OutcomeReceiver<Boolean, Exception> receiver) {
+            mExecutor = executor;
+            mReceiver = receiver;
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onResult(boolean value) {
+            Binder.clearCallingIdentity();
+            mExecutor.execute(() -> mReceiver.onResult(value));
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onFailure(int errorCode) {
+            Binder.clearCallingIdentity();
+            Exception ex;
+            switch (errorCode) {
+                case CALLBACK_ERROR_WIFI_DISABLED -> {
+                    ex = new IllegalStateException("Wi-Fi is disabled");
+                }
+                default -> {
+                    ex = new Exception("Unknown internal error");
+                }
+            }
+            mExecutor.execute(() -> mReceiver.onError(ex));
+        }
+    }
+
+    /**
+     * Query whether a specific channel width is supported by the device's Wi-Fi chip.
+     * <p>
+     * If Wi-Fi is disabled, {@link IllegalStateException} will be reported to the
+     * callback's {@link OutcomeReceiver#onError(Throwable)}.
+     *
+     * @param channelWidth The channel width to check, one of
+     *                     {@link ScanResult#CHANNEL_WIDTH_20MHZ},
+     *                     {@link ScanResult#CHANNEL_WIDTH_40MHZ},
+     *                     {@link ScanResult#CHANNEL_WIDTH_80MHZ},
+     *                     {@link ScanResult#CHANNEL_WIDTH_160MHZ},
+     *                     {@link ScanResult#CHANNEL_WIDTH_80MHZ_PLUS_MHZ},
+     *                     or {@link ScanResult#CHANNEL_WIDTH_320MHZ}.
+     * @param executor The Executor on which to run the callback.
+     * @param callback The OutcomeReceiver to receive the results.
+     */
+    @SystemApi
+    @RequiresPermission(anyOf = {
+            android.Manifest.permission.NETWORK_SETTINGS,
+            android.Manifest.permission.NETWORK_SETUP_WIZARD
+    })
+    @FlaggedApi(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void queryChannelWidthSupported(
+            @WifiAnnotations.ChannelWidth int channelWidth,
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull OutcomeReceiver<Boolean, Exception> callback) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "queryChannelWidthSupported: channelWidth=" + channelWidth
+                    + ", callback=" + callback + ", executor=" + executor);
+        }
+        try {
+            mService.queryChannelWidthSupported(channelWidth,
+                    new BooleanListenerWithFailureProxy(executor, callback));
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    private static class IntegerListenerWithFailureProxy
+            extends IIntegerListenerWithFailure.Stub {
+        private final Executor mExecutor;
+        private final OutcomeReceiver<Integer, Exception> mReceiver;
+
+        IntegerListenerWithFailureProxy(
+                Executor executor, OutcomeReceiver<Integer, Exception> receiver) {
+            mExecutor = executor;
+            mReceiver = receiver;
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onResult(int value) {
+            Binder.clearCallingIdentity();
+            mExecutor.execute(() -> mReceiver.onResult(value));
+        }
+
+        @Override
+        @RequiresNoPermission
+        public void onFailure(int errorCode) {
+            Binder.clearCallingIdentity();
+            Exception ex;
+            switch (errorCode) {
+                case CALLBACK_ERROR_WIFI_DISABLED -> {
+                    ex = new IllegalStateException("Wi-Fi is disabled");
+                }
+                default -> {
+                    ex = new Exception("Unknown internal error");
+                }
+            }
+            mExecutor.execute(() -> mReceiver.onError(ex));
+        }
+    }
+
+    /**
+     * Query the maximum number of transmit spatial streams supported by the device's Wi-Fi chip.
+     * <p>
+     * If Wi-Fi is disabled, {@link IllegalStateException} will be reported to the
+     * callback's {@link OutcomeReceiver#onError(Throwable)}.
+     *
+     * @param executor The Executor on which to run the callback.
+     * @param callback The OutcomeReceiver to receive the results.
+     */
+    @SystemApi
+    @RequiresPermission(anyOf = {
+            android.Manifest.permission.NETWORK_SETTINGS,
+            android.Manifest.permission.NETWORK_SETUP_WIZARD
+    })
+    @FlaggedApi(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void queryMaxNumberTxSpatialStreams(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull OutcomeReceiver<Integer, Exception> callback) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "queryMaxNumberTxSpatialStreams: callback=" + callback
+                    + ", executor=" + executor);
+        }
+        try {
+            mService.queryMaxNumberTxSpatialStreams(
+                    new IntegerListenerWithFailureProxy(executor, callback));
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
+     * Query the maximum number of receive spatial streams supported by the device's Wi-Fi chip.
+     * <p>
+     * If Wi-Fi is disabled, {@link IllegalStateException} will be reported to the
+     * callback's {@link OutcomeReceiver#onError(Throwable)}.
+     *
+     * @param executor The Executor on which to run the callback.
+     * @param callback The OutcomeReceiver to receive the results.
+     */
+    @SystemApi
+    @RequiresPermission(anyOf = {
+            android.Manifest.permission.NETWORK_SETTINGS,
+            android.Manifest.permission.NETWORK_SETUP_WIZARD
+    })
+    @FlaggedApi(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void queryMaxNumberRxSpatialStreams(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull OutcomeReceiver<Integer, Exception> callback) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "queryMaxNumberRxSpatialStreams: callback=" + callback
+                    + ", executor=" + executor);
+        }
+        try {
+            mService.queryMaxNumberRxSpatialStreams(
+                    new IntegerListenerWithFailureProxy(executor, callback));
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
+     * Query the maximum number of AKM suites supported in connection requests by the Wi-Fi chip.
+     * <p>
+     * If Wi-Fi is disabled, {@link IllegalStateException} will be reported to the
+     * callback's {@link OutcomeReceiver#onError(Throwable)}.
+     *
+     * @param executor The Executor on which to run the callback.
+     * @param callback The OutcomeReceiver to receive the results.
+     */
+    @SystemApi
+    @RequiresPermission(anyOf = {
+            android.Manifest.permission.NETWORK_SETTINGS,
+            android.Manifest.permission.NETWORK_SETUP_WIZARD
+    })
+    @FlaggedApi(Flags.FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void queryMaxNumberAkms(
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull OutcomeReceiver<Integer, Exception> callback) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "queryMaxNumberAkms: callback=" + callback + ", executor=" + executor);
+        }
+        try {
+            mService.queryMaxNumberAkms(
+                    new IntegerListenerWithFailureProxy(executor, callback));
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
         }
     }
 
@@ -10812,7 +11162,6 @@ public class WifiManager {
          * Called by applications to unblocklist all BSSIDs that were blocked by the external
          * scorer via {@link #blocklistCurrentBssid(int)}.
          */
-        @FlaggedApi(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
         default void unblockAllBssids() {}
 
         /**
@@ -10851,7 +11200,6 @@ public class WifiManager {
          * @param enabled {@code true} to enable pre-evaluation for the next connection to the
          * current network; {@code false} to disable it.
          */
-        @FlaggedApi(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
         default void setPreEvaluationEnabled(boolean enabled) {}
     }
 
@@ -11008,7 +11356,6 @@ public class WifiManager {
          * @param sessionId The ID to indicate current Wi-Fi network connection obtained from
          *                  {@link WifiConnectedNetworkScorer#onStart(int)}.
          */
-        @FlaggedApi(Flags.FLAG_FEED_MORE_DATA_TO_EXTERNAL_SCORER)
         default void onL3DataStallSuspected(int sessionId) {
             // No-op.
         }
