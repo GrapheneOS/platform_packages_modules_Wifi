@@ -2044,6 +2044,10 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
         - Pairing Setup
         - NDP setup
         """
+        for ad in self.ads:
+            if not autils.get_aware_capabilities(ad).get("isNanPairingSupported"):
+                asserts.skip(f"Device {ad} does not support Aware pairing")
+
         self.run_total_latency_pairing()
 
     @ApiTest(
@@ -2077,6 +2081,8 @@ class WifiAwareLatencyTest(base_test.BaseTestClass):
         - NDP setup
         """
         for ad in self.ads:
+            if not autils.get_aware_capabilities(ad).get("isNanPairingSupported"):
+                asserts.skip(f"Device {ad} does not support Aware pairing")
             if not autils.get_aware_capabilities(ad).get("isInstantCommunicationModeSupported"):
                 asserts.skip(f"Device {ad} does not support instant communication mode")
 
