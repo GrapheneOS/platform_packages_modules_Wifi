@@ -1349,8 +1349,10 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         }
         int callerType;
         if (SdkLevel.isAtLeastS()) {
-            AttributionSource attributionSource =
-                    extra.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
+            AttributionSource attributionSource = SdkLevel.isAtLeastT()
+                    ? extra.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                            AttributionSource.class)
+                    : extra.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
             callerType = mWifiPermissionsUtil.getWifiCallerType(attributionSource);
         } else {
             callerType = mWifiPermissionsUtil.getWifiCallerType(uid, callingPackage);
@@ -1359,7 +1361,10 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         msg.arg1 = COMMAND_TYPE_CONNECT;
         msg.arg2 = clientId;
         Pair<IWifiAwareEventCallback, Object> callbackAndAttributionSource = new Pair<>(
-                callback, extra.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE));
+                callback, SdkLevel.isAtLeastT()
+                        ? extra.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                                AttributionSource.class)
+                        : extra.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE));
         msg.obj = callbackAndAttributionSource;
         msg.getData().putParcelable(MESSAGE_BUNDLE_KEY_CONFIG, configRequest);
         msg.getData().putInt(MESSAGE_BUNDLE_KEY_UID, uid);

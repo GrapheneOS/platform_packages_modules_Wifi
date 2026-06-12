@@ -894,7 +894,7 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             // Special case: if only aware APs are ranged, then allow this request if the caller
             // has nearby permission.
             attributionSource = extras.getParcelable(
-                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
+                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE, AttributionSource.class);
             if (!mWifiPermissionsUtil.checkNearbyDevicesPermission(
                     (AttributionSource) attributionSource, true,
                     "wifi aware ranging")) {
