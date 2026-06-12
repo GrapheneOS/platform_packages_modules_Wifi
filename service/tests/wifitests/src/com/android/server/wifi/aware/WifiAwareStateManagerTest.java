@@ -5082,7 +5082,8 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         when(mPairingConfigManager.getNikForCallingPackage(callingPackage)).thenReturn(mNik);
         when(mPairingConfigManager.getPairedDeviceAlias(eq(callingPackage), any(), any(), any()))
                 .thenReturn(alias);
-        when(mPairingConfigManager.getSecurityInfoPairedDevice(anyString())).thenReturn(
+        when(mPairingConfigManager.getSecurityInfoPairedDevice(anyString(), anyString()))
+                .thenReturn(
                 new PairingConfigManager.PairingSecurityAssociationInfo(mPeerNik, mNik, mPmk,
                         WifiAwareStateManager.NAN_PAIRING_AKM_SAE,
                         WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128));
@@ -5412,7 +5413,8 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         when(mPairingConfigManager.getNikForCallingPackage(callingPackage)).thenReturn(mNik);
         when(mPairingConfigManager.getPairedDeviceAlias(eq(callingPackage), any(), any(), any()))
                 .thenReturn(alias);
-        when(mPairingConfigManager.getSecurityInfoPairedDevice(anyString())).thenReturn(
+        when(mPairingConfigManager.getSecurityInfoPairedDevice(anyString(), anyString()))
+                .thenReturn(
                 new PairingConfigManager.PairingSecurityAssociationInfo(mPeerNik, mNik, mPmk,
                         WifiAwareStateManager.NAN_PAIRING_AKM_SAE,
                         WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128));

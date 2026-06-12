@@ -17,7 +17,6 @@
 package com.android.server.wifi.aware;
 
 import android.net.wifi.util.Environment;
-import android.net.wifi.util.HexEncoding;
 import android.util.Log;
 
 import com.android.server.wifi.WifiInjector;
@@ -97,14 +96,11 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
         public String toString() {
             StringBuilder sb = new StringBuilder();
             sb.append("PairingSecurityAssociationInfo{");
-            sb.append("mPeerNik=");
-            sb.append(HexEncoding.encode(mPeerNik));
-            sb.append(", mNpk=");
-            sb.append(HexEncoding.encode(mNpk));
+            sb.append("mPeerNik=").append(mPeerNik == null ? "null" : "<redacted>");
+            sb.append(", mNpk=").append(mNpk == null ? "null" : "<redacted>");
             sb.append(", mAkm=");
             sb.append(mAkm);
-            sb.append(", mLocalNik=");
-            sb.append(HexEncoding.encode(mLocalNik));
+            sb.append(", mLocalNik=").append(mLocalNik == null ? "null" : "<redacted>");
             sb.append(", mCipherSuite=");
             sb.append(mCipherSuite);
             sb.append("}");
@@ -136,6 +132,62 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
         }
         if (!mWifiInjector.getWifiConfigManager().saveToStore()) {
             Log.w(TAG, "Failed to save to store");
+        }
+    }
+
+    private String getCompositeKey(String packageName, String alias) {
+        return packageName + ":" + alias;
+    }
+
+    private String findPackageForAlias(String alias) {
+        for (Map.Entry<String, Set<String>> entry : mPerAppPairedAliasMap.entrySet()) {
+            if (entry.getValue() != null && entry.getValue().contains(alias)) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    private void migrateLegacyKeysIfNeeded() {
+        List<String> legacyNikKeys = new ArrayList<>();
+        for (String key : mAliasToNikMap.keySet()) {
+            if (!key.contains(":")) {
+                legacyNikKeys.add(key);
+            }
+        }
+        List<String> legacySecurityKeys = new ArrayList<>();
+        for (String key : mAliasToSecurityInfoMap.keySet()) {
+            if (!key.contains(":")) {
+                legacySecurityKeys.add(key);
+            }
+        }
+        if (legacyNikKeys.isEmpty() && legacySecurityKeys.isEmpty()) {
+            return;
+        }
+        for (String legacyKey : legacyNikKeys) {
+            String packageName = findPackageForAlias(legacyKey);
+            if (packageName != null) {
+                byte[] val = mAliasToNikMap.remove(legacyKey);
+                mAliasToNikMap.put(getCompositeKey(packageName, legacyKey), val);
+                mHasNewDataToSerialize = true;
+            } else {
+                Log.w(TAG, "migrateLegacyKeys: Nik map contains legacy key '" + legacyKey
+                        + "' but no owner package found in mPerAppPairedAliasMap.");
+            }
+        }
+        for (String legacyKey : legacySecurityKeys) {
+            String packageName = findPackageForAlias(legacyKey);
+            if (packageName != null) {
+                PairingSecurityAssociationInfo val = mAliasToSecurityInfoMap.remove(legacyKey);
+                mAliasToSecurityInfoMap.put(getCompositeKey(packageName, legacyKey), val);
+                mHasNewDataToSerialize = true;
+            } else {
+                Log.w(TAG, "migrateLegacyKeys: Security map contains legacy key '" + legacyKey
+                        + "' but no owner package found in mPerAppPairedAliasMap.");
+            }
+        }
+        if (mHasNewDataToSerialize) {
+            saveToStore();
         }
     }
 
@@ -176,15 +228,16 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
             return null;
         }
         for (String alias : aliasSet) {
-            if (checkMatchAlias(alias, nonce, tag, mac)) {
+            if (checkMatchAlias(packageName, alias, nonce, tag, mac)) {
                 return alias;
             }
         }
         return null;
     }
 
-    private boolean checkMatchAlias(String alias, byte[] nonce, byte[] tag, byte[] mac) {
-        byte[] nik = mAliasToNikMap.get(alias);
+    private boolean checkMatchAlias(String packageName, String alias, byte[] nonce, byte[] tag,
+            byte[] mac) {
+        byte[] nik = mAliasToNikMap.get(getCompositeKey(packageName, alias));
         if (nik == null) return false;
         SecretKeySpec spec = new SecretKeySpec(nik, "HmacSHA256");
 
@@ -208,8 +261,10 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
     /**
      * Get the cached security info fo the target alias.
      */
-    public PairingSecurityAssociationInfo getSecurityInfoPairedDevice(String alias) {
-        return mAliasToSecurityInfoMap.get(alias);
+    public PairingSecurityAssociationInfo getSecurityInfoPairedDevice(String packageName,
+            String alias) {
+        if (packageName == null || alias == null) return null;
+        return mAliasToSecurityInfoMap.get(getCompositeKey(packageName, alias));
     }
 
     /**
@@ -223,8 +278,8 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
         Set<String> pairedDevices = mPerAppPairedAliasMap.computeIfAbsent(packageName,
                 k -> new HashSet<>());
         pairedDevices.add(alias);
-        mAliasToNikMap.put(alias, info.mPeerNik);
-        mAliasToSecurityInfoMap.put(alias, info);
+        mAliasToNikMap.put(getCompositeKey(packageName, alias), info.mPeerNik);
+        mAliasToSecurityInfoMap.put(getCompositeKey(packageName, alias), info);
         mHasNewDataToSerialize = true;
         saveToStore();
     }
@@ -239,8 +294,8 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
         Set<String> aliasSet = mPerAppPairedAliasMap.remove(packageName);
         if (aliasSet != null) {
             for (String alias : aliasSet) {
-                mAliasToNikMap.remove(alias);
-                mAliasToSecurityInfoMap.remove(alias);
+                mAliasToNikMap.remove(getCompositeKey(packageName, alias));
+                mAliasToSecurityInfoMap.remove(getCompositeKey(packageName, alias));
             }
         }
         mHasNewDataToSerialize = true;
@@ -251,8 +306,9 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
      * Remove the caches related to the target alias
      */
     public void removePairedDevice(String packageName, String alias) {
-        mAliasToNikMap.remove(alias);
-        mAliasToSecurityInfoMap.remove(alias);
+        if (packageName == null || alias == null) return;
+        mAliasToNikMap.remove(getCompositeKey(packageName, alias));
+        mAliasToSecurityInfoMap.remove(getCompositeKey(packageName, alias));
         if (mPerAppPairedAliasMap.containsKey(packageName)) {
             mPerAppPairedAliasMap.get(packageName).remove(alias);
         }
@@ -314,7 +370,9 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
     @Override
     public void setPerAppPairedAliasMap(Map<String, Set<String>> perAppPairedAliasMap) {
         mPerAppPairedAliasMap.clear();
+        if (perAppPairedAliasMap == null) return;
         mPerAppPairedAliasMap.putAll(perAppPairedAliasMap);
+        migrateLegacyKeysIfNeeded();
     }
 
     @Override
@@ -325,7 +383,9 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
     @Override
     public void setAliasToNikMap(Map<String, byte[]> aliasToNikMap) {
         mAliasToNikMap.clear();
+        if (aliasToNikMap == null) return;
         mAliasToNikMap.putAll(aliasToNikMap);
+        migrateLegacyKeysIfNeeded();
     }
 
     @Override
@@ -337,7 +397,9 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
     public void setAliasToSecurityInfoMap(
             Map<String, PairingSecurityAssociationInfo> aliasToSecurityInfoMap) {
         mAliasToSecurityInfoMap.clear();
+        if (aliasToSecurityInfoMap == null) return;
         mAliasToSecurityInfoMap.putAll(aliasToSecurityInfoMap);
+        migrateLegacyKeysIfNeeded();
     }
 
     @Override
