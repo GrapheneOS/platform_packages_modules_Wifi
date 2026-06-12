@@ -1057,8 +1057,17 @@ public class WifiNativeTest extends WifiBaseTest {
 
         ArgumentCaptor<Nl80211Native.PnoScanRequestCallback> captor =
                 ArgumentCaptor.forClass(Nl80211Native.PnoScanRequestCallback.class);
+        ArgumentCaptor<java.util.concurrent.Executor> executorCaptor =
+                ArgumentCaptor.forClass(java.util.concurrent.Executor.class);
         verify(mNl80211Native).startPnoScan(eq(WIFI_IFACE_NAME),
-                eq(TEST_PNO_SETTINGS.toNl80211NativePnoSettings()), any(), captor.capture());
+                eq(TEST_PNO_SETTINGS.toNl80211NativePnoSettings()), executorCaptor.capture(),
+                captor.capture());
+
+        // Verify the Executor executes tasks by posting to mHandler
+        Runnable runnable = mock(Runnable.class);
+        executorCaptor.getValue().execute(runnable);
+        verify(mHandler).post(runnable);
+
         captor.getValue().onPnoRequestSucceeded();
         verify(mWifiMetrics).incrementPnoScanStartAttemptCount();
     }
@@ -1072,8 +1081,17 @@ public class WifiNativeTest extends WifiBaseTest {
 
         ArgumentCaptor<Nl80211Native.PnoScanRequestCallback> captor =
                 ArgumentCaptor.forClass(Nl80211Native.PnoScanRequestCallback.class);
+        ArgumentCaptor<java.util.concurrent.Executor> executorCaptor =
+                ArgumentCaptor.forClass(java.util.concurrent.Executor.class);
         verify(mNl80211Native).startPnoScan(eq(WIFI_IFACE_NAME),
-                eq(TEST_PNO_SETTINGS.toNl80211NativePnoSettings()), any(), captor.capture());
+                eq(TEST_PNO_SETTINGS.toNl80211NativePnoSettings()), executorCaptor.capture(),
+                captor.capture());
+
+        // Verify the Executor executes tasks by posting to mHandler
+        Runnable runnable = mock(Runnable.class);
+        executorCaptor.getValue().execute(runnable);
+        verify(mHandler).post(runnable);
+
         captor.getValue().onPnoRequestFailed();
         ExtendedMockito.verify(() -> WifiStatsLog.write(WifiStatsLog.PNO_SCAN_STOPPED,
                 WifiStatsLog.PNO_SCAN_STOPPED__STOP_REASON__SCAN_FAILED,
