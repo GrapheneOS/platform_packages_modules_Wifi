@@ -149,6 +149,7 @@ public class WifiNative {
     private final WifiContext mContext;
     private NetdWrapper mNetdWrapper;
     private boolean mVerboseLoggingEnabled = false;
+    private Set<String> mIfaceLocks = new HashSet<>();
     private boolean mIsEnhancedOpenSupported = false;
     @VisibleForTesting boolean mIsRsnOverridingSupported = false;
     private final List<CoexUnsafeChannel> mCachedCoexUnsafeChannels = new ArrayList<>();
@@ -2152,6 +2153,12 @@ public class WifiNative {
     public int scan(
             @NonNull String ifaceName, @WifiAnnotations.ScanType int scanType, Set<Integer> freqs,
             List<String> hiddenNetworkSSIDs, boolean enable6GhzRnr, byte[] vendorIes) {
+        synchronized (mLock) {
+            if (mIfaceLocks.contains(ifaceName)) {
+                Log.w(TAG, "scan: iface " + ifaceName + " locked");
+                return WifiScanner.REASON_UNSPECIFIED;
+            }
+        }
         int scanRequestStatus = WifiScanner.REASON_SUCCEEDED;
         boolean scanStatus = true;
         List<byte[]> hiddenNetworkSsidsArrays = new ArrayList<>();
@@ -2391,6 +2398,12 @@ public class WifiNative {
      * @return true on success.
      */
     public boolean startPnoScan(@NonNull String ifaceName, PnoSettings pnoSettings) {
+        synchronized (mLock) {
+            if (mIfaceLocks.contains(ifaceName)) {
+                Log.w(TAG, "startPnoScan: iface " + ifaceName + " locked");
+                return false;
+            }
+        }
         if (mMockWifiModem != null
                 && mMockWifiModem.isMethodConfigured(
                 MockWifiServiceUtil.MOCK_NL80211_SERVICE, "startPnoScan")) {
@@ -2642,7 +2655,24 @@ public class WifiNative {
         // Trigger an explicit disconnect to avoid losing the disconnect event reason (if currently
         // connected) from supplicant if the interface is brought down for MAC address change.
         disconnect(interfaceName);
-        return mWifiVendorHal.setStaMacAddress(interfaceName, mac);
+        synchronized (mLock) {
+            if (mIfaceLocks.contains(interfaceName)) {
+                Log.w(TAG, "setStaMacAddress: iface " + interfaceName + " already locked");
+                return false;
+            }
+            Log.i(TAG, "setStaMacAddress: locking iface " + interfaceName);
+            mIfaceLocks.add(interfaceName);
+        }
+        try {
+            Log.i(TAG, "setStaMacAddress: aborting scan before setting MAC");
+            mNl80211Native.abortScan(interfaceName);
+            return mWifiVendorHal.setStaMacAddress(interfaceName, mac);
+        } finally {
+            synchronized (mLock) {
+                Log.i(TAG, "setStaMacAddress: unlocking iface " + interfaceName);
+                mIfaceLocks.remove(interfaceName);
+            }
+        }
     }
 
     /**
@@ -3936,6 +3966,12 @@ public class WifiNative {
      */
     public boolean startBgScan(
             @NonNull String ifaceName, ScanSettings settings, ScanEventHandler eventHandler) {
+        synchronized (mLock) {
+            if (mIfaceLocks.contains(ifaceName)) {
+                Log.w(TAG, "startBgScan: iface " + ifaceName + " locked");
+                return false;
+            }
+        }
         return mWifiVendorHal.startBgScan(ifaceName, settings, eventHandler);
     }
 

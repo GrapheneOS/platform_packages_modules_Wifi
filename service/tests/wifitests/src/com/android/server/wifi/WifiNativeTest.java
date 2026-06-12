@@ -96,6 +96,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.MockitoSession;
+import org.mockito.invocation.InvocationOnMock;
 import org.mockito.quality.Strictness;
 import org.mockito.stubbing.Answer;
 
@@ -1244,9 +1245,51 @@ public class WifiNativeTest extends WifiBaseTest {
      */
     @Test
     public void testStaSetMacAddress() throws Exception {
-        mWifiNative.setStaMacAddress(WIFI_IFACE_NAME, TEST_MAC_ADDRESS);
-        verify(mStaIfaceHal).disconnect(WIFI_IFACE_NAME);
-        verify(mWifiVendorHal).setStaMacAddress(WIFI_IFACE_NAME, TEST_MAC_ADDRESS);
+        // Setup mock to verify lock behavior
+        final boolean[] scanBlockedDuringSetMac = {false};
+        when(mWifiVendorHal.setStaMacAddress(anyString(), any())).thenAnswer(new Answer<Boolean>() {
+            @Override
+            public Boolean answer(InvocationOnMock invocation) throws Throwable {
+                // Try to trigger a scan while setStaMacAddress is executing.
+                // It should be blocked and return REASON_UNSPECIFIED.
+                int scanResult = mWifiNative.scan(
+                        WIFI_IFACE_NAME, WifiScanner.SCAN_TYPE_HIGH_ACCURACY,
+                        null, new ArrayList<>(), false, null);
+                if (scanResult == WifiScanner.REASON_UNSPECIFIED) {
+                    scanBlockedDuringSetMac[0] = true;
+                }
+                return true;
+            }
+        });
+
+        // Mock scan to succeed when not locked
+        when(mNl80211Native.startScan(any(), anyInt(), any(), any(), any())).thenReturn(0);
+        when(mNl80211Native.startScanPreU(any(), anyInt(), any(), any(), any())).thenReturn(true);
+
+        // Verify scan works before we call setStaMacAddress
+        int scanResultBefore = mWifiNative.scan(
+                WIFI_IFACE_NAME, WifiScanner.SCAN_TYPE_HIGH_ACCURACY,
+                null, new ArrayList<>(), false, null);
+        assertEquals(WifiScanner.REASON_SUCCEEDED, scanResultBefore);
+
+        // Call the method under test
+        assertTrue(mWifiNative.setStaMacAddress(WIFI_IFACE_NAME, TEST_MAC_ADDRESS));
+
+        // Verify scan works again after setStaMacAddress returns
+        int scanResultAfter = mWifiNative.scan(
+                WIFI_IFACE_NAME, WifiScanner.SCAN_TYPE_HIGH_ACCURACY,
+                null, new ArrayList<>(), false, null);
+        assertEquals(WifiScanner.REASON_SUCCEEDED, scanResultAfter);
+
+        // Verify the locking actually happened
+        assertTrue("Scan should have been blocked during setStaMacAddress",
+                scanBlockedDuringSetMac[0]);
+
+        // Verify call order: disconnect -> abortScan -> setStaMacAddress
+        InOrder inOrder = inOrder(mStaIfaceHal, mNl80211Native, mWifiVendorHal);
+        inOrder.verify(mStaIfaceHal).disconnect(WIFI_IFACE_NAME);
+        inOrder.verify(mNl80211Native).abortScan(WIFI_IFACE_NAME);
+        inOrder.verify(mWifiVendorHal).setStaMacAddress(WIFI_IFACE_NAME, TEST_MAC_ADDRESS);
     }
 
     /**
