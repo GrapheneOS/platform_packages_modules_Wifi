@@ -77,6 +77,8 @@ public class WifiPowerStatsManager {
     }
 
     private static final int TLV_HEADER_SIZE = 4;
+    private static final int POWER_STATS_MAX_NUM_RX_LISTENING_LEVELS = 16;
+    private static final int POWER_STATS_MAX_NUM_SLEEP_LEVELS = 4;
 
     /**
      * Constructs a new WifiPowerStatsManager.
@@ -413,13 +415,18 @@ public class WifiPowerStatsManager {
             int wlanPwrOnTimeMs = chipPwrInfoBuffer.getInt();
             int sleepLevelsNum = chipPwrInfoBuffer.getInt();
 
-            int[] sleepTimeMsPerLevels = new int[sleepLevelsNum];
-            for (int i = 0; i < sleepLevelsNum; i++) {
-                sleepTimeMsPerLevels[i] = chipPwrInfoBuffer.getInt();
+            int actualLevelsNum = Math.max(0, Math.min(sleepLevelsNum,
+                    POWER_STATS_MAX_NUM_SLEEP_LEVELS));
+            int[] sleepTimeMsPerLevels = new int[actualLevelsNum];
+            for (int i = 0; i < POWER_STATS_MAX_NUM_SLEEP_LEVELS; i++) {
+                int val = chipPwrInfoBuffer.getInt();
+                if (i < actualLevelsNum) {
+                    sleepTimeMsPerLevels[i] = val;
+                }
             }
 
             return new WifiChipStats.ChipPowerState(
-                wlanPwrOnTimeMs, sleepLevelsNum, sleepTimeMsPerLevels
+                wlanPwrOnTimeMs, actualLevelsNum, sleepTimeMsPerLevels
             );
 
         } catch (Exception e) {
@@ -445,14 +452,19 @@ public class WifiPowerStatsManager {
                 int rxTimeMs = radioInfoBuffer.getInt();
                 int rxListeningLevelsNum = radioInfoBuffer.getInt();
 
-                int[] rxListeningTimeMsPerLevels = new int[rxListeningLevelsNum];
-                for (int j = 0; j < rxListeningLevelsNum; j++) {
-                    rxListeningTimeMsPerLevels[j] = radioInfoBuffer.getInt();
+                int actualLevelsNum = Math.max(0, Math.min(rxListeningLevelsNum,
+                        POWER_STATS_MAX_NUM_RX_LISTENING_LEVELS));
+                int[] rxListeningTimeMsPerLevels = new int[actualLevelsNum];
+                for (int j = 0; j < POWER_STATS_MAX_NUM_RX_LISTENING_LEVELS; j++) {
+                    int val = radioInfoBuffer.getInt();
+                    if (j < actualLevelsNum) {
+                        rxListeningTimeMsPerLevels[j] = val;
+                    }
                 }
 
                 coreStatsArray[i] = new WifiChipStats.CoreRadioStats(
                     coreIndex, radioOnTimeMs, txTimeMs, rxTimeMs,
-                    rxListeningLevelsNum, rxListeningTimeMsPerLevels
+                    actualLevelsNum, rxListeningTimeMsPerLevels
                 );
             }
 
