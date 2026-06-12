@@ -814,9 +814,10 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             messenger.send(reqNetworkMsg);
         }
 
-        nrs[numRequestsPre + numRequestsPost] = getSessionNetworkRequest(
-                clientId + numRequestsPre + numRequestsPost, ddepi.mSessionId, ddepi.mPeerHandle,
-                null, null, false, 11);
+        nrs[numRequestsPre + numRequestsPost] = getDirectNetworkRequest(
+                clientId + numRequestsPre + numRequestsPost,
+                WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_INITIATOR, peerDiscoveryMac, null,
+                null, 11);
         Message reqNetworkMsg = Message.obtain();
         reqNetworkMsg.what = NetworkProvider.CMD_REQUEST_NETWORK;
         reqNetworkMsg.obj = nrs[numRequestsPre + numRequestsPost];
@@ -2150,8 +2151,8 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         inOrderM.verify(mAwareMetricsMock).recordNdpRequestType(anyInt());
 
         // (2) get request & respond (if legacy)
-        mDut.onDataPathRequestNotification(pubSubId, peerDiscoveryMac, ndpId, null, peerDataPathMac,
-                null);
+        mDut.onDataPathRequestNotification(useDirect ? 0 : pubSubId, peerDiscoveryMac, ndpId,
+                null, peerDataPathMac, null);
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNative).respondToDataPathRequest(transactionId.capture(), eq(true),
                     eq(ndpId), eq(sAwareInterfacePrefix + "0"),
@@ -3040,5 +3041,86 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         collector.checkThat("intent action", intent.getAction(),
                 equalTo(WifiAwareManager.ACTION_WIFI_AWARE_RESOURCE_CHANGED));
         return intent.getParcelableExtra(WifiAwareManager.EXTRA_AWARE_RESOURCES);
+    }
+
+    @Test
+    public void testOobResponderDoesNotMatchInBandRequest() throws Exception {
+        final int clientId = 123;
+        final byte pubSubId = 5; // non-zero pubSubId (in-band request)
+        final int requestorId = 1341234;
+        final int ndpId = 2;
+        final byte[] peerDiscoveryMac = HexEncoding.decode("000102030405".toCharArray(), false);
+        final byte[] peerDataPathMac = HexEncoding.decode("0A0B0C0D0E0F".toCharArray(), false);
+
+        InOrder inOrder = inOrder(mMockNative, mMockCm, mMockCallback, mMockSessionCallback);
+        InOrder inOrderM = inOrder(mAwareMetricsMock);
+
+        Messenger messenger = initOobDataPathEndPoint(true, 1, clientId, inOrder, inOrderM);
+
+        NetworkRequest nr = getDirectNetworkRequest(clientId,
+                WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_RESPONDER, null, null, null, 0);
+
+        Message reqNetworkMsg = Message.obtain();
+        reqNetworkMsg.what = NetworkProvider.CMD_REQUEST_NETWORK;
+        reqNetworkMsg.obj = nr;
+        reqNetworkMsg.arg1 = 0;
+        messenger.send(reqNetworkMsg);
+        mMockLooper.dispatchAll();
+
+        mDut.onDataPathRequestNotification(pubSubId, peerDiscoveryMac, ndpId, null,
+                peerDataPathMac, null);
+        mMockLooper.dispatchAll();
+
+        verify(mMockNative, never()).respondToDataPathRequest(anyShort(), anyBoolean(), anyInt(),
+                anyString(), any(), anyBoolean(), any(), any(), anyByte(), anyBoolean(), any(),
+                any(), any());
+    }
+
+    @Test
+    public void testOpenRespondersDoNotMergeAcrossSessions() throws Exception {
+        final int clientId = 123;
+        final byte pubId1 = 50;
+        final byte pubId2 = 51;
+        final int requestorId = 1341234;
+        final byte[] peerDiscoveryMac = HexEncoding.decode("000102030405".toCharArray(), false);
+        final int ndpId = 2;
+
+        InOrder inOrder = inOrder(mMockNative, mMockCm, mMockCallback, mMockSessionCallback);
+        InOrder inOrderM = inOrder(mAwareMetricsMock);
+
+        Messenger messenger = initOobDataPathEndPoint(true, 2, clientId, inOrder, inOrderM);
+
+        DataPathEndPointInfo pubRes1 = initDataPathEndPoint(false, clientId, pubId1, requestorId,
+                peerDiscoveryMac, inOrder, inOrderM, true);
+
+        NetworkRequest pubNr1 = getSessionNetworkRequest(clientId, pubRes1.mSessionId, null,
+                null, null, true, requestorId);
+
+        Message reqNetworkMsg1 = Message.obtain();
+        reqNetworkMsg1.what = NetworkProvider.CMD_REQUEST_NETWORK;
+        reqNetworkMsg1.obj = pubNr1;
+        reqNetworkMsg1.arg1 = 0;
+        messenger.send(reqNetworkMsg1);
+        mMockLooper.dispatchAll();
+
+        DataPathEndPointInfo pubRes2 = initDataPathEndPoint(false, clientId + 1, pubId2,
+                requestorId, peerDiscoveryMac, inOrder, inOrderM, true);
+
+        NetworkRequest pubNr2 = getSessionNetworkRequest(clientId + 1, pubRes2.mSessionId, null,
+                null, null, true, requestorId + 1);
+
+        Message reqNetworkMsg2 = Message.obtain();
+        reqNetworkMsg2.what = NetworkProvider.CMD_REQUEST_NETWORK;
+        reqNetworkMsg2.obj = pubNr2;
+        reqNetworkMsg2.arg1 = 0;
+        messenger.send(reqNetworkMsg2);
+        mMockLooper.dispatchAll();
+
+        mDut.onDataPathRequestNotification(pubId2, peerDiscoveryMac, ndpId, null, null, null);
+        mMockLooper.dispatchAll();
+
+        verify(mMockNative).respondToDataPathRequest(anyShort(), eq(true), eq(ndpId),
+                anyString(), any(), anyBoolean(), any(), any(), eq(pubId2), eq(false),
+                any(), any(), any());
     }
 }
