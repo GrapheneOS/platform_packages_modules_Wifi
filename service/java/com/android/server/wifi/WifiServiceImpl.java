@@ -5124,6 +5124,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     @Override
     public void allowAutojoinGlobal(boolean choice, String packageName, Bundle extras) {
         int callingUid = Binder.getCallingUid();
+        mWifiPermissionsUtil.checkPackage(callingUid, packageName);
         boolean isDeviceAdmin = mWifiPermissionsUtil.isAdmin(callingUid, packageName);
         if (!mWifiPermissionsUtil.checkNetworkSettingsPermission(callingUid)
                 && !mWifiPermissionsUtil.checkManageWifiNetworkSelectionPermission(callingUid)
