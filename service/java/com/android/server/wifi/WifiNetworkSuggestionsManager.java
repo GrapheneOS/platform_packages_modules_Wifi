@@ -828,8 +828,12 @@ public class WifiNetworkSuggestionsManager {
     }
 
     private void removeNetworkFromScoreCard(WifiConfiguration wifiConfiguration) {
+        if (wifiConfiguration == null) {
+            return;
+        }
         WifiConfiguration existing =
-                mWifiConfigManager.getConfiguredNetwork(wifiConfiguration.getProfileKey());
+                mWifiConfigManager.getConfiguredNetwork(
+                        wifiConfiguration.getSsidAndSecurityTypeString());
         // If there is a saved network, do not remove from the score card.
         if (existing != null && !existing.fromWifiNetworkSuggestion) {
             return;
