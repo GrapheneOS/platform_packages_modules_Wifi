@@ -471,7 +471,7 @@ public class WifiAwareDataPathStateManager {
              * - The request must be pending (i.e. we could have completed requests for the same
              *   parameters)
              */
-            if (requestInfo.pubSubId != 0 && requestInfo.pubSubId != pubSubId) {
+            if (requestInfo.pubSubId != pubSubId) {
                 continue;
             }
 
@@ -1660,8 +1660,8 @@ public class WifiAwareDataPathStateManager {
                     return null;
                 }
 
+                pubSubId = session.getPubSubId();
                 if (ns.type == WifiAwareNetworkSpecifier.NETWORK_SPECIFIER_TYPE_IB) {
-                    pubSubId = session.getPubSubId();
                     WifiAwareDiscoverySessionState.PeerInfo peerInfo = session.getPeerInfo(
                             ns.peerId);
                     if (peerInfo == null) {
@@ -1764,7 +1764,7 @@ public class WifiAwareDataPathStateManager {
         public boolean matches(CanonicalConnectionInfo other) {
             return Arrays.equals(peerDiscoveryMac, other.peerDiscoveryMac)
                     && Objects.equals(securityConfig, other.securityConfig)
-                    && (securityConfig == null || sessionId == other.sessionId);
+                    && sessionId == other.sessionId;
         }
 
         @Override

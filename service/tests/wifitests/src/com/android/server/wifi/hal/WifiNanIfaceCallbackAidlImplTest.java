@@ -46,6 +46,7 @@ import android.hardware.wifi.NpkSecurityAssociation;
 
 import com.android.server.wifi.WifiBaseTest;
 import com.android.server.wifi.aware.Capabilities;
+import com.android.server.wifi.aware.NDLSchedule;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -307,8 +308,9 @@ public class WifiNanIfaceCallbackAidlImplTest extends WifiBaseTest {
 
         mDut.eventDataPathRequest(event);
 
-        verify(mFrameworkCallbackMock).eventDataPathRequest(event.discoverySessionId,
-                event.peerDiscMacAddr, event.ndpInstanceId, event.appInfo, null);
+        verify(mFrameworkCallbackMock).eventDataPathRequest(eq(event.discoverySessionId),
+                eq(event.peerDiscMacAddr), eq(event.ndpInstanceId), eq(event.appInfo), isNull(),
+                isNull());
     }
 
     @Test
@@ -326,7 +328,8 @@ public class WifiNanIfaceCallbackAidlImplTest extends WifiBaseTest {
 
         verify(mFrameworkCallbackMock).eventDataPathConfirm(
                 eq(WifiNanIface.NanStatusCode.SUCCESS), eq(event.ndpInstanceId),
-                eq(event.dataPathSetupSuccess), eq(event.peerNdiMacAddr), eq(event.appInfo), any()
+                eq(event.dataPathSetupSuccess), eq(event.peerNdiMacAddr), eq(event.appInfo), any(),
+                isNull()
         );
     }
 

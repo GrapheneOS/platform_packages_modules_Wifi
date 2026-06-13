@@ -1097,8 +1097,10 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             if (extras == null) {
                 throw new SecurityException("extras bundle is null");
             }
-            AttributionSource as = extras.getParcelable(
-                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
+            AttributionSource as = SdkLevel.isAtLeastT()
+                    ? extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                            AttributionSource.class)
+                    : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
             if (as == null) {
                 throw new SecurityException(
                         "WifiP2pManager getMessenger attributionSource is null");
@@ -1293,7 +1295,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             throw new IllegalArgumentException("listener should not be null");
         }
         mWifiPermissionsUtil.enforceNearbyDevicesPermission(
-                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE), false,
+                extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                        AttributionSource.class), false,
                 TAG + " registerWifiP2pListener");
         Log.i(TAG, "registerWifiP2pListener uid=" + Binder.getCallingUid());
         mWifiP2pListeners.register(listener);

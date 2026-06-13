@@ -20,6 +20,7 @@ import static com.android.server.wifi.aware.WifiAwareStateManager.NAN_PAIRING_AK
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -291,12 +292,13 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         mDut.eventDataPathConfirm(event);
 
         verify(mMockFrameworkCallback).eventDataPathConfirm(
-                WifiNanIface.NanStatusCode.SUCCESS,
-                ndpInstanceId,
-                dataPathSetupSuccess,
-                NDI_MAC_ADDR,
-                APP_INFO,
-                new ArrayList<>());
+                eq(WifiNanIface.NanStatusCode.SUCCESS),
+                eq(ndpInstanceId),
+                eq(dataPathSetupSuccess),
+                eq(NDI_MAC_ADDR),
+                eq(APP_INFO),
+                eq(new ArrayList<>()),
+                any(NDLSchedule.class));
     }
 
     @Test
@@ -328,12 +330,13 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         mDut.eventDataPathConfirm(event);
 
         verify(mMockFrameworkCallback).eventDataPathConfirm(
-                WifiNanIface.NanStatusCode.SUCCESS,
-                ndpInstanceId,
-                dataPathSetupSuccess,
-                NDI_MAC_ADDR,
-                APP_INFO,
-                expectedChannelInfo
+                eq(WifiNanIface.NanStatusCode.SUCCESS),
+                eq(ndpInstanceId),
+                eq(dataPathSetupSuccess),
+                eq(NDI_MAC_ADDR),
+                eq(APP_INFO),
+                eq(expectedChannelInfo),
+                any(NDLSchedule.class)
         );
     }
 
@@ -352,11 +355,12 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         mDut.eventDataPathRequest(event);
 
         verify(mMockFrameworkCallback).eventDataPathRequest(
-                discoverySessionId,
-                NDI_MAC_ADDR,
-                ndpInstanceId,
-                APP_INFO,
-                NDI_MAC_ADDR);
+                eq(discoverySessionId),
+                eq(NDI_MAC_ADDR),
+                eq(ndpInstanceId),
+                eq(APP_INFO),
+                eq(NDI_MAC_ADDR),
+                any(NDLSchedule.class));
     }
 
     @Test

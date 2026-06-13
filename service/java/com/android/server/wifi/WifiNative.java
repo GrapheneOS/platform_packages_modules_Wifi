@@ -2340,7 +2340,7 @@ public class WifiNative {
             Log.i(TAG, "startPnoScan was called from mock wificond");
             return mMockWifiModem.getWifiNl80211Manager()
                     .startPnoScan(ifaceName, pnoSettings.toWificondPnoSettings(),
-                    Runnable::run,
+                    mHandler::post,
                         new WifiNl80211Manager.PnoScanRequestCallback() {
                             @Override
                             public void onPnoRequestSucceeded() {
@@ -2352,7 +2352,7 @@ public class WifiNative {
                         });
         }
         return mNl80211Native.startPnoScan(ifaceName, pnoSettings.toNl80211NativePnoSettings(),
-                Runnable::run,
+                mHandler::post,
                 new Nl80211Native.PnoScanRequestCallback() {
                     @Override
                     public void onPnoRequestSucceeded() {

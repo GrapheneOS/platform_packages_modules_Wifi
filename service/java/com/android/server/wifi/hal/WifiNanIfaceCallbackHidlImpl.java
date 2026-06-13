@@ -417,7 +417,7 @@ public class WifiNanIfaceCallbackHidlImpl extends IWifiNanIfaceEventCallback.Stu
         }
         mWifiNanIface.getFrameworkCallback().eventDataPathRequest(event.discoverySessionId,
                 event.peerDiscMacAddr, event.ndpInstanceId,
-                convertArrayListToNativeByteArray(event.appInfo), null);
+                convertArrayListToNativeByteArray(event.appInfo), null, null);
     }
 
     @Override
@@ -432,7 +432,7 @@ public class WifiNanIfaceCallbackHidlImpl extends IWifiNanIfaceEventCallback.Stu
         mWifiNanIface.getFrameworkCallback().eventDataPathConfirm(
                 NanStatusCode.fromHidl(event.status.status), event.ndpInstanceId,
                 event.dataPathSetupSuccess, event.peerNdiMacAddr,
-                convertArrayListToNativeByteArray(event.appInfo), null);
+                convertArrayListToNativeByteArray(event.appInfo), null, null);
     }
 
     @Override
@@ -451,7 +451,7 @@ public class WifiNanIfaceCallbackHidlImpl extends IWifiNanIfaceEventCallback.Stu
         mWifiNanIface.getFrameworkCallback().eventDataPathConfirm(
                 NanStatusCode.fromHidl(event.V1_0.status.status), event.V1_0.ndpInstanceId,
                 event.V1_0.dataPathSetupSuccess, event.V1_0.peerNdiMacAddr,
-                convertArrayListToNativeByteArray(event.V1_0.appInfo), wifiAwareChannelInfos);
+                convertArrayListToNativeByteArray(event.V1_0.appInfo), wifiAwareChannelInfos, null);
     }
 
     @Override
@@ -470,7 +470,7 @@ public class WifiNanIfaceCallbackHidlImpl extends IWifiNanIfaceEventCallback.Stu
         mWifiNanIface.getFrameworkCallback().eventDataPathConfirm(
                 NanStatusCode.fromHidl(event.V1_0.status.status), event.V1_0.ndpInstanceId,
                 event.V1_0.dataPathSetupSuccess, event.V1_0.peerNdiMacAddr,
-                convertArrayListToNativeByteArray(event.V1_0.appInfo), wifiAwareChannelInfos);
+                convertArrayListToNativeByteArray(event.V1_0.appInfo), wifiAwareChannelInfos, null);
     }
 
     @Override

@@ -189,12 +189,14 @@ public class WifiNanIfaceAidlImplTest extends WifiBaseTest {
         }
         @Override
         public void eventDataPathRequest(byte discoverySessionId, byte[] peerDiscMacAddr,
-                int ndpInstanceId, byte[] appInfo, byte[] ndiInitMac) {
+                int ndpInstanceId, byte[] appInfo, byte[] ndiInitMac,
+                com.android.server.wifi.aware.NDLSchedule schedule) {
         }
         @Override
         public void eventDataPathConfirm(int status, int ndpInstanceId,
                 boolean dataPathSetupSuccess, byte[] peerNdiMacAddr, byte[] appInfo,
-                List<WifiAwareChannelInfo> channelInfos) {
+                List<WifiAwareChannelInfo> channelInfos,
+                com.android.server.wifi.aware.NDLSchedule schedule) {
         }
         @Override
         public void eventDataPathScheduleUpdate(byte[] peerDiscoveryAddress,
@@ -236,6 +238,15 @@ public class WifiNanIfaceAidlImplTest extends WifiBaseTest {
         public void notifyRangingResults(ArrayList<android.net.wifi.rtt.RangingResult>
                 rangingResults, byte sessionId) {
             mRangingResults = rangingResults;
+        }
+
+        @Override
+        public void eventPeerScheduleUpdated(byte[] peerDiscMacAddr,
+                com.android.server.wifi.aware.NDLSchedule schedule) {
+        }
+
+        @Override
+        public void notifyScheduleUpdated(short id, int status) {
         }
     }
 

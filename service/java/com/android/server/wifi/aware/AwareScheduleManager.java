@@ -22,13 +22,11 @@ import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.SparseLongArray;
 
-import androidx.annotation.RequiresApi;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-@RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
 public class AwareScheduleManager {
 
     private static final int CHANNEL_2G = 2437;
@@ -53,8 +51,13 @@ public class AwareScheduleManager {
      * Set the usable channels of the device.
      */
     public void setUsableChannels(List<WifiAvailableChannel> channels) {
+        if (channels == null) {
+            return;
+        }
         mChannels.clear();
-        channels.forEach(a -> mChannels.add(a.getFrequencyMhz()));
+        channels.forEach(a -> {
+            if (a != null) mChannels.add(a.getFrequencyMhz());
+        });
         if (mChannels.contains(5745)) {
             mSocialChannel = 5745;
             mIs5gSupported = true;
@@ -65,6 +68,20 @@ public class AwareScheduleManager {
             mSocialChannel = CHANNEL_2G;
             mIs5gSupported = false;
         }
+    }
+
+    /**
+     * Check if the device supports 5G.
+     */
+    public boolean is5gSupported() {
+        return mIs5gSupported;
+    }
+
+    /**
+     * Get the social channel of the device.
+     */
+    public int getSocialChannel() {
+        return mSocialChannel;
     }
 
     /**
@@ -87,6 +104,14 @@ public class AwareScheduleManager {
      */
     public void removePeerSchedule(String peerMac) {
         mAwareScheduleMap.remove(peerMac);
+    }
+
+    /**
+     * Clear all peer schedules and reset STA frequency.
+     */
+    public void clear() {
+        mAwareScheduleMap.clear();
+        mStaFrequency = 0;
     }
 
     /**
@@ -348,9 +373,21 @@ public class AwareScheduleManager {
                 potentialWithFrequency5g, potentialWithFrequency2g);
     }
 
-    private record BitmapForDifferentBand(Set<ScheduleBitmap> mCommitted5g,
-                                          Set<ScheduleBitmap> mCommitted2g,
-                                          Set<ScheduleBitmap> mPotential5g,
-                                          Set<ScheduleBitmap> mPotential2g) {
+    private static final class BitmapForDifferentBand {
+        final Set<ScheduleBitmap> mCommitted5g;
+        final Set<ScheduleBitmap> mCommitted2g;
+        final Set<ScheduleBitmap> mPotential5g;
+        final Set<ScheduleBitmap> mPotential2g;
+
+        BitmapForDifferentBand(
+                Set<ScheduleBitmap> committed5g,
+                Set<ScheduleBitmap> committed2g,
+                Set<ScheduleBitmap> potential5g,
+                Set<ScheduleBitmap> potential2g) {
+            mCommitted5g = committed5g;
+            mCommitted2g = committed2g;
+            mPotential5g = potential5g;
+            mPotential2g = potential2g;
+        }
     }
 }

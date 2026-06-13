@@ -30,6 +30,7 @@ import android.net.wifi.rtt.RangingResult;
 import android.util.Log;
 
 import com.android.server.wifi.aware.Capabilities;
+import com.android.server.wifi.aware.NDLSchedule;
 import com.android.server.wifi.aware.PairingConfigManager;
 
 import java.util.ArrayList;
@@ -795,7 +796,7 @@ public class WifiNanIface implements WifiHal.WifiInterface {
          *                They are passed from sender to receiver as-is with no parsing.
          */
         void eventDataPathRequest(byte discoverySessionId, byte[] peerDiscMacAddr,
-                int ndpInstanceId, byte[] appInfo, byte[] ndiInitMac);
+                int ndpInstanceId, byte[] appInfo, byte[] ndiInitMac, NDLSchedule schedule);
 
         /**
          * Indicates that a data-path (NDP) setup has been completed. Received by both the
@@ -817,7 +818,8 @@ public class WifiNanIface implements WifiHal.WifiInterface {
          *
          */
         void eventDataPathConfirm(int status, int ndpInstanceId, boolean dataPathSetupSuccess,
-                byte[] peerNdiMacAddr, byte[] appInfo, List<WifiAwareChannelInfo> channelInfos);
+                byte[] peerNdiMacAddr, byte[] appInfo, List<WifiAwareChannelInfo> channelInfos,
+                NDLSchedule schedule);
 
         /**
          * Indicates that a data-path (NDP) schedule has been updated (ex. channels
@@ -882,5 +884,14 @@ public class WifiNanIface implements WifiHal.WifiInterface {
          */
         void notifyRangingResults(ArrayList<RangingResult> rangingResults, byte sessionId);
 
+        /**
+         * Indicates that the peer schedule has been updated.
+         */
+        void eventPeerScheduleUpdated(byte[] peerDiscMacAddr, NDLSchedule schedule);
+
+        /**
+         * Invoked in response to a schedule update request.
+         */
+        void notifyScheduleUpdated(short id, int status);
     }
 }
