@@ -2177,7 +2177,10 @@ public class SoftApManager implements ActiveModeManager {
                                     + "Dropping.");
                             break;
                         }
-                        mSoftApNotifier.showSoftApShutdownTimeoutExpiredNotification();
+                        if (mSpecifiedModeConfiguration.getTargetMode()
+                                == WifiManager.IFACE_IP_MODE_TETHERED) {
+                            mSoftApNotifier.showSoftApShutdownTimeoutExpiredNotification();
+                        }
                         Log.i(getTag(), "Timeout message received. Stopping soft AP.");
                         updateApState(WifiManager.WIFI_AP_STATE_DISABLING,
                                 WifiManager.WIFI_AP_STATE_ENABLED,
