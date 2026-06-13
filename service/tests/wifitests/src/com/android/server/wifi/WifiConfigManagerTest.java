@@ -6050,6 +6050,7 @@ public class WifiConfigManagerTest extends WifiBaseTest {
                     WifiConfigManager.PASSWORD_MASK,
                     configuration.enterpriseConfig.getPassword());
         }
+        assertFalse(configuration.hasEncryptedPreSharedKey());
     }
 
     private void assertRandomizedMacAddressMaskedInWifiConfiguration(
