@@ -479,6 +479,37 @@ public class WifiNetworkSuggestionsManagerTest extends WifiBaseTest {
         assertEquals(maxSizesCaptor.getValue(), List.of(1, 1));
     }
 
+    @Test
+    public void testRemoveNetworkSuggestionDoesNotRemoveScoreCardIfSavedNetworkWithSameSsidExists() {
+        WifiConfiguration suggestionConfig = WifiConfigurationTestUtil.createOpenNetwork();
+        suggestionConfig.fromWifiNetworkSuggestion = true;
+        WifiNetworkSuggestion networkSuggestion = createWifiNetworkSuggestion(
+                suggestionConfig, null, false, false, true, true,
+                DEFAULT_PRIORITY_GROUP);
+
+        List<WifiNetworkSuggestion> networkSuggestionList = List.of(networkSuggestion);
+        assertEquals(WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS,
+                mWifiNetworkSuggestionsManager.add(networkSuggestionList, TEST_UID_1,
+                        TEST_PACKAGE_1, TEST_FEATURE));
+
+        // Mock saved network with the same SSID in WifiConfigManager based on
+        // getSsidAndSecurityTypeString()
+        WifiConfiguration savedConfig = WifiConfigurationTestUtil.createOpenNetwork();
+        savedConfig.SSID = suggestionConfig.SSID;
+        savedConfig.fromWifiNetworkSuggestion = false;
+        when(mWifiConfigManager.getConfiguredNetwork(
+                 suggestionConfig.getSsidAndSecurityTypeString()))
+                .thenReturn(savedConfig);
+
+        // Now remove suggestions
+        assertEquals(WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS,
+                mWifiNetworkSuggestionsManager.remove(networkSuggestionList, TEST_UID_1,
+                        TEST_PACKAGE_1, ACTION_REMOVE_SUGGESTION_DISCONNECT));
+
+        // Verify that score card removeNetwork was NOT called!
+        verify(mWifiScoreCard, never()).removeNetwork(anyString());
+    }
+
     /**
      * Add or remove suggestion before user data store loaded will fail.
      */
