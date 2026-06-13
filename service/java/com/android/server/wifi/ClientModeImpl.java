@@ -5438,7 +5438,8 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                     NetworkUpdateResult result = cnm.result;
                     int netId = result.getNetworkId();
                     connectToUserSelectNetwork(
-                            netId, message.sendingUid, result.hasCredentialChanged(),
+                            netId, message.sendingUid,
+                            result.hasCredentialChanged() && !result.isNewNetwork(),
                             cnm.packageName, cnm.attributionTag);
                     mWifiMetrics.logStaEvent(mInterfaceName, StaEvent.TYPE_CONNECT_NETWORK,
                             mWifiConfigManager.getConfiguredNetwork(netId));
