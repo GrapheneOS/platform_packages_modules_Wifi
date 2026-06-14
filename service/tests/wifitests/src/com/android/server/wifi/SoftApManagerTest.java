@@ -2279,6 +2279,26 @@ public class SoftApManagerTest extends WifiBaseTest {
     }
 
     @Test
+    public void stopsSoftApOnTimeoutMessageWithoutNotificationForLocalOnly() throws Exception {
+        SoftApModeConfiguration apConfig =
+                new SoftApModeConfiguration(WifiManager.IFACE_IP_MODE_LOCAL_ONLY, null,
+                mTestSoftApCapability, TEST_COUNTRY_CODE, TEST_TETHERING_REQUEST);
+        startSoftApAndVerifyEnabled(apConfig);
+
+        mockSoftApInfoUpdateAndVerifyAfterSapStarted(false, true);
+
+        mAlarmManager.dispatch(
+                mSoftApManager.SOFT_AP_SEND_MESSAGE_TIMEOUT_TAG + TEST_INTERFACE_NAME);
+        mLooper.dispatchAll();
+
+        verify(mWifiNative).teardownInterface(TEST_INTERFACE_NAME);
+        verify(mFakeSoftApNotifier, never()).showSoftApShutdownTimeoutExpiredNotification();
+        verify(mWifiMetrics).writeSoftApStoppedEvent(eq(SoftApManager.STOP_EVENT_NO_USAGE_TIMEOUT),
+                any(), anyInt(), anyBoolean(), anyBoolean(), anyBoolean(), anyInt(), anyBoolean(),
+                anyInt(), anyInt(), anyInt(), anyInt(), anyBoolean(), anyInt(), anyInt(), any());
+    }
+
+    @Test
     public void cancelsTimeoutTimerOnTimeoutToggleChangeWhenNoClients() throws Exception {
         SoftApModeConfiguration apConfig =
                 new SoftApModeConfiguration(WifiManager.IFACE_IP_MODE_TETHERED, null,

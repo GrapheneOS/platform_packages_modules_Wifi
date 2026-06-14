@@ -8984,6 +8984,13 @@ public class WifiServiceImplTest extends WifiBaseTest {
         mWifiServiceImpl.allowAutojoinGlobal(true, TEST_PACKAGE_NAME, mExtras);
     }
 
+    @Test(expected = SecurityException.class)
+    public void testAllowAutojoinGlobalInvalidPackage() throws Exception {
+        doThrow(new SecurityException()).when(mWifiPermissionsUtil)
+                .checkPackage(anyInt(), anyString());
+        mWifiServiceImpl.allowAutojoinGlobal(true, TEST_PACKAGE_NAME, mExtras);
+    }
+
     @Test
     public void testAllowAutojoinGlobalWithPermission() throws Exception {
         // verify allowAutojoinGlobal with MANAGE_WIFI_NETWORK_SELECTION

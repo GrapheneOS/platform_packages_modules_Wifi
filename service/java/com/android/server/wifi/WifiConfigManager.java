@@ -771,6 +771,9 @@ public class WifiConfigManager {
         if (!TextUtils.isEmpty(configuration.preSharedKey)) {
             configuration.preSharedKey = PASSWORD_MASK;
         }
+        if (configuration.hasEncryptedPreSharedKey()) {
+            configuration.setEncryptedPreSharedKey(new byte[0], new byte[0]);
+        }
         if (configuration.wepKeys != null) {
             for (int i = 0; i < configuration.wepKeys.length; i++) {
                 if (!TextUtils.isEmpty(configuration.wepKeys[i])) {
@@ -1889,7 +1892,7 @@ public class WifiConfigManager {
                         existingInternalConfig, newInternalConfig);
         if (hasCredentialChanged) {
             newInternalConfig.getNetworkSelectionStatus().setHasEverConnected(false);
-            newInternalConfig.setHasPreSharedKeyChanged(true);
+                newInternalConfig.setHasPreSharedKeyChanged(true);
             Log.i(TAG, "Credential changed for netId=" + newInternalConfig.networkId);
         }
 

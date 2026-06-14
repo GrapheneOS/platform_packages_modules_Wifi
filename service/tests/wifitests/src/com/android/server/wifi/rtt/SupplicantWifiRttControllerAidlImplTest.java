@@ -270,6 +270,48 @@ public class SupplicantWifiRttControllerAidlImplTest {
     }
 
     @Test
+    public void testRangeRequest_ntbRepetitionsLimitedForLargeBurstSize() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        setupDut();
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .build();
+        RangingRequest request = new RangingRequest.Builder()
+                .addResponder(responder)
+                .setRttBurstSize(8)
+                .build();
+
+        mDut.rangeRequest(1, request);
+
+        ArgumentCaptor<RttConfig[]> rttConfigCaptor = ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        RttConfig[] halConfigs = rttConfigCaptor.getValue();
+        assertEquals(1, halConfigs.length);
+        assertEquals(8, halConfigs[0].numFramesPerBurst);
+        assertEquals(1, halConfigs[0].numNtbRepetitionsPerMeasurement);
+    }
+
+    @Test
+    public void testRangeRequest_ntbRepetitionsNotLimitedForSmallBurstSize() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        setupDut();
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .build();
+        RangingRequest request = new RangingRequest.Builder()
+                .addResponder(responder)
+                .setRttBurstSize(3)
+                .build();
+
+        mDut.rangeRequest(1, request);
+
+        ArgumentCaptor<RttConfig[]> rttConfigCaptor = ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        RttConfig[] halConfigs = rttConfigCaptor.getValue();
+        assertEquals(1, halConfigs.length);
+        assertEquals(3, halConfigs[0].numFramesPerBurst);
+        assertEquals(3, halConfigs[0].numNtbRepetitionsPerMeasurement);
+    }
+
+    @Test
     public void testRangeCancel() throws RemoteException {
         setupDut();
         ArrayList<MacAddress> macAddresses = new ArrayList<>();
@@ -299,6 +341,8 @@ public class SupplicantWifiRttControllerAidlImplTest {
         assertEquals(1, resultsCaptor.getValue().size());
         assertEquals(TEST_MAC_ADDRESS, resultsCaptor.getValue().get(0).getMacAddress());
     }
+
+
 
     @Test
     public void testHalToFrameworkChannelBandwidth() {
@@ -506,40 +550,40 @@ public class SupplicantWifiRttControllerAidlImplTest {
         // 1. Timeout
         mHalCallback.onContinuousRangingTerminated(cmdId,
                 ContinuousRangingTerminateReasonCode.TIMEOUT);
-        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+        verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_TIMEOUT);
 
         cmdId++;
         // 2. User Request
         mHalCallback.onContinuousRangingTerminated(cmdId,
                 ContinuousRangingTerminateReasonCode.USER_REQUEST);
-        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+        verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_USER_REQUEST);
 
         cmdId++;
         // 3. Abort Concurrency
         mHalCallback.onContinuousRangingTerminated(cmdId,
                 ContinuousRangingTerminateReasonCode.ABORT_CONCURRENCY);
-        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+        verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_ABORT_CONCURRENCY);
 
         cmdId++;
         // 4. Received RTT Terminate
         mHalCallback.onContinuousRangingTerminated(cmdId,
                 ContinuousRangingTerminateReasonCode.RECEIVED_RTT_TERMINATE);
-        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+        verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_RECEIVED_RTT_TERMINATE);
 
         // 5. PR Range Neg Failed
         mHalCallback.onContinuousRangingTerminated(cmdId,
                 ContinuousRangingTerminateReasonCode.PR_RANGE_NEG_FAILED);
-        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+        verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
 
         cmdId++;
         // 5. Unknown/Default
         mHalCallback.onContinuousRangingTerminated(cmdId, -1);
-        verify(mFrameworkCallback).onContinuousRangingStatusChanged(cmdId,
+        verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
     }
 

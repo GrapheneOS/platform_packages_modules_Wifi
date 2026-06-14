@@ -2713,6 +2713,25 @@ public class ClientModeImplTest extends WifiBaseTest {
         verify(mWifiNative, times(1)).connectToNetwork(eq(WIFI_IFACE_NAME), any());
     }
 
+    @Test
+    public void connectToNewNetworkAlreadyConnectingByAutoConnect() throws Exception {
+        triggerConnect();
+
+        // try to connect to the same network (already connecting by auto-connect)
+        // as a newly added network
+        IActionListener connectActionListener = mock(IActionListener.class);
+        mCmi.connectNetwork(
+                new NetworkUpdateResult(FRAMEWORK_NETWORK_ID,
+                        WifiManager.AddNetworkResult.STATUS_SUCCESS, false, false, true, true),
+                new ActionListenerWrapper(connectActionListener),
+                Binder.getCallingUid(), OP_PACKAGE_NAME, null);
+        mLooper.dispatchAll();
+        verify(connectActionListener).onSuccess();
+
+        // Verify that we didn't trigger a second connection.
+        verify(mWifiNative, times(1)).connectToNetwork(eq(WIFI_IFACE_NAME), any());
+    }
+
     /**
      * If caller tries to connect to a network that is already connecting, the connection request
      * should succeed.
