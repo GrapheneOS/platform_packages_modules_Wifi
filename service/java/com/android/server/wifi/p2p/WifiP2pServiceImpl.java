@@ -715,6 +715,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 case WifiP2pManager.SET_VENDOR_ELEMENTS:
                 case WifiP2pManager.GET_DIR_INFO:
                 case WifiP2pManager.VALIDATE_DIR_INFO:
+                case WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY:
                     mP2pStateMachine.sendMessage(Message.obtain(msg));
                     break;
                 default:
@@ -1581,6 +1582,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 new P2pRejectWaitState(mThreshold, mThreadLocalLog);
 
         private NetworkAgent mNetworkAgent;
+        private Inet4Address mExternalGatewayAddress;
 
         private final WifiP2pMonitor mWifiMonitor = mWifiInjector.getWifiP2pMonitor();
 
@@ -1936,6 +1938,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                     return "WifiP2pManager.UPDATE_CHANNEL_INFO";
                 case WifiP2pManager.REMOVE_CLIENT:
                     return "WifiP2pManager.REMOVE_CLIENT";
+                case WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY:
+                    return "WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY";
                 case WifiP2pMonitor.AP_STA_CONNECTED_EVENT:
                     return "WifiP2pMonitor.AP_STA_CONNECTED_EVENT";
                 case WifiP2pMonitor.AP_STA_DISCONNECTED_EVENT:
@@ -2359,6 +2363,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         break;
                     case WifiP2pManager.REMOVE_GROUP:
                         replyToMessage(message, WifiP2pManager.REMOVE_GROUP_FAILED,
+                                WifiP2pManager.BUSY);
+                        break;
+                    case WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY:
+                        replyToMessage(message,
+                                WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED,
                                 WifiP2pManager.BUSY);
                         break;
                     case WifiP2pManager.STOP_LISTEN:
@@ -6026,10 +6035,68 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         loge("provision discovery failed status: " + message.arg1);
                         handleProvDiscFailure((WifiP2pProvDiscEvent) message.obj, true);
                         break;
+                    case WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY:
+                        handleSetAgentExternalGateway(message);
+                        break;
                     default:
                         return NOT_HANDLED;
                 }
                 return HANDLED;
+            }
+
+            private void handleSetAgentExternalGateway(Message message) {
+                if (!checkTetherPrivilegedOrNetworkStackPermission(message.sendingUid)) {
+                    loge("Permission violation - no TETHER_PRIVILEGED or NETWORK_STACK"
+                            + " permission, uid = " + message.sendingUid);
+                    replyToMessage(message,
+                            WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED,
+                            WifiP2pManager.ERROR);
+                    return;
+                }
+                if (!isP2pGcNetworkAgentEnabled()) {
+                    replyToMessage(message,
+                            WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED,
+                            WifiP2pManager.P2P_UNSUPPORTED);
+                    return;
+                }
+                if (mGroup == null) {
+                    loge("mGroup is null, failed to set external gateway");
+                    replyToMessage(message,
+                            WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED,
+                            WifiP2pManager.ERROR);
+                    return;
+                }
+                Bundle bundle = message.getData()
+                        .getBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
+                Inet4Address gatewayAddress = bundle != null
+                        ? (Inet4Address) bundle.getSerializable(
+                                WifiP2pManager.EXTRA_PARAM_KEY_GATEWAY_IPV4_ADDRESS)
+                        : null;
+                if (!isValidExternalGateway(gatewayAddress)) {
+                    loge("Invalid external gateway address: " + gatewayAddress);
+                    replyToMessage(message,
+                            WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED,
+                            WifiP2pManager.ERROR);
+                    return;
+                }
+                if (Objects.equals(mExternalGatewayAddress, gatewayAddress)) {
+                    replyToMessage(message,
+                            WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_SUCCEEDED);
+                    return;
+                }
+                if (!mGroup.isGroupOwner()) {
+                    // TODO: Implement P2P GC external gateway handling
+                    loge("P2P GC external gateway handling is not implemented yet");
+                    replyToMessage(message,
+                            WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED,
+                            WifiP2pManager.ERROR);
+                    return;
+                } else {
+                    mExternalGatewayAddress = gatewayAddress;
+                    sendP2pConnectionChangedBroadcast();
+                }
+                replyToMessage(message,
+                        WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_SUCCEEDED);
             }
 
             public void exitImpl() {
@@ -6044,6 +6111,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 mWifiP2pMetrics.endGroupEvent();
                 updateThisDevice(WifiP2pDevice.AVAILABLE);
                 resetWifiP2pInfo();
+                mExternalGatewayAddress = null;
                 mDetailedState = NetworkInfo.DetailedState.DISCONNECTED;
                 if (isGroupFormed) {
                     onGroupRemoved();
@@ -6223,6 +6291,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             pw.println("mGroup " + mGroup);
             pw.println("mSavedPeerConfig " + mSavedPeerConfig);
             pw.println("mGroups " + mGroups);
+            pw.println("mExternalGatewayAddress " + mExternalGatewayAddress);
             pw.println();
         }
 
@@ -6364,6 +6433,9 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             intent.putExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO, new WifiP2pInfo(mWifiP2pInfo));
             intent.putExtra(WifiP2pManager.EXTRA_NETWORK_INFO, makeNetworkInfo());
             intent.putExtra(WifiP2pManager.EXTRA_WIFI_P2P_GROUP, eraseOwnDeviceAddress(mGroup));
+            if (mExternalGatewayAddress != null && isP2pGcNetworkAgentEnabled()) {
+                intent.putExtra(WifiP2pManager.EXTRA_GATEWAY_IPV4_ADDRESS, mExternalGatewayAddress);
+            }
             return intent;
         }
 
@@ -7744,6 +7816,30 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             Log.w(TAG, "Could not obtain address of network interface "
                     + interfaceName + " because it had no IPv4 addresses.");
             return null;
+        }
+
+        private boolean isValidExternalGateway(Inet4Address gatewayAddress) {
+            if (gatewayAddress == null) return true; // Clearing gateway is always valid
+            if (mGroup == null || TextUtils.isEmpty(mGroup.getInterface())) return false;
+            try {
+                NetworkInterface iface = NetworkInterface.getByName(mGroup.getInterface());
+                if (iface == null) {
+                    loge("NetworkInterface.getByName failed for " + mGroup.getInterface());
+                    return false;
+                }
+                for (java.net.InterfaceAddress ifAddr : iface.getInterfaceAddresses()) {
+                    if (ifAddr.getAddress() instanceof Inet4Address) {
+                        IpPrefix prefix = new IpPrefix(ifAddr.getAddress(),
+                                ifAddr.getNetworkPrefixLength());
+                        if (prefix.contains(gatewayAddress)) {
+                            return true;
+                        }
+                    }
+                }
+            } catch (SocketException | IllegalArgumentException e) {
+                loge("Failed to validate external gateway address: " + e);
+            }
+            return false;
         }
 
         private void setWifiP2pInfoOnGroupFormation(String serverAddress) {
@@ -9309,5 +9405,19 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         return mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)
                 || mWifiPermissionsUtil.checkNetworkStackPermission(uid)
                 || mWifiPermissionsUtil.checkReadWifiCredentialPermission(uid);
+    }
+
+    /**
+     * Check that the UID has one of the following permissions:
+     * {@link android.Manifest.permission.TETHER_PRIVILEGED}
+     * {@link android.Manifest.permission.NETWORK_STACK}
+     *
+     * @param uid the UID to check
+     * @return whether the UID has any of the above permissions
+     */
+    private boolean checkTetherPrivilegedOrNetworkStackPermission(int uid) {
+        return mContext.checkPermission(android.Manifest.permission.TETHER_PRIVILEGED, -1, uid)
+                == PackageManager.PERMISSION_GRANTED
+                || mWifiPermissionsUtil.checkNetworkStackPermission(uid);
     }
 }

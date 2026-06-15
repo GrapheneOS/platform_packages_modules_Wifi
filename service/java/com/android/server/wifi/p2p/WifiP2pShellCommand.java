@@ -404,6 +404,17 @@ public class WifiP2pShellCommand extends BasicShellCommandHandler {
                 countDownLatch.await(1000, TimeUnit.MILLISECONDS);
                 return 0;
             }
+            case "set-external-gateway": {
+                String ipStr = getNextArg();
+                java.net.Inet4Address gateway = null;
+                if (ipStr != null && !ipStr.isEmpty() && !ipStr.equals("null")) {
+                    gateway = (java.net.Inet4Address) java.net.InetAddress.getByName(ipStr);
+                }
+                mWifiP2pManager.setGroupExternalGateway(
+                        sWifiP2pChannel, gateway, actionListener);
+                countDownLatch.await(1000, TimeUnit.MILLISECONDS);
+                return 0;
+            }
             default:
                 return handleDefaultCommands(cmd);
         }
@@ -709,6 +720,9 @@ public class WifiP2pShellCommand extends BasicShellCommandHandler {
         pw.println("        - 2: R2_ONLY (Strict R2)");
         pw.println("  remove-group");
         pw.println("    Remove current formed group.");
+        pw.println("  set-external-gateway <ipAddress|null>");
+        pw.println("    Set external gateway IP address for the established group, "
+                + "or null to clear.");
         pw.println();
     }
 }
