@@ -32,7 +32,6 @@ filegroup {
         "java/**/*.java",
         "java/**/*.logtags",
         ":framework-wifi-service-shared-srcs",
-        ":statslog-wifi-java-gen",
         ":coex-table-parser",
     ],
 }
@@ -131,6 +130,7 @@ java_library {
         "android.multiuser.flags-aconfig-java-export",
         "wifi_aconfig_flags_lib",
         "device_policy_aconfig_flags_java_export",
+        "statslog-wifi",
     ],
     apex_available: ["com.android.wifi"],
 }
@@ -181,13 +181,18 @@ java_library {
 
 // Statsd auto-generated code
 // ============================================================
-genrule {
-    name: "statslog-wifi-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) --java $(out) --module wifi " +
-        " --javaPackage com.android.server.wifi.proto --javaClass WifiStatsLog" +
-        " --minApiLevel 30",
-    out: ["com/android/server/wifi/proto/WifiStatsLog.java"],
+java_stats_log_library {
+    name: "statslog-wifi",
+    module_name: "wifi",
+    package_name: "com.android.server.wifi.proto",
+    class_name: "WifiStatsLog",
+    sdk_version: "module_current",
+    libs: ["framework-statsd.stubs.module_lib"],
+    min_sdk_version: "31",
+    apex_available: [
+        "com.android.wifi",
+        "test_com.android.wifi",
+    ],
 }
 
 // Prebuilt for the wifi.rc file.
