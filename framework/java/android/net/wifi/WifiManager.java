@@ -13996,7 +13996,6 @@ public class WifiManager {
      */
     @SystemApi
     @RequiresApi(37)
-    @FlaggedApi(Flags.FLAG_GET_SUPPORTED_INTERFACE_NAMES)
     @RequiresPermission(android.Manifest.permission.MANAGE_WIFI_INTERFACES)
     public void getSupportedInterfaceNames(
             @NonNull @CallbackExecutor Executor executor,
