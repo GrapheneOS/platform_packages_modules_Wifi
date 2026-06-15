@@ -1545,7 +1545,6 @@ public final class SoftApConfiguration implements Parcelable {
          */
         @NonNull
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-        @FlaggedApi(Flags.FLAG_PUBLIC_SSID_BSSID_PASSPHRASE_FOR_DO_CARRIER_TETHERING)
         public Builder setWifiSsid(@Nullable WifiSsid wifiSsid) {
             if (!SdkLevel.isAtLeastT()) {
                 throw new UnsupportedOperationException();
@@ -1634,7 +1633,6 @@ public final class SoftApConfiguration implements Parcelable {
                 android.Manifest.permission.TETHER_PRIVILEGED,
                 NetworkStack.PERMISSION_MAINLINE_NETWORK_STACK,
         }, conditional = true)
-        @FlaggedApi(Flags.FLAG_PUBLIC_SSID_BSSID_PASSPHRASE_FOR_DO_CARRIER_TETHERING)
         public Builder setBssid(@Nullable MacAddress bssid) {
             if (bssid != null) {
                 Preconditions.checkArgument(!bssid.equals(WifiManager.ALL_ZEROS_MAC_ADDRESS));
@@ -1676,7 +1674,6 @@ public final class SoftApConfiguration implements Parcelable {
          *             - {@link #SECURITY_TYPE_WPA3_SAE_TRANSITION}
          */
         @NonNull
-        @FlaggedApi(Flags.FLAG_PUBLIC_SSID_BSSID_PASSPHRASE_FOR_DO_CARRIER_TETHERING)
         public Builder setPassphrase(@Nullable String passphrase, @SecurityType int securityType) {
             if (!SdkLevel.isAtLeastT()
                     && (securityType == SECURITY_TYPE_WPA3_OWE_TRANSITION
