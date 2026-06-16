@@ -9,3 +9,12 @@ package android.net.wifi {
 
 }
 
+package android.net.wifi.p2p {
+
+  @RestrictedForEnvironment(environments="SDK Runtime", from=android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) public class WifiP2pManager {
+    method @FlaggedApi("com.android.wifi.flags.p2p_gc_network_agent") @RequiresPermission(anyOf={android.Manifest.permission.TETHER_PRIVILEGED, android.Manifest.permission.NETWORK_STACK}) public void setGroupExternalGateway(@NonNull android.net.wifi.p2p.WifiP2pManager.Channel, @Nullable java.net.Inet4Address, @Nullable android.net.wifi.p2p.WifiP2pManager.ActionListener);
+    field @FlaggedApi("com.android.wifi.flags.p2p_gc_network_agent") public static final String EXTRA_GATEWAY_IPV4_ADDRESS = "android.net.wifi.p2p.extra.GATEWAY_IPV4_ADDRESS";
+  }
+
+}
+

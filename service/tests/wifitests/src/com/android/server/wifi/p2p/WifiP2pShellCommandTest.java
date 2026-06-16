@@ -446,4 +446,12 @@ public class WifiP2pShellCommandTest extends WifiBaseTest {
         assertEquals(operatingBand, c.getGroupOwnerBand());
         assertEquals(pccMode, c.getPccModeConnectionType());
     }
+
+    @Test
+    public void testP2pSetExternalGateway() throws Exception {
+        runP2pCommandAsRoot("init");
+        runP2pCommandAsRoot("set-external-gateway", "192.168.49.1");
+        verify(mWifiP2pManager).setGroupExternalGateway(eq(mWifiP2pChannel),
+                eq((java.net.Inet4Address) java.net.InetAddress.getByName("192.168.49.1")), any());
+    }
 }
