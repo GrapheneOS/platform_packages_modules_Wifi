@@ -463,4 +463,64 @@ public class WifiPowerStatsManagerTest {
         assertEquals(5, stats.txRateStats[0].rates.get(0).rateIndex);
         assertEquals(10, stats.txRateStats[0].rates.get(0).count);
     }
+
+    @Test
+    public void testGetWlanPwrStats_DeriveListeningWhenZero() {
+        ByteBuffer buffer = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
+
+        // NUM_WIFI_CORE
+        buffer.putShort((short) (TLV_HEADER_SIZE + Integer.BYTES));
+        buffer.putShort((short) 1);
+        buffer.putInt(1);
+
+        // RADIO_INFO (with rxListeningLevelsNum = 0)
+        buffer.putShort((short) (TLV_HEADER_SIZE + 84));
+        buffer.putShort((short) 2);
+        buffer.putInt(0); // coreIndex
+        buffer.putInt(1000); // radioOnTimeMs
+        buffer.putInt(200); // txTimeMs
+        buffer.putInt(300); // rxTimeMs
+        buffer.putInt(0); // rxListeningLevelsNum = 0
+        for (int i = 0; i < 16; i++) {
+            buffer.putInt(0); // 16 values consumed
+        }
+
+        // TX_RATE_INFO
+        buffer.putShort((short) (TLV_HEADER_SIZE + 28));
+        buffer.putShort((short) 3);
+        buffer.putInt(0);
+        buffer.putInt(1);
+        for (int i = 0; i < 5; i++) {
+            buffer.putInt(0);
+        }
+
+        // RX_RATE_INFO
+        buffer.putShort((short) (TLV_HEADER_SIZE + 28));
+        buffer.putShort((short) 4);
+        buffer.putInt(0);
+        buffer.putInt(1);
+        for (int i = 0; i < 5; i++) {
+            buffer.putInt(0);
+        }
+
+        // CHIP_POWER_STATS
+        buffer.putShort((short) (TLV_HEADER_SIZE + 24));
+        buffer.putShort((short) 5);
+        buffer.putInt(5000);
+        buffer.putInt(1);
+        buffer.putInt(100);
+        for (int i = 1; i < 4; i++) {
+            buffer.putInt(0);
+        }
+
+        buffer.flip();
+
+        when(mNl80211Native.getWifiChipStats(TEST_INTERFACE_NAME)).thenReturn(buffer);
+        WifiChipStats stats = mWifiPowerStatsManager.getWlanPwrStats();
+
+        assertNotNull(stats);
+        WifiChipStats.CoreRadioStats core = stats.coreStats[0];
+        assertEquals(1, core.rxListeningLevelsNum);
+        assertEquals(500, core.rxListeningTimeMsPerLevels[0]);
+    }
 }
