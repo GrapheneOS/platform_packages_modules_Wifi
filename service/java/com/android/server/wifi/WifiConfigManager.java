@@ -1238,6 +1238,14 @@ public class WifiConfigManager {
             return true;
         }
 
+        if (mFeatureFlags.managedWifiForMum() && config.isLockedDown()) {
+            // Only managed networks can be locked-down.
+            if (config.managedUid == uid) {
+                return true;
+            }
+            return false;
+        }
+
         // The configuration is disallowed to be updated by other user.
         if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()
                 && requireUserCheck && !config.isAllowedToUpdateByOtherUsers()
@@ -1553,6 +1561,10 @@ public class WifiConfigManager {
                     externalConfig.isAllowedToUpdateByOtherUsers());
         }
 
+        if (mFeatureFlags.managedWifiForMum()) {
+            newInternalConfig.setLockedDown(externalConfig.isLockedDown());
+        }
+
         // Add debug information for network addition.
         newInternalConfig.creatorUid = newInternalConfig.lastUpdateUid = uid;
         if (Environment.isSdkAtLeastC() && mFeatureFlags.multiUserWifiEnhancement()) {
@@ -1615,6 +1627,9 @@ public class WifiConfigManager {
             }
         }
         updateManagedState(newInternalConfig);
+        if (mFeatureFlags.managedWifiForMum()) {
+            newInternalConfig.setLockedDown(externalConfig.isLockedDown());
+        }
         return newInternalConfig;
     }
 
@@ -1744,6 +1759,19 @@ public class WifiConfigManager {
         if (!WifiConfigurationUtil.addUpgradableSecurityTypeIfNecessary(newInternalConfig)) {
             return new Pair<>(
                     new NetworkUpdateResult(WifiConfiguration.INVALID_NETWORK_ID),
+                    existingInternalConfig);
+        }
+
+        // Only allow changes in managed or locked if the user has permission
+        if (mFeatureFlags.managedWifiForMum()
+                && WifiConfigurationUtil.hasManagedConfigChanged(
+                existingInternalConfig, newInternalConfig)
+                && !isDeviceOwnerProfileOwner(uid, packageName)) {
+            Log.e(TAG, "UID " + uid
+                    + " does not have permission to modify managed or locked Settings");
+            return new Pair<>(
+                    new NetworkUpdateResult(WifiConfiguration.INVALID_NETWORK_ID,
+                            STATUS_NO_PERMISSION_MODIFY_CONFIG),
                     existingInternalConfig);
         }
 

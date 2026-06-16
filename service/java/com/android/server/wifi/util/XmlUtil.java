@@ -417,6 +417,7 @@ public class XmlUtil {
                 "AllowedAutoJoinInAdvancedProtection";
         public static final String XML_TAG_IS_MANAGED = "IsManaged";
         public static final String XML_TAG_MANAGED_UID = "ManagedUid";
+        public static final String XML_TAG_IS_LOCKED_DOWN = "IsLockedDown";
 
         /**
          * Write Wep Keys to the XML stream.
@@ -738,6 +739,7 @@ public class XmlUtil {
             if (Flags.managedWifiForMum()) {
                 XmlUtil.writeNextValue(out, XML_TAG_IS_MANAGED, configuration.isManaged());
                 XmlUtil.writeNextValue(out, XML_TAG_MANAGED_UID, configuration.managedUid);
+                XmlUtil.writeNextValue(out, XML_TAG_IS_LOCKED_DOWN, configuration.isLockedDown());
             }
         }
 
@@ -1155,6 +1157,11 @@ public class XmlUtil {
                         case XML_TAG_MANAGED_UID:
                             if (Flags.managedWifiForMum()) {
                                 configuration.managedUid = (int) value;
+                            }
+                            break;
+                        case XML_TAG_IS_LOCKED_DOWN:
+                            if (Flags.managedWifiForMum()) {
+                                configuration.setLockedDown((boolean) value);
                             }
                             break;
                         default:
