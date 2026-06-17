@@ -22,6 +22,7 @@ import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.RemovedFromApi;
 import android.annotation.SystemApi;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.net.MacAddress;
@@ -723,8 +724,8 @@ public final class ScanResult implements Parcelable {
 
     /**
      * Status indicating the scan result does not correspond to a user's saved configuration
-     * @removed
      */
+    @RemovedFromApi
     @SystemApi
     public boolean untrusted;
 

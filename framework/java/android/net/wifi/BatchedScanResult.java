@@ -17,6 +17,7 @@
 package android.net.wifi;
 
 import android.annotation.Hide;
+import android.annotation.RemovedFromApi;
 import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -27,8 +28,8 @@ import java.util.List;
 /**
  * Describes the Results of a batched set of wifi scans where the firmware performs many
  * scans and stores the timestamped results without waking the main processor each time.
- * @removed
  */
+@RemovedFromApi
 @Deprecated
 @SystemApi
 public class BatchedScanResult implements Parcelable {
