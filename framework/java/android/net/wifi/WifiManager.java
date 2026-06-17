@@ -5984,7 +5984,6 @@ public class WifiManager {
      * @param executor Executor to execute listener callback on
      * @param listener Listener to register
      */
-    @FlaggedApi(Flags.FLAG_WIFI_STATE_CHANGED_LISTENER)
     @RequiresPermission(android.Manifest.permission.ACCESS_WIFI_STATE)
     public void addWifiStateChangedListener(@NonNull @CallbackExecutor Executor executor,
             @NonNull WifiStateChangedListener listener) {
@@ -6017,7 +6016,6 @@ public class WifiManager {
      *
      * @param listener WifiStateChangedListener to unregister
      */
-    @FlaggedApi(Flags.FLAG_WIFI_STATE_CHANGED_LISTENER)
     @RequiresPermission(android.Manifest.permission.ACCESS_WIFI_STATE)
     public void removeWifiStateChangedListener(@NonNull WifiStateChangedListener listener) {
         Objects.requireNonNull(listener);
@@ -6044,7 +6042,6 @@ public class WifiManager {
     /**
      * Listener interface for applications to be notified when the Wi-Fi enabled state changes.
      */
-    @FlaggedApi(Flags.FLAG_WIFI_STATE_CHANGED_LISTENER)
     public interface WifiStateChangedListener {
         /**
          * Called when the Wi-Fi enabled state changes.
