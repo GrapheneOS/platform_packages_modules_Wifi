@@ -32,6 +32,8 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.net.wifi.WifiContext;
 import android.net.wifi.WifiManager;
+import android.net.wifi.aware.PeerHandle;
+import android.net.wifi.aware.WifiAwareManager;
 import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.os.Vibrator;
@@ -141,7 +143,7 @@ public class WifiDialogActivity extends Activity  {
     /**
      * Returns an AlertDialog builder with the specified ServiceWifiResources theme applied.
      */
-    private AlertDialog.Builder getWifiAlertDialogBuilder(@NonNull String styleName) {
+    public AlertDialog.Builder getWifiAlertDialogBuilder(@NonNull String styleName) {
         return new AlertDialog.Builder(
                 new ContextThemeWrapper(getWifiContext(), getWifiStyleId(styleName)));
     }
@@ -371,6 +373,35 @@ public class WifiDialogActivity extends Activity  {
                         intent.getStringExtra(WifiManager.EXTRA_P2P_DISPLAY_PIN),
                         intent.getStringExtra(WifiManager.EXTRA_P2P_DISPLAY_PASSWORD),
                         intent.getIntExtra(WifiManager.EXTRA_DIALOG_TIMEOUT_MS, 0));
+                break;
+            case WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD:
+                dialog =
+                        new WifiDialogBuilder(
+                                        this,
+                                        getWifiContext(),
+                                        getWifiLayoutInflater(),
+                                        mIsVerboseLoggingEnabled)
+                                .createAwarePairingKeypadDialog(
+                                        dialogId,
+                                        intent.getIntExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, 0),
+                                        intent.getIntExtra(WifiManager.EXTRA_AWARE_SESSION_ID, 0),
+                                        intent.getIntExtra(WifiManager.EXTRA_AWARE_PEER_ID, 0),
+                                        intent.getIntExtra(WifiManager.EXTRA_AWARE_CIPHER_SUITE, 0),
+                                        intent.getStringExtra(
+                                            WifiManager.EXTRA_AWARE_PAIRING_ALIAS),
+                                        intent.getStringExtra(
+                                            WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS));
+                break;
+            case WifiManager.DIALOG_TYPE_AWARE_PAIRING_DISPLAY:
+                dialog =
+                        new WifiDialogBuilder(
+                                        this,
+                                        getWifiContext(),
+                                        getWifiLayoutInflater(),
+                                        mIsVerboseLoggingEnabled)
+                                .createAwarePairingDisplayDialog(
+                                        dialogId,
+                                        intent.getStringExtra(WifiManager.EXTRA_AWARE_DISPLAY_PIN));
                 break;
             default:
                 if (mIsVerboseLoggingEnabled) {
@@ -945,6 +976,8 @@ public class WifiDialogActivity extends Activity  {
         ((TextView) row.findViewById(getWifiViewId("value"))).setText(value);
         group.addView(row);
     }
+
+
 
     /**
      * Returns a P2P Invitation Received Dialog2 for the given Intent.

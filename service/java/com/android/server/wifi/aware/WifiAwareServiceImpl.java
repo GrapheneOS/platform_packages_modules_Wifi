@@ -788,6 +788,19 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
     }
 
     @Override
+    public void initiateNanPairingSetupRequestInternal(int clientId, int sessionId, int peerId,
+            String password, String pairingDeviceAlias, int cipherSuite) {
+        int uid = getMockableCallingUid();
+        if (mVerboseLoggingEnabled) {
+            Log.v(TAG,
+                    "initiateNanPairingSetupRequestInternal: sessionId=" + sessionId + ", uid="
+                            + uid + ", clientId=" + clientId + ", peerId=" + peerId);
+        }
+        mStateManager.initiateNanPairingSetupRequest(clientId, sessionId, peerId, password,
+                pairingDeviceAlias, cipherSuite);
+    }
+
+    @Override
     public void responseNanPairingSetupRequest(int clientId, int sessionId, int peerId,
             int requestId, String password, String pairingDeviceAlias, boolean accept,
             int cipherSuite) {
