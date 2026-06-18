@@ -343,6 +343,8 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         when(mWifiPermissionsUtil.isProfileOwner(eq(TEST_PO_UID), any())).thenReturn(true);
         when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(anyInt()))
                 .thenReturn(true);
+        when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_DO_UID), any())).thenReturn(true);
+        when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_PO_UID), any())).thenReturn(true);
         when(mWifiPermissionsUtil.checkManageWifiNetworkSelectionPermission(anyInt()))
                 .thenReturn(false);
         when(mWifiPermissionsUtil.isDeviceInDemoMode(any())).thenReturn(false);

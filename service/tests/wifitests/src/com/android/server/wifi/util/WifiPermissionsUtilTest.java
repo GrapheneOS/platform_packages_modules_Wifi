@@ -1039,6 +1039,36 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
     }
 
     @Test
+    public void testCanManageNetwork() throws Exception {
+        setupMocks();
+        WifiPermissionsUtil wifiPermissionsUtil = new WifiPermissionsUtil(mMockPermissionsWrapper,
+                mMockContext, mMockUserManager, mWifiInjector);
+        wifiPermissionsUtil.enableVerboseLogging(true);
+
+        when(mMockContext.getSystemService(DevicePolicyManager.class))
+                .thenReturn(mDevicePolicyManager);
+
+        // 1. Caller is DO -> should return true.
+        when(mDevicePolicyManager.getDeviceOwnerComponentOnAnyUser())
+                .thenReturn(new ComponentName(TEST_PACKAGE_NAME, ""));
+        when(mDevicePolicyManager.getDeviceOwnerUser())
+                .thenReturn(UserHandle.getUserHandleForUid(MANAGED_PROFILE_UID));
+        assertTrue(wifiPermissionsUtil.canManageNetwork(
+                MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
+
+        // 2. Caller is PO -> should return true.
+        when(mDevicePolicyManager.getDeviceOwnerComponentOnAnyUser()).thenReturn(null);
+        when(mDevicePolicyManager.isProfileOwnerApp(TEST_PACKAGE_NAME)).thenReturn(true);
+        assertTrue(wifiPermissionsUtil.canManageNetwork(
+                MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
+
+        // 3. Caller is neither DO nor PO -> should return false.
+        when(mDevicePolicyManager.isProfileOwnerApp(TEST_PACKAGE_NAME)).thenReturn(false);
+        assertFalse(wifiPermissionsUtil.canManageNetwork(
+                MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
+    }
+
+    @Test
     public void testIsLegacyDeviceAdmin() throws Exception {
         setupMocks();
         WifiPermissionsUtil wifiPermissionsUtil = new WifiPermissionsUtil(mMockPermissionsWrapper,
