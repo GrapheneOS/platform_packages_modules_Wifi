@@ -1582,9 +1582,12 @@ public class WifiConfigManager {
                 if (p.isSecurityType(WifiConfiguration.SECURITY_TYPE_OPEN)
                         || p.isSecurityType(WifiConfiguration.SECURITY_TYPE_WEP)
                         || p.isSecurityType(WifiConfiguration.SECURITY_TYPE_OWE)) {
-                    // Only change auto join in AAPM for non DO/PO networks
-                    if (!isDeviceOwnerProfileOwner(
-                            newInternalConfig.creatorUid, newInternalConfig.creatorName)) {
+                    // Only change auto join in AAPM for non-managed/non-DOPO networks
+                    boolean isManagedOrDOPO = mFeatureFlags.managedWifiForMum()
+                            ? newInternalConfig.isManaged()
+                            : isDeviceOwnerProfileOwner(newInternalConfig.creatorUid,
+                                    newInternalConfig.creatorName);
+                    if (!isManagedOrDOPO) {
                         newInternalConfig.setAutoJoinInAdvancedProtectionModeEnabled(false);
                         break;
                     }
