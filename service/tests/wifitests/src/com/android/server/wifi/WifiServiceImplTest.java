@@ -126,6 +126,7 @@ import android.Manifest;
 import android.app.ActivityManager;
 import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.app.compat.CompatChanges;
 import android.app.test.MockAnswerUtil.AnswerWithArguments;
@@ -526,6 +527,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
     @Mock ApplicationQosPolicyRequestHandler mApplicationQosPolicyRequestHandler;
     @Mock Location mLocation;
     @Mock WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
+    @Mock WifiDevicePolicyChangeManager mWifiDevicePolicyChangeManager;
     @Mock PasspointNetworkNominateHelper mPasspointNetworkNominateHelper;
     @Mock WifiRoamingModeManager mWifiRoamingModeManager;
     @Mock BackupRestoreController mBackupRestoreController;
@@ -595,6 +597,8 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 .thenReturn(mock(HandlerThread.class));
         when(mWifiInjector.getWifiDeviceStateChangeManager())
                 .thenReturn(mWifiDeviceStateChangeManager);
+        when(mWifiInjector.getWifiDevicePolicyChangeManager())
+                .thenReturn(mWifiDevicePolicyChangeManager);
         when(mWifiInjector.getWifiSettingsBackupRestore()).thenReturn(mWifiSettingsBackupRestore);
         when(mWifiInjector.getBackupRestoreController()).thenReturn(mBackupRestoreController);
         when(mWifiInjector.makeWsHelper(any())).thenReturn(mWorkSourceHelper);
@@ -15460,5 +15464,128 @@ public class WifiServiceImplTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         verify(callback).onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+    }
+
+    @Test
+    public void testWifiDevicePolicyChangeDisconnectsUnmanagedNetwork() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
+                .thenReturn(true);
+        ArgumentCaptor<WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback> callbackCaptor =
+                ArgumentCaptor.forClass(
+                        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback.class);
+
+        mWifiServiceImpl.handleBootCompleted();
+        mLooper.dispatchAll();
+
+        verify(mWifiDevicePolicyChangeManager).handleBootCompleted();
+        verify(mWifiDevicePolicyChangeManager)
+                .registerDevicePolicyUpdateCallback(callbackCaptor.capture());
+        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback callback =
+                callbackCaptor.getValue();
+
+        ClientModeManager primaryCmm = mock(ClientModeManager.class);
+        WifiInfo wifiInfo = mock(WifiInfo.class);
+        when(wifiInfo.getNetworkId()).thenReturn(1);
+        when(primaryCmm.getConnectionInfo()).thenReturn(wifiInfo);
+        when(mActiveModeWarden.getClientModeManagers()).thenReturn(Arrays.asList(primaryCmm));
+
+        WifiConfiguration unmanagedConfig = new WifiConfiguration();
+        unmanagedConfig.networkId = 1;
+        unmanagedConfig.setManaged(false);
+        when(mWifiConfigManager.getConfiguredNetwork(1)).thenReturn(unmanagedConfig);
+
+        callback.onWifiSelectionPolicyUpdate(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        mLooper.dispatchAll();
+
+        verify(primaryCmm).disconnect();
+    }
+
+    @Test
+    public void testWifiDevicePolicyChangeDoesNotDisconnectManagedNetwork() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
+                .thenReturn(true);
+        ArgumentCaptor<WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback> callbackCaptor =
+                ArgumentCaptor.forClass(
+                        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback.class);
+
+        mWifiServiceImpl.handleBootCompleted();
+        mLooper.dispatchAll();
+
+        verify(mWifiDevicePolicyChangeManager).handleBootCompleted();
+        verify(mWifiDevicePolicyChangeManager)
+                .registerDevicePolicyUpdateCallback(callbackCaptor.capture());
+        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback callback =
+                callbackCaptor.getValue();
+
+        ClientModeManager primaryCmm = mock(ClientModeManager.class);
+        WifiInfo wifiInfo = mock(WifiInfo.class);
+        when(wifiInfo.getNetworkId()).thenReturn(1);
+        when(primaryCmm.getConnectionInfo()).thenReturn(wifiInfo);
+        when(mActiveModeWarden.getClientModeManagers()).thenReturn(Arrays.asList(primaryCmm));
+
+        WifiConfiguration managedConfig = new WifiConfiguration();
+        managedConfig.networkId = 1;
+        managedConfig.setManaged(true);
+        when(mWifiConfigManager.getConfiguredNetwork(1)).thenReturn(managedConfig);
+
+        callback.onWifiSelectionPolicyUpdate(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        mLooper.dispatchAll();
+
+        verify(primaryCmm, never()).disconnect();
+    }
+
+    @Test
+    public void testWifiDevicePolicyChangeNoRegistrationIfFlagDisabled() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
+                .thenReturn(false);
+
+        mWifiServiceImpl.handleBootCompleted();
+        mLooper.dispatchAll();
+
+        // Under the new architecture, handleBootCompleted is always called
+        verify(mWifiDevicePolicyChangeManager).handleBootCompleted();
+        // But registration of the callback is gated by the feature flags
+        verify(mWifiDevicePolicyChangeManager, never()).registerDevicePolicyUpdateCallback(any());
+    }
+
+    @Test
+    public void testWifiDevicePolicyChangeNoDisconnectIfPolicyNotManagedOnly() throws Exception {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
+                .thenReturn(true);
+        ArgumentCaptor<WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback> callbackCaptor =
+                ArgumentCaptor.forClass(
+                        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback.class);
+        mWifiServiceImpl.handleBootCompleted();
+        mLooper.dispatchAll();
+        verify(mWifiDevicePolicyChangeManager)
+                .registerDevicePolicyUpdateCallback(callbackCaptor.capture());
+        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback callback =
+                callbackCaptor.getValue();
+
+        ClientModeManager primaryCmm = mock(ClientModeManager.class);
+        WifiInfo wifiInfo = mock(WifiInfo.class);
+        when(wifiInfo.getNetworkId()).thenReturn(1);
+        when(primaryCmm.getConnectionInfo()).thenReturn(wifiInfo);
+        when(mActiveModeWarden.getClientModeManagers()).thenReturn(Arrays.asList(primaryCmm));
+
+        WifiConfiguration unmanagedConfig = new WifiConfiguration();
+        unmanagedConfig.networkId = 1;
+        unmanagedConfig.setManaged(false);
+        when(mWifiConfigManager.getConfiguredNetwork(1)).thenReturn(unmanagedConfig);
+
+        callback.onWifiSelectionPolicyUpdate(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        mLooper.dispatchAll();
+        verify(primaryCmm, never()).disconnect();
     }
 }

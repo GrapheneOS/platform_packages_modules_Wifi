@@ -117,6 +117,7 @@ public class WifiInjector {
     private static final int MAX_RECENTLY_CONNECTED_NETWORK = 100;
 
     private final WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
+    private final WifiDevicePolicyChangeManager mWifiDevicePolicyChangeManager;
     private final PasspointNetworkNominateHelper mNominateHelper;
     private final AlarmManager mAlarmManager;
 
@@ -368,6 +369,15 @@ public class WifiInjector {
         mPasspointProvisionerHandlerThread.start();
         mDeviceConfigFacade = new DeviceConfigFacade(mContext, mWifiHandler, mWifiMetrics);
         mFeatureFlags = mDeviceConfigFacade.getFeatureFlags();
+        // TODO(b/410797147): Change to SdkLevel.isAtLeastD() once the D SDK is available.
+        if (SdkLevel.isAtLeastC()
+                && android.app.admin.flags.Flags.policyStreamliningSubscriptions()) {
+            mWifiDevicePolicyChangeManager =
+                    new WifiDevicePolicyChangeManager(
+                            mContext, mWifiThreadRunner, this);
+        } else {
+            mWifiDevicePolicyChangeManager = null;
+        }
         mAdaptiveConnectivityEnabledSettingObserver =
                 new AdaptiveConnectivityEnabledSettingObserver(mWifiHandler, mWifiMetrics,
                         mFrameworkFacade, mContext);
@@ -1376,6 +1386,11 @@ public class WifiInjector {
     @NonNull
     public WifiDeviceStateChangeManager getWifiDeviceStateChangeManager() {
         return mWifiDeviceStateChangeManager;
+    }
+
+    @Nullable
+    public WifiDevicePolicyChangeManager getWifiDevicePolicyChangeManager() {
+        return mWifiDevicePolicyChangeManager;
     }
 
     @NonNull

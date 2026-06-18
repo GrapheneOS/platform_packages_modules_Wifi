@@ -78,6 +78,7 @@ import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
+import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
 import android.app.compat.CompatChanges;
 import android.bluetooth.BluetoothAdapter;
@@ -1181,6 +1182,23 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             }
             updateVerboseLoggingEnabled();
             mWifiInjector.getWifiDeviceStateChangeManager().handleBootCompleted();
+            WifiDevicePolicyChangeManager policyManager =
+                    mWifiInjector.getWifiDevicePolicyChangeManager();
+            if (policyManager != null) {
+                policyManager.handleBootCompleted();
+                if (mFeatureFlags.managedWifiForMum()
+                        && android.app.admin.flags.Flags.policyStreamlining()
+                        && android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection()) {
+                    policyManager.registerDevicePolicyUpdateCallback(
+                            new WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback() {
+                                @Override
+                                public void onWifiSelectionPolicyUpdate(
+                                        @NonNull Integer newPolicy) {
+                                    onWifiSelectionPolicyChange(newPolicy);
+                                }
+                            });
+                }
+            }
             setPulledAtomCallbacks();
             mTwtManager.registerWifiNativeTwtEvents();
             mContext.registerReceiverForAllUsers(
@@ -6660,6 +6678,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 pw.println("SettingsStore:");
                 mSettingsStore.dump(fd, pw, args);
                 mWifiInjector.getWifiDeviceStateChangeManager().dump(fd, pw, args);
+                if (mWifiInjector.getWifiDevicePolicyChangeManager() != null) {
+                    mWifiInjector.getWifiDevicePolicyChangeManager().dump(fd, pw, args);
+                }
                 mActiveModeWarden.dump(fd, pw, args);
                 mMakeBeforeBreakManager.dump(fd, pw, args);
                 pw.println();
@@ -10449,5 +10470,21 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         mWifiThreadRunner.post(() -> mNl80211Native.setScanMacRandomizationEnabled(enabled),
                 TAG + "#setScanMacRandomizationEnabled");
+    }
+
+    private void onWifiSelectionPolicyChange(@NonNull Integer newPolicy) {
+        if (newPolicy == PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY) {
+            for (ClientModeManager cmm : mActiveModeWarden.getClientModeManagers()) {
+                WifiInfo wifiInfo = cmm.getConnectionInfo();
+                if (wifiInfo == null) continue;
+                WifiConfiguration config =
+                        mWifiConfigManager.getConfiguredNetwork(wifiInfo.getNetworkId());
+                if (config != null && !config.isManaged()) {
+                    cmm.disconnect();
+                    mLog.info("disconnect unmanaged network due to policy restriction")
+                            .flush();
+                }
+            }
+        }
     }
 }
