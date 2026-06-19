@@ -1178,7 +1178,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
             IBinder.DeathRecipient dr = () -> {
                 if (mVerboseLoggingEnabled) Log.d(TAG, "binderDied: binder=" + binder);
-                close(binder);
+                closeInternal(binder, true);
             };
 
             WorkSource ws = packageNameToUse != null
@@ -1219,18 +1219,25 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         enforceAccessPermission();
         enforceChangePermission();
 
+        closeInternal(binder, false);
+    }
+
+    private void closeInternal(IBinder binder, boolean isBinderDied) {
+        if (binder == null) return;
+
         DeathHandlerData dhd;
         synchronized (mLock) {
-            Log.d(TAG, "close binder:" + binder + " from mDeathDataByBinder:" + mDeathDataByBinder);
-            dhd = mDeathDataByBinder.get(binder);
+            if (mVerboseLoggingEnabled) {
+                Log.d(TAG, "closeInternal binder:" + binder + " isBinderDied:" + isBinderDied);
+            }
+            dhd = mDeathDataByBinder.remove(binder);
             if (dhd == null) {
-                Log.w(TAG, "close(): no death recipient for binder");
+                Log.w(TAG, "closeInternal(): no death recipient for binder");
                 return;
             }
 
-            binder.unlinkToDeath(dhd.mDeathRecipient, 0);
-            mDeathDataByBinder.remove(binder);
-            updateWorkSourceByUid(Binder.getCallingUid(), false);
+            updateWorkSourceByUid(dhd.mUid, false);
+
             mP2pStateMachine.sendMessage(REMOVE_CLIENT_INFO, 0, 0, binder);
 
             if (SdkLevel.isAtLeastS()) {
@@ -1248,10 +1255,15 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             mClientHandler.obtainMessage(WifiP2pManager.STOP_DISCOVERY));
                     dhd.mMessenger.send(mClientHandler.obtainMessage(WifiP2pManager.REMOVE_GROUP));
                 } catch (RemoteException e) {
-                    Log.e(TAG, "close: Failed sending clean-up commands: e=" + e);
+                    Log.e(TAG, "closeInternal: Failed sending clean-up commands: e=" + e);
                 }
                 mP2pStateMachine.sendMessage(DISABLE_P2P);
             }
+        }
+
+        // Call unlinkToDeath outside of mLock to avoid deadlock with Binder driver
+        if (!isBinderDied) {
+            binder.unlinkToDeath(dhd.mDeathRecipient, 0);
         }
     }
 
