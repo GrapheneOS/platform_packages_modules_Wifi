@@ -1063,6 +1063,21 @@ public class WifiConfigurationUtilTest extends WifiBaseTest {
     }
 
     /**
+     * Verify that WifiConfigurationUtil.isSameNetwork returns false when two WifiConfiguration
+     * objects have different subscription IDs in EAP-SIM.
+     */
+    @Test
+    public void testIsSameNetworkReturnsFalseOnDifferentSubscriptionIdInEapSim() {
+        WifiConfiguration network1 = WifiConfigurationTestUtil.createEapNetwork(TEST_SSID);
+        WifiConfiguration network2 = WifiConfigurationTestUtil.createEapNetwork(TEST_SSID);
+        network1.enterpriseConfig.setEapMethod(WifiEnterpriseConfig.Eap.SIM);
+        network2.enterpriseConfig.setEapMethod(WifiEnterpriseConfig.Eap.SIM);
+        network1.subscriptionId = 5;
+        network2.subscriptionId = 1;
+        assertFalse(WifiConfigurationUtil.isSameNetwork(network1, network2));
+    }
+
+    /**
      * Verify that WifiConfigurationUtil.isSameNetwork returns true when two WifiConfiguration
      * objects have the same candidate security params.
      */
