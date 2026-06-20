@@ -10711,4 +10711,38 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         verify(mNetdWrapper).clearInterfaceAddresses(eq(IFACE_NAME_P2P));
         verify(mWifiNetworkAgent, never()).unregister();
     }
+
+    @Test
+    public void testCloseUnlinksToDeathOutsideLock() throws Exception {
+        java.lang.reflect.Field lockField = WifiP2pServiceImpl.class.getDeclaredField("mLock");
+        lockField.setAccessible(true);
+        final Object lock = lockField.get(mWifiP2pServiceImpl);
+
+        IBinder binder = mock(IBinder.class);
+
+        doAnswer(invocation -> {
+            assertFalse("Lock should not be held during unlinkToDeath", Thread.holdsLock(lock));
+            return null;
+        }).when(binder).unlinkToDeath(any(), anyInt());
+
+        mWifiP2pServiceImpl.getMessenger(binder, TEST_PACKAGE_NAME, new Bundle());
+        mWifiP2pServiceImpl.close(binder);
+        verify(binder).unlinkToDeath(any(), anyInt());
+    }
+
+    @Test
+    public void testBinderDiedDoesNotCallUnlinkToDeath() throws Exception {
+        IBinder binder = mock(IBinder.class);
+        ArgumentCaptor<IBinder.DeathRecipient> deathRecipientCaptor =
+                ArgumentCaptor.forClass(IBinder.DeathRecipient.class);
+
+        mWifiP2pServiceImpl.getMessenger(binder, TEST_PACKAGE_NAME, new Bundle());
+        verify(binder).linkToDeath(deathRecipientCaptor.capture(), eq(0));
+
+        IBinder.DeathRecipient deathRecipient = deathRecipientCaptor.getValue();
+        assertNotNull(deathRecipient);
+        deathRecipient.binderDied();
+
+        verify(binder, never()).unlinkToDeath(any(), anyInt());
+    }
 }

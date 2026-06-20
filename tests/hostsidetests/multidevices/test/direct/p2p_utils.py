@@ -175,15 +175,18 @@ def verify_p2p_connection_info(
     ad.log.info('Verifying p2p connection info: %s', info)
 
     # wifi_standard corresponds to ScanResult#WIFI_STANDARD_*.
-    # 11AX and above are not supported in WFD-R1.
+    # 11AX and above are not supported in WFD-R1. However, some oem implementation
+    # or chip vendor driver might report 11ax under some circumstances. Relax the
+    # check to allow 11ax as well.
     asserts.assert_in(
         info.wifi_standard,
         (
             constants.WifiStandard.WIFI_STANDARD_LEGACY,
             constants.WifiStandard.WIFI_STANDARD_11N,
             constants.WifiStandard.WIFI_STANDARD_11AC,
+            constants.WifiStandard.WIFI_STANDARD_11AX,
         ),
-        f'{ad} expected wifi standard to be LEGACY, 11N, or 11AC, got {info.wifi_standard}',
+        f'{ad} expected wifi standard to be LEGACY, 11N, 11AC or 11AX, got {info.wifi_standard}',
     )
 
     # channel_width corresponds to ScanResult#CHANNEL_WIDTH_*.

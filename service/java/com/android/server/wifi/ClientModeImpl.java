@@ -5079,6 +5079,15 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                         + (enableRoaming ? "enabled" : "disabled"));
             }
         }
+        if (config != null
+                && config.carrierId != TelephonyManager.UNKNOWN_CARRIER_ID
+                && config.enterpriseConfig != null
+                && config.enterpriseConfig.isAuthenticationSimBased()) {
+            int resolvedSubId = mWifiCarrierInfoManager.getBestMatchSubscriptionId(config);
+            if (resolvedSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                config.subscriptionId = resolvedSubId;
+            }
+        }
         if ((config != null) && mWifiNative.connectToNetwork(mInterfaceName, config)) {
             // Update the internal config once the connection request is accepted.
             mWifiConfigManager.setNetworkLastUsedSecurityParams(config.networkId,
