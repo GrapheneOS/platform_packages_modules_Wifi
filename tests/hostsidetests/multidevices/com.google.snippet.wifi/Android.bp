@@ -6,7 +6,7 @@ package {
 // The snippet target that includes all Wi-Fi mobly snippets.
 android_test {
     name: "wifi_mobly_snippet",
-    sdk_version: "system_current",
+    sdk_version: "module_current",
     srcs: ["**/*.java"],
     manifest: "AndroidManifest.xml",
     static_libs: [
@@ -17,6 +17,11 @@ android_test {
         "mobly-bundled-snippets-lib",
         "wifi_aconfig_flags_lib",
         "snippet-uiautomator-lib",
+    ],
+    libs: [
+        "framework-connectivity.stubs.module_lib",
+        "framework-tethering.stubs.module_lib",
+        "framework-wifi.stubs.module_lib",
     ],
     resource_dirs: ["res"],
     min_sdk_version: "31",

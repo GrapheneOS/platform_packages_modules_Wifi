@@ -16,8 +16,10 @@
 
 package com.google.snippet.wifi.aware;
 
+import android.net.LinkProperties;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
+import android.net.RouteInfo;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.aware.AwareDataPathRequest;
@@ -70,6 +72,9 @@ public class WifiAwareSnippetConverter extends Converter {
         }
         if (object instanceof NetworkCapabilities) {
             return serializeNetworkCapabilities((NetworkCapabilities) object);
+        }
+        if (object instanceof LinkProperties) {
+            return serializeLinkProperties((LinkProperties) object);
         }
         JSONObject result = new JSONObject();
         if (object instanceof WifiAwareNetworkSpecifier) {
@@ -145,6 +150,33 @@ public class WifiAwareSnippetConverter extends Converter {
         }
         result.put("capabilities", capabilitiesArray);
 
+        return result;
+    }
+
+    /**
+     * Serializes a {@link LinkProperties} object to JSONObject
+     *
+     * @param lp The LinkProperties object to convert
+     * @return A JSONObject representation of the input Object
+     * @throws JSONException if there is an error serializing the object
+     */
+    public static JSONObject serializeLinkProperties(@NonNull LinkProperties lp)
+            throws JSONException {
+        JSONObject result = new JSONObject();
+        result.put("interfaceName", lp.getInterfaceName());
+        JSONArray routesArray = new JSONArray();
+        for (RouteInfo route : lp.getRoutes()) {
+            JSONObject routeJson = new JSONObject();
+            routeJson.put("isDefaultRoute", route.isDefaultRoute());
+            routeJson.put("defaultRoute", route.isDefaultRoute());
+            if (route.getGateway() != null) {
+                routeJson.put("gateway", route.getGateway().getHostAddress());
+            } else {
+                routeJson.put("gateway", JSONObject.NULL);
+            }
+            routesArray.put(routeJson);
+        }
+        result.put("routes", routesArray);
         return result;
     }
 
