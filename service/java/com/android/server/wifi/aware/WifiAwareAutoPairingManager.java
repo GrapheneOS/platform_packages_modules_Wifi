@@ -18,8 +18,16 @@ package com.android.server.wifi.aware;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.net.wifi.aware.AwarePairingConfig;
+import android.net.wifi.aware.Characteristics;
 import android.net.wifi.aware.WifiAwareManager;
 import android.os.Build;
+import android.os.Message;
+import android.util.Log;
+import android.util.SparseArray;
+
+import com.android.server.wifi.WifiDialogManager;
+import com.android.server.wifi.WifiInjector;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -27,9 +35,442 @@ import java.util.Random;
 
 /** Manager for Wi-Fi Aware auto-pairing operations. */
 public final class WifiAwareAutoPairingManager {
+    private static final String TAG = "WifiAwareAutoPairingManager";
 
-    private WifiAwareAutoPairingManager() {
-        // Prevent instantiation for now.
+    private byte[] mSelfSsi;
+    private String mSelfPairingAlias;
+    private AwarePairingConfig mSelfPairingConfig;
+    private final SparseArray<AwarePairingConfig> mMatchedConfigPerPeer = new SparseArray<>();
+    private final SparseArray<byte[]> mMatchedSsiPerPeer = new SparseArray<>();
+    private final SparseArray<AutoPairingSession> mAutoPairingSessionsPerPeer = new SparseArray<>();
+
+    public interface AutoPairingCallback {
+        void sendMessage(Message message);
+        void initiateBootStrappingSetupRequest(int clientId, int sessionId, int peerId, int method,
+                long comeBackDelayMills, byte[] cookie, byte[] serviceSpecificInfo);
+        void responseNanPairingSetupRequest(int clientId, int sessionId, int peerId,
+                int requestId, String password, String pairingDeviceAlias, boolean accept,
+                int cipherSuite);
+    }
+
+    // Initial state
+    public static final int STATE_UNKNOWN = 0;
+    // For both publisher and subscriber. Waiting for the bootstrapping result.
+    public static final int STATE_WAITING_FOR_BOOTSTRAPPING_RESULT = 1;
+    // For publisher only. Waiting to receive a pairing request from the peer.
+    public static final int STATE_WAITING_FOR_PAIRING_REQUEST = 2;
+    // For both publisher and subscriber. Waiting to receive a pairing confirmation from the peer.
+    public static final int STATE_WAITING_FOR_PAIRING_RESULT = 3;
+
+    /**
+     * Represents an auto-pairing session.
+     */
+    public static final class AutoPairingSession {
+        public Message datapathMsg;
+        // callback to trigger the next step of the auto-pairing session.
+        public AutoPairingCallback callback;
+        // The PIN or passphrase for the auto-pairing session, cached by the publisher.
+        public String cachedPinPassword;
+        // The state of the auto-pairing session.
+        public int state = STATE_UNKNOWN;
+        // The dialog handle for the auto-pairing session.
+        public WifiDialogManager.DialogHandle dialogHandle;
+
+        public AutoPairingSession(Message msg, AutoPairingCallback callback) {
+            this.datapathMsg = msg;
+            this.callback = callback;
+        }
+    }
+
+    /**
+     * Constructor for the {@link WifiAwareAutoPairingManager}.
+     */
+    public WifiAwareAutoPairingManager() {
+    }
+
+    /**
+     * Sets the service specific info (SSI) for the auto-pairing manager.
+     *
+     * @param ssi The service specific info byte array.
+     */
+    public void setServiceSpecificInfo(byte[] ssi) {
+        mSelfSsi = ssi;
+        mSelfPairingAlias = getPairingAlias(ssi);
+    }
+
+    /**
+     * Gets the service specific info (SSI) for the auto-pairing manager.
+     *
+     * @return The service specific info byte array.
+     */
+    public byte[] getServiceSpecificInfo() {
+        return mSelfSsi;
+    }
+
+    /**
+     * Sets the pairing config for the auto-pairing manager.
+     *
+     * @param config The pairing config.
+     */
+    public void setPairingConfig(AwarePairingConfig config) {
+        mSelfPairingConfig = config;
+    }
+
+    /**
+     * Gets the pairing config for the auto-pairing manager.
+     *
+     * @return The pairing config.
+     */
+    public AwarePairingConfig getPairingConfig() {
+        return mSelfPairingConfig;
+    }
+
+    /**
+     * Handles a match event for the auto-pairing manager.
+     *
+     * @param peerId The ID of the peer.
+     * @param config The pairing config of the peer.
+     * @param ssi The service specific info of the peer.
+     * @return The ID of the peer.
+     */
+    public int onMatch(int peerId, AwarePairingConfig config, byte[] ssi) {
+        mMatchedConfigPerPeer.put(peerId, config);
+        mMatchedSsiPerPeer.put(peerId, ssi);
+        return peerId;
+    }
+
+  /**
+     * Gets the pairing config for the given peer ID.
+     *
+     * @param peerId The ID of the peer.
+     * @return The pairing config of the peer.
+     */
+    public AwarePairingConfig getMatchedConfig(int peerId) {
+        return mMatchedConfigPerPeer.get(peerId);
+    }
+
+    /**
+     * Gets the service specific info (SSI) for the given peer ID.
+     *
+     * @param peerId The ID of the peer.
+     * @return The service specific info byte array.
+     */
+    public byte[] getMatchedSsi(int peerId) {
+        return mMatchedSsiPerPeer.get(peerId);
+    }
+
+    /**
+     * Handles a match expired event for the auto-pairing manager.
+     *
+     * @param peerId The ID of the peer.
+     */
+    public void onMatchExpired(int peerId) {
+        mMatchedConfigPerPeer.remove(peerId);
+        mMatchedSsiPerPeer.remove(peerId);
+    }
+
+    /**
+     * Gets the best matching bootstrapping method for the given peer ID.
+     *
+     * @param peerId The ID of the peer.
+     * @return The best matching bootstrapping method to use.
+     */
+    private int getBestMatchingBootstrappingMethod(int peerId) {
+        if (mSelfPairingConfig == null) {
+            Log.e(TAG, "Self pairing config is null");
+            return 0;
+        }
+        AwarePairingConfig peerConfig = mMatchedConfigPerPeer.get(peerId);
+        if (peerConfig == null) {
+            Log.e(TAG, "Peer pairing config is null for peerId: " + peerId);
+            return 0;
+        }
+        int selfMethods = mSelfPairingConfig.getBootstrappingMethods();
+        int peerMethods = peerConfig.getBootstrappingMethods();
+
+        // Prefer pincode
+        if ((selfMethods & AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD) != 0
+                && ((peerMethods & AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY)
+                        != 0)) {
+            return AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD;
+        }
+
+        // Then passphrase
+        if ((selfMethods & AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD) != 0
+                && ((peerMethods & AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY)
+                        != 0)) {
+            return AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD;
+        }
+        // Other combinations are not supported.
+        Log.i(TAG, "Unsupported pairing method combination for peerId: " + peerId);
+        return 0;
+    }
+
+    /**
+     * Ends the auto-pairing session for the given peer ID.
+     *
+     * @param peerId The ID of the peer.
+     * @param success Whether the auto-pairing session was successful.
+     */
+    private void endSession(int peerId, boolean success) {
+        AutoPairingSession session = mAutoPairingSessionsPerPeer.get(peerId);
+        if (session != null) {
+            Log.i(TAG, "Ending session for peerId: " + peerId + ", success: " + success
+                    + ", last state: " + session.state);
+            Message msg = session.datapathMsg;
+            AutoPairingCallback callback = session.callback;
+            mAutoPairingSessionsPerPeer.remove(peerId);
+            if (callback != null && msg != null) {
+                callback.sendMessage(msg);
+            }
+        }
+    }
+
+    /**
+     * Gets the auto-pairing session for the given peer ID.
+     *
+     * @param peerId The ID of the peer.
+     * @return The auto-pairing session for the given peer ID.
+     */
+    public AutoPairingSession getAutoPairingSession(int peerId) {
+        return mAutoPairingSessionsPerPeer.get(peerId);
+    }
+
+    /**
+     * Starts an auto-pairing session as a publisher.
+     *
+     * @param peerId The ID of the peer.
+     * @param callback The callback to use for auto-pairing.
+     * @return True if the auto-pairing session was started successfully, false otherwise.
+     */
+    public boolean startAutoPairingAsPublisher(
+            int peerId, @NonNull AutoPairingCallback callback) {
+        Log.i(TAG, "startAutoPairingAsPublisher for peerId: " + peerId);
+        AutoPairingSession existingSession = mAutoPairingSessionsPerPeer.get(peerId);
+        if (existingSession != null) {
+            Log.e(TAG, "AutoPairingSession already exists for peerId: " + peerId);
+            return false;
+        }
+        if (callback == null) {
+            Log.e(TAG, "AutoPairingCallback is null for peerId: " + peerId);
+            return false;
+        }
+        AutoPairingSession session = new AutoPairingSession(null, callback);
+        session.state = STATE_WAITING_FOR_BOOTSTRAPPING_RESULT;
+        mAutoPairingSessionsPerPeer.put(peerId, session);
+        return true;
+    }
+
+    /**
+     * Starts an auto-pairing session as a subscriber.
+     *
+     * @param clientId The ID of the client.
+     * @param sessionId The ID of the session.
+     * @param peerId The ID of the peer.
+     * @param msg The message to send to the peer.
+     * @param callback The callback to use for auto-pairing.
+     * @return True if the auto-pairing session was started successfully, false otherwise.
+     */
+    public boolean startAutoPairingAsSubscriber(
+            int clientId, int sessionId, int peerId, Message msg,
+            @NonNull AutoPairingCallback callback) {
+        Log.i(TAG, "startAutoPairingAsSubscriber for peerId: " + peerId);
+        AutoPairingSession existingSession = mAutoPairingSessionsPerPeer.get(peerId);
+        if (existingSession != null) {
+            Log.e(TAG, "AutoPairingSession already exists for peerId: " + peerId);
+            existingSession.datapathMsg = msg;
+            return false;
+        }
+        if (callback == null) {
+            Log.e(TAG, "AutoPairingCallback is null for peerId: " + peerId);
+            return false;
+        }
+        AutoPairingSession session = new AutoPairingSession(msg, callback);
+        mAutoPairingSessionsPerPeer.put(peerId, session);
+        int method = getBestMatchingBootstrappingMethod(peerId);
+        if (method != 0) {
+            session.state = STATE_WAITING_FOR_BOOTSTRAPPING_RESULT;
+            byte[] ssi = mSelfSsi;
+            callback.initiateBootStrappingSetupRequest(
+                    clientId, sessionId, peerId, method, 0, null, ssi);
+            return true;
+        }
+        Log.e(TAG, "Failed to start auto bootstrapping and pairing for peerId: " + peerId);
+        endSession(peerId, false);
+        return false;
+    }
+
+    /**
+     * Handles a bootstrapping confirm event for the auto-pairing manager.
+     *
+     * @param clientId The ID of the client.
+     * @param sessionId The ID of the session.
+     * @param peerId The ID of the peer.
+     * @param success Whether the bootstrapping was successful.
+     * @param method The bootstrapping method used.
+     * @return True if dialog was launched, false otherwise.
+     */
+    public boolean onBootStrappingConfirmReceived(
+            int clientId, int sessionId, int peerId, boolean success, int method) {
+        Log.i(TAG, "onBootStrappingConfirmReceived for peerId: " + peerId + ", success: " + success
+                + ", method: " + method);
+        AutoPairingSession session = mAutoPairingSessionsPerPeer.get(peerId);
+        if (session == null) {
+            Log.e(TAG, "Failed to get AutoPairingSession for peerId: " + peerId);
+            return false;
+        }
+        if (session.state != STATE_WAITING_FOR_BOOTSTRAPPING_RESULT) {
+            Log.e(TAG, "Unexpected state for peerId: " + peerId + ", state: " + session.state);
+            return false;
+        }
+        if (!success) {
+            Log.e(TAG, "onBootStrappingConfirmReceived failed for peerId: " + peerId);
+            endSession(peerId, false);
+            return false;
+        }
+        WifiDialogManager dialogManager = WifiInjector.getInstance().getWifiDialogManager();
+        if (dialogManager == null) {
+            Log.e(TAG, "Failed to get WifiDialogManager for peerId: " + peerId);
+            endSession(peerId, false);
+            return false;
+        }
+
+        if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
+                || method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY) {
+            String pin = String.format("%06d", new Random().nextInt(1000000));
+            session.cachedPinPassword = pin;
+            Log.i(TAG, "Creating AwarePairingDisplayDialog for peerId: " + peerId
+                    + ", pin: " + pin);
+            session.state = STATE_WAITING_FOR_PAIRING_REQUEST;
+            session.dialogHandle = dialogManager.createAwarePairingDisplayDialog(
+                    pin);
+            session.dialogHandle.launchDialog();
+            return true;
+        } else if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
+                || method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD) {
+            String peerPairingAlias = getPairingAlias(mMatchedSsiPerPeer.get(peerId));
+            Log.i(TAG, "Creating AwarePairingKeypadDialog for peerId: " + peerId);
+            session.state = STATE_WAITING_FOR_PAIRING_RESULT;
+            session.dialogHandle = dialogManager.createAwarePairingKeypadDialog(
+                    clientId,
+                    sessionId,
+                    peerId,
+                    Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128,
+                    mSelfPairingAlias,
+                    peerPairingAlias);
+            session.dialogHandle.launchDialog();
+            return true;
+        }
+        endSession(peerId, false);
+        return false;
+    }
+
+    /**
+     * Handles a pairing request received event for the auto-pairing manager.
+     *
+     * @param clientId The ID of the client.
+     * @param sessionId The ID of the session.
+     * @param peerId The ID of the peer.
+     * @param requestId The ID of the pairing request.
+     * @return True if the pairing request was handled successfully, false otherwise.
+     */
+    public boolean onPairingRequestReceived(int clientId, int sessionId, int peerId,
+            int requestId) {
+        Log.i(TAG, "onPairingRequestReceived for peerId: " + peerId + ", requestId: " + requestId);
+        AutoPairingSession session = mAutoPairingSessionsPerPeer.get(peerId);
+        if (session == null) {
+            Log.e(TAG, "Failed to get AutoPairingSession for peerId: " + peerId);
+            return false;
+        }
+        if (session.state != STATE_WAITING_FOR_PAIRING_REQUEST) {
+            Log.e(TAG, "Unexpected state for peerId: " + peerId + ", state: " + session.state);
+            return false;
+        }
+        if (session.callback == null) {
+            Log.e(TAG, "Failed to get AutoPairingCallback for peerId: " + peerId);
+            endSession(peerId, false);
+            return false;
+        }
+        String password = session.cachedPinPassword;
+        if (password == null) {
+            Log.e(TAG, "Failed to get cached password for peerId: " + peerId);
+            endSession(peerId, false);
+            return false;
+        }
+        session.state = STATE_WAITING_FOR_PAIRING_RESULT;
+        session.callback.responseNanPairingSetupRequest(
+                clientId,
+                sessionId,
+                peerId,
+                requestId,
+                password,
+                mSelfPairingAlias,
+                true,
+                Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
+        return true;
+    }
+
+    /**
+     * Handles a pairing confirm received event for the auto-pairing manager.
+     *
+     * @param peerId The ID of the peer.
+     * @param success Whether the pairing was successful.
+     * @return True if the pairing confirm was handled successfully, false otherwise.
+     */
+    public boolean onPairingConfirmReceived(int peerId, boolean success) {
+        Log.i(TAG, "onPairingConfirmReceived for peerId: " + peerId + ", success: " + success);
+        AutoPairingSession session = mAutoPairingSessionsPerPeer.get(peerId);
+        if (session == null) {
+            Log.e(TAG, "Failed to get AutoPairingSession for peerId: " + peerId);
+            return false;
+        }
+        if (session.state != STATE_WAITING_FOR_PAIRING_RESULT) {
+            Log.i(
+                    TAG,
+                    "Unexpected state for peerId: "
+                            + peerId
+                            + ", state: "
+                            + session.state
+                            + ", expected: "
+                            + STATE_WAITING_FOR_PAIRING_RESULT);
+            return false;
+        }
+        if (session.dialogHandle != null) {
+            session.dialogHandle.dismissDialog();
+        }
+        endSession(peerId, success);
+        return success;
+    }
+
+    /**
+     * Terminates the auto-pairing manager.
+     */
+    public void terminate() {
+        Log.i(TAG, "terminate");
+        mMatchedConfigPerPeer.clear();
+        mMatchedSsiPerPeer.clear();
+        mAutoPairingSessionsPerPeer.clear();
+        mSelfSsi = null;
+        mSelfPairingAlias = null;
+        mSelfPairingConfig = null;
+    }
+
+    /**
+     * Gets the pairing alias from the service specific info (SSI) byte array.
+     *
+     * @param ssi The service specific info byte array.
+     * @return The pairing alias.
+     */
+    private String getPairingAlias(byte[] ssi) {
+        if (ssi != null) {
+            try {
+                Map<String, String> txtMap = WifiAwareManager.createTxtRecordMap(ssi);
+                return txtMap.get("pairingName");
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to parse ssi for pairingName", e);
+            }
+        }
+        return null;
     }
 
     /**

@@ -1153,5 +1153,43 @@ public class WifiDialogManagerTest extends WifiBaseTest {
                     any(IntentFilter.class), eq(null), eq(null));
         }
     }
+
+    @Test
+    public void testAwarePairingKeypadDialog_launchAndDismiss() {
+        DialogHandle dialogHandle = mDialogManager.createAwarePairingKeypadDialog(
+                1, 2, 3, 4, "alias", "peerAlias");
+        launchDialogSynchronous(dialogHandle, mWifiThreadRunner);
+        Intent intent = verifyStartActivityAsUser(1, mWifiContext);
+        assertThat(intent.getAction()).isEqualTo(WifiManager.ACTION_LAUNCH_DIALOG);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_DIALOG_TYPE,
+                       WifiManager.DIALOG_TYPE_UNKNOWN))
+                .isEqualTo(WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, 0)).isEqualTo(1);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_SESSION_ID, 0)).isEqualTo(2);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_PEER_ID, 0)).isEqualTo(3);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_CIPHER_SUITE, 0)).isEqualTo(4);
+        assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_PAIRING_ALIAS)).isEqualTo("alias");
+        assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS))
+                .isEqualTo("peerAlias");
+
+        dismissDialogSynchronous(dialogHandle, mWifiThreadRunner);
+        verifyDismissIntent(verifyStartActivityAsUser(2, mWifiContext));
+    }
+
+    @Test
+    public void testAwarePairingDisplayDialog_launchAndDismiss() {
+        DialogHandle dialogHandle = mDialogManager.createAwarePairingDisplayDialog(
+                "123456");
+        launchDialogSynchronous(dialogHandle, mWifiThreadRunner);
+        Intent intent = verifyStartActivityAsUser(1, mWifiContext);
+        assertThat(intent.getAction()).isEqualTo(WifiManager.ACTION_LAUNCH_DIALOG);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_DIALOG_TYPE,
+                       WifiManager.DIALOG_TYPE_UNKNOWN))
+                .isEqualTo(WifiManager.DIALOG_TYPE_AWARE_PAIRING_DISPLAY);
+        assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_DISPLAY_PIN)).isEqualTo("123456");
+
+        dismissDialogSynchronous(dialogHandle, mWifiThreadRunner);
+        verifyDismissIntent(verifyStartActivityAsUser(2, mWifiContext));
+    }
 }
 

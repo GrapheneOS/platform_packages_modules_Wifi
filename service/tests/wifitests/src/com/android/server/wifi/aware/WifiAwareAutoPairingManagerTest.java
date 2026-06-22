@@ -9,8 +9,7 @@
  *
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
+ *. See the License for the specific language governing permissions and
  * limitations under the License.
  */
 
@@ -19,15 +18,28 @@ package com.android.server.wifi.aware;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.*;
 
+import android.net.wifi.aware.AwarePairingConfig;
+import android.net.wifi.aware.Characteristics;
 import android.net.wifi.aware.WifiAwareManager;
 import android.os.Build;
+import android.os.Message;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.dx.mockito.inline.extended.StaticMockitoSession;
 import com.android.server.wifi.WifiBaseTest;
+import com.android.server.wifi.WifiDialogManager;
+import com.android.server.wifi.WifiInjector;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
+import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -35,6 +47,69 @@ import java.util.Map;
 /** Unit test for {@link WifiAwareAutoPairingManager} */
 @SmallTest
 public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
+    public static final int TEST_PEER_ID = 100;
+    @Mock private WifiInjector mWifiInjectorMock;
+    @Mock private WifiDialogManager mWifiDialogManagerMock;
+    @Mock private WifiDialogManager.DialogHandle mDialogHandleMock;
+    @Mock private WifiAwareAutoPairingManager.AutoPairingCallback mCallbackMock;
+
+    private StaticMockitoSession mSession;
+    private WifiAwareAutoPairingManager mDut;
+    private AwarePairingConfig mConfigDisplay;
+    private AwarePairingConfig mConfigKeypad;
+    private byte[] mSelfSsi;
+    private byte[] mPeerSsi;
+    private Message mMsg;
+
+    @Before
+    public void setUp() throws Exception {
+        MockitoAnnotations.initMocks(this);
+        mSession = ExtendedMockito.mockitoSession()
+                .strictness(Strictness.LENIENT)
+                .mockStatic(WifiInjector.class)
+                .startMocking();
+
+        when(WifiInjector.getInstance()).thenReturn(mWifiInjectorMock);
+        when(mWifiInjectorMock.getWifiDialogManager()).thenReturn(mWifiDialogManagerMock);
+        when(mWifiDialogManagerMock.createAwarePairingDisplayDialog(nullable(String.class)))
+                .thenReturn(mDialogHandleMock);
+        when(mWifiDialogManagerMock.createAwarePairingKeypadDialog(
+                anyInt(), anyInt(), anyInt(), anyInt(), nullable(String.class),
+                nullable(String.class)))
+                .thenReturn(mDialogHandleMock);
+
+        mDut = new WifiAwareAutoPairingManager();
+        mMsg = Message.obtain();
+
+        mConfigDisplay = new AwarePairingConfig.Builder()
+                .setPairingSetupEnabled(true)
+                .setBootstrappingMethods(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
+                        | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY)
+                .build();
+
+        mConfigKeypad = new AwarePairingConfig.Builder()
+                .setPairingSetupEnabled(true)
+                .setBootstrappingMethods(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
+                        | AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD)
+                .build();
+
+        Map<String, String> map = new HashMap<>();
+        map.put("pairingName", "Pixel-1234");
+        mSelfSsi = WifiAwareManager.createTxtRecordTlvBuffer(map);
+        map.put("pairingName", "Pixel-5678");
+        mPeerSsi = WifiAwareManager.createTxtRecordTlvBuffer(map);
+    }
+
+    private void setupValidMatch() {
+        mDut.setPairingConfig(mConfigKeypad);
+        mDut.onMatch(TEST_PEER_ID, mConfigDisplay, mPeerSsi);
+        mDut.setServiceSpecificInfo(mSelfSsi);
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        mSession.finishMocking();
+    }
 
     @Test
     public void testIsValidSsiForAutoPairing_nullSsi() {
@@ -49,13 +124,8 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
 
     @Test
     public void testIsValidSsiForAutoPairing_validSsi() {
-        Map<String, String> map = new HashMap<>();
-        map.put("pairingName", "Pixel-1234");
-
-        byte[] ssi = WifiAwareManager.createTxtRecordTlvBuffer(map);
-        assertTrue(WifiAwareAutoPairingManager.isValidSsiForAutoPairing(ssi));
+        assertTrue(WifiAwareAutoPairingManager.isValidSsiForAutoPairing(mSelfSsi));
     }
-
 
     @Test
     public void testIsValidSsiForAutoPairing_missingPairingName() {
@@ -73,5 +143,264 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertEquals(Build.MODEL, txtMap.get("modelName"));
         assertTrue(txtMap.get("pairingName").startsWith("Android"));
         assertEquals(11, txtMap.get("pairingName").length());
+    }
+
+    @Test
+    public void testSetGetPairingConfigAndSsi() {
+        mDut.setPairingConfig(mConfigDisplay);
+        assertEquals(mConfigDisplay, mDut.getPairingConfig());
+
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        assertEquals(mSelfSsi, mDut.getServiceSpecificInfo());
+    }
+
+    @Test
+    public void testOnMatchAndExpired() {
+        mDut.onMatch(TEST_PEER_ID, mConfigDisplay, mPeerSsi);
+        assertEquals(mConfigDisplay, mDut.getMatchedConfig(TEST_PEER_ID));
+        assertEquals(mPeerSsi, mDut.getMatchedSsi(TEST_PEER_ID));
+
+        mDut.onMatchExpired(TEST_PEER_ID);
+        assertEquals(null, mDut.getMatchedConfig(TEST_PEER_ID));
+        assertEquals(null, mDut.getMatchedSsi(TEST_PEER_ID));
+    }
+
+    @Test
+    public void testStartAutoPairingAsPublisher_nullCallback() {
+        assertFalse(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, null));
+    }
+
+    @Test
+    public void testStartAutoPairingAsPublisher_alreadyExists() {
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertFalse(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+    }
+
+    @Test
+    public void testStartAutoPairingAsSubscriber_nullCallback() {
+        setupValidMatch();
+        assertFalse(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, null));
+    }
+
+    @Test
+    public void testStartAutoPairingAsSubscriber_alreadyExists() {
+        setupValidMatch();
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        assertFalse(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+    }
+
+    @Test
+    public void testStartAutoPairingAsSubscriber_noMatchingMethod() {
+        mDut.setPairingConfig(mConfigDisplay);
+        mDut.onMatch(TEST_PEER_ID, mConfigDisplay, mPeerSsi);
+        // Display to Display is incompatible (needs Keypad on one side)
+        assertFalse(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        verify(mCallbackMock).sendMessage(mMsg);
+    }
+
+    @Test
+    public void testStartAutoPairingAsSubscriber_successPincode() {
+        setupValidMatch();
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        // duplicate call is rejected, and is no-op
+        assertFalse(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        verify(mCallbackMock).initiateBootStrappingSetupRequest(
+                eq(1), eq(2), eq(TEST_PEER_ID),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD),
+                eq(0L), isNull(), eq(mSelfSsi));
+    }
+
+    @Test
+    public void testStartAutoPairingAsSubscriber_successPassphrase() {
+        mDut.setPairingConfig(mConfigKeypad);
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        // Peer supports only passphrase display
+        AwarePairingConfig peerConfig = new AwarePairingConfig.Builder()
+                .setPairingSetupEnabled(true)
+                .setBootstrappingMethods(
+                        AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY)
+                .build();
+        mDut.onMatch(TEST_PEER_ID, peerConfig, mPeerSsi);
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        verify(mCallbackMock).initiateBootStrappingSetupRequest(
+                eq(1), eq(2), eq(TEST_PEER_ID),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD),
+                eq(0L), isNull(), eq(mSelfSsi));
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_noSession() {
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_unexpectedState() {
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        // trigger confirm twice
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_failure() {
+        setupValidMatch();
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, false,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD));
+        verify(mCallbackMock).sendMessage(mMsg);
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_nullDialogManager() {
+        setupValidMatch();
+        when(mWifiInjectorMock.getWifiDialogManager()).thenReturn(null);
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD));
+        verify(mCallbackMock).sendMessage(mMsg);
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_displayMethod() {
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+
+        // duplicate call is no-op and returns false
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY));
+
+        verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(anyString());
+        verify(mDialogHandleMock).launchDialog();
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_keypadMethod() {
+        setupValidMatch();
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD));
+        // duplicate call is no-op and returns false
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD));
+
+        verify(mWifiDialogManagerMock).createAwarePairingKeypadDialog(
+                eq(1), eq(2), eq(TEST_PEER_ID), anyInt(), eq("Pixel-1234"), eq("Pixel-5678"));
+        verify(mDialogHandleMock).launchDialog();
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_unknownMethod() {
+        setupValidMatch();
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true, 9999));
+        verify(mCallbackMock).sendMessage(mMsg);
+    }
+
+    @Test
+    public void testOnPairingRequestReceived_noSession() {
+        assertFalse(mDut.onPairingRequestReceived(1, 2, TEST_PEER_ID, 1234));
+    }
+
+    @Test
+    public void testOnPairingRequestReceived_unexpectedState() {
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertFalse(mDut.onPairingRequestReceived(1, 2, TEST_PEER_ID, 1234));
+    }
+
+    @Test
+    public void testOnPairingRequestReceived_success() {
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+
+        assertTrue(mDut.onPairingRequestReceived(1, 2, TEST_PEER_ID, 1234));
+        verify(mCallbackMock).responseNanPairingSetupRequest(
+                eq(1), eq(2), eq(TEST_PEER_ID), eq(1234), anyString(), eq("Pixel-1234"), eq(true),
+                anyInt());
+    }
+
+    @Test
+    public void testOnPairingConfirmReceived_noSession() {
+        assertFalse(mDut.onPairingConfirmReceived(TEST_PEER_ID, true));
+    }
+
+    @Test
+    public void testOnPairingConfirmReceived_unexpectedState() {
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertFalse(mDut.onPairingConfirmReceived(TEST_PEER_ID, true));
+    }
+
+    @Test
+    public void testOnPairingConfirmReceived_success_publisher() {
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+        assertTrue(mDut.onPairingRequestReceived(1, 2, TEST_PEER_ID, 1234));
+        verify(mCallbackMock).responseNanPairingSetupRequest(
+                eq(1), eq(2), eq(TEST_PEER_ID), eq(1234), anyString(), eq("Pixel-1234"), eq(true),
+                anyInt());
+        assertTrue(mDut.onPairingConfirmReceived(TEST_PEER_ID, true));
+        verify(mDialogHandleMock).dismissDialog();
+        verify(mCallbackMock, never()).sendMessage(any());
+    }
+
+    @Test
+    public void testOnPairingConfirmReceived_failure_publisher() {
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+        assertTrue(mDut.onPairingRequestReceived(1, 2, TEST_PEER_ID, 1234));
+        verify(mCallbackMock).responseNanPairingSetupRequest(
+                eq(1), eq(2), eq(TEST_PEER_ID), eq(1234), anyString(), eq("Pixel-1234"), eq(true),
+                anyInt());
+        assertFalse(mDut.onPairingConfirmReceived(TEST_PEER_ID, false));
+        verify(mDialogHandleMock).dismissDialog();
+        verify(mCallbackMock, never()).sendMessage(any());
+    }
+
+    @Test
+    public void testOnPairingConfirmReceived_success_subscriber() {
+        setupValidMatch();
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD));
+
+        assertTrue(mDut.onPairingConfirmReceived(TEST_PEER_ID, true));
+        verify(mDialogHandleMock).dismissDialog();
+        verify(mCallbackMock).sendMessage(mMsg);
+    }
+
+    @Test
+    public void testOnPairingConfirmReceived_failure_subscriber() {
+        setupValidMatch();
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD));
+
+        assertFalse(mDut.onPairingConfirmReceived(TEST_PEER_ID, false));
+        verify(mDialogHandleMock).dismissDialog();
+        verify(mCallbackMock).sendMessage(mMsg);
+    }
+
+    @Test
+    public void testTerminate() {
+        mDut.setPairingConfig(mConfigDisplay);
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        mDut.onMatch(TEST_PEER_ID, mConfigDisplay, mPeerSsi);
+        mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock);
+
+        mDut.terminate();
+
+        assertEquals(null, mDut.getPairingConfig());
+        assertEquals(null, mDut.getServiceSpecificInfo());
+        assertEquals(null, mDut.getAutoPairingSession(TEST_PEER_ID));
     }
 }

@@ -2223,6 +2223,22 @@ public class WifiAwareManagerTest {
     }
 
     @Test
+    public void testInitiateNanPairingSetupRequestInternal() throws Exception {
+        final int clientId = 4565;
+        final int sessionId = 123;
+        final int peerId = 873;
+        final PeerHandle peerHandle = new PeerHandle(peerId);
+        final String password = "password";
+        final String alias = "alias";
+
+        mDut.initiateNanPairingSetupRequestInternal(clientId, sessionId, peerHandle, password,
+                alias, Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
+        verify(mockAwareService).initiateNanPairingSetupRequestInternal(eq(clientId), eq(sessionId),
+                eq(peerId), eq(password), eq(alias),
+                eq(Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128));
+    }
+
+    @Test
     public void testSetOpportunisticMode() throws RemoteException {
         mDut.setOpportunisticModeEnabled(true);
         verify(mockAwareService).setOpportunisticModeEnabled(anyString(), eq(true));

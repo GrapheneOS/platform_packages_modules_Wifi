@@ -12399,12 +12399,26 @@ public class WifiManager {
     @Hide
     public static final int DIALOG_TYPE_P2P_INVITATION_RECEIVED = 3;
 
+    /**
+     * DialogType for a Wi-Fi Aware Pairing Keypad dialog.
+     */
+    @Hide
+    public static final int DIALOG_TYPE_AWARE_PAIRING_KEYPAD = 4;
+
+    /**
+     * DialogType for a Wi-Fi Aware Pairing Display dialog.
+     */
+    @Hide
+    public static final int DIALOG_TYPE_AWARE_PAIRING_DISPLAY = 5;
+
     @Hide
     @IntDef(prefix = { "DIALOG_TYPE_" }, value = {
             DIALOG_TYPE_UNKNOWN,
             DIALOG_TYPE_SIMPLE,
             DIALOG_TYPE_P2P_INVITATION_SENT,
             DIALOG_TYPE_P2P_INVITATION_RECEIVED,
+            DIALOG_TYPE_AWARE_PAIRING_KEYPAD,
+            DIALOG_TYPE_AWARE_PAIRING_DISPLAY,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface DialogType {}
@@ -12579,6 +12593,29 @@ public class WifiManager {
     @Hide
     public static final String EXTRA_P2P_DISPLAY_PASSWORD =
             "android.net.wifi.extra.P2P_DISPLAY_PASSWORD";
+
+    @Hide
+    public static final String EXTRA_AWARE_CLIENT_ID = "android.net.wifi.extra.AWARE_CLIENT_ID";
+
+    @Hide
+    public static final String EXTRA_AWARE_SESSION_ID = "android.net.wifi.extra.AWARE_SESSION_ID";
+
+    @Hide
+    public static final String EXTRA_AWARE_PEER_ID = "android.net.wifi.extra.AWARE_PEER_ID";
+
+    @Hide
+    public static final String EXTRA_AWARE_CIPHER_SUITE =
+            "android.net.wifi.extra.AWARE_CIPHER_SUITE";
+
+    @Hide
+    public static final String EXTRA_AWARE_DISPLAY_PIN = "android.net.wifi.extra.AWARE_DISPLAY_PIN";
+
+    @Hide
+    public static final String EXTRA_AWARE_PAIRING_ALIAS =
+            "android.net.wifi.extra.AWARE_PAIRING_ALIAS";
+    @Hide
+    public static final String EXTRA_AWARE_PEER_PAIRING_ALIAS =
+            "android.net.wifi.extra.AWARE_PEER_PAIRING_ALIAS";
 
     /**
      * Extra boolean indicating ACTION_CLOSE_SYSTEM_DIALOGS should not close the Wi-Fi dialogs.
