@@ -275,6 +275,13 @@ public class WifiAwareNativeManager {
             Log.d(TAG, "awareIsDown: mWifiNanIface=" + mVendorHalNanIface
                     + ", mReferenceCount =" + mReferenceCount);
         }
+        if (mReferenceCount == 0) {
+            if (mVerboseLoggingEnabled) {
+                Log.d(TAG, "awareIsDown: mReferenceCount is 0, aware is not enabled, "
+                    + "no need to clean up");
+            }
+            return;
+        }
         // Remove the NAN interface from the supplicant first before vendor HAL clean the interface
         // name.
         if (mSupplicantNanIface != null) {
