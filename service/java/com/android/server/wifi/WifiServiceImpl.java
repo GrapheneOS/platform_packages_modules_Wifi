@@ -4076,7 +4076,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         // Should only get its own configs
         List<WifiConfiguration> creatorConfigs = new ArrayList<>();
         for (WifiConfiguration config : configs) {
-            if (config.creatorUid == callingUid || config.lastUpdateUid == callingUid) {
+            if (config.creatorUid == callingUid || config.lastUpdateUid == callingUid
+                    || (mFeatureFlags.managedWifiForMum()
+                            && config.isManaged() && config.managedUid == callingUid)) {
                 creatorConfigs.add(config);
             }
         }
