@@ -965,7 +965,7 @@ public class Nl80211Native {
     /**
      * Returns whether the driver supports getting chip statistics.
      */
-    public synchronized WifiChipStats.SupportStatus isGetChipStatsSupported(
+    public WifiChipStats.SupportStatus isGetChipStatsSupported(
             @Nullable String ifaceName) {
         // Always keep this condition first to avoid wifi interface is enabled/disabled
         // during use cases to accidiently return UNKNOWN instead of cached status.
