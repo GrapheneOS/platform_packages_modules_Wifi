@@ -18,6 +18,7 @@ package android.net.wifi.p2p.nsd;
 
 import android.annotation.Hide;
 import android.net.wifi.p2p.WifiP2pDevice;
+import android.util.Log;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -30,6 +31,7 @@ import java.util.Map;
  */
 @Hide
 public class WifiP2pDnsSdServiceResponse extends WifiP2pServiceResponse {
+    private static final String TAG = "WifiP2pDnsSdServiceResponse";
 
     /**
      * DNS query name.
@@ -189,7 +191,7 @@ public class WifiP2pDnsSdServiceResponse extends WifiP2pServiceResponse {
             mDnsType = dis.readUnsignedShort();
             mVersion = dis.readUnsignedByte();
         } catch (IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to read DNS type and version", e);
             return false;
         }
 
@@ -249,7 +251,7 @@ public class WifiP2pDnsSdServiceResponse extends WifiP2pServiceResponse {
                 }
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to read DNS name", e);
         }
         return null;
     }
@@ -277,7 +279,7 @@ public class WifiP2pDnsSdServiceResponse extends WifiP2pServiceResponse {
             }
             return true;
         } catch (IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to read TXT data", e);
         }
         return false;
     }
@@ -302,7 +304,7 @@ public class WifiP2pDnsSdServiceResponse extends WifiP2pServiceResponse {
             return new WifiP2pDnsSdServiceResponse(status,
                     transId, dev, data);
         } catch (IllegalArgumentException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to create new instance", e);
         }
         return null;
     }

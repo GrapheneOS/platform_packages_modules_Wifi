@@ -217,32 +217,26 @@ public class WifiP2pServiceInfo implements Parcelable {
         mUsdSessionId = sessionId;
     }
 
-   /**
-    * Converts byte array to hex string.
-    *
-    * @param data
-    * @return hex string.
-    */
-   @Hide
-   static String bin2HexStr(byte[] data) {
-       StringBuffer sb = new StringBuffer();
+    /**
+     * Converts byte array to hex string.
+     *
+     * @param data
+     * @return hex string.
+     */
+    @Hide
+    static String bin2HexStr(byte[] data) {
+        StringBuilder sb = new StringBuilder();
 
-       for (byte b: data) {
-           String s = null;
-           try {
-               s = Integer.toHexString(b & 0xff);
-           } catch (Exception e) {
-               e.printStackTrace();
-               return null;
-           }
-           //add 0 padding
-           if (s.length() == 1) {
-               sb.append('0');
-           }
-           sb.append(s);
-       }
-       return sb.toString();
-   }
+        for (byte b: data) {
+            String s = Integer.toHexString(b & 0xff);
+            //add 0 padding
+            if (s.length() == 1) {
+                sb.append('0');
+            }
+            sb.append(s);
+        }
+        return sb.toString();
+    }
 
     @Override
     public boolean equals(Object o) {

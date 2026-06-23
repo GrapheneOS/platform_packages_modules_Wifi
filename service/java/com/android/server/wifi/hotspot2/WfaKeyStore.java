@@ -58,7 +58,7 @@ public class WfaKeyStore {
             }
         } catch (KeyStoreException | CertificateException | NoSuchAlgorithmException
                 | IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to load keystore", e);
         }
     }
 

@@ -247,8 +247,9 @@ public class ConcreteClientModeManager implements ClientModeManager {
      */
     public boolean isSecondaryInternetDbsAp() {
         if (!isSecondaryInternet()) {
-            Log.wtf(TAG, "isSecondaryInternetDbsAp called while not secondary internet!?");
-            (new Throwable()).printStackTrace();
+            Log.wtf(TAG,
+                    "isSecondaryInternetDbsAp called while not secondary internet!?",
+                    new Throwable());
         }
         return mIsDbs;
     }
