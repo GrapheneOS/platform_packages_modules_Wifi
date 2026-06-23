@@ -571,6 +571,32 @@ public class WifiEnterpriseConfigTest {
         assertTrue(mEnterpriseConfig.isAppInstalledCaCert());
     }
 
+    /** Verifies that sanitizeCredentials correctly updates the app-installed flags. */
+    @Test
+    public void testSanitizeCredentials() {
+        // Setup with certs
+        mEnterpriseConfig.setCaCertificate(FakeKeys.CA_CERT0);
+        mEnterpriseConfig.setClientKeyEntryWithCertificateChain(FakeKeys.RSA_KEY1,
+                new X509Certificate[] {FakeKeys.CLIENT_CERT});
+
+        assertTrue(mEnterpriseConfig.isAppInstalledCaCert());
+        assertTrue(mEnterpriseConfig.isAppInstalledDeviceKeyAndCert());
+
+        // Sanitize should keep them true since certs are present
+        mEnterpriseConfig.sanitizeCredentials();
+        assertTrue(mEnterpriseConfig.isAppInstalledCaCert());
+        assertTrue(mEnterpriseConfig.isAppInstalledDeviceKeyAndCert());
+
+        // Clear certs (this does not clear the app-installed flags)
+        mEnterpriseConfig.resetCaCertificate();
+        mEnterpriseConfig.resetClientKeyEntry();
+
+        // Sanitize should set flags to false since certs are no longer present
+        mEnterpriseConfig.sanitizeCredentials();
+        assertFalse(mEnterpriseConfig.isAppInstalledCaCert());
+        assertFalse(mEnterpriseConfig.isAppInstalledDeviceKeyAndCert());
+    }
+
     /** Verifies that OCSP value is set correctly. */
     @Test
     public void testOcspSetGet() throws Exception {
