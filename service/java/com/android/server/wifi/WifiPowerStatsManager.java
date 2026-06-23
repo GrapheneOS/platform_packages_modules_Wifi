@@ -462,6 +462,14 @@ public class WifiPowerStatsManager {
                     }
                 }
 
+                // Derive listening time if driver omits explicit levels
+                if (actualLevelsNum == 0) {
+                    actualLevelsNum = 1;
+                    int derivedIdleMs = Math.max(0,
+                            radioOnTimeMs - txTimeMs - rxTimeMs);
+                    rxListeningTimeMsPerLevels = new int[]{derivedIdleMs};
+                }
+
                 coreStatsArray[i] = new WifiChipStats.CoreRadioStats(
                     coreIndex, radioOnTimeMs, txTimeMs, rxTimeMs,
                     actualLevelsNum, rxListeningTimeMsPerLevels

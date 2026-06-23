@@ -5251,7 +5251,6 @@ public class WifiManagerTest {
                 any(IBooleanListener.Stub.class));
     }
 
-    @RequiresFlagsEnabled(Flags.FLAG_GET_SUPPORTED_INTERFACE_NAMES)
     @Test
     public void testGetSupportedInterfaceNames() throws Exception {
         assumeTrue(Environment.isSdkNewerThanB());

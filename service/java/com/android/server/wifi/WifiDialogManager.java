@@ -1107,4 +1107,51 @@ public class WifiDialogManager {
         return new DialogHandle(new P2pInvitationSentDialogHandle(deviceName, displayPin,
                 displayPassword));
     }
+
+    private class AwarePairingKeypadDialogHandle extends DialogHandleInternal {
+        AwarePairingKeypadDialogHandle(
+                int clientId, int sessionId, int peerId, int cipherSuite, String pairingAlias,
+                String peerPairingAlias) {
+            Intent intent = getBaseLaunchIntent(WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD);
+            if (intent != null) {
+                intent.putExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, clientId)
+                        .putExtra(WifiManager.EXTRA_AWARE_SESSION_ID, sessionId)
+                        .putExtra(WifiManager.EXTRA_AWARE_PEER_ID, peerId)
+                        .putExtra(WifiManager.EXTRA_AWARE_CIPHER_SUITE, cipherSuite)
+                        .putExtra(WifiManager.EXTRA_AWARE_PAIRING_ALIAS, pairingAlias)
+                        .putExtra(WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS, peerPairingAlias);
+                setIntent(intent);
+            }
+        }
+    }
+
+    /** Creates a Wi-Fi Aware Pairing Keypad dialog. */
+    @AnyThread
+    @NonNull
+    public DialogHandle createAwarePairingKeypadDialog(
+            int clientId, int sessionId, int peerId, int cipherSuite, String pairingAlias,
+            String peerPairingAlias) {
+        return new DialogHandle(
+                new AwarePairingKeypadDialogHandle(
+                        clientId, sessionId, peerId, cipherSuite, pairingAlias, peerPairingAlias));
+    }
+
+    private class AwarePairingDisplayDialogHandle extends DialogHandleInternal {
+        AwarePairingDisplayDialogHandle(
+                String displayPin) {
+            Intent intent = getBaseLaunchIntent(WifiManager.DIALOG_TYPE_AWARE_PAIRING_DISPLAY);
+            if (intent != null) {
+                intent.putExtra(WifiManager.EXTRA_AWARE_DISPLAY_PIN, displayPin);
+                setIntent(intent);
+            }
+        }
+    }
+
+    /** Creates a Wi-Fi Aware Pairing Display dialog. */
+    @AnyThread
+    @NonNull
+    public DialogHandle createAwarePairingDisplayDialog(String displayPin) {
+        return new DialogHandle(
+                new AwarePairingDisplayDialogHandle(displayPin));
+    }
 }

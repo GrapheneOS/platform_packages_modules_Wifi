@@ -783,6 +783,32 @@ public class WifiAwareManager {
     }
 
     @Hide
+    public void initiateNanPairingSetupRequestInternal(
+            int clientId,
+            int sessionId,
+            PeerHandle peerHandle,
+            String password,
+            String pairingDeviceAlias,
+            int cipherSuite) {
+        if (peerHandle == null) {
+            throw new IllegalArgumentException(
+                    "initiateNanPairingSetupRequestInternal: "
+                + "invalid peerHandle - must be non-null");
+        }
+        if (VDBG) {
+            Log.v(TAG, "initiateNanPairingSetupRequestInternal(): clientId=" + clientId
+                    + ", sessionId=" + sessionId + ", peerHandle=" + peerHandle.peerId);
+        }
+        try {
+            mService.initiateNanPairingSetupRequestInternal(
+                    clientId, sessionId, peerHandle.peerId, password, pairingDeviceAlias,
+                    cipherSuite);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    @Hide
     public void responseNanPairingSetupRequest(int clientId, int sessionId, PeerHandle peerHandle,
             int requestId, String password, String pairingDeviceAlias, boolean accept,
             int cipherSuite) {

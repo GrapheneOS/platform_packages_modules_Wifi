@@ -1699,7 +1699,6 @@ public class ActiveModeWardenTest extends WifiBaseTest {
      */
     @Test
     public void testWifiRemainsOnAirplaneModeEnhancement() throws Exception {
-        when(mFeatureFlags.localOnlyDisconnectReason()).thenReturn(true);
         enterClientModeActiveState();
         assertInEnabledState();
         when(mSettingsStore.isAirplaneModeOn()).thenReturn(true);

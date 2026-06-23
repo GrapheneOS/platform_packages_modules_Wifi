@@ -7341,7 +7341,6 @@ public class ClientModeImplTest extends WifiBaseTest {
      */
     @Test
     public void verifyWifiInfoGetNetworkSpecifierPackageName() throws Exception {
-        when(com.android.wifi.flags.Flags.localOnlyDisconnectReason()).thenReturn(true);
         mConnectedNetwork.fromWifiNetworkSpecifier = true;
         mConnectedNetwork.ephemeral = true;
         mConnectedNetwork.trusted = true;
@@ -8394,7 +8393,6 @@ public class ClientModeImplTest extends WifiBaseTest {
 
     @Test
     public void testConnectToDifferentNetworkWithUidShowsDialogForUser() throws Exception {
-        when(com.android.wifi.flags.Flags.localOnlyDisconnectReason()).thenReturn(true);
         connect();
         verify(mWifiNative).connectToNetwork(eq(WIFI_IFACE_NAME), any());
 
@@ -8459,7 +8457,6 @@ public class ClientModeImplTest extends WifiBaseTest {
 
     @Test
     public void testDisconnectWithUidShowsDialogForUser() throws Exception {
-        when(com.android.wifi.flags.Flags.localOnlyDisconnectReason()).thenReturn(true);
         connect();
 
         when(mWifiNetworkFactory.isConnectedToConfig(any())).thenReturn(true);
@@ -8509,7 +8506,6 @@ public class ClientModeImplTest extends WifiBaseTest {
 
     @Test
     public void testDisconnectWithUidNoDialogForApp() throws Exception {
-        when(com.android.wifi.flags.Flags.localOnlyDisconnectReason()).thenReturn(true);
         connect();
 
         when(mWifiNetworkFactory.isConnectedToConfig(any())).thenReturn(true);
@@ -8537,8 +8533,7 @@ public class ClientModeImplTest extends WifiBaseTest {
     }
 
     @Test
-    public void verifyDisconnectWithUid_FlagEnabled() {
-        when(com.android.wifi.flags.Flags.localOnlyDisconnectReason()).thenReturn(true);
+    public void verifyDisconnectWithUid() {
         // test user triggered disconnect
         when(mWifiPermissionsUtil.checkNetworkSettingsPermission(TEST_UID)).thenReturn(true);
         when(mWifiNetworkFactory.isConnectedToConfig(any())).thenReturn(true);
@@ -8552,23 +8547,6 @@ public class ClientModeImplTest extends WifiBaseTest {
         mCmi.disconnect(TEST_UID);
         verify(mWifiNetworkFactory).onDisconnectionExpected(
                 WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API, false);
-    }
-
-    @Test
-    public void verifyDisconnectWithUid_FlagDisabled() {
-        when(com.android.wifi.flags.Flags.localOnlyDisconnectReason()).thenReturn(false);
-        // test user triggered disconnect; should not trigger onDisconnectionExpected since flag
-        // is disabled
-        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(TEST_UID)).thenReturn(true);
-        when(mWifiNetworkFactory.isConnectedToConfig(any())).thenReturn(true);
-        mCmi.disconnect(TEST_UID);
-        verify(mWifiNetworkFactory, never()).onDisconnectionExpected(anyInt(), anyBoolean());
-
-        // test non user triggered disconnect; should not trigger onDisconnectionExpected since
-        // flag is disabled
-        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(TEST_UID)).thenReturn(false);
-        mCmi.disconnect(TEST_UID);
-        verify(mWifiNetworkFactory, never()).onDisconnectionExpected(anyInt(), anyBoolean());
     }
 
     @Test

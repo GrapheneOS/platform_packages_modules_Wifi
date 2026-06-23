@@ -1309,6 +1309,20 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testInitiateNanPairingSetupRequestInternal() {
+        int sessionId = 2394;
+        int peerId = 2032;
+        String password = "password";
+        String alias = "alias";
+        int clientId = doConnect();
+
+        mDut.initiateNanPairingSetupRequestInternal(clientId, sessionId, peerId, password, alias,
+                Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
+        verify(mAwareStateManagerMock).initiateNanPairingSetupRequest(clientId, sessionId, peerId,
+                password, alias, Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
+    }
+
+    @Test
     public void testSuspendWithSuspensionNotSupported() {
         int sessionId = 123;
         int clientId = doConnect();

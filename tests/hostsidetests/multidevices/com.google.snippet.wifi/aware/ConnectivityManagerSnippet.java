@@ -187,6 +187,7 @@ public class ConnectivityManagerSnippet implements Snippet {
             event.getData().putParcelable(EVENT_KEY_NETWORK, network);
             event.getData().putString(EVENT_KEY_NETWORK_INTERFACE,
                     linkProperties.getInterfaceName());
+            event.getData().putParcelable("linkProperties", linkProperties);
             event.getData().putLong("current_timestamp", System.currentTimeMillis());
             event.getData().putLong("creation_timestamp", mCreateTimestamp);
             EventCache.getInstance().postEvent(event);
@@ -352,6 +353,32 @@ public class ConnectivityManagerSnippet implements Snippet {
                     "NetworkCapabilities is null for NetworkCallback:" + callbackId);
         }
         return WifiAwareSnippetConverter.serializeNetworkCapabilities(networkCapabilities);
+    }
+
+    /**
+     * Retrieves the LinkProperties object from a specific NetworkCallback
+     *
+     * @param callbackId A unique identifier of the network request.
+     * @return A LinkProperties object for the network.
+     * @throws ConnectivityManagerSnippetException
+     */
+    @Rpc(description = "Retrieves the LinkProperties for a given NetworkCallback")
+    public JSONObject connectivityGetLinkProperties(String callbackId)
+            throws ConnectivityManagerSnippetException, JSONException {
+        NetworkCallback callback = mNetworkCallBacks.get(callbackId);
+        if (callback == null) {
+            throw new ConnectivityManagerSnippetException(
+                    "Not Found NetworkCallback:" + callbackId);
+        }
+        if (callback.mNetWork == null) {
+            throw new ConnectivityManagerSnippetException(
+                    "Network is null for NetworkCallback:" + callbackId);
+        }
+        LinkProperties linkProperties = mConnectivityManager.getLinkProperties(callback.mNetWork);
+        if (linkProperties == null) {
+            return new JSONObject();
+        }
+        return WifiAwareSnippetConverter.serializeLinkProperties(linkProperties);
     }
 
     /**

@@ -4,6 +4,9 @@
       "name": "MtsWifiTestCases"
     },
     {
+      "name": "WifiDialogTests"
+    },
+    {
       "name": "GtsGmscoreHostTestCases",
       "keywords": ["primary-device"],
       "options" : [

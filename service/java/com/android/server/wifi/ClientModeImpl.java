@@ -1627,8 +1627,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                             // Not used.
                         }
                     }, mWifiThreadRunner).launchDialog();
-        } else if (com.android.wifi.flags.Flags.localOnlyDisconnectReason()
-                && isPrimary()
+        } else if (isPrimary()
                 && mIsUserSelected
                 && connectedConfig != null
                 && mNetworkFactory.isConnectedToConfig(connectedConfig)
@@ -1666,17 +1665,14 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                 // If app is not getting notified of the user explicit disconnect,
                 // temporarily block re-connection to the local-only network to avoid app
                 // automatically connecting back to it.
-                if (!com.android.wifi.flags.Flags.localOnlyDisconnectReason()
-                        || !mNetworkFactory.connectedNetworkHasDisconnectListenerRegistered()) {
+                if (!mNetworkFactory.connectedNetworkHasDisconnectListenerRegistered()) {
                     mWifiConfigManager.userTemporarilyDisabledNetwork(connectedConfig.SSID,
                             Process.WIFI_UID);
                 }
             }
-            if (com.android.wifi.flags.Flags.localOnlyDisconnectReason()) {
-                mNetworkFactory.onDisconnectionExpected(
-                        WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_NEW_CONNECTION,
-                        mIsUserSelected);
-            }
+            mNetworkFactory.onDisconnectionExpected(
+                    WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_NEW_CONNECTION,
+                    mIsUserSelected);
         }
         if (mIsUserSelected && ATTRIBUTION_TAG_DISALLOW_CONNECT_CHOICE.equals(attributionTag)) {
             mIsUserSelected = false;
@@ -2139,48 +2135,46 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
      * @param uid calling app uid
      */
     public void disconnect(int uid) {
-        if (com.android.wifi.flags.Flags.localOnlyDisconnectReason()) {
-            boolean isUserTriggered = mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)
-                    || mWifiPermissionsUtil.checkNetworkSetupWizardPermission(uid);
-            WifiConfiguration config = getConnectedWifiConfigurationInternal();
-            boolean isConnectedToLocalOnlyNetwork = mNetworkFactory.isConnectedToConfig(config);
-            boolean connectedNetworkHasDisconnectListenerRegistered =
-                    mNetworkFactory.connectedNetworkHasDisconnectListenerRegistered();
-            logi("disconnect isUserTriggered=" + isUserTriggered
-                    + ", isConnectedToLocalOnlyNetwork=" + isConnectedToLocalOnlyNetwork
-                    + ", connectedNetworkHasDisconnectListenerRegistered="
-                    + connectedNetworkHasDisconnectListenerRegistered);
-            if (isUserTriggered && config != null && isConnectedToLocalOnlyNetwork
-                    && connectedNetworkHasDisconnectListenerRegistered) {
-                mWifiConfigManager.userEnabledNetwork(config.networkId);
-                Runnable onUserApprovedAction = () -> {
-                    if (mNetworkFactory.isConnectedToConfig(config)) {
-                        mNetworkFactory.onDisconnectionExpected(
-                                WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API,
-                                true);
-                    }
-                    disconnect();
-                };
-                String appName = mNetworkFactory.getConnectedAppName();
-                if (appName.isEmpty()) {
-                    appName = "Unknown App";
+        boolean isUserTriggered = mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)
+                || mWifiPermissionsUtil.checkNetworkSetupWizardPermission(uid);
+        WifiConfiguration config = getConnectedWifiConfigurationInternal();
+        boolean isConnectedToLocalOnlyNetwork = mNetworkFactory.isConnectedToConfig(config);
+        boolean connectedNetworkHasDisconnectListenerRegistered =
+                mNetworkFactory.connectedNetworkHasDisconnectListenerRegistered();
+        logi("disconnect isUserTriggered=" + isUserTriggered
+                + ", isConnectedToLocalOnlyNetwork=" + isConnectedToLocalOnlyNetwork
+                + ", connectedNetworkHasDisconnectListenerRegistered="
+                + connectedNetworkHasDisconnectListenerRegistered);
+        if (isUserTriggered && config != null && isConnectedToLocalOnlyNetwork
+                && connectedNetworkHasDisconnectListenerRegistered) {
+            mWifiConfigManager.userEnabledNetwork(config.networkId);
+            Runnable onUserApprovedAction = () -> {
+                if (mNetworkFactory.isConnectedToConfig(config)) {
+                    mNetworkFactory.onDisconnectionExpected(
+                            WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API,
+                            true);
                 }
-                String title = mContext.getString(R.string.wifi_disconnect_dialog_title, appName);
-                String message = mContext.getString(
-                        R.string.wifi_disconnect_dialog_message, appName);
-                String positiveButton = mContext.getString(
-                        R.string.wifi_disconnect_dialog_positive_button);
-                String negativeButton = mContext.getString(
-                        R.string.wifi_disconnect_dialog_negative_button);
-                launchLocalOnlyDisconnectExpectedDialog(title, message, positiveButton,
-                        negativeButton, onUserApprovedAction);
-                return;
+                disconnect();
+            };
+            String appName = mNetworkFactory.getConnectedAppName();
+            if (appName.isEmpty()) {
+                appName = "Unknown App";
             }
-            if (isConnectedToLocalOnlyNetwork) {
-                mNetworkFactory.onDisconnectionExpected(
-                        WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API,
-                        isUserTriggered);
-            }
+            String title = mContext.getString(R.string.wifi_disconnect_dialog_title, appName);
+            String message = mContext.getString(
+                    R.string.wifi_disconnect_dialog_message, appName);
+            String positiveButton = mContext.getString(
+                    R.string.wifi_disconnect_dialog_positive_button);
+            String negativeButton = mContext.getString(
+                    R.string.wifi_disconnect_dialog_negative_button);
+            launchLocalOnlyDisconnectExpectedDialog(title, message, positiveButton,
+                    negativeButton, onUserApprovedAction);
+            return;
+        }
+        if (isConnectedToLocalOnlyNetwork) {
+            mNetworkFactory.onDisconnectionExpected(
+                    WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISCONNECT_API,
+                    isUserTriggered);
         }
         disconnect();
     }
@@ -3987,10 +3981,8 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             stopDhcpSetup();
         }
         if (mNetworkFactory.isConnectedToConfig(getConnectedWifiConfigurationInternal())) {
-            if (com.android.wifi.flags.Flags.localOnlyDisconnectReason()) {
-                mNetworkFactory.onDisconnectionExpected(
-                        WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_UNKNOWN, false);
-            }
+            mNetworkFactory.onDisconnectionExpected(
+                    WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_UNKNOWN, false);
             mNetworkFactory.teardownForConnectedNetwork();
         }
         // The current network has already disconnected somehow. Any pending user dialog is now
