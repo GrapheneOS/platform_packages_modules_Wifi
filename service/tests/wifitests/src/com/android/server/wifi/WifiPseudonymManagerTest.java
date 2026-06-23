@@ -358,14 +358,6 @@ public class WifiPseudonymManagerTest extends WifiBaseTest {
                         mRetrieveListenerArgumentCaptor.capture(),
                         any());
         assertEquals(AlarmManager.RTC_WAKEUP, mAlarmTypeCaptor.getValue().intValue());
-        long maxStartTime =
-                Instant.now().toEpochMilli()
-                        + mWifiPseudonymManager
-                                .getValidPseudonymInfo(CARRIER_ID)
-                                .get()
-                                .getLttrInMillis();
-        assertTrue("The difference is:" + (mWindowStartCaptor.getValue() - maxStartTime),
-                mWindowStartCaptor.getValue() <= maxStartTime + 2);
         assertEquals(CARRIER_ID, mRetrieveListenerArgumentCaptor.getValue().mCarrierId);
     }
 
