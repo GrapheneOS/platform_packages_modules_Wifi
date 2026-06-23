@@ -4077,6 +4077,48 @@ public class WifiServiceImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verify that an exclusive LOHS request sets mIsExclusive synchronously,
+     * so that a subsequent shared LOHS request is rejected immediately
+     * even before the handler thread processes the startup.
+     */
+    @Test
+    public void testExclusiveLohsAdmissionRace() {
+        when(mWorkSourceHelper.getRequestorWsPriority())
+                .thenReturn(WorkSourceHelper.PRIORITY_SYSTEM);
+
+        FakeLohsCallback sharedCallback = new FakeLohsCallback();
+        FakeLohsCallback exclusiveCallback = new FakeLohsCallback();
+        SoftApConfiguration exclusiveConfig = new SoftApConfiguration.Builder()
+                .setSsid("customSsid")
+                .build();
+
+        when(mWifiApConfigStore.generateLocalOnlyHotspotConfig(
+                eq(mContext), eq(exclusiveConfig), any(), eq(true))).thenReturn(exclusiveConfig);
+
+        // 1. First caller (exclusive) registers LOHS.
+        // We use registerLOHSForTest with TEST_PID (6789).
+        // Since the tracker map is empty, this synchronously runs startForFirstRequestLocked
+        // and sets mIsExclusive = true.
+        LocalOnlyHotspotRequestInfo exclusiveRequest = new LocalOnlyHotspotRequestInfo(
+                mLooper.getLooper(), new WorkSource(), exclusiveCallback,
+                WifiServiceImplTest::nopDeathCallback, exclusiveConfig);
+
+        int result1 = mWifiServiceImpl.registerLOHSForTest(TEST_PID, exclusiveRequest);
+        assertThat(result1).isEqualTo(REQUEST_REGISTERED);
+
+        // 2. Second caller (shared, customConfig = null) immediately registers LOHS
+        // using registerLOHSForTest with TEST_PID2 (9876) without dispatching the looper.
+        // Since mIsExclusive must be set synchronously on the first request,
+        // this second request must be rejected immediately with ERROR_GENERIC.
+        LocalOnlyHotspotRequestInfo sharedRequest = new LocalOnlyHotspotRequestInfo(
+                mLooper.getLooper(), new WorkSource(), sharedCallback,
+                WifiServiceImplTest::nopDeathCallback, null);
+
+        int result2 = mWifiServiceImpl.registerLOHSForTest(TEST_PID2, sharedRequest);
+        assertThat(result2).isEqualTo(ERROR_GENERIC);
+    }
+
+    /**
      * Verify that by default startLocalOnlyHotspot starts access point at 2 GHz.
      */
     @Test
