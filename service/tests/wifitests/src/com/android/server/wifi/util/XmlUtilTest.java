@@ -1227,4 +1227,40 @@ public class XmlUtilTest extends WifiBaseTest {
         config.managedUid = -1;
         serializeDeserializeWifiConfiguration(config);
     }
+
+    /**
+     * Verify that isLockedDown() defaults to false when not present in the XML.
+     */
+    @Test
+    public void testIsLockedDownDefaultToFalse()
+            throws IOException, XmlPullParserException {
+        when(Flags.managedWifiForMum()).thenReturn(true);
+        // First generate XML data that only has the header filled in
+        final XmlSerializer out = new FastXmlSerializer();
+        final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        out.setOutput(outputStream, StandardCharsets.UTF_8.name());
+        XmlUtil.writeDocumentStart(out, mXmlDocHeader);
+        XmlUtil.writeDocumentEnd(out, mXmlDocHeader);
+
+        // Deserialize the data
+        Pair<String, WifiConfiguration> retrieved =
+                deserializeWifiConfiguration(outputStream.toByteArray(), false);
+
+        // Verify that isLockedDown() returns false.
+        assertFalse(retrieved.second.isLockedDown());
+    }
+
+    /**
+     * Verify that the IsLockedDown field is serialized and deserialized correctly when provided.
+     */
+    @Test
+    public void testWifiConfigurationWithIsLockedDown() throws Exception {
+        when(Flags.managedWifiForMum()).thenReturn(true);
+        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
+        config.setLockedDown(true);
+        serializeDeserializeWifiConfiguration(config);
+
+        config.setLockedDown(false);
+        serializeDeserializeWifiConfiguration(config);
+    }
 }

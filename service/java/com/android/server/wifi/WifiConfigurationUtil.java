@@ -25,6 +25,8 @@ import static android.net.wifi.hotspot2.PasspointConfiguration.MAX_URL_BYTES;
 import static com.android.server.wifi.util.GeneralUtil.longToBitset;
 import static com.android.server.wifi.util.NativeUtil.addEnclosingQuotes;
 
+import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.net.IpConfiguration;
 import android.net.MacAddress;
@@ -1455,5 +1457,24 @@ public class WifiConfigurationUtil {
      */
     public static String getSystemTrustStorePath() {
         return SYSTEM_CA_STORE_PATH;
+    }
+
+    /**
+     * Checks if the managed-related properties (isManaged or isLockedDown) have changed
+     * between the existing and new configurations.
+     *
+     * @param existingConfig The previous WifiConfiguration.
+     * @param newConfig The new WifiConfiguration.
+     * @return true if the status has effectively changed, false otherwise.
+     */
+    public static boolean hasManagedConfigChanged(
+            @Nullable WifiConfiguration existingConfig,
+            @NonNull WifiConfiguration newConfig) {
+        if (existingConfig == null) {
+            return newConfig.isManaged() || newConfig.isLockedDown();
+        }
+
+        return existingConfig.isLockedDown() != newConfig.isLockedDown()
+                || existingConfig.isManaged() != newConfig.isManaged();
     }
 }
