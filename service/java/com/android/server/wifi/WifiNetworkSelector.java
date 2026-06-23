@@ -843,6 +843,11 @@ public class WifiNetworkSelector {
     @VisibleForTesting
     public WifiConfiguration overrideCandidateWithUserConnectChoice(
             @NonNull WifiConfiguration candidate, int connectedNetworkId) {
+        if (candidate.networkId == mWifiConfigManager.getLastSelectedNetwork()) {
+            localLog("Candidate network: " + WifiNetworkSelector.toNetworkString(candidate)
+                    + " is the last user-selected network, skip override.");
+            return candidate;
+        }
         WifiConfiguration tempConfig = Preconditions.checkNotNull(candidate);
         WifiConfiguration originalCandidate = candidate;
         ScanResult scanResultCandidate = candidate.getNetworkSelectionStatus().getCandidate();
