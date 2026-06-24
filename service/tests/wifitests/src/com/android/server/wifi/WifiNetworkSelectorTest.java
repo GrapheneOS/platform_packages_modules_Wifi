@@ -1820,6 +1820,57 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
     }
 
     /**
+     * Verify that overrideCandidateWithUserConnectChoice is skipped if the candidate is the
+     * last selected network.
+     */
+    @Test
+    public void testOverrideCandidateWithUserConnectChoiceSkipForLastSelectedNetwork() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {-60, -60};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                        freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] wifiConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        WifiConfiguration userChoice = wifiConfigs[0];
+        WifiConfiguration networkSelectorChoice = wifiConfigs[1];
+
+        // UCC setup: test1 is the user choice for test2.
+        userChoice.getNetworkSelectionStatus().setConnectChoice(null);
+        userChoice.getNetworkSelectionStatus().setCandidate(scanDetails.get(0).getScanResult());
+        networkSelectorChoice.getNetworkSelectionStatus()
+                .setConnectChoice(userChoice.getProfileKey());
+        networkSelectorChoice.getNetworkSelectionStatus()
+                .setConnectChoiceRssi(WifiNetworkSelector.MINIMUM_CONNECT_CHOICE_RSSI);
+
+        when(mWifiConfigManager.getConfiguredNetwork(userChoice.getProfileKey()))
+                .thenReturn(userChoice);
+
+        // Without making it the last user-selected network:
+        // Set last selected network to INVALID_NETWORK_ID.
+        when(mWifiConfigManager.getLastSelectedNetwork()).thenReturn(WifiConfiguration.INVALID_NETWORK_ID);
+
+        WifiConfiguration result = mWifiNetworkSelector.overrideCandidateWithUserConnectChoice(
+                networkSelectorChoice, WifiConfiguration.INVALID_NETWORK_ID);
+        assertEquals("Should override because it is not the last user selected network",
+                userChoice.networkId, result.networkId);
+
+        // Parse with making it the last user-selected network:
+        // Set last selected network to networkSelectorChoice (candidate)'s ID.
+        when(mWifiConfigManager.getLastSelectedNetwork()).thenReturn(networkSelectorChoice.networkId);
+
+        result = mWifiNetworkSelector.overrideCandidateWithUserConnectChoice(
+                networkSelectorChoice, WifiConfiguration.INVALID_NETWORK_ID);
+        assertEquals("Should NOT override because it is the last user selected network",
+                networkSelectorChoice.networkId, result.networkId);
+    }
+
+    /**
      * Tests last selection weight calculation returns 0.0 for the latest selected network
      * when last selection weight is disabled
      */
