@@ -5560,15 +5560,20 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
                 ScanResult.BAND_5_GHZ_LOW_HIGHEST_FREQ_MHZ,
                 ScanResult.BAND_5_GHZ_HIGH_LOWEST_FREQ_MHZ, ifaceName));
 
-        // 5Ghz + 6Ghz should also fail
-        assertFalse(mWifiConnectivityManager.filterMultiInternetFrequency(
-                ScanResult.BAND_5_GHZ_LOW_HIGHEST_FREQ_MHZ,
-                ScanResult.BAND_6_GHZ_START_FREQ_MHZ, ifaceName));
-
         // 2.4Ghz + 5Ghz should pass
         assertTrue(mWifiConnectivityManager.filterMultiInternetFrequency(
                 ScanResult.BAND_5_GHZ_LOW_HIGHEST_FREQ_MHZ,
                 ScanResult.BAND_24_GHZ_START_FREQ_MHZ, ifaceName));
+
+        boolean support5And6Ghz = mWifiConnectivityManager.filterMultiInternetFrequency(
+                    ScanResult.BAND_5_GHZ_LOW_HIGHEST_FREQ_MHZ,
+                    ScanResult.BAND_6_GHZ_START_FREQ_MHZ, ifaceName);
+        if (SdkLevel.isAtLeastC()) {
+            // 5Ghz + 6Ghz should fail on C and above due to mocking of getSupportedBandCombinations
+            assertFalse(support5And6Ghz);
+        } else {
+            assertTrue(support5And6Ghz);
+        }
     }
 
     /**

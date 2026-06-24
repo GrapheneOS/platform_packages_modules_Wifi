@@ -416,6 +416,11 @@ public class WifiConnectivityManager {
         if (band1 == band2) {
             return false;
         }
+        if (!SdkLevel.isAtLeastC()) {
+            // Return true on older devices, as they may have incorrect implementation in the
+            // vendor firmware or HAL.
+            return true;
+        }
         Set<List<Integer>> supportedBandSet = mWifiNative.getSupportedBandCombinations(
                 interfaceName);
         if (supportedBandSet == null) {
