@@ -10439,7 +10439,6 @@ public class WifiManager {
      * @param resultListener callback to retrieve the blocked BSSIDs
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_GET_BSSID_BLOCKLIST_API)
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_SETTINGS,
             android.Manifest.permission.NETWORK_SETUP_WIZARD})
