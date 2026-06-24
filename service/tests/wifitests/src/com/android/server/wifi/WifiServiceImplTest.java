@@ -12739,6 +12739,44 @@ public class WifiServiceImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testChannelDataFiltersOldScanResults() throws RemoteException {
+        assumeTrue(SdkLevel.isAtLeastT());
+        IListListener listener = mock(IListListener.class);
+
+        long currentTimeMs = 1000000L;
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(currentTimeMs);
+        long currentTimeUs = currentTimeMs * 1000;
+        long timeoutUs = 300L * 1000L * 1000L;
+
+        List<ScanResult> scanResults = new ArrayList<>();
+        // Fresh scan result (within timeout)
+        scanResults.add(new ScanResult.Builder(WifiSsid.fromUtf8Text(TEST_SSID), TEST_BSSID)
+                .setRssi(-78)
+                .setFrequency(2412)
+                .setTsf(currentTimeUs - timeoutUs + 1000) // fresh
+                .build());
+        // Old scan result (older than timeout)
+        scanResults.add(new ScanResult.Builder(WifiSsid.fromUtf8Text(TEST_SSID), TEST_BSSID)
+                .setRssi(-78)
+                .setFrequency(5805)
+                .setTsf(currentTimeUs - timeoutUs - 1000) // old
+                .build());
+
+        when(mScanRequestProxy.getScanResults()).thenReturn(scanResults);
+        mWifiServiceImpl.getChannelData(listener, TEST_PACKAGE_NAME, mExtras);
+        mLooper.dispatchAll();
+
+        verify(listener).onResult(mListCaptor.capture());
+        List<Bundle> dataList = mListCaptor.getValue();
+
+        // Only the fresh scan result should be included
+        assertEquals(1, dataList.size());
+        Bundle dataBundle1 = dataList.get(0);
+        assertEquals(2412, dataBundle1.getInt(CHANNEL_DATA_KEY_FREQUENCY_MHZ));
+        assertEquals(1, dataBundle1.getInt(CHANNEL_DATA_KEY_NUM_AP));
+    }
+
+    @Test
     public void testAddLocalOnlyDisconnectionStatusListener() {
         // Verify null not accepted for addLocalOnlyDisconnectionStatusListener
         assertThrows(NullPointerException.class, () -> mWifiServiceImpl

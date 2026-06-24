@@ -312,6 +312,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     private static final int SCORER_BINDING_STATE_CLEARED = 6;
     // The app has set a new Wi-Fi scorer. Rebind to the service.
     public static final int SCORER_BINDING_STATE_REBINDING = 7;
+    // Timeout for old scan results in GetChannelData()
+    private static final long SCAN_RESULT_TIMEOUT_US = 300L * 1000L * 1000L;
 
     @IntDef(prefix = { "SCORER_BINDING_STATE_" }, value = {
         SCORER_BINDING_STATE_INVALID,
@@ -5713,8 +5715,11 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         SparseIntArray dataSparseIntArray = new SparseIntArray();
         List<ScanResult> scanResults = mScanRequestProxy.getScanResults();
         if (scanResults != null) {
+            long currentTimeUs = mClock.getElapsedSinceBootMillis() * 1000;
+
             for (ScanResult scanResultItem : scanResults) {
-                if (scanResultItem.level >= CHANNEL_USAGE_WEAK_SCAN_RSSI_DBM) {
+                if (currentTimeUs - scanResultItem.timestamp <= SCAN_RESULT_TIMEOUT_US &&
+		        scanResultItem.level >= CHANNEL_USAGE_WEAK_SCAN_RSSI_DBM) {
                     dataSparseIntArray.put(scanResultItem.frequency,
                             dataSparseIntArray.get(scanResultItem.frequency, 0) + 1);
                 }
