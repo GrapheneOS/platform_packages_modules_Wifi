@@ -20,7 +20,6 @@ import static android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128;
 
 import static com.android.wifi.flags.Flags.FLAG_MULTI_PEER_AWARE_DATAPATH;
-import static com.android.wifi.flags.Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST;
 
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
@@ -428,7 +427,6 @@ public class DiscoverySession implements AutoCloseable {
      *                 {@link WifiAwareManager#createTxtRecordTlvBuffer(Map)} to create key-value
      *                 message in DNS-SD format.
      */
-    @FlaggedApi(FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
     @RequiresApi(37)
     public void initiateBootstrappingRequest(@NonNull PeerHandle peerHandle,
             @AwarePairingConfig.BootstrappingMethod int method,

@@ -94,7 +94,6 @@ public final class AwarePairingConfig implements Parcelable {
      * the framework.
      * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
-    @FlaggedApi(Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
     public static final int PAIRING_BOOTSTRAPPING_SERVICE_MANAGED = 1 << 14;
     /**
      * Aware Pairing bootstrapping method skipped.
@@ -102,7 +101,6 @@ public final class AwarePairingConfig implements Parcelable {
      * does not need the pairing bootstrapping handshakes.
      * Defined as per Wi-Fi Aware specifications version 4.0 Section 9.5.21.7
      */
-    @FlaggedApi(Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
     public static final int PAIRING_BOOTSTRAPPING_SKIPPED = 1 << 15;
 
     /**

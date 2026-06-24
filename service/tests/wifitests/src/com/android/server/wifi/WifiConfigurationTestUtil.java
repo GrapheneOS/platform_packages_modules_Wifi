@@ -820,6 +820,7 @@ public class WifiConfigurationTestUtil {
                     actual.isAutoJoinInAdvancedProtectionModeEnabled());
         assertEquals(expected.isManaged(), actual.isManaged());
         assertEquals(expected.managedUid, actual.managedUid);
+        assertEquals(expected.isLockedDown(), actual.isLockedDown());
     }
 
     /**

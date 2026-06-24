@@ -3505,6 +3505,85 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 Arrays.asList(callerNetwork0, updatedNetwork), configs.getList());
     }
 
+    @Test
+    public void testGetCallerConfiguredNetworks_ReturnsCallerNetworksWhenManagedByCaller() {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        final int callerUid = Binder.getCallingUid();
+        WifiConfiguration callerNetwork0 = WifiConfigurationTestUtil.generateWifiConfig(
+                0, callerUid, "\"red\"", true, true, null, null, SECURITY_NONE);
+        // Created by 1200000, updated by 99999, but managed by callerUid
+        WifiConfiguration managedNetwork = WifiConfigurationTestUtil.generateWifiConfig(
+                1, 1200000, "\"blue\"", true, true, null, null, SECURITY_NONE);
+        managedNetwork.lastUpdateUid = 99999;
+        managedNetwork.setManaged(true);
+        managedNetwork.managedUid = callerUid;
+
+        WifiConfiguration nonCallerNetwork = WifiConfigurationTestUtil.generateWifiConfig(
+                2, 1100000, "\"cyan\"", true, true, null, null, SECURITY_NONE);
+        nonCallerNetwork.lastUpdateUid = 99999;
+        nonCallerNetwork.setManaged(true);
+        nonCallerNetwork.managedUid = 88888; // managed by someone else
+
+        when(mWifiConfigManager.getSavedNetworks(anyInt())).thenReturn(Arrays.asList(
+                callerNetwork0, managedNetwork, nonCallerNetwork));
+
+        // Caller does NOT need to have location permission to be able to retrieve its own networks.
+        doThrow(new SecurityException()).when(mWifiPermissionsUtil).enforceCanAccessScanResults(
+                anyString(), nullable(String.class), anyInt(), nullable(String.class));
+        when(mWifiPermissionsUtil.isProfileOwner(Binder.getCallingUid(), TEST_PACKAGE_NAME))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.isAdmin(Binder.getCallingUid(), TEST_PACKAGE_NAME))
+                .thenReturn(true);
+
+        mLooper.startAutoDispatch();
+        ParceledListSlice<WifiConfiguration> configs =
+                mWifiServiceImpl.getConfiguredNetworks(TEST_PACKAGE_NAME, TEST_FEATURE_ID, true);
+        mLooper.stopAutoDispatchAndIgnoreExceptions();
+
+        WifiConfigurationTestUtil.assertConfigurationsEqualForBackup(
+                Arrays.asList(callerNetwork0, managedNetwork), configs.getList());
+    }
+
+    @Test
+    public void testGetCallerConfiguredNetworks_ManagedByCaller_FlagDisabled() {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(false);
+        final int callerUid = Binder.getCallingUid();
+        WifiConfiguration callerNetwork0 = WifiConfigurationTestUtil.generateWifiConfig(
+                0, callerUid, "\"red\"", true, true, null, null, SECURITY_NONE);
+        // Created by 1200000, updated by 99999, but managed by callerUid
+        WifiConfiguration managedNetwork = WifiConfigurationTestUtil.generateWifiConfig(
+                1, 1200000, "\"blue\"", true, true, null, null, SECURITY_NONE);
+        managedNetwork.lastUpdateUid = 99999;
+        managedNetwork.setManaged(true);
+        managedNetwork.managedUid = callerUid;
+
+        WifiConfiguration nonCallerNetwork = WifiConfigurationTestUtil.generateWifiConfig(
+                2, 1100000, "\"cyan\"", true, true, null, null, SECURITY_NONE);
+        nonCallerNetwork.lastUpdateUid = 99999;
+        nonCallerNetwork.setManaged(true);
+        nonCallerNetwork.managedUid = 88888; // managed by someone else
+
+        when(mWifiConfigManager.getSavedNetworks(anyInt())).thenReturn(Arrays.asList(
+                callerNetwork0, managedNetwork, nonCallerNetwork));
+
+        // Caller does NOT need to have location permission to be able to retrieve its own networks.
+        doThrow(new SecurityException()).when(mWifiPermissionsUtil).enforceCanAccessScanResults(
+                anyString(), nullable(String.class), anyInt(), nullable(String.class));
+        when(mWifiPermissionsUtil.isProfileOwner(Binder.getCallingUid(), TEST_PACKAGE_NAME))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.isAdmin(Binder.getCallingUid(), TEST_PACKAGE_NAME))
+                .thenReturn(true);
+
+        mLooper.startAutoDispatch();
+        ParceledListSlice<WifiConfiguration> configs =
+                mWifiServiceImpl.getConfiguredNetworks(TEST_PACKAGE_NAME, TEST_FEATURE_ID, true);
+        mLooper.stopAutoDispatchAndIgnoreExceptions();
+
+        // Since flag is disabled, managedNetwork should NOT be returned.
+        WifiConfigurationTestUtil.assertConfigurationsEqualForBackup(
+                Arrays.asList(callerNetwork0), configs.getList());
+    }
+
     /**
      * Test that admin may retrieve all networks but mac address is set to default for networks
      * they do not own.
@@ -4100,23 +4179,29 @@ public class WifiServiceImplTest extends WifiBaseTest {
 
     private static class FakeLohsCallback extends ILocalOnlyHotspotCallback.Stub {
         boolean mIsStarted = false;
+        boolean mIsFailed = false;
+        int mFailureReason = -1;
         SoftApConfiguration mSoftApConfig = null;
 
         @Override
         public void onHotspotStarted(SoftApConfiguration softApConfig) {
             mIsStarted = true;
+            mIsFailed = false;
             this.mSoftApConfig = softApConfig;
         }
 
         @Override
         public void onHotspotStopped() {
             mIsStarted = false;
+            mIsFailed = false;
             mSoftApConfig = null;
         }
 
         @Override
         public void onHotspotFailed(int i) {
             mIsStarted = false;
+            mIsFailed = true;
+            mFailureReason = i;
             mSoftApConfig = null;
         }
     }
@@ -4306,6 +4391,39 @@ public class WifiServiceImplTest extends WifiBaseTest {
         assertThat(callback.mIsStarted).isTrue();
         assertThat(callback.mSoftApConfig.getBssid().toString())
                 .ignoringCase().isEqualTo("aa:bb:cc:dd:ee:ff");
+    }
+
+    @Test
+    public void testCustomLohs_BssidValidationFailsForUnprivilegedCaller() {
+        mLooper.startAutoDispatch();
+        SoftApConfiguration lohsConfig = createValidSoftApConfiguration();
+        SoftApConfiguration customizedConfig = new SoftApConfiguration.Builder(lohsConfig)
+                .setBssid(MacAddress.fromString("aa:bb:cc:dd:ee:ff"))
+                .build();
+        int testUid = 9999;
+        // Mock permissions: deny for testUid, grant for Process.myUid() for all permissions
+        when(mContext.checkPermission(anyString(), anyInt(), eq(testUid)))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mContext.checkPermission(anyString(), anyInt(), eq(Process.myUid())))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+
+        when(mWifiApConfigStore.generateLocalOnlyHotspotConfig(
+                eq(mContext), eq(customizedConfig), any(), eq(true)))
+                .thenReturn(customizedConfig);
+        FakeLohsCallback callback = new FakeLohsCallback();
+
+        setupLohsPermissions();
+        WorkSource testWs = new WorkSource(testUid, TEST_PACKAGE_NAME);
+        LocalOnlyHotspotRequestInfo request = new LocalOnlyHotspotRequestInfo(
+                mLooper.getLooper(), testWs, callback,
+                WifiServiceImplTest::nopDeathCallback, customizedConfig);
+
+        mWifiServiceImpl.registerLOHSForTest(request.getPid(), request);
+        stopAutoDispatchWithDispatchAllBeforeStopAndIgnoreExceptions(mLooper);
+
+        verify(mActiveModeWarden, never()).startSoftAp(any(), any());
+        assertThat(callback.mIsFailed).isTrue();
+        assertThat(callback.mFailureReason).isEqualTo(LocalOnlyHotspotCallback.ERROR_GENERIC);
     }
 
     /**

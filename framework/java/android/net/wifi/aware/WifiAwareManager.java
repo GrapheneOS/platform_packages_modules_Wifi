@@ -26,8 +26,6 @@ import static android.annotation.RestrictedForEnvironment.ENVIRONMENT_SDK_RUNTIM
 import static android.net.wifi.ScanResult.WIFI_BAND_24_GHZ;
 import static android.net.wifi.ScanResult.WIFI_BAND_5_GHZ;
 
-import static com.android.wifi.flags.Flags.FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST;
-
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
@@ -1582,7 +1580,6 @@ public class WifiAwareManager {
      *                  at http://files.dns-sd.org/draft-cheshire-dnsext-dns-sd.txt.
      * @return The TLV buffer containing the TXT record.
      */
-    @FlaggedApi(FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
     public @NonNull static byte[] createTxtRecordTlvBuffer(@NonNull Map<String, String> txtRecord) {
         Objects.requireNonNull(txtRecord, "txtRecord cannot be null");
         TlvBufferUtils.TlvConstructor txt = new TlvBufferUtils.TlvConstructor(0, 1);
@@ -1608,7 +1605,6 @@ public class WifiAwareManager {
      * @param txtRecordTlvBuffer The TLV buffer containing the TXT record.
      * @return The TXT record map.
      */
-    @FlaggedApi(FLAG_SEND_SERVICE_SPECIFIC_INFO_IN_BOOTSTRAPPING_REQUEST)
     public @NonNull static Map<String, String> createTxtRecordMap(
             @NonNull byte[] txtRecordTlvBuffer) {
         Objects.requireNonNull(txtRecordTlvBuffer, "txtRecordTlvBuffer cannot be null");
