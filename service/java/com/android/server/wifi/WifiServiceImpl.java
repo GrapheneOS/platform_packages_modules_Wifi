@@ -67,6 +67,7 @@ import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_AWARE_VERBOSE
 import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_STA_FACTORY_MAC_ADDRESS;
 import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_VERBOSE_LOGGING_ENABLED;
 import static com.android.server.wifi.WifiSettingsConfigStore.WIFI_WEP_ALLOWED;
+import static com.android.server.wifi.util.WorkSourceUtil.validateWorkSource;
 
 import android.Manifest;
 import android.annotation.AnyThread;
@@ -6706,6 +6707,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         // If no UID is provided in worksource, use the calling UID
         WorkSource updatedWs = (ws == null || ws.isEmpty())
                 ? new WorkSource(Binder.getCallingUid(), packageName) : ws;
+        if (!validateWorkSource(updatedWs)) {
+            throw new IllegalArgumentException("WorkSource is invalid");
+        }
 
         if (!WifiLockManager.isValidLockMode(lockMode)) {
             throw new IllegalArgumentException("lockMode =" + lockMode);
@@ -6730,6 +6734,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         // If no UID is provided in worksource, use the calling UID
         WorkSource updatedWs = (ws == null || ws.isEmpty())
                 ? new WorkSource(Binder.getCallingUid(), packageName) : ws;
+        if (!validateWorkSource(updatedWs)) {
+            throw new IllegalArgumentException("WorkSource is invalid");
+        }
 
         mWifiThreadRunner.run(() ->
                 mWifiLockManager.updateWifiLockWorkSource(binder, updatedWs),
