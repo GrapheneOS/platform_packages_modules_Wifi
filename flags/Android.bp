@@ -40,6 +40,7 @@ java_aconfig_library {
         "//frameworks/base/packages/SystemUI:__subpackages__",
         "//frameworks/opt/net/wifi/libs/WifiTrackerLib:__subpackages__",
         "//packages/modules/Wifi:__subpackages__",
+        "//cts/tests/devicepolicy",
         "//cts/tests/tests/wifi:__subpackages__",
         "//cts/tests/tests/security",
         "//packages/modules/Uwb/ranging:__subpackages__",
