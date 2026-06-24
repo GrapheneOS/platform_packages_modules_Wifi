@@ -597,3 +597,10 @@ flag {
     description: "Optimize ScanDetailCache size limits to reduce system_server heap usage."
     bug: "520488015"
 }
+
+flag {
+    name: "new_ml_scorer"
+    namespace: "wifi"
+    description: "Enable the new ML scorer with new models."
+    bug: "422499598"
+}
