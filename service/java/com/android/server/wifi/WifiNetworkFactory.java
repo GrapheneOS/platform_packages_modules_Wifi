@@ -797,6 +797,13 @@ public class WifiNetworkFactory extends NetworkFactory {
             }
             // Disallow specific requests if restricted by policy.
             WifiNetworkSpecifier specifier = (WifiNetworkSpecifier) ns;
+            if (specifier.wifiConfiguration != null) {
+                boolean canManageNetwork = mFeatureFlags.managedWifiForMum()
+                        && mWifiPermissionsUtil.canManageNetwork(
+                        networkRequest.getRequestorUid(),
+                        networkRequest.getRequestorPackageName());
+                specifier.wifiConfiguration.setManaged(canManageNetwork);
+            }
             if (mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
                     specifier.wifiConfiguration)) {
                 Log.w(
@@ -912,6 +919,13 @@ public class WifiNetworkFactory extends NetworkFactory {
             }
             // Disallow specific requests if restricted by policy.
             WifiNetworkSpecifier specifier = (WifiNetworkSpecifier) ns;
+            if (specifier.wifiConfiguration != null) {
+                boolean canManageNetwork = mFeatureFlags.managedWifiForMum()
+                        && mWifiPermissionsUtil.canManageNetwork(
+                        networkRequest.getRequestorUid(),
+                        networkRequest.getRequestorPackageName());
+                specifier.wifiConfiguration.setManaged(canManageNetwork);
+            }
             if (mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
                     specifier.wifiConfiguration)) {
                 Log.w(
