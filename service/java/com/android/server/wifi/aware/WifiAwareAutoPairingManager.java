@@ -29,6 +29,13 @@ import android.util.SparseArray;
 import com.android.server.wifi.WifiDialogManager;
 import com.android.server.wifi.WifiInjector;
 
+import java.io.FileDescriptor;
+import java.io.PrintWriter;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
@@ -43,6 +50,7 @@ public final class WifiAwareAutoPairingManager {
     private final SparseArray<AwarePairingConfig> mMatchedConfigPerPeer = new SparseArray<>();
     private final SparseArray<byte[]> mMatchedSsiPerPeer = new SparseArray<>();
     private final SparseArray<AutoPairingSession> mAutoPairingSessionsPerPeer = new SparseArray<>();
+    private final ArrayDeque<AutoPairingSession> mEndedSessions = new ArrayDeque<>();
 
     public interface AutoPairingCallback {
         void sendMessage(Message message);
@@ -61,12 +69,18 @@ public final class WifiAwareAutoPairingManager {
     public static final int STATE_WAITING_FOR_PAIRING_REQUEST = 2;
     // For both publisher and subscriber. Waiting to receive a pairing confirmation from the peer.
     public static final int STATE_WAITING_FOR_PAIRING_RESULT = 3;
+   // For both publisher and subscriber. Auto-pairing is successful.
+    public static final int STATE_PAIRING_SUCCESS = 4;
 
     /**
      * Represents an auto-pairing session.
      */
     public static final class AutoPairingSession {
-        public Message datapathMsg;
+        public final boolean isPublisher;
+        // The message to be sent to the callback when the session ends.
+        // Only applicable to subscribers.
+        @Nullable
+        public Message sessionEndMsg;
         // callback to trigger the next step of the auto-pairing session.
         public AutoPairingCallback callback;
         // The PIN or passphrase for the auto-pairing session, cached by the publisher.
@@ -75,10 +89,39 @@ public final class WifiAwareAutoPairingManager {
         public int state = STATE_UNKNOWN;
         // The dialog handle for the auto-pairing session.
         public WifiDialogManager.DialogHandle dialogHandle;
+        // The reason why the session ended.
+        public String sessionEndReason;
+        // The wall clock time when the session was created.
+        public final long sessionStartTime;
+        // The wall clock time when the session ended.
+        public long sessionEndTime;
 
-        public AutoPairingSession(Message msg, AutoPairingCallback callback) {
-            this.datapathMsg = msg;
+        public AutoPairingSession(boolean isPublisher, @Nullable Message msg,
+                @NonNull AutoPairingCallback callback) {
+            this.isPublisher = isPublisher;
+            this.sessionEndMsg = msg;
             this.callback = callback;
+            this.sessionStartTime = System.currentTimeMillis();
+        }
+
+        private static final DateTimeFormatter sFormatter =
+                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
+                        .withZone(ZoneId.systemDefault());
+
+        private static String formatTime(long millis) {
+            if (millis == 0) return "N/A";
+            return sFormatter.format(Instant.ofEpochMilli(millis));
+        }
+
+        public String toString() {
+            return "AutoPairingSession{"
+                    + "isPublisher=" + isPublisher
+                    + ", state=" + state
+                    + ", cachedPinPassword=" + cachedPinPassword
+                    + ", sessionStartTime=" + formatTime(sessionStartTime)
+                    + ", sessionEndTime=" + formatTime(sessionEndTime)
+                    + ", sessionEndReason=" + sessionEndReason
+                    + '}';
         }
     }
 
@@ -212,14 +255,19 @@ public final class WifiAwareAutoPairingManager {
      * @param peerId The ID of the peer.
      * @param success Whether the auto-pairing session was successful.
      */
-    private void endSession(int peerId, boolean success) {
+    private void endSession(int peerId, String reason) {
         AutoPairingSession session = mAutoPairingSessionsPerPeer.get(peerId);
         if (session != null) {
-            Log.i(TAG, "Ending session for peerId: " + peerId + ", success: " + success
-                    + ", last state: " + session.state);
-            Message msg = session.datapathMsg;
+            session.sessionEndReason = reason;
+            session.sessionEndTime = System.currentTimeMillis();
+            Log.i(TAG, "Ending session " + session);
+            Message msg = session.sessionEndMsg;
             AutoPairingCallback callback = session.callback;
             mAutoPairingSessionsPerPeer.remove(peerId);
+            if (mEndedSessions.size() >= 10) {
+                mEndedSessions.poll();
+            }
+            mEndedSessions.offer(session);
             if (callback != null && msg != null) {
                 callback.sendMessage(msg);
             }
@@ -255,7 +303,7 @@ public final class WifiAwareAutoPairingManager {
             Log.e(TAG, "AutoPairingCallback is null for peerId: " + peerId);
             return false;
         }
-        AutoPairingSession session = new AutoPairingSession(null, callback);
+        AutoPairingSession session = new AutoPairingSession(true, null, callback);
         session.state = STATE_WAITING_FOR_BOOTSTRAPPING_RESULT;
         mAutoPairingSessionsPerPeer.put(peerId, session);
         return true;
@@ -278,14 +326,14 @@ public final class WifiAwareAutoPairingManager {
         AutoPairingSession existingSession = mAutoPairingSessionsPerPeer.get(peerId);
         if (existingSession != null) {
             Log.e(TAG, "AutoPairingSession already exists for peerId: " + peerId);
-            existingSession.datapathMsg = msg;
+            existingSession.sessionEndMsg = msg;
             return false;
         }
         if (callback == null) {
             Log.e(TAG, "AutoPairingCallback is null for peerId: " + peerId);
             return false;
         }
-        AutoPairingSession session = new AutoPairingSession(msg, callback);
+        AutoPairingSession session = new AutoPairingSession(false, msg, callback);
         mAutoPairingSessionsPerPeer.put(peerId, session);
         int method = getBestMatchingBootstrappingMethod(peerId);
         if (method != 0) {
@@ -296,7 +344,7 @@ public final class WifiAwareAutoPairingManager {
             return true;
         }
         Log.e(TAG, "Failed to start auto bootstrapping and pairing for peerId: " + peerId);
-        endSession(peerId, false);
+        endSession(peerId, "Mismatching peer pairing config");
         return false;
     }
 
@@ -325,13 +373,13 @@ public final class WifiAwareAutoPairingManager {
         }
         if (!success) {
             Log.e(TAG, "onBootStrappingConfirmReceived failed for peerId: " + peerId);
-            endSession(peerId, false);
+            endSession(peerId, "Bootstrapping failed");
             return false;
         }
         WifiDialogManager dialogManager = WifiInjector.getInstance().getWifiDialogManager();
         if (dialogManager == null) {
             Log.e(TAG, "Failed to get WifiDialogManager for peerId: " + peerId);
-            endSession(peerId, false);
+            endSession(peerId, "Failed to get WifiDialogManager");
             return false;
         }
 
@@ -361,7 +409,7 @@ public final class WifiAwareAutoPairingManager {
             session.dialogHandle.launchDialog();
             return true;
         }
-        endSession(peerId, false);
+        endSession(peerId, "Unsupported bootstrapping method");
         return false;
     }
 
@@ -388,13 +436,13 @@ public final class WifiAwareAutoPairingManager {
         }
         if (session.callback == null) {
             Log.e(TAG, "Failed to get AutoPairingCallback for peerId: " + peerId);
-            endSession(peerId, false);
+            endSession(peerId, "Failed to get AutoPairingCallback");
             return false;
         }
         String password = session.cachedPinPassword;
         if (password == null) {
             Log.e(TAG, "Failed to get cached password for peerId: " + peerId);
-            endSession(peerId, false);
+            endSession(peerId, "Failed to get cached password");
             return false;
         }
         session.state = STATE_WAITING_FOR_PAIRING_RESULT;
@@ -438,7 +486,12 @@ public final class WifiAwareAutoPairingManager {
         if (session.dialogHandle != null) {
             session.dialogHandle.dismissDialog();
         }
-        endSession(peerId, success);
+        if (success) {
+            session.state = STATE_PAIRING_SUCCESS;
+            endSession(peerId, "Pairing successful");
+        } else {
+            endSession(peerId, "Pairing failed");
+        }
         return success;
     }
 
@@ -450,6 +503,7 @@ public final class WifiAwareAutoPairingManager {
         mMatchedConfigPerPeer.clear();
         mMatchedSsiPerPeer.clear();
         mAutoPairingSessionsPerPeer.clear();
+        mEndedSessions.clear();
         mSelfSsi = null;
         mSelfPairingAlias = null;
         mSelfPairingConfig = null;
@@ -512,5 +566,23 @@ public final class WifiAwareAutoPairingManager {
         map.put("pairingName", "Android" + randomDigits);
 
         return WifiAwareManager.createTxtRecordTlvBuffer(map);
+    }
+
+    /**
+     * Dump the internal state of the class.
+     */
+    public void dump(FileDescriptor fd, PrintWriter pw, String[] args) {
+        pw.println("WifiAwareAutoPairingManager:");
+        pw.println("  mSelfSsi: " + Arrays.toString(mSelfSsi));
+        pw.println("  mSelfPairingAlias: " + mSelfPairingAlias);
+        pw.println("  mSelfPairingConfig: " + mSelfPairingConfig);
+        pw.println("  mMatchedConfigPerPeer: " + mMatchedConfigPerPeer);
+        pw.println("  mMatchedSsiPerPeer:");
+        for (int i = 0; i < mMatchedSsiPerPeer.size(); i++) {
+            pw.println("    peerId " + mMatchedSsiPerPeer.keyAt(i) + ": "
+                    + Arrays.toString(mMatchedSsiPerPeer.valueAt(i)));
+        }
+        pw.println("  mAutoPairingSessionsPerPeer: " + mAutoPairingSessionsPerPeer);
+        pw.println("  mEndedSessions: " + mEndedSessions);
     }
 }
