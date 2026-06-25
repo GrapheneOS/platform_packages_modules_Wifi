@@ -1207,6 +1207,58 @@ public class ClientModeImplTest extends WifiBaseTest {
     }
 
     /**
+     * Tests that starting connection with a forced BSSID correctly limits the matching scan
+     * results passed to the candidate key selection method and update config.
+     */
+    @Test
+    public void triggerConnectWithBssidFiltering() throws Exception {
+        String ssid = "TestBssidFilterSsid";
+        String targetBssid = "00:11:22:33:44:55";
+        String otherBssid = "00:11:22:33:44:66";
+
+        WifiConfiguration config = spy(WifiConfigurationTestUtil.createOpenNetwork(
+                ScanResultUtil.createQuotedSsid(ssid)));
+        config.networkId = FRAMEWORK_NETWORK_ID;
+        config.setRandomizedMacAddress(TEST_LOCAL_MAC_ADDRESS);
+        config.macRandomizationSetting = WifiConfiguration.RANDOMIZATION_AUTO;
+        config.BSSID = targetBssid;
+
+        // ScanResult 1: matching BSSID
+        ScanResult scanResult1 = new ScanResult.Builder(WifiSsid.fromUtf8Text(ssid), targetBssid)
+                .setCaps("[ESS]")
+                .setRssi(-50)
+                .setFrequency(2412)
+                .build();
+        ScanResult.InformationElement ie1 = createIE(ScanResult.InformationElement.EID_SSID,
+                ssid.getBytes(StandardCharsets.UTF_8));
+        scanResult1.informationElements = new ScanResult.InformationElement[]{ie1};
+
+        // ScanResult 2: mismatching BSSID
+        ScanResult scanResult2 = new ScanResult.Builder(WifiSsid.fromUtf8Text(ssid), otherBssid)
+                .setCaps("[ESS]")
+                .setRssi(-40)
+                .setFrequency(5180)
+                .build();
+        ScanResult.InformationElement ie2 = createIE(ScanResult.InformationElement.EID_SSID,
+                ssid.getBytes(StandardCharsets.UTF_8));
+        scanResult2.informationElements = new ScanResult.InformationElement[]{ie2};
+
+        when(mScanRequestProxy.getScanResults()).thenReturn(Arrays.asList(scanResult1, scanResult2));
+
+        ArgumentCaptor<List<ScanDetail>> scanDetailsCaptor = ArgumentCaptor.forClass(List.class);
+        when(mWifiNetworkSelector.getCandidatesForUserSelection(any(), scanDetailsCaptor.capture()))
+                .thenReturn(new ArrayList<>());
+
+        setupAndStartConnectSequence(config);
+
+        // Verify only scanResult1 was passed to the network selector
+        List<ScanDetail> capturedScanDetails = scanDetailsCaptor.getValue();
+        assertEquals(1, capturedScanDetails.size());
+        assertEquals(targetBssid, capturedScanDetails.get(0).getBSSIDString());
+    }
+
+
+    /**
      * Tests the network connection initiation sequence with the default network request pending
      * from WifiNetworkFactory.
      * This simulates the connect sequence using the public
