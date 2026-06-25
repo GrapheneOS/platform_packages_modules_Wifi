@@ -65,6 +65,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -7612,6 +7613,19 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         assertFalse(session.isFrameworkOffloadedPairingEnabled());
         assertArrayEquals(ssi2, session.getSelfServiceSpecificInfo());
+
+        final int peerId = 25;
+        final byte[] peerMac = new byte[] {1, 2, 3, 4, 5, 6};
+        WifiAwareDiscoverySessionState spySession = spy(session);
+        client.getSessions().put(sessionId.getValue(), spySession);
+        spySession.setFrameworkOffloadedPairingEnabled(true);
+
+        // Trigger bootstrapping request notification from HAL
+        mDut.onBootstrappingRequestNotification(publishId, peerId, peerMac, 10, 1,
+                new byte[] {1, 2});
+        mMockLooper.dispatchAll();
+
+        verify(spySession).startAutoPairingAsPublisher(anyInt(), any());
     }
 
     @Test
@@ -7707,5 +7721,106 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         assertFalse(session.isFrameworkOffloadedPairingEnabled());
         assertArrayEquals(ssi2, session.getSelfServiceSpecificInfo());
+    }
+
+    @Test
+    public void testInitiateDataPathSetupWithAutoPairing() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastU());
+        final int clientId = 1005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.package";
+        final String callingFeature = "feature";
+        final byte subscribeId = 15;
+        final int peerId = 25;
+        final byte[] peerMac = new byte[] {1, 2, 3, 4, 5, 6};
+
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+        IWifiAwareDiscoverySessionCallback mockSessionCallback =
+                mock(IWifiAwareDiscoverySessionCallback.class);
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        ArgumentCaptor<Integer> sessionIdCaptor = ArgumentCaptor.forClass(Integer.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                new ConfigRequest.Builder().build(), false, mExtras, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).enableAndConfigure(transactionId.capture(), any(), anyBoolean(),
+                anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+
+        mDut.onClusterChangeNotification(
+                IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED, CLUSTER_ID);
+        mMockLooper.dispatchAll();
+
+        SubscribeConfig subscribeConfig = new SubscribeConfig.Builder()
+                .setServiceName("service")
+                .setFrameworkOffloadedPairingEnabled(true)
+                .build();
+        mDut.subscribe(clientId, subscribeConfig, mockSessionCallback);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).subscribe(transactionId.capture(), eq((byte) 0), eq(subscribeConfig),
+                isNull());
+
+        mDut.onSessionConfigSuccessResponse(transactionId.getValue(), false, subscribeId);
+        mMockLooper.dispatchAll();
+        verify(mockSessionCallback).onSessionStarted(sessionIdCaptor.capture());
+        int sessionId = sessionIdCaptor.getValue();
+
+        WifiAwareClientState client = getInternalClientState(mDut, clientId);
+        WifiAwareDiscoverySessionState session = getInternalSessionState(client, sessionId);
+        WifiAwareDiscoverySessionState spySession = spy(session);
+        client.getSessions().put(sessionId, spySession);
+
+        ArgumentCaptor<Integer> peerIdCaptor = ArgumentCaptor.forClass(Integer.class);
+
+        // Add peer info
+        mDut.onMatchNotification(subscribeId, peerId, peerMac, new byte[] {1, 2}, new byte[] {3, 4},
+                0, 0, null, 0, null, null, new AwarePairingConfig.Builder().build(),
+                new ArrayList<>());
+        mMockLooper.dispatchAll();
+
+        verify(mockSessionCallback).onMatch(peerIdCaptor.capture(), any(), any(), anyInt(),
+                any(), any(), any(), any());
+        int assignedPeerId = peerIdCaptor.getValue();
+
+        // Initiate data path setup - should trigger startAutoPairingAsSubscriber
+        WifiAwareNetworkSpecifier ns = new WifiAwareNetworkSpecifier(
+                NETWORK_SPECIFIER_TYPE_IB,
+                WIFI_AWARE_DATA_PATH_ROLE_INITIATOR,
+                clientId, sessionId, assignedPeerId, null, 0, -1, 0, false,
+                new WifiAwareDataPathSecurityConfig(WIFI_AWARE_CIPHER_SUITE_NCS_SK_128, null, null,
+                        null));
+
+        mDut.initiateDataPathSetup(ns, assignedPeerId, 0, 0, peerMac, "aware_data0", false, null,
+                clientId, sessionId, null);
+        mMockLooper.dispatchAll();
+
+        ArgumentCaptor<WifiAwareAutoPairingManager.AutoPairingCallback> autoPairingCallbackCaptor =
+                ArgumentCaptor.forClass(WifiAwareAutoPairingManager.AutoPairingCallback.class);
+        verify(spySession).startAutoPairingAsSubscriber(eq(assignedPeerId), any(Message.class),
+                autoPairingCallbackCaptor.capture());
+        WifiAwareAutoPairingManager.AutoPairingCallback autoPairingCallback =
+                autoPairingCallbackCaptor.getValue();
+
+        // Test AutoPairingCallback
+        Message msg = Message.obtain();
+        Bundle bundle = new Bundle();
+        msg.setData(bundle);
+        msg.what = 1;
+        msg.arg1 = 116;
+        msg.arg2 = clientId;
+        bundle.putInt("session_id", sessionId);
+        bundle.putInt("peer_id", assignedPeerId);
+        bundle.putByteArray("mac_address", peerMac);
+        bundle.putString("interface_name", "aware_data0");
+        bundle.putParcelable("network_specifier", ns);
+
+        autoPairingCallback.sendMessage(msg);
+        mMockLooper.dispatchAll();
+        assertTrue(bundle.getBoolean("is_from_auto_pairing"));
     }
 }
