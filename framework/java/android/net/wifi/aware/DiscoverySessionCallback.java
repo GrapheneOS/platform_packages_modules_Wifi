@@ -424,7 +424,6 @@ public class DiscoverySessionCallback {
      * @param peerHandle The peer's handle for the data path request.
      * @param info The network information of the connected data path.
      */
-    @FlaggedApi(FLAG_MULTI_PEER_AWARE_DATAPATH)
     public void onDataPathConnected(@NonNull PeerHandle peerHandle,
             @NonNull WifiAwareNetworkInfo info) {
 
@@ -436,7 +435,6 @@ public class DiscoverySessionCallback {
      * @param peerHandle The peer's handle for the data path request.
      * @param reason The reason for the data path connection failure.
      */
-    @FlaggedApi(FLAG_MULTI_PEER_AWARE_DATAPATH)
     public void onDataPathRequestFailed(@NonNull PeerHandle peerHandle,
             @AwareDataPathRequest.DataPathConnectionFailureReason int reason) {
 
@@ -448,7 +446,6 @@ public class DiscoverySessionCallback {
      *
      * @param peerHandle The peer's handle for the data path request.
      */
-    @FlaggedApi(FLAG_MULTI_PEER_AWARE_DATAPATH)
     public void onDataPathDisconnected(@NonNull PeerHandle peerHandle) {
 
     }
@@ -462,8 +459,6 @@ public class DiscoverySessionCallback {
      *
      * @param peerHandle The peer's handle for the data path request.
      */
-
-    @FlaggedApi(FLAG_MULTI_PEER_AWARE_DATAPATH)
     public void onDataPathRequestReceived(@NonNull PeerHandle peerHandle) {
 
     }
