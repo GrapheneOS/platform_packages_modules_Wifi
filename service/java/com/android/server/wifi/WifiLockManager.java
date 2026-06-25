@@ -242,6 +242,35 @@ public class WifiLockManager {
         return releaseLock(binder);
     }
 
+    /**
+     * Method used to check if low latency mode is activated by a D2D connection.
+     * Note that device-to-device (D2D) refers to P2P and Aware connections.
+     *
+     * @return true if low latency mode is activated by a D2D connection, false otherwise.
+     */
+    public synchronized boolean isLowLatencyModeActivatedByD2dExemptedApp() {
+        if (!mIsLowLatencyActivated) {
+            Log.d(TAG, "Low latency mode is not activated");
+            return false;
+        }
+
+        int[] activeUserUids = getLowLatencyActiveUsers();
+        for (int uid : activeUserUids) {
+            UidRec uidRec = mLowLatencyUidWatchList.get(uid);
+            if (uidRec == null) {
+                continue;
+            }
+            if (uidRec.mIsXrApplication && (mP2pConnected || mAwareConnected)) {
+                Log.d(TAG, "Low latency is activated by an XR application with D2D connection");
+                return true;
+            }
+            // TODO (b/475660638): Add check for Android Auto applications.
+        }
+
+        Log.d(TAG, "Low latency mode is not activated by a D2D connection");
+        return false;
+    }
+
     private int getNumActiveConnectionTypes(boolean countD2dConnections) {
         int numConnectionTypes = 0;
         if (mStaConnected) numConnectionTypes++;
