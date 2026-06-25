@@ -545,6 +545,11 @@
           <item type="string" name="wifi_network_switch_dialog_title_bad_internet" />
           <item type="string" name="wifi_network_switch_dialog_positive_button" />
           <item type="string" name="wifi_network_switch_dialog_negative_button" />
+          <item type="string" name="wifi_aware_pairing_title" />
+          <item type="string" name="wifi_aware_display_pin_instructions" />
+          <item type="string" name="wifi_aware_keypad_pin_instructions" />
+          <item type="string" name="wifi_aware_keypad_pin_instructions_peer" />
+          <item type="string" name="wifi_aware_pin_input_content_description" />
           <!-- Params from strings.xml that can be overlayed -->
 
           <!-- Params from styles.xml that can be overlayed -->
@@ -578,11 +583,19 @@
           <item type="style" name="wifi_p2p_dialog2_display_password_section" />
           <item type="style" name="wifi_p2p_dialog2_display_password_label" />
           <item type="style" name="wifi_p2p_dialog2_display_password" />
+          <item type="style" name="wifi_aware_pairing_display_dialog" />
+          <item type="style" name="wifi_aware_pairing_keypad_dialog" />
           <!-- Params from styles.xml that can be overlayed -->
+
+          <!-- Params from color/ that can be overlaid -->
+          <item type="color" name="wifi_aware_pin_box_bg_color" />
+          <item type="color" name="wifi_aware_pin_box_stroke_color" />
+          <!-- Params from color/ that can be overlaid -->
 
           <!-- Params from drawable/ that can be overlayed -->
           <item type="drawable" name="stat_notify_wifi_in_range" />
           <item type="drawable" name="ic_wifi_settings" />
+          <item type="drawable" name="wifi_aware_pin_box_bg" />
           <!-- Params from drawable/ that can be overlayed -->
 
           <!-- Params from layout/ that can be overlayed -->
@@ -590,7 +603,22 @@
           <item type="layout" name="wifi_dialog_list_item" />
           <item type="layout" name="wifi_p2p_dialog" />
           <item type="layout" name="wifi_p2p_dialog_row" />
+          <item type="layout" name="wifi_aware_pairing_display_dialog" />
+          <item type="layout" name="wifi_aware_pairing_keypad_dialog" />
           <!-- Params from layout/ that can be overlayed -->
+
+          <!-- Params from id/ that can be overlaid -->
+          <item type="id" name="pairing_instructions" />
+          <item type="id" name="wifi_aware_display_pin" />
+          <item type="id" name="boxes_container" />
+          <item type="id" name="box1" />
+          <item type="id" name="box2" />
+          <item type="id" name="box3" />
+          <item type="id" name="box4" />
+          <item type="id" name="box5" />
+          <item type="id" name="box6" />
+          <item type="id" name="wifi_aware_pin_input" />
+          <!-- Params from id/ that can be overlaid -->
 
         </policy>
         <!-- END VENDOR CUSTOMIZATION -->
