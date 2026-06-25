@@ -186,13 +186,23 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
         mDut.setFrameworkOffloadedPairingEnabled(true);
         WifiAwareAutoPairingManager.AutoPairingCallback mockCallback =
                 mock(WifiAwareAutoPairingManager.AutoPairingCallback.class);
-        mDut.startAutoPairingAsPublisher(100, mockCallback);
-        verify(mMockAutoPairingManager).startAutoPairingAsPublisher(100, mockCallback);
+        mDut.startAutoPairingAsPublisher(100, mockCallback, null);
+        verify(mMockAutoPairingManager).startAutoPairingAsPublisher(100, mockCallback, null);
 
         Message msg = Message.obtain();
         mDut.startAutoPairingAsSubscriber(100, msg, mockCallback);
         verify(mMockAutoPairingManager)
                 .startAutoPairingAsSubscriber(CLIENT_ID, SESSION_ID, 100, msg, mockCallback);
+    }
+
+    @Test
+    public void testAutoPairingManager_startSessions_withSsi() {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        WifiAwareAutoPairingManager.AutoPairingCallback mockCallback =
+                mock(WifiAwareAutoPairingManager.AutoPairingCallback.class);
+        byte[] ssi = new byte[] {1, 2, 3};
+        mDut.startAutoPairingAsPublisher(100, mockCallback, ssi);
+        verify(mMockAutoPairingManager).startAutoPairingAsPublisher(100, mockCallback, ssi);
     }
 
     @Test

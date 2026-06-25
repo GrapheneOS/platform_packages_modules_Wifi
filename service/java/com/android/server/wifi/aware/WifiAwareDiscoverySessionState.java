@@ -235,9 +235,9 @@ public class WifiAwareDiscoverySessionState {
     }
 
     public void startAutoPairingAsPublisher(
-            int peerId, WifiAwareAutoPairingManager.AutoPairingCallback callback) {
+            int peerId, WifiAwareAutoPairingManager.AutoPairingCallback callback, byte[] peerSsi) {
         if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
-            mAutoPairingManager.startAutoPairingAsPublisher(peerId, callback);
+            mAutoPairingManager.startAutoPairingAsPublisher(peerId, callback, peerSsi);
         }
     }
 

@@ -313,19 +313,46 @@ public class WifiDialogBuilderTest {
     }
 
     @Test
-    public void testCreateAwarePairingDisplayDialog() throws Exception {
-        int titleId = "wifi_aware_pairing_title_string".hashCode();
-        int instId = "wifi_aware_display_pin_instructions_string".hashCode();
-        when(mResources.getString(eq(titleId))).thenReturn("Title");
-        when(mResources.getString(eq(instId))).thenReturn("Instructions");
+    public void testCreateAwarePairingDisplayDialog_WithPeerAlias() throws Exception {
+        int peerInstructionsId = "wifi_aware_display_pin_instructions_peer_string".hashCode();
+        when(mResources.getString(eq(peerInstructionsId), eq("peer_alias")))
+                .thenReturn("Formatted Instructions with Peer");
 
-        AlertDialog dialog = mBuilder.createAwarePairingDisplayDialog(1, "123456");
+        AlertDialog dialog = mBuilder.createAwarePairingDisplayDialog(1, "123456", "peer_alias");
 
         assertNotNull(dialog);
-        verify(mInstructionsView).setText("Instructions");
+        verify(mMockBuilder).setView(mView);
+        verify(mMockBuilder).create();
+        verify(mInstructionsView).setText("Formatted Instructions with Peer");
+    }
+
+    @Test
+    public void testCreateAwarePairingDisplayDialog_WithEmptyPeerAlias() throws Exception {
+        int normalInstructionsId = "wifi_aware_display_pin_instructions_string".hashCode();
+        when(mResources.getString(eq(normalInstructionsId))).thenReturn("Normal Instructions");
+
+        AlertDialog dialog = mBuilder.createAwarePairingDisplayDialog(1, "123456", "");
+
+        assertNotNull(dialog);
+        verify(mMockBuilder).setView(mView);
+        verify(mMockBuilder).create();
+        verify(mInstructionsView).setText("Normal Instructions");
+    }
+
+    @Test
+    public void testCreateAwarePairingDisplayDialog_WithNullPeerAlias() throws Exception {
+        int titleId = "wifi_aware_pairing_title_string".hashCode();
+        when(mResources.getString(eq(titleId))).thenReturn("Title");
+        int normalInstructionsId = "wifi_aware_display_pin_instructions_string".hashCode();
+        when(mResources.getString(eq(normalInstructionsId))).thenReturn("Normal Instructions");
+
+        AlertDialog dialog = mBuilder.createAwarePairingDisplayDialog(1, "123456", null);
+
+        assertNotNull(dialog);
         verify(mPinView).setText("123456");
         verify(mMockBuilder).setTitle("Title");
         verify(mMockBuilder).setView(mView);
         verify(mMockBuilder).create();
+        verify(mInstructionsView).setText("Normal Instructions");
     }
 }

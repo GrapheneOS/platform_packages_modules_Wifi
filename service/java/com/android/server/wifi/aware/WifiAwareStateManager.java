@@ -3430,8 +3430,10 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     int bootstrappingId = data.getInt(MESSAGE_BUNDLE_KEY_BOOTSTRAPPING_REQUEST_ID);
                     int method = data.getInt(MESSAGE_BUNDLE_KEY_BOOTSTRAPPING_METHOD);
                     byte[] peerMac = data.getByteArray(MESSAGE_BUNDLE_KEY_MAC_ADDRESS);
+                    byte[] peerSsi = data.getByteArray(MESSAGE_BUNDLE_KEY_SSI_DATA);
                     waitForResponse = respondToBootstrappingRequestLocal(mCurrentTransactionId,
-                            clientId, sessionId, peerId, bootstrappingId, accept, method, peerMac);
+                            clientId, sessionId, peerId, bootstrappingId, accept, method, peerMac,
+                            peerSsi);
                     break;
                 }
                 case COMMAND_TYPE_TRANSMIT_NEXT_MESSAGE: {
@@ -4689,7 +4691,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
     private boolean respondToBootstrappingRequestLocal(short transactionId, int clientId,
             int sessionId, int peerId, int bootstrappingId, boolean accept, int method,
-            byte[] peerDiscMacAddr) {
+            byte[] peerDiscMacAddr, byte[] peerSsi) {
         String methodString = "respondToBootstrappingRequestLocal";
         if (mVdbg) {
             Log.v(TAG, methodString + ": transactionId=" + transactionId
@@ -4711,7 +4713,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     accept,
                     peerDiscMacAddr);
             mBootstrappingRequest.put(bootstrappingId, info);
-            session.startAutoPairingAsPublisher(peerId, mAutoPairingCallback);
+            session.startAutoPairingAsPublisher(peerId, mAutoPairingCallback, peerSsi);
         }
 
         return session.respondToBootstrapping(transactionId, peerId, bootstrappingId, accept,

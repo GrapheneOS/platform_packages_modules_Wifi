@@ -7625,7 +7625,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 new byte[] {1, 2});
         mMockLooper.dispatchAll();
 
-        verify(spySession).startAutoPairingAsPublisher(anyInt(), any());
+        verify(spySession).startAutoPairingAsPublisher(anyInt(), any(), eq(new byte[] {1, 2}));
     }
 
     @Test

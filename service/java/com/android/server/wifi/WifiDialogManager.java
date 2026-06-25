@@ -1138,10 +1138,11 @@ public class WifiDialogManager {
 
     private class AwarePairingDisplayDialogHandle extends DialogHandleInternal {
         AwarePairingDisplayDialogHandle(
-                String displayPin) {
+                String displayPin, String peerPairingAlias) {
             Intent intent = getBaseLaunchIntent(WifiManager.DIALOG_TYPE_AWARE_PAIRING_DISPLAY);
             if (intent != null) {
                 intent.putExtra(WifiManager.EXTRA_AWARE_DISPLAY_PIN, displayPin);
+                intent.putExtra(WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS, peerPairingAlias);
                 setIntent(intent);
             }
         }
@@ -1150,8 +1151,9 @@ public class WifiDialogManager {
     /** Creates a Wi-Fi Aware Pairing Display dialog. */
     @AnyThread
     @NonNull
-    public DialogHandle createAwarePairingDisplayDialog(String displayPin) {
+    public DialogHandle createAwarePairingDisplayDialog(String displayPin,
+            String peerPairingAlias) {
         return new DialogHandle(
-                new AwarePairingDisplayDialogHandle(displayPin));
+                new AwarePairingDisplayDialogHandle(displayPin, peerPairingAlias));
     }
 }
