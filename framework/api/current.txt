@@ -2,7 +2,7 @@
 // - style=java
 package android.net.wifi {
 
-  @FlaggedApi("com.android.wifi.flags.bssid_blocklist_for_suggestion") public final class BlockingOption implements android.os.Parcelable {
+  public final class BlockingOption implements android.os.Parcelable {
     method public int describeContents();
     method public int getBlockingTimeSeconds();
     method public boolean isBlockingBssidOnly();
@@ -10,7 +10,7 @@ package android.net.wifi {
     field @NonNull public static final android.os.Parcelable.Creator<android.net.wifi.BlockingOption> CREATOR;
   }
 
-  @FlaggedApi("com.android.wifi.flags.bssid_blocklist_for_suggestion") public static final class BlockingOption.Builder {
+  public static final class BlockingOption.Builder {
     ctor public BlockingOption.Builder(@IntRange(from=1, to=86400) int);
     method @NonNull public android.net.wifi.BlockingOption build();
     method @NonNull public android.net.wifi.BlockingOption.Builder setBlockingBssidOnly(boolean);
@@ -492,7 +492,7 @@ package android.net.wifi {
     method public android.net.wifi.WifiManager.WifiLock createWifiLock(int, String);
     method @Deprecated public android.net.wifi.WifiManager.WifiLock createWifiLock(String);
     method @Deprecated public boolean disableNetwork(int);
-    method @FlaggedApi("com.android.wifi.flags.bssid_blocklist_for_suggestion") @RequiresPermission(android.Manifest.permission.CHANGE_WIFI_STATE) public void disallowCurrentSuggestedNetwork(@NonNull android.net.wifi.BlockingOption);
+    method @RequiresPermission(android.Manifest.permission.CHANGE_WIFI_STATE) public void disallowCurrentSuggestedNetwork(@NonNull android.net.wifi.BlockingOption);
     method @Deprecated public boolean disconnect();
     method @Deprecated public boolean enableNetwork(int, boolean);
     method @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.NETWORK_MANAGED_PROVISIONING, android.Manifest.permission.NETWORK_CARRIER_PROVISIONING}, conditional=true) public void flushPasspointAnqpCache();

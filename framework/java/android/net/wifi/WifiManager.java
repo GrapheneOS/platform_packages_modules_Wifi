@@ -14049,7 +14049,6 @@ public class WifiManager {
      *
      * @param blockingOption Option to change for the network blocking {@link BlockingOption}
      */
-    @FlaggedApi(Flags.FLAG_BSSID_BLOCKLIST_FOR_SUGGESTION)
     @RequiresPermission(CHANGE_WIFI_STATE)
     public void disallowCurrentSuggestedNetwork(@NonNull BlockingOption blockingOption) {
         Objects.requireNonNull(blockingOption, "blockingOption cannot be null");
