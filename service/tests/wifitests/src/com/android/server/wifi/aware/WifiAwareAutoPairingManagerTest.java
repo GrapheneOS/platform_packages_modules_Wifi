@@ -403,4 +403,18 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertEquals(null, mDut.getServiceSpecificInfo());
         assertEquals(null, mDut.getAutoPairingSession(TEST_PEER_ID));
     }
+
+    @Test
+    public void testDump() {
+        mDut.setPairingConfig(mConfigDisplay);
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        mDut.onMatch(TEST_PEER_ID, mConfigDisplay, mPeerSsi);
+        mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock);
+
+        java.io.StringWriter sw = new java.io.StringWriter();
+        java.io.PrintWriter pw = new java.io.PrintWriter(sw);
+        mDut.dump(null, pw, null);
+        assertTrue(sw.toString().contains("WifiAwareAutoPairingManager:"));
+        assertTrue(sw.toString().contains("mSelfSsi:"));
+    }
 }
