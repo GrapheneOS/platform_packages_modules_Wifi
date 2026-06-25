@@ -396,12 +396,20 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         mDut.setServiceSpecificInfo(mSelfSsi);
         mDut.onMatch(TEST_PEER_ID, mConfigDisplay, mPeerSsi);
         mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock);
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
 
         mDut.terminate();
 
         assertEquals(null, mDut.getPairingConfig());
         assertEquals(null, mDut.getServiceSpecificInfo());
         assertEquals(null, mDut.getAutoPairingSession(TEST_PEER_ID));
+        verify(mDialogHandleMock).dismissDialog();
+
+        java.io.StringWriter sw = new java.io.StringWriter();
+        java.io.PrintWriter pw = new java.io.PrintWriter(sw);
+        mDut.dump(null, pw, null);
+        assertTrue(sw.toString().contains("Discovery session terminated"));
     }
 
     @Test

@@ -261,6 +261,9 @@ public final class WifiAwareAutoPairingManager {
             session.sessionEndReason = reason;
             session.sessionEndTime = System.currentTimeMillis();
             Log.i(TAG, "Ending session " + session);
+            if (session.dialogHandle != null) {
+                session.dialogHandle.dismissDialog();
+            }
             Message msg = session.sessionEndMsg;
             AutoPairingCallback callback = session.callback;
             mAutoPairingSessionsPerPeer.remove(peerId);
@@ -483,9 +486,6 @@ public final class WifiAwareAutoPairingManager {
                             + STATE_WAITING_FOR_PAIRING_RESULT);
             return false;
         }
-        if (session.dialogHandle != null) {
-            session.dialogHandle.dismissDialog();
-        }
         if (success) {
             session.state = STATE_PAIRING_SUCCESS;
             endSession(peerId, "Pairing successful");
@@ -502,8 +502,13 @@ public final class WifiAwareAutoPairingManager {
         Log.i(TAG, "terminate");
         mMatchedConfigPerPeer.clear();
         mMatchedSsiPerPeer.clear();
-        mAutoPairingSessionsPerPeer.clear();
-        mEndedSessions.clear();
+        int[] peerIds = new int[mAutoPairingSessionsPerPeer.size()];
+        for (int i = 0; i < mAutoPairingSessionsPerPeer.size(); i++) {
+            peerIds[i] = mAutoPairingSessionsPerPeer.keyAt(i);
+        }
+        for (int peerId : peerIds) {
+            endSession(peerId, "Discovery session terminated");
+        }
         mSelfSsi = null;
         mSelfPairingAlias = null;
         mSelfPairingConfig = null;
