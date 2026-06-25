@@ -3829,6 +3829,8 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                 configuration.hiddenSSID = true;
             } else if (option.equals("-p")) {
                 configuration.shared = false;
+            } else if (option.equals("-M")) {
+                configuration.setManaged(true);
             } else {
                 pw.println("Ignoring unknown option " + option);
             }
@@ -4372,6 +4374,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    -d - Mark the network autojoin disabled.");
         pw.println("    -h - Mark the network hidden.");
         pw.println("    -p - Mark the network private (not shared).");
+        pw.println("    -M - Mark the network as managed.");
         pw.println("    -b <bssid> - Set specific BSSID.");
         pw.println("    -r auto|none|persistent|non_persistent - MAC randomization scheme for the"
                 + " network");
@@ -4393,6 +4396,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("    -d - Mark the network autojoin disabled.");
         pw.println("    -h - Mark the network hidden.");
         pw.println("    -p - Mark the network private (not shared).");
+        pw.println("    -M - Mark the network as managed.");
         pw.println("    -b <bssid> - Set specific BSSID.");
         pw.println("    -r auto|none|persistent|non_persistent - MAC randomization scheme for the"
                 + " network");
