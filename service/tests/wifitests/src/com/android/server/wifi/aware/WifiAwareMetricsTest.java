@@ -83,6 +83,7 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
     @Mock private PairingConfigManager mPairingConfigManager;
     @Mock private WifiManager mWifiManager;
     @Mock private WifiInfo mWifiInfo;
+    @Mock private WifiAwareAutoPairingManager mMockAutoPairingManager;
 
     private WifiAwareMetrics mDut;
     private LocalLog mLocalLog = new LocalLog(512);
@@ -414,7 +415,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 10));
+                        /* clientId= */ 10,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
         mDut.recordDiscoverySession(uid1, clients);
         mDut.recordDiscoveryStatus(uid1, NanStatusCode.SUCCESS, true, 100, 6, tag1);
 
@@ -433,7 +435,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 10));
+                        /* clientId= */ 10,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
         mDut.recordDiscoverySession(uid1, clients);
         mDut.recordDiscoveryStatus(uid1, NanStatusCode.SUCCESS, true, 101, 6, tag1);
 
@@ -452,7 +455,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 12));
+                        /* clientId= */ 12,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
         mDut.recordDiscoverySessionWithRanging(uid3, false, -1, -1, clients);
         mDut.recordDiscoveryStatus(uid3, NanStatusCode.SUCCESS, true, 111, 6, tag3);
 
@@ -471,7 +475,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 11));
+                        /* clientId= */ 11,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
         mDut.recordDiscoverySession(uid2, clients);
         mDut.recordDiscoveryStatus(uid2, NanStatusCode.SUCCESS, false, 102, 6, tag2);
 
@@ -490,7 +495,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 11));
+                        /* clientId= */ 11,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
         mDut.recordDiscoverySession(uid2, clients);
         mDut.recordDiscoveryStatus(uid2, NanStatusCode.SUCCESS, false, 103, 6, tag2);
 
@@ -509,7 +515,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 12));
+                        /* clientId= */ 12,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
         mDut.recordDiscoverySessionWithRanging(uid3, true, 10, -1, clients);
         mDut.recordDiscoveryStatus(uid3, NanStatusCode.SUCCESS, false, 112, 6, tag3);
 
@@ -528,7 +535,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 12));
+                        /* clientId= */ 12,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
         mDut.recordDiscoverySessionWithRanging(uid3, true, -1, 50, clients);
         mDut.recordDiscoveryStatus(uid3, NanStatusCode.SUCCESS, false, 113, 6, tag3);
 
@@ -547,7 +555,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 12));
+                        /* clientId= */ 12,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
         mDut.recordDiscoverySessionWithRanging(uid3, true, 0, 110, clients);
         mDut.recordDiscoveryStatus(uid3, NanStatusCode.SUCCESS, false, 114, 6, tag3);
 
@@ -579,7 +588,8 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mDut,
-                        /* clientId= */ 11));
+                        /* clientId= */ 11,
+                        /* autoPairingManager= */ mMockAutoPairingManager));
 
         // a few failures
         mDut.recordDiscoveryStatus(uid1, NanStatusCode.INTERNAL_FAILURE, true, 6, tag1);

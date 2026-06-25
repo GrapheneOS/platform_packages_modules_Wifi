@@ -25,7 +25,16 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+import android.os.Message;
 
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiInfo;
@@ -52,6 +61,7 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
     @Mock private IWifiAwareDiscoverySessionCallback mMockCallback;
     @Mock private WifiAwareMetrics mMockMetrics;
     @Mock private WifiInfo mMockWifiInfo;
+    @Mock private WifiAwareAutoPairingManager mMockAutoPairingManager;
 
     private WifiAwareDiscoverySessionState mDut;
 
@@ -80,7 +90,8 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
                         false,
                         null,
                         mMockMetrics,
-                        CLIENT_ID);
+                        CLIENT_ID,
+                        mMockAutoPairingManager);
     }
 
     @Test
@@ -102,7 +113,8 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mMockMetrics,
-                        /* clientId= */ 10);
+                        /* clientId= */ 10,
+                        /* autoPairingManager= */ mMockAutoPairingManager);
         int peerId0 = session.getPeerIdOrAddIfNew(INVALID_INSTANCE_ID, mac1, 0, null);
         int peerId1 = session.getPeerIdOrAddIfNew(instanceId, mac1, 0, null);
         int peerId2 = session.getPeerIdOrAddIfNew(instanceId, mac2, 0, null);
@@ -143,7 +155,8 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
                         /* isSuspendable= */ false,
                         /* pairingConfig= */ null,
                         /* wifiAwareMetrics= */ mMockMetrics,
-                        /* clientId= */ 10);
+                        /* clientId= */ 10,
+                        /* autoPairingManager= */ mMockAutoPairingManager);
 
         assertFalse(session.isFrameworkOffloadedPairingEnabled());
         assertNull(session.getSelfServiceSpecificInfo());
@@ -154,5 +167,114 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
 
         assertTrue(session.isFrameworkOffloadedPairingEnabled());
         assertArrayEquals(ssi, session.getSelfServiceSpecificInfo());
+    }
+
+    @Test
+    public void testAutoPairingManager_setConfigAndSsi() {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        byte[] ssi = new byte[] {1, 2, 3};
+        mDut.setSelfServiceSpecificInfo(ssi);
+        verify(mMockAutoPairingManager).setServiceSpecificInfo(ssi);
+
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder().build();
+        mDut.setPairingConfig(pairingConfig);
+        verify(mMockAutoPairingManager).setPairingConfig(pairingConfig);
+    }
+
+    @Test
+    public void testAutoPairingManager_startSessions() {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        WifiAwareAutoPairingManager.AutoPairingCallback mockCallback =
+                mock(WifiAwareAutoPairingManager.AutoPairingCallback.class);
+        mDut.startAutoPairingAsPublisher(100, mockCallback, null);
+        verify(mMockAutoPairingManager).startAutoPairingAsPublisher(100, mockCallback, null);
+
+        Message msg = Message.obtain();
+        mDut.startAutoPairingAsSubscriber(100, msg, mockCallback);
+        verify(mMockAutoPairingManager)
+                .startAutoPairingAsSubscriber(CLIENT_ID, SESSION_ID, 100, msg, mockCallback);
+    }
+
+    @Test
+    public void testAutoPairingManager_startSessions_withSsi() {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        WifiAwareAutoPairingManager.AutoPairingCallback mockCallback =
+                mock(WifiAwareAutoPairingManager.AutoPairingCallback.class);
+        byte[] ssi = new byte[] {1, 2, 3};
+        mDut.startAutoPairingAsPublisher(100, mockCallback, ssi);
+        verify(mMockAutoPairingManager).startAutoPairingAsPublisher(100, mockCallback, ssi);
+    }
+
+    @Test
+    public void testAutoPairingManager_onMatchEvents() {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder().build();
+        mDut.onMatch(REQUESTOR_INSTANCE_ID, PEER_MAC, SSI, MATCH_FILTER, 0, 0, 0, null, null,
+                pairingConfig, new ArrayList<>(), mMockWifiInfo);
+        verify(mMockAutoPairingManager).onMatch(anyInt(), eq(pairingConfig), eq(SSI));
+
+        mDut.onMatchExpired(REQUESTOR_INSTANCE_ID);
+        verify(mMockAutoPairingManager).onMatchExpired(anyInt());
+    }
+
+    @Test
+    public void testAutoPairingManager_onPairingAndBootstrappingEvents() throws Exception {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder().build();
+        int peerId = mDut.getPeerIdOrAddIfNew(REQUESTOR_INSTANCE_ID, PEER_MAC, 0, mMockWifiInfo);
+
+        mDut.onBootStrappingConfirmReceived(peerId, true, 1);
+        verify(mMockAutoPairingManager).onBootStrappingConfirmReceived(CLIENT_ID, SESSION_ID,
+                peerId, true, 1);
+
+        mDut.onPairingRequestReceived(PEER_MAC, 1234);
+        verify(mMockAutoPairingManager).onPairingRequestReceived(eq(CLIENT_ID), eq(SESSION_ID),
+                eq(peerId), eq(1234));
+
+        mDut.onPairingConfirmReceived(peerId, true, "alias", 0);
+        verify(mMockAutoPairingManager).onPairingConfirmReceived(peerId, true);
+
+        // Verify that the session callbacks are never called.
+        verify(mMockCallback, never()).onPairingSetupRequestReceived(anyInt(), anyInt());
+        verify(mMockCallback, never()).onPairingSetupConfirmed(anyInt(), anyBoolean(), any());
+        verify(mMockCallback, never()).onPairingVerificationConfirmed(anyInt(), anyBoolean(),
+                any());
+        verify(mMockCallback, never()).onBootstrappingVerificationConfirmed(anyInt(), anyBoolean(),
+                anyInt(), any());
+    }
+
+    @Test
+    public void testAutoPairingManager_initiatePairingAndBootstrappingFailure() throws Exception {
+        // Auto-pairing is enabled.
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        int peerId = 1234;
+
+        // Bootstrapping & Pairing initiate failure should be handled by the auto-pairing manager.
+        mDut.initiateBootstrapping((short) 1, peerId, 1, null, false, null);
+        verify(mMockAutoPairingManager).onBootStrappingConfirmReceived(anyInt(), anyInt(),
+                eq(peerId), eq(false), anyInt());
+        mDut.initiatePairing((short) 1, peerId, "password", 0, null, null, 0, 0, null);
+        verify(mMockAutoPairingManager).onPairingConfirmReceived(peerId, false);
+        mDut.respondToPairingRequest((short) 1, peerId, 1, true, null, 0, null, "password", 0, 0,
+                null);
+        verify(mMockAutoPairingManager, times(2)).onPairingConfirmReceived(peerId, false);
+
+        // Verify that the session callbacks are never called.
+        verify(mMockCallback, never()).onPairingSetupRequestReceived(anyInt(), anyInt());
+        verify(mMockCallback, never()).onPairingSetupConfirmed(anyInt(), anyBoolean(), any());
+        verify(mMockCallback, never()).onPairingVerificationConfirmed(anyInt(), anyBoolean(),
+                any());
+        verify(mMockCallback, never()).onBootstrappingVerificationConfirmed(anyInt(), anyBoolean(),
+                anyInt(), any());
+    }
+
+    @Test
+    public void testAutoPairingManager_terminate() {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        mDut.setFrameworkOffloadedPairingEnabled(false);
+        verify(mMockAutoPairingManager).terminate();
+
+        mDut.terminate();
+        verify(mMockAutoPairingManager, times(2)).terminate();
     }
 }

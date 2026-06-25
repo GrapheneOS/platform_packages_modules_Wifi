@@ -413,6 +413,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
     private static final String MESSAGE_BUNDLE_KEY_NDI_INIT_MAC = "ndi_init_mac";
     private static final String MESSAGE_BUNDLE_KEY_NDI_PEER_MAC = "ndi_peer_mac";
     private static final String MESSAGE_BUNDLE_KEY_PEER_NIK = "peer_nik";
+    private static final String MESSAGE_BUNDLE_KEY_IS_FROM_AUTO_PAIRING = "is_from_auto_pairing";
 
     private WifiAwareNativeApi mWifiAwareNativeApi;
     private WifiAwareNativeManager mWifiAwareNativeManager;
@@ -463,6 +464,32 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
     private final SparseArray<BootstrappingInfo> mBootstrappingRequest = new SparseArray<>();
     private WifiAwarePullAtomCallback mWifiAwarePullAtomCallback = null;
     private final SparseArray<WifiAwareDiscoverySessionState> mActiveNdps = new SparseArray<>();
+    private final WifiAwareAutoPairingManager.AutoPairingCallback mAutoPairingCallback =
+            new WifiAwareAutoPairingManager.AutoPairingCallback() {
+                @Override
+                public void sendMessage(Message message) {
+                    message.getData().putBoolean(MESSAGE_BUNDLE_KEY_IS_FROM_AUTO_PAIRING, true);
+                    mSm.sendMessage(message);
+                }
+
+                @Override
+                public void initiateBootStrappingSetupRequest(int clientId, int sessionId,
+                        int peerId, int method, long comeBackDelayMills, byte[] cookie,
+                        byte[] serviceSpecificInfo) {
+                    WifiAwareStateManager.this.initiateBootStrappingSetupRequest(
+                            clientId, sessionId, peerId, method, comeBackDelayMills, cookie,
+                            serviceSpecificInfo);
+                }
+
+                @Override
+                public void responseNanPairingSetupRequest(int clientId, int sessionId, int peerId,
+                        int requestId, String password, String pairingDeviceAlias, boolean accept,
+                        int cipherSuite) {
+                    WifiAwareStateManager.this.responseNanPairingSetupRequest(
+                            clientId, sessionId, peerId, requestId, password, pairingDeviceAlias,
+                            accept, cipherSuite);
+                }
+            };
     private final SparseIntArray mPendingRequest = new SparseIntArray();
     private String mNdiName = null;
     private HashMap<String, IpClientCallbacksImpl> mIpClientPerNdi = new HashMap<>();
@@ -3403,8 +3430,10 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     int bootstrappingId = data.getInt(MESSAGE_BUNDLE_KEY_BOOTSTRAPPING_REQUEST_ID);
                     int method = data.getInt(MESSAGE_BUNDLE_KEY_BOOTSTRAPPING_METHOD);
                     byte[] peerMac = data.getByteArray(MESSAGE_BUNDLE_KEY_MAC_ADDRESS);
+                    byte[] peerSsi = data.getByteArray(MESSAGE_BUNDLE_KEY_SSI_DATA);
                     waitForResponse = respondToBootstrappingRequestLocal(mCurrentTransactionId,
-                            clientId, sessionId, peerId, bootstrappingId, accept, method, peerMac);
+                            clientId, sessionId, peerId, bootstrappingId, accept, method, peerMac,
+                            peerSsi);
                     break;
                 }
                 case COMMAND_TYPE_TRANSMIT_NEXT_MESSAGE: {
@@ -3496,7 +3525,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
                     waitForResponse = initiateDataPathSetupLocal(mCurrentTransactionId,
                             networkSpecifier, peerId, channelRequestType, channel, peer,
-                            interfaceName, isOutOfBand, appInfo, clientId, sessionId, request);
+                            interfaceName, isOutOfBand, appInfo, clientId, sessionId, request, msg);
                     break;
                 }
                 case COMMAND_TYPE_RESPOND_TO_DATA_PATH_SETUP_REQUEST: {
@@ -4325,6 +4354,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         if (mClients.size() == 0) {
             mCurrentAwareConfiguration = null;
             mClusterId = ALL_ZERO_MAC;
+            mBootstrappingRequest.clear();
             mPairingRequest.clear();
             mDataPathMgr.deleteAllInterfaces();
             mCurrentRangingEnabled = false;
@@ -4661,7 +4691,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
     private boolean respondToBootstrappingRequestLocal(short transactionId, int clientId,
             int sessionId, int peerId, int bootstrappingId, boolean accept, int method,
-            byte[] peerDiscMacAddr) {
+            byte[] peerDiscMacAddr, byte[] peerSsi) {
         String methodString = "respondToBootstrappingRequestLocal";
         if (mVdbg) {
             Log.v(TAG, methodString + ": transactionId=" + transactionId
@@ -4675,6 +4705,17 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         if (session == null) {
             return false;
         }
+        if (session.isFrameworkOffloadedPairingEnabled()) {
+            BootstrappingInfo info = new BootstrappingInfo(clientId,
+                    sessionId,
+                    peerId,
+                    method,
+                    accept,
+                    peerDiscMacAddr);
+            mBootstrappingRequest.put(bootstrappingId, info);
+            session.startAutoPairingAsPublisher(peerId, mAutoPairingCallback, peerSsi);
+        }
+
         return session.respondToBootstrapping(transactionId, peerId, bootstrappingId, accept,
                 method, peerDiscMacAddr);
     }
@@ -4734,7 +4775,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             @Nullable WifiAwareNetworkSpecifier networkSpecifier, int peerId,
             int channelRequestType, int channel, @Nullable byte[] peer,
             @Nullable String interfaceName, boolean isOutOfBand, @Nullable byte[] appInfo,
-            int clientId, int sessionId, @Nullable AwareDataPathRequest request) {
+            int clientId, int sessionId, @Nullable AwareDataPathRequest request, Message msg) {
         boolean isLegacyApi = request == null;
         WifiAwareDataPathSecurityConfig securityConfig = isLegacyApi ? networkSpecifier
                 .getWifiAwareDataPathSecurityConfig() : request.getDataPathSecurityConfig();
@@ -4767,6 +4808,24 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                         + clientId + ", sessionId=" + sessionId);
                 return false;
             }
+
+            byte[] peerMac = peer;
+            if (peerMac == null) {
+                WifiAwareDiscoverySessionState.PeerInfo peerInfo = session.getPeerInfo(peerId);
+                if (peerInfo != null) {
+                    peerMac = peerInfo.mMac;
+                }
+            }
+
+            if (session.isFrameworkOffloadedPairingEnabled() && peerMac != null
+                    && !session.isPeerPaired(peerMac)
+                    && !msg.getData().getBoolean(MESSAGE_BUNDLE_KEY_IS_FROM_AUTO_PAIRING)) {
+                Log.i(TAG, "initiateDataPathSetupLocal: starting auto bootstrapping and pairing");
+                session.startAutoPairingAsSubscriber(
+                        peerId, Message.obtain(msg), mAutoPairingCallback);
+                return false;
+            }
+
             if (interfaceName == null) {
                 if (mNdiName == null) {
                     interfaceName = mDataPathMgr.getAvailableNdi();
@@ -5146,7 +5205,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             WifiAwareDiscoverySessionState session = new WifiAwareDiscoverySessionState(
                     mWifiAwareNativeApi, sessionId, pubSubId, callback, isPublish, isRangingEnabled,
                     SystemClock.elapsedRealtime(), enableInstantMode, instantModeBand,
-                    isSuspendable, pairingConfig, mAwareMetrics, clientId);
+                    isSuspendable, pairingConfig, mAwareMetrics, clientId,
+                    new WifiAwareAutoPairingManager());
             session.setFrameworkOffloadedPairingEnabled(isFrameworkOffloadedPairingEnabled);
             session.setSelfServiceSpecificInfo(selfServiceSpecificInfo);
             session.enableVerboseLogging(mVerboseLoggingEnabled);
@@ -5550,7 +5610,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             return false;
         }
 
-        mBootstrappingRequest.append(id, info);
+        mBootstrappingRequest.put(id, info);
         return true;
     }
 
@@ -6029,7 +6089,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             client.destroy();
         }
         mAwareMetrics.recordDisableAware();
-
+        mBootstrappingRequest.clear();
         mClients.clear();
         mPairingRequest.clear();
         mAwareScheduleManager.clear();
@@ -6155,7 +6215,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         }
     }
 
-    private void onBootstrappingRequestReceivedLocal(int pubSubId, int peerId,
+    private void onBootstrappingRequestReceivedLocal(int pubSubId, int requestorInstanceId,
             byte[] peerDiscMacAddr, int bootstrappingId, int method, byte[] serviceSpecificInfo) {
         Pair<WifiAwareClientState, WifiAwareDiscoverySessionState> data =
                 getClientSessionForPubSubId(pubSubId);
@@ -6166,7 +6226,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         }
         int responseMethod = data.second.getMatchedBootstrappingMethod(method);
         respondToBootstrappingRequest(data.first.getClientId(), data.second.getSessionId(),
-                data.second.getPeerIdOrAddIfNew(peerId, peerDiscMacAddr, 0,
+                data.second.getPeerIdOrAddIfNew(requestorInstanceId, peerDiscMacAddr, 0,
                     mWifiManager.getConnectionInfo()), bootstrappingId,
                     responseMethod != 0, responseMethod, serviceSpecificInfo, peerDiscMacAddr);
     }

@@ -401,7 +401,9 @@ public class WifiDialogActivity extends Activity  {
                                         mIsVerboseLoggingEnabled)
                                 .createAwarePairingDisplayDialog(
                                         dialogId,
-                                        intent.getStringExtra(WifiManager.EXTRA_AWARE_DISPLAY_PIN));
+                                        intent.getStringExtra(WifiManager.EXTRA_AWARE_DISPLAY_PIN),
+                                        intent.getStringExtra(
+                                            WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS));
                 break;
             default:
                 if (mIsVerboseLoggingEnabled) {

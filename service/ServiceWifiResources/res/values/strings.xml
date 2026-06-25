@@ -355,6 +355,7 @@
     <string name="wifi_aware_display_pin_instructions">Enter this PIN on the other device to connect.</string>
     <string name="wifi_aware_keypad_pin_instructions">Enter the PIN displayed on the other device.</string>
     <string name="wifi_aware_keypad_pin_instructions_peer">Enter the PIN displayed on <xliff:g id="device_name">%1$s</xliff:g>.</string>
+    <string name="wifi_aware_display_pin_instructions_peer">Enter this PIN on <xliff:g id="device_name">%1$s</xliff:g> to connect.</string>
     <string name="wifi_aware_pin_input_content_description">Enter a 6\u2011digit PIN</string>
 
 </resources>

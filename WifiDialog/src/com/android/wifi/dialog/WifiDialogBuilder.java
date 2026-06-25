@@ -292,7 +292,8 @@ public class WifiDialogBuilder {
      */
     public @NonNull AlertDialog createAwarePairingDisplayDialog(
             final int dialogId,
-            final String displayPin) {
+            final String displayPin,
+            final String peerPairingAlias) {
         final View textEntryView =
                 getWifiLayoutInflater()
                         .inflate(getWifiLayoutId("wifi_aware_pairing_display_dialog"), null);
@@ -300,7 +301,13 @@ public class WifiDialogBuilder {
         TextView instructionsView =
                 textEntryView.findViewById(getWifiViewId("pairing_instructions"));
         if (instructionsView != null) {
-            instructionsView.setText(getWifiString("wifi_aware_display_pin_instructions"));
+            if (!TextUtils.isEmpty(peerPairingAlias)) {
+                instructionsView.setText(
+                        getWifiString("wifi_aware_display_pin_instructions_peer",
+                                peerPairingAlias));
+            } else {
+                instructionsView.setText(getWifiString("wifi_aware_display_pin_instructions"));
+            }
         }
 
         TextView pinView = textEntryView.findViewById(getWifiViewId("wifi_aware_display_pin"));

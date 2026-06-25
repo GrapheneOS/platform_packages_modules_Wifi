@@ -261,6 +261,9 @@ public final class WifiAwareAutoPairingManager {
             session.sessionEndReason = reason;
             session.sessionEndTime = System.currentTimeMillis();
             Log.i(TAG, "Ending session " + session);
+            if (session.dialogHandle != null) {
+                session.dialogHandle.dismissDialog();
+            }
             Message msg = session.sessionEndMsg;
             AutoPairingCallback callback = session.callback;
             mAutoPairingSessionsPerPeer.remove(peerId);
@@ -292,7 +295,7 @@ public final class WifiAwareAutoPairingManager {
      * @return True if the auto-pairing session was started successfully, false otherwise.
      */
     public boolean startAutoPairingAsPublisher(
-            int peerId, @NonNull AutoPairingCallback callback) {
+            int peerId, @NonNull AutoPairingCallback callback, byte[] peerSsi) {
         Log.i(TAG, "startAutoPairingAsPublisher for peerId: " + peerId);
         AutoPairingSession existingSession = mAutoPairingSessionsPerPeer.get(peerId);
         if (existingSession != null) {
@@ -306,6 +309,9 @@ public final class WifiAwareAutoPairingManager {
         AutoPairingSession session = new AutoPairingSession(true, null, callback);
         session.state = STATE_WAITING_FOR_BOOTSTRAPPING_RESULT;
         mAutoPairingSessionsPerPeer.put(peerId, session);
+        if (peerSsi != null) {
+            mMatchedSsiPerPeer.put(peerId, peerSsi);
+        }
         return true;
     }
 
@@ -338,7 +344,7 @@ public final class WifiAwareAutoPairingManager {
         int method = getBestMatchingBootstrappingMethod(peerId);
         if (method != 0) {
             session.state = STATE_WAITING_FOR_BOOTSTRAPPING_RESULT;
-            byte[] ssi = mSelfSsi;
+            byte[] ssi = mSelfSsi == null ? null : mSelfSsi.clone();
             callback.initiateBootStrappingSetupRequest(
                     clientId, sessionId, peerId, method, 0, null, ssi);
             return true;
@@ -382,6 +388,7 @@ public final class WifiAwareAutoPairingManager {
             endSession(peerId, "Failed to get WifiDialogManager");
             return false;
         }
+        String peerPairingAlias = getPairingAlias(mMatchedSsiPerPeer.get(peerId));
 
         if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
                 || method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY) {
@@ -391,12 +398,11 @@ public final class WifiAwareAutoPairingManager {
                     + ", pin: " + pin);
             session.state = STATE_WAITING_FOR_PAIRING_REQUEST;
             session.dialogHandle = dialogManager.createAwarePairingDisplayDialog(
-                    pin);
+                    pin, peerPairingAlias);
             session.dialogHandle.launchDialog();
             return true;
         } else if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
                 || method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD) {
-            String peerPairingAlias = getPairingAlias(mMatchedSsiPerPeer.get(peerId));
             Log.i(TAG, "Creating AwarePairingKeypadDialog for peerId: " + peerId);
             session.state = STATE_WAITING_FOR_PAIRING_RESULT;
             session.dialogHandle = dialogManager.createAwarePairingKeypadDialog(
@@ -483,9 +489,6 @@ public final class WifiAwareAutoPairingManager {
                             + STATE_WAITING_FOR_PAIRING_RESULT);
             return false;
         }
-        if (session.dialogHandle != null) {
-            session.dialogHandle.dismissDialog();
-        }
         if (success) {
             session.state = STATE_PAIRING_SUCCESS;
             endSession(peerId, "Pairing successful");
@@ -502,8 +505,13 @@ public final class WifiAwareAutoPairingManager {
         Log.i(TAG, "terminate");
         mMatchedConfigPerPeer.clear();
         mMatchedSsiPerPeer.clear();
-        mAutoPairingSessionsPerPeer.clear();
-        mEndedSessions.clear();
+        int[] peerIds = new int[mAutoPairingSessionsPerPeer.size()];
+        for (int i = 0; i < mAutoPairingSessionsPerPeer.size(); i++) {
+            peerIds[i] = mAutoPairingSessionsPerPeer.keyAt(i);
+        }
+        for (int peerId : peerIds) {
+            endSession(peerId, "Discovery session terminated");
+        }
         mSelfSsi = null;
         mSelfPairingAlias = null;
         mSelfPairingConfig = null;

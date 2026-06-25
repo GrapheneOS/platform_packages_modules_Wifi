@@ -1179,7 +1179,7 @@ public class WifiDialogManagerTest extends WifiBaseTest {
     @Test
     public void testAwarePairingDisplayDialog_launchAndDismiss() {
         DialogHandle dialogHandle = mDialogManager.createAwarePairingDisplayDialog(
-                "123456");
+                "123456", "peerAlias");
         launchDialogSynchronous(dialogHandle, mWifiThreadRunner);
         Intent intent = verifyStartActivityAsUser(1, mWifiContext);
         assertThat(intent.getAction()).isEqualTo(WifiManager.ACTION_LAUNCH_DIALOG);
@@ -1187,6 +1187,25 @@ public class WifiDialogManagerTest extends WifiBaseTest {
                        WifiManager.DIALOG_TYPE_UNKNOWN))
                 .isEqualTo(WifiManager.DIALOG_TYPE_AWARE_PAIRING_DISPLAY);
         assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_DISPLAY_PIN)).isEqualTo("123456");
+        assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS))
+                .isEqualTo("peerAlias");
+
+        dismissDialogSynchronous(dialogHandle, mWifiThreadRunner);
+        verifyDismissIntent(verifyStartActivityAsUser(2, mWifiContext));
+    }
+
+    @Test
+    public void testAwarePairingDisplayDialog_launchAndDismiss_nullPeerAlias() {
+        DialogHandle dialogHandle = mDialogManager.createAwarePairingDisplayDialog(
+                "123456", null);
+        launchDialogSynchronous(dialogHandle, mWifiThreadRunner);
+        Intent intent = verifyStartActivityAsUser(1, mWifiContext);
+        assertThat(intent.getAction()).isEqualTo(WifiManager.ACTION_LAUNCH_DIALOG);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_DIALOG_TYPE,
+                       WifiManager.DIALOG_TYPE_UNKNOWN))
+                .isEqualTo(WifiManager.DIALOG_TYPE_AWARE_PAIRING_DISPLAY);
+        assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_DISPLAY_PIN)).isEqualTo("123456");
+        assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS)).isNull();
 
         dismissDialogSynchronous(dialogHandle, mWifiThreadRunner);
         verifyDismissIntent(verifyStartActivityAsUser(2, mWifiContext));
