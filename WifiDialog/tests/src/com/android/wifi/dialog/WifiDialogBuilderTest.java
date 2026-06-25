@@ -25,21 +25,25 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.net.wifi.WifiContext;
 import android.net.wifi.aware.PeerHandle;
 import android.net.wifi.aware.WifiAwareManager;
 import android.text.SpannableStringBuilder;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -66,12 +70,31 @@ public class WifiDialogBuilderTest {
     @Mock AlertDialog.Builder mMockBuilder;
     @Mock AlertDialog mAlertDialog;
     @Mock Window mWindow;
+    @Mock TextView mInstructionsView;
+    @Mock View mBoxesContainer;
+    @Mock TextView mBox1;
+    @Mock TextView mBox2;
+    @Mock TextView mBox3;
+    @Mock TextView mBox4;
+    @Mock TextView mBox5;
+    @Mock TextView mBox6;
+    @Mock Button mPositiveButton;
+    @Mock TextView mPinView;
 
     private WifiDialogBuilder mBuilder;
 
     private final int mInfoId = 1001;
-    private final int mWpsPinId = 1002;
+    private final int mWifiAwarePinInputId = 1002;
     private final int mEnterPinSectionId = 1003;
+    private final int mPairingInstructionsId = 1004;
+    private final int mBoxesContainerId = 1005;
+    private final int mBox1Id = 1006;
+    private final int mBox2Id = 1007;
+    private final int mBox3Id = 1008;
+    private final int mBox4Id = 1009;
+    private final int mBox5Id = 1010;
+    private final int mBox6Id = 1011;
+    private final int mWifiAwareDisplayPinId = 1012;
 
     @Before
     public void setUp() throws Exception {
@@ -81,9 +104,20 @@ public class WifiDialogBuilderTest {
         when(mLayoutInflater.inflate(anyInt(), any())).thenReturn(mView);
         when(mLayoutInflater.inflate(anyInt(), any(), anyBoolean())).thenReturn(mView);
         when(mLayoutInflater.cloneInContext(any())).thenReturn(mLayoutInflater);
+
+        // Stub findViewById for views in layout
         when(mView.findViewById(eq(mInfoId))).thenReturn(mViewGroup);
-        when(mView.findViewById(eq(mWpsPinId))).thenReturn(mEditText);
+        when(mView.findViewById(eq(mWifiAwarePinInputId))).thenReturn(mEditText);
         when(mView.findViewById(eq(mEnterPinSectionId))).thenReturn(mView);
+        when(mView.findViewById(eq(mPairingInstructionsId))).thenReturn(mInstructionsView);
+        when(mView.findViewById(eq(mBoxesContainerId))).thenReturn(mBoxesContainer);
+        when(mView.findViewById(eq(mBox1Id))).thenReturn(mBox1);
+        when(mView.findViewById(eq(mBox2Id))).thenReturn(mBox2);
+        when(mView.findViewById(eq(mBox3Id))).thenReturn(mBox3);
+        when(mView.findViewById(eq(mBox4Id))).thenReturn(mBox4);
+        when(mView.findViewById(eq(mBox5Id))).thenReturn(mBox5);
+        when(mView.findViewById(eq(mBox6Id))).thenReturn(mBox6);
+        when(mView.findViewById(eq(mWifiAwareDisplayPinId))).thenReturn(mPinView);
         when(mView.findViewById(eq("name_id".hashCode()))).thenReturn(mock(TextView.class));
         when(mView.findViewById(eq("value_id".hashCode()))).thenReturn(mock(TextView.class));
 
@@ -95,11 +129,35 @@ public class WifiDialogBuilderTest {
             String name = invocation.getArgument(0);
             String type = invocation.getArgument(1);
             if ("info".equals(name)) return mInfoId;
-            if ("wifi_p2p_wps_pin".equals(name)) return mWpsPinId;
+            if ("wifi_aware_pin_input".equals(name)) return mWifiAwarePinInputId;
             if ("enter_pin_section".equals(name)) return mEnterPinSectionId;
+            if ("pairing_instructions".equals(name)) return mPairingInstructionsId;
+            if ("boxes_container".equals(name)) return mBoxesContainerId;
+            if ("box1".equals(name)) return mBox1Id;
+            if ("box2".equals(name)) return mBox2Id;
+            if ("box3".equals(name)) return mBox3Id;
+            if ("box4".equals(name)) return mBox4Id;
+            if ("box5".equals(name)) return mBox5Id;
+            if ("box6".equals(name)) return mBox6Id;
+            if ("wifi_aware_display_pin".equals(name)) return mWifiAwareDisplayPinId;
             return (name + "_" + type).hashCode();
         });
         when(mResources.getText(anyInt())).thenReturn("Wi-Fi Aware Pairing");
+        when(mContext.getResources()).thenReturn(mResources);
+        Configuration config = new Configuration();
+        config.orientation = Configuration.ORIENTATION_PORTRAIT;
+        when(mResources.getConfiguration()).thenReturn(config);
+
+        // Stub getString to return the resource name for verification
+        when(mResources.getString(anyInt())).thenAnswer(invocation -> {
+            int id = invocation.getArgument(0);
+            return "string_" + id;
+        });
+        when(mResources.getString(anyInt(), any())).thenAnswer(invocation -> {
+            int id = invocation.getArgument(0);
+            Object arg = invocation.getArgument(1);
+            return "string_" + id + "_" + arg;
+        });
 
         // Mock framework services
         when(mContext.getSystemServiceName(WifiAwareManager.class)).thenReturn(
@@ -114,6 +172,7 @@ public class WifiDialogBuilderTest {
         when(mMockBuilder.setOnCancelListener(any())).thenReturn(mMockBuilder);
         when(mMockBuilder.create()).thenReturn(mAlertDialog);
         when(mAlertDialog.getWindow()).thenReturn(mWindow);
+        when(mAlertDialog.getButton(anyInt())).thenReturn(mPositiveButton);
 
         // Instantiate WifiDialogBuilder as spy and stub getWifiAlertDialogBuilder
         mBuilder = spy(new WifiDialogBuilder(mContext, mWifiContext, mLayoutInflater, true));
@@ -122,12 +181,19 @@ public class WifiDialogBuilderTest {
 
     @Test
     public void testCreateAwarePairingKeypadDialog_Accept() throws Exception {
+        int stringId = "wifi_aware_keypad_pin_instructions_peer_string".hashCode();
+        when(mResources.getString(eq(stringId), any())).thenAnswer(invocation -> {
+            Object arg = invocation.getArgument(1);
+            return "Enter PIN on " + arg;
+        });
         when(mEditText.getText()).thenReturn(new SpannableStringBuilder("123456"));
+        when(mEditText.length()).thenReturn(6);
 
         AlertDialog dialog = mBuilder.createAwarePairingKeypadDialog(
                 1, 10, 20, 30, 1, "my_alias", "peer_alias");
 
         assertNotNull(dialog);
+        verify(mInstructionsView).setText("Enter PIN on peer_alias");
 
         // Capture positive button click listener
         ArgumentCaptor<DialogInterface.OnClickListener> listenerCaptor =
@@ -150,6 +216,9 @@ public class WifiDialogBuilderTest {
 
     @Test
     public void testCreateAwarePairingKeypadDialog_Decline() throws Exception {
+        when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
+        when(mEditText.length()).thenReturn(0);
+
         AlertDialog dialog = mBuilder.createAwarePairingKeypadDialog(
                 1, 10, 20, 30, 1, "my_alias", "peer_alias");
 
@@ -175,10 +244,87 @@ public class WifiDialogBuilderTest {
     }
 
     @Test
+    public void testCreateAwarePairingKeypadDialog_NoPeerAlias() throws Exception {
+        int stringId = "wifi_aware_keypad_pin_instructions_string".hashCode();
+        when(mResources.getString(eq(stringId))).thenReturn("Enter PIN");
+        when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
+        when(mEditText.length()).thenReturn(0);
+
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadDialog(
+                1, 10, 20, 30, 1, "my_alias", "");
+
+        assertNotNull(dialog);
+        verify(mInstructionsView).setText("Enter PIN");
+    }
+
+    @Test
+    public void testCreateAwarePairingKeypadDialog_TextWatcher() throws Exception {
+        when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
+        when(mEditText.length()).thenReturn(0);
+
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadDialog(
+                1, 10, 20, 30, 1, "my_alias", "peer_alias");
+
+        assertNotNull(dialog);
+
+        // Capture TextWatcher
+        ArgumentCaptor<TextWatcher> textWatcherCaptor =
+                ArgumentCaptor.forClass(TextWatcher.class);
+        verify(mEditText).addTextChangedListener(textWatcherCaptor.capture());
+        TextWatcher textWatcher = textWatcherCaptor.getValue();
+
+        // Capture positive button from dialog show listener
+        ArgumentCaptor<DialogInterface.OnShowListener> showListenerCaptor =
+                ArgumentCaptor.forClass(DialogInterface.OnShowListener.class);
+        verify(mAlertDialog).setOnShowListener(showListenerCaptor.capture());
+
+        // Trigger show to initialize positive button
+        showListenerCaptor.getValue().onShow(mAlertDialog);
+
+        // Verify initial state of positive button (disabled because length is 0)
+        verify(mPositiveButton).setEnabled(false);
+
+        // Simulate typing 3 characters
+        SpannableStringBuilder ssb = new SpannableStringBuilder("123");
+        textWatcher.afterTextChanged(ssb);
+
+        // Verify boxes updated
+        verify(mBox1).setText("1");
+        verify(mBox2).setText("2");
+        verify(mBox3).setText("3");
+        verify(mBox4).setText("");
+        verify(mBox5).setText("");
+        verify(mBox6).setText("");
+
+        // Verify positive button still disabled
+        verify(mPositiveButton, times(2)).setEnabled(false);
+
+        // Simulate typing 6 characters
+        ssb = new SpannableStringBuilder("123456");
+        textWatcher.afterTextChanged(ssb);
+
+        // Verify boxes updated
+        verify(mBox4).setText("4");
+        verify(mBox5).setText("5");
+        verify(mBox6).setText("6");
+
+        // Verify positive button enabled
+        verify(mPositiveButton).setEnabled(true);
+    }
+
+    @Test
     public void testCreateAwarePairingDisplayDialog() throws Exception {
+        int titleId = "wifi_aware_pairing_title_string".hashCode();
+        int instId = "wifi_aware_display_pin_instructions_string".hashCode();
+        when(mResources.getString(eq(titleId))).thenReturn("Title");
+        when(mResources.getString(eq(instId))).thenReturn("Instructions");
+
         AlertDialog dialog = mBuilder.createAwarePairingDisplayDialog(1, "123456");
 
         assertNotNull(dialog);
+        verify(mInstructionsView).setText("Instructions");
+        verify(mPinView).setText("123456");
+        verify(mMockBuilder).setTitle("Title");
         verify(mMockBuilder).setView(mView);
         verify(mMockBuilder).create();
     }

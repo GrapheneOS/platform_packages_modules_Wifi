@@ -45,6 +45,7 @@ import android.content.pm.PackageManager;
 import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.ScanResult;
+import android.net.wifi.WifiContext;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.aware.AwareDataPathRequest;
 import android.net.wifi.aware.AwarePairingConfig;
@@ -117,7 +118,7 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
     private Bundle mExtras = new Bundle();
 
     @Mock
-    private Context mContextMock;
+    private WifiContext mContextMock;
     @Mock
     private HandlerThread mHandlerThreadMock;
     @Mock
@@ -150,7 +151,7 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
     private class WifiAwareServiceImplSpy extends WifiAwareServiceImpl {
         public int fakeUid;
 
-        WifiAwareServiceImplSpy(Context context) {
+        WifiAwareServiceImplSpy(WifiContext context) {
             super(context);
         }
 
@@ -1318,6 +1319,8 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
 
         mDut.initiateNanPairingSetupRequestInternal(clientId, sessionId, peerId, password, alias,
                 Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
+        verify(mContextMock).getWifiDialogApkPkgName();
+        verify(mWifiPermissionsUtil).checkPackage(anyInt(), anyString());
         verify(mAwareStateManagerMock).initiateNanPairingSetupRequest(clientId, sessionId, peerId,
                 password, alias, Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);
     }

@@ -2367,7 +2367,6 @@ public class InformationElementUtil {
                         parseWpaOneElement(ie, unknownAkmMap);
                     }
                     if (isWpsElement(ie)) {
-                        // TODO(b/62134557): parse WPS IE to provide finer granularity information.
                         isWPS = true;
                     }
                     if (isOweSupported && isOweElement(ie)) {

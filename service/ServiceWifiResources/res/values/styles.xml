@@ -135,4 +135,7 @@
         <item name="android:textSize">14sp</item>
         <item name="android:textColor">@android:color/secondary_text_light</item>
     </style>
+
+    <style name="wifi_aware_pairing_display_dialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
+    <style name="wifi_aware_pairing_keypad_dialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
 </resources>
