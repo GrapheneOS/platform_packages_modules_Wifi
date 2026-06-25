@@ -364,7 +364,6 @@ public class WifiManager {
     /**
      * Reason code if local-only network request rejected by the user.
      */
-    @FlaggedApi(Flags.FLAG_LOCAL_ONLY_CONNECTION_OPTIMIZATION)
     public static final int STATUS_LOCAL_ONLY_CONNECTION_FAILURE_USER_REJECT = 6;
 
     @Hide
