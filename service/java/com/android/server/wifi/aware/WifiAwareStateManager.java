@@ -5146,7 +5146,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             WifiAwareDiscoverySessionState session = new WifiAwareDiscoverySessionState(
                     mWifiAwareNativeApi, sessionId, pubSubId, callback, isPublish, isRangingEnabled,
                     SystemClock.elapsedRealtime(), enableInstantMode, instantModeBand,
-                    isSuspendable, pairingConfig, mAwareMetrics, clientId);
+                    isSuspendable, pairingConfig, mAwareMetrics, clientId,
+                    new WifiAwareAutoPairingManager());
             session.setFrameworkOffloadedPairingEnabled(isFrameworkOffloadedPairingEnabled);
             session.setSelfServiceSpecificInfo(selfServiceSpecificInfo);
             session.enableVerboseLogging(mVerboseLoggingEnabled);

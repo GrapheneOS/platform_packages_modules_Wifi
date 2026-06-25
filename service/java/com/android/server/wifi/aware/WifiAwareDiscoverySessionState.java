@@ -43,6 +43,7 @@ import android.net.wifi.aware.WifiAwareManager;
 import android.net.wifi.aware.WifiAwareNetworkInfo;
 import android.net.wifi.rtt.RangingResult;
 import android.net.wifi.util.HexEncoding;
+import android.os.Message;
 import android.os.RemoteException;
 import android.os.SystemClock;
 import android.util.ArraySet;
@@ -60,6 +61,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Manages the state of a single Aware discovery session (publish or subscribe).
@@ -91,6 +93,7 @@ public class WifiAwareDiscoverySessionState {
     private byte[] mSelfServiceSpecificInfo;
     private boolean mIsSuspendable;
     private boolean mIsSuspended;
+    private WifiAwareAutoPairingManager mAutoPairingManager;
     private final HashSet<String> mPairedPeers = new HashSet<>();
     private final SparseArray<ArraySet<Integer>> mNdpIdByPeerId = new SparseArray<>();
     private final SparseIntArray mInfoPerPeerId = new SparseIntArray();
@@ -117,11 +120,21 @@ public class WifiAwareDiscoverySessionState {
 
     private final SparseArray<PeerInfo> mPeerInfoByRequestorInstanceId = new SparseArray<>();
 
-    public WifiAwareDiscoverySessionState(WifiAwareNativeApi wifiAwareNativeApi, int sessionId,
-            byte pubSubId, IWifiAwareDiscoverySessionCallback callback, boolean isPublishSession,
-            boolean isRangingEnabled, long creationTime, boolean instantModeEnabled,
-            int instantModeBand, boolean isSuspendable,
-            AwarePairingConfig pairingConfig, WifiAwareMetrics wifiAwareMetrics, int clientId) {
+    public WifiAwareDiscoverySessionState(
+            WifiAwareNativeApi wifiAwareNativeApi,
+            int sessionId,
+            byte pubSubId,
+            IWifiAwareDiscoverySessionCallback callback,
+            boolean isPublishSession,
+            boolean isRangingEnabled,
+            long creationTime,
+            boolean instantModeEnabled,
+            int instantModeBand,
+            boolean isSuspendable,
+            AwarePairingConfig pairingConfig,
+            WifiAwareMetrics wifiAwareMetrics,
+            int clientId,
+            WifiAwareAutoPairingManager autoPairingManager) {
         mWifiAwareNativeApi = wifiAwareNativeApi;
         mSessionId = sessionId;
         mPubSubId = pubSubId;
@@ -136,6 +149,10 @@ public class WifiAwareDiscoverySessionState {
         mPairingConfig = pairingConfig;
         mWifiAwareMetrics = wifiAwareMetrics;
         mClientId = clientId;
+        mAutoPairingManager = autoPairingManager;
+        if (pairingConfig != null && mAutoPairingManager != null) {
+            mAutoPairingManager.setPairingConfig(pairingConfig);
+        }
     }
 
     /**
@@ -194,6 +211,9 @@ public class WifiAwareDiscoverySessionState {
 
     public void setFrameworkOffloadedPairingEnabled(boolean enabled) {
         mIsFrameworkOffloadedPairingEnabled = enabled;
+        if (!enabled && mAutoPairingManager != null) {
+            mAutoPairingManager.terminate();
+        }
     }
 
     public byte[] getSelfServiceSpecificInfo() {
@@ -202,6 +222,31 @@ public class WifiAwareDiscoverySessionState {
 
     public void setSelfServiceSpecificInfo(byte[] serviceSpecificInfo) {
         mSelfServiceSpecificInfo = serviceSpecificInfo;
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.setServiceSpecificInfo(serviceSpecificInfo);
+        }
+    }
+
+    public void setPairingConfig(AwarePairingConfig config) {
+        mPairingConfig = config;
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.setPairingConfig(config);
+        }
+    }
+
+    public void startAutoPairingAsPublisher(
+            int peerId, WifiAwareAutoPairingManager.AutoPairingCallback callback) {
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.startAutoPairingAsPublisher(peerId, callback);
+        }
+    }
+
+    public void startAutoPairingAsSubscriber(
+            int peerId, Message msg, WifiAwareAutoPairingManager.AutoPairingCallback callback) {
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.startAutoPairingAsSubscriber(
+                    mClientId, mSessionId, peerId, msg, callback);
+        }
     }
 
     /**
@@ -316,6 +361,9 @@ public class WifiAwareDiscoverySessionState {
         mCallback = null;
         mNdpIdByPeerId.clear();
         mInitNdiPerNdpId.clear();
+        if (mAutoPairingManager != null) {
+            mAutoPairingManager.terminate();
+        }
 
         if (mIsPublishSession) {
             mWifiAwareNativeApi.stopPublish((short) 0, mPubSubId);
@@ -362,7 +410,7 @@ public class WifiAwareDiscoverySessionState {
                 Log.w(TAG, "updatePublish onSessionConfigFail(): RemoteException (FYI): " + e);
             }
         } else {
-            mPairingConfig = config.getPairingConfig();
+            setPairingConfig(config.getPairingConfig());
         }
 
         return success;
@@ -395,7 +443,7 @@ public class WifiAwareDiscoverySessionState {
                 Log.w(TAG, "updateSubscribe onSessionConfigFail(): RemoteException (FYI): " + e);
             }
         } else {
-            mPairingConfig = config.getPairingConfig();
+            setPairingConfig(config.getPairingConfig());
         }
 
         return success;
@@ -542,10 +590,14 @@ public class WifiAwareDiscoverySessionState {
             if (requestType == NAN_PAIRING_REQUEST_TYPE_VERIFICATION) {
                 return false;
             }
-            try {
-                mCallback.onPairingSetupConfirmed(peerId, false, null);
-            } catch (RemoteException e) {
-                Log.e(TAG, "initiatePairing: RemoteException=" + e);
+            if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+                mAutoPairingManager.onPairingConfirmReceived(peerId, false);
+            } else {
+                try {
+                    mCallback.onPairingSetupConfirmed(peerId, false, null);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "initiatePairing: RemoteException=" + e);
+                }
             }
             return false;
         }
@@ -558,10 +610,14 @@ public class WifiAwareDiscoverySessionState {
             if (requestType == NAN_PAIRING_REQUEST_TYPE_VERIFICATION) {
                 return false;
             }
-            try {
-                mCallback.onPairingSetupConfirmed(peerId, false, null);
-            } catch (RemoteException e) {
-                Log.e(TAG, "initiatePairing: RemoteException=" + e);
+            if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+                mAutoPairingManager.onPairingConfirmReceived(peerId, false);
+            } else {
+                try {
+                    mCallback.onPairingSetupConfirmed(peerId, false, null);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "initiatePairing: RemoteException=" + e);
+                }
             }
             return false;
         }
@@ -596,10 +652,14 @@ public class WifiAwareDiscoverySessionState {
             if (requestType == NAN_PAIRING_REQUEST_TYPE_VERIFICATION) {
                 return false;
             }
-            try {
-                mCallback.onPairingSetupConfirmed(peerId, false, null);
-            } catch (RemoteException e) {
-                Log.e(TAG, "respondToPairingRequest: RemoteException=" + e);
+            if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+                mAutoPairingManager.onPairingConfirmReceived(peerId, false);
+            } else {
+                try {
+                    mCallback.onPairingSetupConfirmed(peerId, false, null);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "respondToPairingRequest: RemoteException=" + e);
+                }
             }
             return false;
         }
@@ -611,10 +671,14 @@ public class WifiAwareDiscoverySessionState {
             if (requestType == NAN_PAIRING_REQUEST_TYPE_VERIFICATION) {
                 return false;
             }
-            try {
-                mCallback.onPairingSetupConfirmed(peerId, false, null);
-            } catch (RemoteException e) {
-                Log.e(TAG, "respondToPairingRequest: RemoteException=" + e);
+            if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+                mAutoPairingManager.onPairingConfirmReceived(peerId, false);
+            } else {
+                try {
+                    mCallback.onPairingSetupConfirmed(peerId, false, null);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "respondToPairingRequest: RemoteException=" + e);
+                }
             }
             return false;
         }
@@ -640,10 +704,15 @@ public class WifiAwareDiscoverySessionState {
         if (peerInfo == null) {
             Log.e(TAG, "initiateBootstrapping: attempting to send pairing request to an address"
                     + " which didn't match/contact us");
-            try {
-                mCallback.onBootstrappingVerificationConfirmed(peerId, false, method, null);
-            } catch (RemoteException e) {
-                Log.e(TAG, "initiateBootstrapping: RemoteException=" + e);
+            if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+                mAutoPairingManager.onBootStrappingConfirmReceived(
+                        mClientId, mSessionId, peerId, false, method);
+            } else {
+                try {
+                    mCallback.onBootstrappingVerificationConfirmed(peerId, false, method, null);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "initiateBootstrapping: RemoteException=" + e);
+                }
             }
             return false;
         }
@@ -651,10 +720,15 @@ public class WifiAwareDiscoverySessionState {
         boolean success = mWifiAwareNativeApi.initiateBootstrapping(transactionId,
                 peerInfo.mInstanceId, peerInfo.mMac, method, cookie, mPubSubId, isComeBack, ssi);
         if (!success) {
-            try {
-                mCallback.onBootstrappingVerificationConfirmed(peerId, false, method, null);
-            } catch (RemoteException e) {
-                Log.e(TAG, "initiateBootstrapping: RemoteException=" + e);
+            if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+                mAutoPairingManager.onBootStrappingConfirmReceived(
+                        mClientId, mSessionId, peerId, false, method);
+            } else {
+                try {
+                    mCallback.onBootstrappingVerificationConfirmed(peerId, false, method, null);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "initiateBootstrapping: RemoteException=" + e);
+                }
             }
             return false;
         }
@@ -825,6 +899,9 @@ public class WifiAwareDiscoverySessionState {
             AwarePairingConfig pairingConfig, @NonNull List<OuiKeyedData> vendorDataList,
             WifiInfo wifiInfo) {
         int peerId = getPeerIdOrAddIfNew(requestorInstanceId, peerMac, rangingIndication, wifiInfo);
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.onMatch(peerId, pairingConfig, serviceSpecificInfo);
+        }
         OuiKeyedData[] vendorDataArray = null;
         if (!vendorDataList.isEmpty()) {
             vendorDataArray = new OuiKeyedData[vendorDataList.size()];
@@ -875,6 +952,9 @@ public class WifiAwareDiscoverySessionState {
         }
         mPairedPeers.remove(HexEncoding.encodeToString(peerInfo.mMac));
         mInfoPerPeerId.delete(peerId);
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.onMatchExpired(peerId);
+        }
 
         try {
             mCallback.onMatchExpired(peerId);
@@ -913,10 +993,15 @@ public class WifiAwareDiscoverySessionState {
             Log.e(TAG, "Could not find Peer Handle for the pairing request");
             return;
         }
-        try {
-            mCallback.onPairingSetupRequestReceived(peerHandle.peerId, pairingId);
-        } catch (RemoteException e) {
-            Log.w(TAG, "onPairingRequestReceived: RemoteException (FYI): " + e);
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.onPairingRequestReceived(
+                    mClientId, mSessionId, peerHandle.peerId, pairingId);
+        } else {
+            try {
+                mCallback.onPairingSetupRequestReceived(peerHandle.peerId, pairingId);
+            } catch (RemoteException e) {
+                Log.w(TAG, "onPairingRequestReceived: RemoteException (FYI): " + e);
+            }
         }
     }
 
@@ -925,19 +1010,24 @@ public class WifiAwareDiscoverySessionState {
      */
     public void onPairingConfirmReceived(int peerId, boolean accept, String alias,
             int requestType) {
-        try {
-            if (requestType == NAN_PAIRING_REQUEST_TYPE_SETUP) {
-                mCallback.onPairingSetupConfirmed(peerId, accept, alias);
-            } else {
-                mCallback.onPairingVerificationConfirmed(peerId, accept, alias);
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.onPairingConfirmReceived(peerId, accept);
+        } else {
+            try {
+                if (requestType == NAN_PAIRING_REQUEST_TYPE_SETUP) {
+                    mCallback.onPairingSetupConfirmed(peerId, accept, alias);
+                } else {
+                    mCallback.onPairingVerificationConfirmed(peerId, accept, alias);
+                }
+            } catch (RemoteException e) {
+                Log.w(TAG, "onPairingConfirmReceived: RemoteException (FYI): " + e);
             }
-        } catch (RemoteException e) {
-            Log.w(TAG, "onPairingConfirmReceived: RemoteException (FYI): " + e);
         }
         PeerInfo peerInfo = getPeerInfo(peerId);
         if (accept) {
             mPairedPeers.add(HexEncoding.encodeToString(peerInfo.mMac));
         }
+
     }
 
     /**
@@ -967,10 +1057,15 @@ public class WifiAwareDiscoverySessionState {
      * Event that receive the bootstrapping request finished
      */
     public void onBootStrappingConfirmReceived(int peerId, boolean accept, int method) {
-        try {
-            mCallback.onBootstrappingVerificationConfirmed(peerId, accept, method, null);
-        } catch (RemoteException e) {
-            Log.w(TAG, "onBootStrappingConfirmReceived: RemoteException (FYI): " + e);
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.onBootStrappingConfirmReceived(
+                    mClientId, mSessionId, peerId, accept, method);
+        } else {
+            try {
+                mCallback.onBootstrappingVerificationConfirmed(peerId, accept, method, null);
+            } catch (RemoteException e) {
+                Log.w(TAG, "onBootStrappingConfirmReceived: RemoteException (FYI): " + e);
+            }
         }
     }
 
@@ -979,11 +1074,16 @@ public class WifiAwareDiscoverySessionState {
      */
     public void onBootstrappingResponseConfirmed(int peerId, int method,
             byte[] serviceSpecificInfo) {
-        try {
-            mCallback.onBootstrappingVerificationConfirmed(peerId, true,
-                    getMatchedBootstrappingMethod(method), serviceSpecificInfo);
-        } catch (RemoteException e) {
-            Log.w(TAG, "onBootstrappingResponseConfirmed: RemoteException (FYI): " + e);
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            // Explicitly no-op. No need to handle this event as onBootStrappingConfirmReceived
+            // will be called instead.
+        } else {
+            try {
+                mCallback.onBootstrappingVerificationConfirmed(peerId, true,
+                        getMatchedBootstrappingMethod(method), serviceSpecificInfo);
+            } catch (RemoteException e) {
+                Log.w(TAG, "onBootstrappingResponseConfirmed: RemoteException (FYI): " + e);
+            }
         }
     }
 
@@ -1149,5 +1249,8 @@ public class WifiAwareDiscoverySessionState {
         pw.println("  mIsPublishSession: " + mIsPublishSession);
         pw.println("  mPubSubId: " + mPubSubId);
         pw.println("  mPeerInfoByRequestorInstanceId: [" + mPeerInfoByRequestorInstanceId + "]");
+        if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
+            mAutoPairingManager.dump(fd, pw, args);
+        }
     }
 }
