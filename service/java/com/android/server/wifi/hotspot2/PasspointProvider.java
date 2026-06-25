@@ -585,6 +585,14 @@ public class PasspointProvider {
                             ? mWifiCarrierInfoManager.getMatchingSubId(carrierId)
                             : mConfig.getSubscriptionId();
         }
+        if (wifiConfig.subscriptionId != mConfig.getSubscriptionId()) {
+            // Update the cached unique ID (which is used as the profile key) when the
+            // subscription ID is dynamically resolved. This ensures that the profile key
+            // matches during network selection.
+            PasspointConfiguration copy = new PasspointConfiguration(mConfig);
+            copy.setSubscriptionId(wifiConfig.subscriptionId);
+            wifiConfig.setPasspointUniqueId(copy.getUniqueId());
+        }
 
         wifiConfig.carrierMerged = mConfig.isCarrierMerged();
         wifiConfig.oemPaid = mConfig.isOemPaid();

@@ -34,6 +34,7 @@ import android.net.wifi.hotspot2.PasspointConfiguration;
 import android.net.wifi.hotspot2.pps.Credential;
 import android.net.wifi.hotspot2.pps.HomeSp;
 import android.net.wifi.hotspot2.pps.UpdateParameter;
+import android.telephony.SubscriptionManager;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.Pair;
@@ -1334,6 +1335,32 @@ public class PasspointProviderTest extends WifiBaseTest {
         config.setOemPrivate(true);
         mProvider = createProvider(config);
         assertTrue(mProvider.getWifiConfig().oemPrivate);
+    }
+
+    @Test
+    public void getWifiConfigUpdatesProfileKeyWhenSubIdResolved() throws Exception {
+        PasspointConfiguration config = generateTestPasspointConfiguration(
+                CredentialType.SIM, false);
+        config.setCarrierId(VALID_CARRIER_ID);
+        config.setSubscriptionId(SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+
+        when(mWifiCarrierInfoManager.getMatchingSubId(eq(VALID_CARRIER_ID)))
+                .thenReturn(VALID_SUBSCRIPTION_ID);
+
+        mProvider = createProvider(config);
+
+        String expectedUniqueIdBefore = config.getUniqueId();
+        assertTrue(expectedUniqueIdBefore.contains(
+                "_" + SubscriptionManager.INVALID_SUBSCRIPTION_ID + "_"));
+
+        WifiConfiguration wifiConfig = mProvider.getWifiConfig();
+
+        assertEquals(VALID_SUBSCRIPTION_ID, wifiConfig.subscriptionId);
+
+        String expectedUniqueIdAfter = expectedUniqueIdBefore.replace(
+                "_" + SubscriptionManager.INVALID_SUBSCRIPTION_ID + "_",
+                "_" + VALID_SUBSCRIPTION_ID + "_");
+        assertEquals(expectedUniqueIdAfter, wifiConfig.getProfileKey());
     }
 
     /**
