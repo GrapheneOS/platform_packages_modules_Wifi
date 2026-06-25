@@ -604,3 +604,10 @@ flag {
     description: "Enable the new ML scorer with new models."
     bug: "422499598"
 }
+
+flag {
+    name: "suppress_scans_during_low_latency_d2d"
+    namespace: "wifi"
+    description: "Suppress externally triggered scans during low latency D2D connections"
+    bug: "475660638"
+}

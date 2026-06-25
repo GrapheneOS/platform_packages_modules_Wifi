@@ -48,6 +48,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.scanner.WifiScannerInternal;
 import com.android.server.wifi.util.WifiPermissionsUtil;
+import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.util.ArrayList;
@@ -511,6 +512,30 @@ public class ScanRequestProxy {
     }
 
     /**
+     * Check whether the requested scan should be suppressed due to an active low-latency
+     * D2D session.
+     *
+     * @param callingUid The uid initiating the wifi scan.
+     * @param isEmergencyScan Whether the requested scan is an emergency scan.
+     * @return true if the scan should be suppressed, false otherwise.
+     */
+    public boolean shouldSuppressScanDueToLowLatencyD2d(int callingUid, boolean isEmergencyScan) {
+        if (!Flags.suppressScansDuringLowLatencyD2d() || !mContext.getResources().getBoolean(
+                R.bool.config_wifiSuppressScansDuringLowLatencyD2d)) {
+            // Feature is disabled by the feature flag or overlay.
+            return false;
+        }
+        boolean isSettingsOrSetupWizard =
+                mWifiPermissionsUtil.checkNetworkSettingsPermission(callingUid)
+                        || mWifiPermissionsUtil.checkNetworkSetupWizardPermission(callingUid);
+        if (isSettingsOrSetupWizard || isEmergencyScan) {
+            // Scan is exempt from D2D suppression.
+            return false;
+        }
+        return mWifiInjector.getWifiLockManager().isLowLatencyModeActivatedByD2dExemptedApp();
+    }
+
+    /**
      * Initiate a wifi scan.
      *
      * @param callingUid The uid initiating the wifi scan. Blame will be given to this uid.
@@ -519,6 +544,12 @@ public class ScanRequestProxy {
     public boolean startScan(int callingUid, String packageName) {
         if (!mScanningEnabled || !retrieveWifiScannerIfNecessary()) {
             Log.e(TAG, "Failed to retrieve wifiscanner");
+            sendScanResultFailureBroadcastToPackage(packageName);
+            return false;
+        }
+        // Emergency scans are not requested through this path.
+        if (shouldSuppressScanDueToLowLatencyD2d(callingUid, false /* isEmergencyScan */)) {
+            Log.i(TAG, "Scan request from " + packageName + " suppressed due to low latency D2D");
             sendScanResultFailureBroadcastToPackage(packageName);
             return false;
         }

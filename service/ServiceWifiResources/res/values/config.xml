@@ -1515,4 +1515,8 @@
          ensures the shared configuration is preferred (i.e. overrides the existing network with
          the shared settings). -->
     <bool translatable="false" name="config_wifiAlwaysPreferSharedMechanism">false</bool>
+
+    <!-- Boolean indicating whether to suppress externally triggered scans when
+         a low latency D2D connection is active. -->
+    <bool translatable="false" name="config_wifiSuppressScansDuringLowLatencyD2d">true</bool>
 </resources>
