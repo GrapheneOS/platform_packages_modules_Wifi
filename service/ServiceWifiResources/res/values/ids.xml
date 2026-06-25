@@ -16,4 +16,14 @@
 
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <item name="wifi_suggestion_dialog_positive_button" type="id" />
+    <item name="pairing_instructions" type="id" />
+    <item name="wifi_aware_display_pin" type="id" />
+    <item name="boxes_container" type="id" />
+    <item name="box1" type="id" />
+    <item name="box2" type="id" />
+    <item name="box3" type="id" />
+    <item name="box4" type="id" />
+    <item name="box5" type="id" />
+    <item name="box6" type="id" />
+    <item name="wifi_aware_pin_input" type="id" />
 </resources>

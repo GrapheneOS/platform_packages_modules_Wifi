@@ -30,6 +30,7 @@ import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
+import android.net.wifi.WifiContext;
 import android.net.wifi.WifiManager;
 import android.net.wifi.aware.AwareDataPathRequest;
 import android.net.wifi.aware.AwarePairingConfig;
@@ -103,11 +104,11 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
             new SparseArray<>();
     private int mNextClientId = 1;
     private final SparseIntArray mUidByClientId = new SparseIntArray();
-    private final Context mContext;
+    private final WifiContext mContext;
     private final BuildProperties mBuildProperties;
     private final FrameworkFacade mFrameworkFacade;
 
-    public WifiAwareServiceImpl(Context context) {
+    public WifiAwareServiceImpl(WifiContext context) {
         mContext = context;
         mBuildProperties = new SystemBuildProperties();
         mFrameworkFacade = new FrameworkFacade();
@@ -792,6 +793,12 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
     public void initiateNanPairingSetupRequestInternal(int clientId, int sessionId, int peerId,
             String password, String pairingDeviceAlias, int cipherSuite) {
         int uid = getMockableCallingUid();
+        try {
+            mWifiPermissionsUtil.checkPackage(uid, mContext.getWifiDialogApkPkgName());
+        } catch (SecurityException e) {
+            Log.e(TAG, "initiateNanPairingSetupRequestInternal: " + e.getMessage());
+            return;
+        }
         if (mVerboseLoggingEnabled) {
             Log.v(TAG,
                     "initiateNanPairingSetupRequestInternal: sessionId=" + sessionId + ", uid="

@@ -37,7 +37,7 @@ public final class WifiAwareService extends SystemService {
 
     public WifiAwareService(Context contextBase) {
         super(new WifiContext(contextBase));
-        mImpl = new WifiAwareServiceImpl(getContext());
+        mImpl = new WifiAwareServiceImpl((WifiContext) getContext());
     }
 
     @Override
