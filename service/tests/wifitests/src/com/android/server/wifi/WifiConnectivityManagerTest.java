@@ -5082,7 +5082,8 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
                 WifiConfiguration.NetworkSelectionStatus.NETWORK_SELECTION_TEMPORARY_DISABLED);
         List<Integer> mockNetworkIds = new ArrayList<>();
         mockNetworkIds.add(disabledConfig.networkId);
-        when(mWifiBlocklistMonitor.tryEnablingBlockedBssids(any())).thenReturn(mockNetworkIds);
+        when(mWifiBlocklistMonitor.tryEnablingBlockedBssids(any(), any()))
+                .thenReturn(mockNetworkIds);
         when(mWifiConfigManager.getConfiguredNetwork(disabledConfig.networkId)).thenReturn(
                 disabledConfig);
 
@@ -5094,7 +5095,7 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
         mLooper.dispatchAll();
         inOrder.verify(mWifiBlocklistMonitor).clearBssidBlocklistForReason(
                 eq(WifiBlocklistMonitor.REASON_FRAMEWORK_DISCONNECT_FAST_RECONNECT));
-        inOrder.verify(mWifiBlocklistMonitor).tryEnablingBlockedBssids(any());
+        inOrder.verify(mWifiBlocklistMonitor).tryEnablingBlockedBssids(any(), any());
         inOrder.verify(mWifiConfigManager).updateNetworkSelectionStatus(disabledConfig.networkId,
                 WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE);
         inOrder.verify(mWifiBlocklistMonitor)
@@ -5113,7 +5114,8 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
                 WifiConfiguration.NetworkSelectionStatus.NETWORK_SELECTION_PERMANENTLY_DISABLED);
         List<Integer> mockNetworkIds = new ArrayList<>();
         mockNetworkIds.add(disabledConfig.networkId);
-        when(mWifiBlocklistMonitor.tryEnablingBlockedBssids(any())).thenReturn(mockNetworkIds);
+        when(mWifiBlocklistMonitor.tryEnablingBlockedBssids(any(), any()))
+                .thenReturn(mockNetworkIds);
         when(mWifiConfigManager.getConfiguredNetwork(disabledConfig.networkId)).thenReturn(
                 disabledConfig);
 
@@ -5123,7 +5125,7 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
                 .updateAndGetBssidBlocklistForSsids(anySet(), anySet());
         mWifiConnectivityManager.forceConnectivityScan(WIFI_WORK_SOURCE);
         mLooper.dispatchAll();
-        inOrder.verify(mWifiBlocklistMonitor).tryEnablingBlockedBssids(any());
+        inOrder.verify(mWifiBlocklistMonitor).tryEnablingBlockedBssids(any(), any());
         inOrder.verify(mWifiConfigManager, never()).updateNetworkSelectionStatus(
                 disabledConfig.networkId,
                 WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE);

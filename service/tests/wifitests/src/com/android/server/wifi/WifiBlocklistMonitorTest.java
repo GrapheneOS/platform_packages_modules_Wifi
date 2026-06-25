@@ -74,7 +74,7 @@ public class WifiBlocklistMonitorTest extends WifiBaseTest {
     private static final long TEST_ELAPSED_UPDATE_NETWORK_SELECTION_TIME_MILLIS = 29457631;
     private static final int TEST_GOOD_RSSI = -50;
     private static final int TEST_SUFFICIENT_RSSI = -67;
-    private static final int MIN_RSSI_DIFF_TO_UNBLOCK_BSSID = 5;
+    private static final int MIN_RSSI_DIFF_TO_UNBLOCK_BSSID = 10;
     private static final int TEST_FRAMEWORK_BLOCK_REASON =
             WifiBlocklistMonitor.REASON_FRAMEWORK_DISCONNECT_MBO_OCE;
     private static final int TEST_L2_FAILURE = WifiBlocklistMonitor.REASON_ASSOCIATION_REJECTION;
@@ -1323,6 +1323,10 @@ public class WifiBlocklistMonitorTest extends WifiBaseTest {
     }
 
     private List<Integer> simulateRssiUpdate(String bssid, int rssi) {
+        return simulateRssiUpdate(bssid, rssi, Collections.emptySet());
+    }
+
+    private List<Integer> simulateRssiUpdate(String bssid, int rssi, Set<String> connectedBssids) {
         ScanDetail scanDetail = mock(ScanDetail.class);
         ScanResult scanResult = mock(ScanResult.class);
         scanResult.BSSID = bssid;
@@ -1330,7 +1334,7 @@ public class WifiBlocklistMonitorTest extends WifiBaseTest {
         when(scanDetail.getScanResult()).thenReturn(scanResult);
         List<ScanDetail> scanDetails = new ArrayList<>();
         scanDetails.add(scanDetail);
-        return mWifiBlocklistMonitor.tryEnablingBlockedBssids(scanDetails);
+        return mWifiBlocklistMonitor.tryEnablingBlockedBssids(scanDetails, connectedBssids);
     }
 
     /**
@@ -1415,6 +1419,47 @@ public class WifiBlocklistMonitorTest extends WifiBaseTest {
         assertTrue(mWifiBlocklistMonitor.updateAndGetBssidBlocklist().contains(TEST_BSSID_1));
 
         List<Integer> enabledNetworks = simulateRssiUpdate(TEST_BSSID_1, TEST_SUFFICIENT_RSSI);
+        assertTrue(enabledNetworks.isEmpty());
+        assertTrue(mWifiBlocklistMonitor.updateAndGetBssidBlocklist().contains(TEST_BSSID_1));
+    }
+
+    /**
+     * Verify that a connected BSSID is not removed from the blocklist even if RSSI improves.
+     */
+    @Test
+    public void testDoNotUnblockConnectedBssid() {
+        WifiConfiguration config = WifiConfigurationTestUtil.createPskNetwork(TEST_SSID_1);
+        when(mClock.getWallClockMillis()).thenReturn(0L);
+        // verify TEST_BSSID_1 is blocked
+        mWifiBlocklistMonitor.handleBssidConnectionFailure(
+                TEST_BSSID_1, config, WifiBlocklistMonitor.REASON_EAP_FAILURE,
+                TEST_SUFFICIENT_RSSI - MIN_RSSI_DIFF_TO_UNBLOCK_BSSID);
+        assertTrue(mWifiBlocklistMonitor.updateAndGetBssidBlocklist().contains(TEST_BSSID_1));
+
+        // verify TEST_BSSID_1 is NOT removed from the blocklist if it is connected
+        Set<String> connectedBssids = new ArraySet<>();
+        connectedBssids.add(TEST_BSSID_1);
+        List<Integer> enabledNetworks = simulateRssiUpdate(TEST_BSSID_1, TEST_SUFFICIENT_RSSI,
+                connectedBssids);
+        assertTrue(enabledNetworks.isEmpty());
+        assertTrue(mWifiBlocklistMonitor.updateAndGetBssidBlocklist().contains(TEST_BSSID_1));
+    }
+
+    /**
+     * Verify that invalid signal level is ignored during RSSI improvement check.
+     */
+    @Test
+    public void testIgnoreInvalidSignalLevel() {
+        WifiConfiguration config = WifiConfigurationTestUtil.createPskNetwork(TEST_SSID_1);
+        when(mClock.getWallClockMillis()).thenReturn(0L);
+        // verify TEST_BSSID_1 is blocked
+        mWifiBlocklistMonitor.handleBssidConnectionFailure(
+                TEST_BSSID_1, config, WifiBlocklistMonitor.REASON_EAP_FAILURE,
+                TEST_SUFFICIENT_RSSI - MIN_RSSI_DIFF_TO_UNBLOCK_BSSID);
+        assertTrue(mWifiBlocklistMonitor.updateAndGetBssidBlocklist().contains(TEST_BSSID_1));
+
+        // verify TEST_BSSID_1 is NOT removed from the blocklist if signal level is invalid
+        List<Integer> enabledNetworks = simulateRssiUpdate(TEST_BSSID_1, 0);
         assertTrue(enabledNetworks.isEmpty());
         assertTrue(mWifiBlocklistMonitor.updateAndGetBssidBlocklist().contains(TEST_BSSID_1));
     }

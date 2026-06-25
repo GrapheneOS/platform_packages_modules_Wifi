@@ -121,7 +121,7 @@ public class WifiBlocklistMonitor {
     private static final int[] FAILURE_COUNT_DISABLE_THRESHOLD = new int[NUMBER_REASON_CODES];
     private boolean mFailureCountDisableThresholdArrayInitialized = false;
     private static final long ABNORMAL_DISCONNECT_RESET_TIME_MS = TimeUnit.HOURS.toMillis(3);
-    private static final int MIN_RSSI_DIFF_TO_UNBLOCK_BSSID = 5;
+    private static final int MIN_RSSI_DIFF_TO_UNBLOCK_BSSID = 10;
     @VisibleForTesting
     public static final int NUM_CONSECUTIVE_FAILURES_PER_NETWORK_EXP_BACKOFF = 5;
     private static final String TAG = "WifiBlocklistMonitor";
@@ -881,14 +881,22 @@ public class WifiBlocklistMonitor {
      * @param scanDetails
      * @return the list of networkId for which BSSIDs were re-enabled.
      */
-    public @NonNull List<Integer> tryEnablingBlockedBssids(List<ScanDetail> scanDetails) {
+    public @NonNull List<Integer> tryEnablingBlockedBssids(List<ScanDetail> scanDetails,
+            @NonNull Set<String> connectedBssids) {
         if (scanDetails == null) {
             return Collections.EMPTY_LIST;
         }
         Set<Integer> networkEnabled = new ArraySet<>();
         for (ScanDetail scanDetail : scanDetails) {
             ScanResult scanResult = scanDetail.getScanResult();
-            if (scanResult == null) {
+            if (scanResult == null || scanResult.level == 0) {
+                continue;
+            }
+            if (connectedBssids.contains(scanResult.BSSID)) {
+                if (mVerboseLoggingEnabled) {
+                    Log.v(TAG, "Skipping connected BSSID: " + scanResult.BSSID
+                            + " with level: " + scanResult.level);
+                }
                 continue;
             }
             BssidStatus status = mBssidStatusMap.get(scanResult.BSSID);
@@ -904,7 +912,8 @@ public class WifiBlocklistMonitor {
                     status.lastRssi < sufficientRssi && scanResult.level >= sufficientRssi;
             boolean goodRssiBreached = status.lastRssi < goodRssi && scanResult.level >= goodRssi;
             if (rssiMinDiffAchieved && (sufficientRssiBreached || goodRssiBreached)) {
-                removeFromBlocklist(status.bssid, "rssi significantly improved");
+                removeFromBlocklist(status.bssid, "rssi significantly improved, new rssi: "
+                + scanResult.level);
                 for (String affiliatedBssid : getAffiliatedBssids(status.bssid)) {
                     removeFromBlocklist(affiliatedBssid, "rssi significantly improved");
                 }
