@@ -1022,7 +1022,8 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
                         "maybeInjectAutoPairingConfiguration: SSI is not valid for auto-pairing. "
                                 + "Injecting default SSI for auto-pairing.");
             }
-            builder.setServiceSpecificInfo(WifiAwareAutoPairingManager.generateSsiForAutoPairing());
+            builder.setServiceSpecificInfo(WifiAwareAutoPairingManager.generateSsiForAutoPairing(
+                    publishConfig.mServiceSpecificInfo));
         }
         return builder.build();
     }
@@ -1068,7 +1069,8 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
                         "maybeInjectAutoPairingConfiguration: SSI is not valid for auto-pairing. "
                                 + "Injecting default SSI for auto-pairing.");
             }
-            builder.setServiceSpecificInfo(WifiAwareAutoPairingManager.generateSsiForAutoPairing());
+            builder.setServiceSpecificInfo(WifiAwareAutoPairingManager.generateSsiForAutoPairing(
+                    subscribeConfig.mServiceSpecificInfo));
         }
         return builder.build();
     }

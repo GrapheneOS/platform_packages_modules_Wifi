@@ -60,6 +60,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -902,12 +903,33 @@ public class WifiAwareDiscoverySessionState {
         if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
             mAutoPairingManager.onMatch(peerId, pairingConfig, serviceSpecificInfo);
         }
+        byte[] ssiToCallback = serviceSpecificInfo;
+        if (mIsFrameworkOffloadedPairingEnabled && serviceSpecificInfo != null) {
+            try {
+                Map<String, String> txtMap = WifiAwareManager.createTxtRecordMap(
+                    serviceSpecificInfo);
+                if (txtMap.containsKey(WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI_EMPTY)) {
+                    ssiToCallback = new byte[0];
+                } else if (txtMap.containsKey(WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI)) {
+                    String originalSsiHex = txtMap.get(
+                            WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI);
+                    if (originalSsiHex == null || originalSsiHex.isEmpty()) {
+                        ssiToCallback = new byte[0];
+                    } else {
+                        ssiToCallback = HexEncoding.decode(originalSsiHex);
+                    }
+                }
+            } catch (Exception e) {
+                // Ignore, keep serviceSpecificInfo
+            }
+        }
+
         OuiKeyedData[] vendorDataArray = null;
         if (!vendorDataList.isEmpty()) {
             vendorDataArray = new OuiKeyedData[vendorDataList.size()];
             vendorDataList.toArray(vendorDataArray);
         }
-        int infoHashCode = Objects.hash(peerId, Arrays.hashCode(serviceSpecificInfo),
+        int infoHashCode = Objects.hash(peerId, Arrays.hashCode(ssiToCallback),
                 Arrays.hashCode(matchFilter), Arrays.hashCode(vendorDataArray));
 
         try {
@@ -916,12 +938,12 @@ public class WifiAwareDiscoverySessionState {
                 if (oldHashCode != infoHashCode) {
                     mInfoPerPeerId.put(peerId, infoHashCode);
                     // only send callback when there is an info change
-                    mCallback.onMatch(peerId, serviceSpecificInfo, matchFilter, peerCipherSuite,
+                    mCallback.onMatch(peerId, ssiToCallback, matchFilter, peerCipherSuite,
                             scid,
                             pairingAlias, pairingConfig, vendorDataArray);
                 }
             } else {
-                mCallback.onMatchWithDistance(peerId, serviceSpecificInfo, matchFilter, rangeMm,
+                mCallback.onMatchWithDistance(peerId, ssiToCallback, matchFilter, rangeMm,
                         peerCipherSuite, scid, pairingAlias, pairingConfig, vendorDataArray);
             }
         } catch (RemoteException e) {

@@ -15,6 +15,7 @@
 
 package com.android.server.wifi.aware;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.*;
 import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.Characteristics;
 import android.net.wifi.aware.WifiAwareManager;
+import android.net.wifi.util.HexEncoding;
 import android.os.Build;
 import android.os.Message;
 
@@ -136,14 +138,45 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
     }
 
     @Test
-    public void testGenerateSsiForAutoPairing() {
-        byte[] ssi = WifiAwareAutoPairingManager.generateSsiForAutoPairing();
+    public void testGenerateSsiForAutoPairing_nullOriginalSsi() {
+        byte[] ssi = WifiAwareAutoPairingManager.generateSsiForAutoPairing(null);
         Map<String, String> txtMap = WifiAwareManager.createTxtRecordMap(ssi);
 
         assertEquals(Build.MANUFACTURER, txtMap.get("vendorName"));
         assertEquals(Build.MODEL, txtMap.get("modelName"));
         assertTrue(txtMap.get("pairingName").startsWith("Android"));
         assertEquals(11, txtMap.get("pairingName").length());
+        assertFalse(txtMap.containsKey(WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI));
+        assertTrue(txtMap.containsKey(WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI_EMPTY));
+    }
+
+    @Test
+    public void testGenerateSsiForAutoPairing_emptyOriginalSsi() {
+        byte[] ssi = WifiAwareAutoPairingManager.generateSsiForAutoPairing(new byte[0]);
+        Map<String, String> txtMap = WifiAwareManager.createTxtRecordMap(ssi);
+
+        assertEquals(Build.MANUFACTURER, txtMap.get("vendorName"));
+        assertEquals(Build.MODEL, txtMap.get("modelName"));
+        assertTrue(txtMap.get("pairingName").startsWith("Android"));
+        assertEquals(11, txtMap.get("pairingName").length());
+        assertFalse(txtMap.containsKey(WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI));
+        assertTrue(txtMap.containsKey(WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI_EMPTY));
+    }
+
+    @Test
+    public void testGenerateSsiForAutoPairing_withOriginalSsi() {
+        byte[] originalSsi = new byte[]{0x01, 0x02, 0x03, (byte) 0xff};
+        byte[] ssi = WifiAwareAutoPairingManager.generateSsiForAutoPairing(originalSsi);
+        Map<String, String> txtMap = WifiAwareManager.createTxtRecordMap(ssi);
+
+        assertEquals(Build.MANUFACTURER, txtMap.get("vendorName"));
+        assertEquals(Build.MODEL, txtMap.get("modelName"));
+        assertTrue(txtMap.get("pairingName").startsWith("Android"));
+        assertEquals(11, txtMap.get("pairingName").length());
+        String hexString = "010203FF";
+        assertEquals(hexString, txtMap.get(WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI));
+        assertArrayEquals(originalSsi, HexEncoding.decode(hexString));
+        assertFalse(txtMap.containsKey(WifiAwareAutoPairingManager.KEY_ORIGINAL_SSI_EMPTY));
     }
 
     @Test
