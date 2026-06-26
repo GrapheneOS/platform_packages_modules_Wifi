@@ -70,6 +70,7 @@ import android.util.Log;
 
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.aware.Capabilities;
+import com.android.server.wifi.aware.WifiAwareNativeApi;
 import com.android.server.wifi.aware.PairingConfigManager.PairingSecurityAssociationInfo;
 import com.android.server.wifi.hal.WifiNanIface.NanClusterEventType;
 import com.android.server.wifi.hal.WifiNanIface.NanRangingIndication;
@@ -426,7 +427,7 @@ public class WifiNanIfaceCallbackAidlImpl extends IWifiNanIfaceEventCallback.Stu
         byte[] serviceSpecificInfo = event.serviceSpecificInfo;
         boolean isExtendedServiceSpecificInfo = false;
         if (serviceSpecificInfo == null || serviceSpecificInfo.length == 0) {
-            serviceSpecificInfo = event.extendedServiceSpecificInfo;
+            serviceSpecificInfo = removeSdeaHeaderIfExists(event.extendedServiceSpecificInfo);
             isExtendedServiceSpecificInfo = true;
         }
         List<OuiKeyedData> vendorData = null;
@@ -544,7 +545,7 @@ public class WifiNanIfaceCallbackAidlImpl extends IWifiNanIfaceEventCallback.Stu
         byte[] serviceSpecificInfo = event.serviceSpecificInfo;
         boolean isExtendedServiceSpecificInfo = false;
         if (serviceSpecificInfo == null || serviceSpecificInfo.length == 0) {
-            serviceSpecificInfo = event.extendedServiceSpecificInfo;
+            serviceSpecificInfo = removeSdeaHeaderIfExists(event.extendedServiceSpecificInfo);
             isExtendedServiceSpecificInfo = true;
         }
 
@@ -959,5 +960,26 @@ public class WifiNanIfaceCallbackAidlImpl extends IWifiNanIfaceEventCallback.Stu
             rangingResults.add(resultBuilder.build());
         }
         return rangingResults;
+    }
+
+    private byte[] removeSdeaHeaderIfExists(byte[] extendedServiceSpecificInfo) {
+        if (extendedServiceSpecificInfo == null) {
+            return null;
+        }
+        byte[] sdeaHeader = WifiAwareNativeApi.SDEA_HEADER;
+        if (extendedServiceSpecificInfo.length >= sdeaHeader.length) {
+            boolean hasHeader = true;
+            for (int i = 0; i < sdeaHeader.length; i++) {
+                if (extendedServiceSpecificInfo[i] != sdeaHeader[i]) {
+                    hasHeader = false;
+                    break;
+                }
+            }
+            if (hasHeader) {
+                return Arrays.copyOfRange(extendedServiceSpecificInfo, sdeaHeader.length,
+                        extendedServiceSpecificInfo.length);
+            }
+        }
+        return extendedServiceSpecificInfo;
     }
 }

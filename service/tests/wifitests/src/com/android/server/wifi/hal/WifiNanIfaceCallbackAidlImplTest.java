@@ -299,6 +299,97 @@ public class WifiNanIfaceCallbackAidlImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testEventMatchWithExtendedSsi() {
+        NanMatchInd event = new NanMatchInd();
+        event.discoverySessionId = 1;
+        event.peerId = 2;
+        event.addr = new byte[]{0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
+        event.serviceSpecificInfo = new byte[0];
+        event.extendedServiceSpecificInfo = new byte[]{0x10, 0x11};
+        event.matchFilter = new byte[]{0x20, 0x21};
+        event.rangingIndicationType = NanRangingIndication.EGRESS_MET_MASK;
+        event.rangingMeasurementInMm = 1000;
+        event.scid = new byte[]{0x30, 0x31};
+        event.peerCipherType = 0;
+        event.peerNira = new NanIdentityResolutionAttribute();
+        event.peerPairingConfig = new NanPairingConfig();
+
+        mDut.eventMatch(event);
+
+        verify(mFrameworkCallbackMock).eventMatch(eq(event.discoverySessionId), eq(event.peerId),
+                eq(event.addr), eq(event.extendedServiceSpecificInfo), eq(event.matchFilter),
+                eq(NanRangingIndication.EGRESS_MET_MASK), eq(event.rangingMeasurementInMm),
+                eq(event.scid), eq(0), isNull(), isNull(), any(), isNull());
+    }
+
+    @Test
+    public void testEventMatchWithExtendedSsiAndSdeaHeader() {
+        NanMatchInd event = new NanMatchInd();
+        event.discoverySessionId = 1;
+        event.peerId = 2;
+        event.addr = new byte[]{0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
+        event.serviceSpecificInfo = new byte[0];
+
+        byte[] sdeaHeader = com.android.server.wifi.aware.WifiAwareNativeApi.SDEA_HEADER;
+        byte[] originalSsi = new byte[]{0x10, 0x11};
+        byte[] extendedSsi = new byte[sdeaHeader.length + originalSsi.length];
+        System.arraycopy(sdeaHeader, 0, extendedSsi, 0, sdeaHeader.length);
+        System.arraycopy(originalSsi, 0, extendedSsi, sdeaHeader.length, originalSsi.length);
+        event.extendedServiceSpecificInfo = extendedSsi;
+
+        event.matchFilter = new byte[]{0x20, 0x21};
+        event.rangingIndicationType = NanRangingIndication.EGRESS_MET_MASK;
+        event.rangingMeasurementInMm = 1000;
+        event.scid = new byte[]{0x30, 0x31};
+        event.peerCipherType = 0;
+        event.peerNira = new NanIdentityResolutionAttribute();
+        event.peerPairingConfig = new NanPairingConfig();
+
+        mDut.eventMatch(event);
+
+        verify(mFrameworkCallbackMock).eventMatch(eq(event.discoverySessionId), eq(event.peerId),
+                eq(event.addr), eq(originalSsi), eq(event.matchFilter),
+                eq(NanRangingIndication.EGRESS_MET_MASK), eq(event.rangingMeasurementInMm),
+                eq(event.scid), eq(0), isNull(), isNull(), any(), isNull());
+    }
+
+    @Test
+    public void testEventFollowupReceivedWithExtendedSsi() {
+        NanFollowupReceivedInd event = new NanFollowupReceivedInd();
+        event.discoverySessionId = 1;
+        event.peerId = 2;
+        event.addr = new byte[]{0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
+        event.serviceSpecificInfo = new byte[0];
+        event.extendedServiceSpecificInfo = new byte[]{0x10, 0x11};
+
+        mDut.eventFollowupReceived(event);
+
+        verify(mFrameworkCallbackMock).eventFollowupReceived(event.discoverySessionId,
+                event.peerId, event.addr, event.extendedServiceSpecificInfo);
+    }
+
+    @Test
+    public void testEventFollowupReceivedWithExtendedSsiAndSdeaHeader() {
+        NanFollowupReceivedInd event = new NanFollowupReceivedInd();
+        event.discoverySessionId = 1;
+        event.peerId = 2;
+        event.addr = new byte[]{0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
+        event.serviceSpecificInfo = new byte[0];
+
+        byte[] sdeaHeader = com.android.server.wifi.aware.WifiAwareNativeApi.SDEA_HEADER;
+        byte[] originalSsi = new byte[]{0x10, 0x11};
+        byte[] extendedSsi = new byte[sdeaHeader.length + originalSsi.length];
+        System.arraycopy(sdeaHeader, 0, extendedSsi, 0, sdeaHeader.length);
+        System.arraycopy(originalSsi, 0, extendedSsi, sdeaHeader.length, originalSsi.length);
+        event.extendedServiceSpecificInfo = extendedSsi;
+
+        mDut.eventFollowupReceived(event);
+
+        verify(mFrameworkCallbackMock).eventFollowupReceived(event.discoverySessionId,
+                event.peerId, event.addr, originalSsi);
+    }
+
+    @Test
     public void testEventDataPathRequest() {
         NanDataPathRequestInd event = new NanDataPathRequestInd();
         event.discoverySessionId = 1;

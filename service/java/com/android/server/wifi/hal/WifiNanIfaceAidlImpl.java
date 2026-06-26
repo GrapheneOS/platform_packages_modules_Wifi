@@ -889,6 +889,9 @@ public class WifiNanIfaceAidlImpl implements IWifiNanIface {
                 // For pairing, we always use extendedServiceSpecificInfo.
                 req.baseConfigs.extendedServiceSpecificInfo =
                         joinByteArrays(sdeaHeader, publishConfig.mServiceSpecificInfo);
+                if (publishId != 0) {
+                    req.baseConfigs.serviceSpecificInfo = new byte[0];
+                }
             }
         }
         req.identityKey = copyArray(nik, 16);
