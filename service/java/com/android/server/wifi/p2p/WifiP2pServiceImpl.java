@@ -759,6 +759,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         final DeathRecipient mDeathRecipient;
         final Messenger mMessenger;
         final WorkSource mWorkSource;
+        // TODO(b/515051007): mDisplayId is unused and should be removed.
+        @Deprecated
         final int mDisplayId;
     }
     private final Object mLock = new Object();
@@ -1147,6 +1149,9 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 ? mWifiPermissionsUtil.isSystem(packageNameToUse, uidToUse)
                 : mWifiPermissionsUtil.isSystem(packageName, callerUid);
         if (isSystem) {
+            if (!mFeatureFlags.validateCallerPackage()) {
+                mWifiPermissionsUtil.checkPackage(callerUid, packageName);
+            }
             displayId = extras.getInt(WifiP2pManager.EXTRA_PARAM_KEY_DISPLAY_ID,
                     Display.DEFAULT_DISPLAY);
         }
