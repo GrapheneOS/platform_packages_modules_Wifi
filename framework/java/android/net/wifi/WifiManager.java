@@ -14212,7 +14212,6 @@ public class WifiManager {
      * @throws IllegalArgumentException if networkId is invalid
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_REFRESH_MAC_RANDOMIZATION_API)
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_SETTINGS,
             android.Manifest.permission.NETWORK_SETUP_WIZARD
