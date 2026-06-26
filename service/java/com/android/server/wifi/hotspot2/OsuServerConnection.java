@@ -131,8 +131,7 @@ public class OsuServerConnection {
             tlsContext.init(null, new TrustManager[]{mTrustManager}, null);
             mSocketFactory = tlsContext.getSocketFactory();
         } catch (KeyManagementException e) {
-            Log.w(TAG, "Initialization failed");
-            e.printStackTrace();
+            Log.w(TAG, "Initialization failed", e);
             return;
         }
         mSetupComplete = true;
@@ -689,7 +688,7 @@ public class OsuServerConnection {
             } catch (CertificateParsingException e) {
                 Log.e(TAG, "Unable to match certificate to " + fqdn);
                 if (mVerboseLoggingEnabled) {
-                    e.printStackTrace();
+                    Log.v(TAG, "CertificateParsingException: ", e);
                 }
             }
             return providerCert;

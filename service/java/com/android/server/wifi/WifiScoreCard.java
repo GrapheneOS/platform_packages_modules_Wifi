@@ -2705,7 +2705,7 @@ public class WifiScoreCard {
         try {
             mLocalLog.dump(fd, pw, args);
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to dump LocalLog", e);
         }
 
         pw.println(" BW Estimation Stats");

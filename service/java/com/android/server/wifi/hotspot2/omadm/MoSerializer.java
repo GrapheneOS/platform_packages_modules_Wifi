@@ -69,7 +69,7 @@ class MoSerializer {
             transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
             transformer.transform(new DOMSource(doc), new StreamResult(writer));
         } catch (TransformerException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to serialize document", e);
             return null;
         }
         return writer.toString();

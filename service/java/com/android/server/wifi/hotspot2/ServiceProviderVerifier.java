@@ -167,7 +167,7 @@ public class ServiceProviderVerifier {
                 }
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to parse provider names", e);
         }
         return providerNames;
     }
