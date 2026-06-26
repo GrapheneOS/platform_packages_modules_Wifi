@@ -1605,7 +1605,7 @@ package android.net.wifi.aware {
     method public int getDiscoveryWindowWakeInterval24Ghz();
     method public int getDiscoveryWindowWakeInterval5Ghz();
     method public int getMacRandomizationIntervalSeconds();
-    method @FlaggedApi("com.android.wifi.flags.allow_override_max_ndp_session") public int getNdpSessionLimit();
+    method public int getNdpSessionLimit();
     method public int getNumSpatialStreamsInDiscovery();
     method public boolean isDwEarlyTerminationEnabled();
     method public void setDiscoveryBeaconIntervalMillis(@IntRange(from=1) int);
@@ -1613,11 +1613,11 @@ package android.net.wifi.aware {
     method public void setDiscoveryWindowWakeInterval5Ghz(@IntRange(from=0, to=5) int);
     method public void setDwEarlyTerminationEnabled(boolean);
     method public void setMacRandomizationIntervalSeconds(@IntRange(from=1, to=1800) int);
-    method @FlaggedApi("com.android.wifi.flags.allow_override_max_ndp_session") public void setNdpSessionLimit(@IntRange(from=android.net.wifi.aware.AwareParams.NDP_SESSION_LIMIT_UNSET) int);
+    method public void setNdpSessionLimit(@IntRange(from=android.net.wifi.aware.AwareParams.NDP_SESSION_LIMIT_UNSET) int);
     method public void setNumSpatialStreamsInDiscovery(@IntRange(from=1) int);
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.net.wifi.aware.AwareParams> CREATOR;
-    field @FlaggedApi("com.android.wifi.flags.allow_override_max_ndp_session") public static final int NDP_SESSION_LIMIT_UNSET = 0; // 0x0
+    field public static final int NDP_SESSION_LIMIT_UNSET = 0; // 0x0
     field public static final int UNSET_PARAMETER = -1; // 0xffffffff
   }
 
