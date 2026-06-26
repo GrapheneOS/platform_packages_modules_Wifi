@@ -595,7 +595,7 @@ class ServiceDiscoveryTest(WifiDirectTestBase):
         """Sets up P2P services on the responder device.
 
         This method adds local UPNP and Bonjour services to the responder device and
-        initiates peer discovery.
+        forces it to enter listen state.
         """
         responder.ad.log.info('Setting up p2p local services UpnP and Bonjour.')
         p2p_utils.add_upnp_local_service(
@@ -607,7 +607,8 @@ class ServiceDiscoveryTest(WifiDirectTestBase):
         p2p_utils.add_bonjour_local_service(
             responder, constants.ServiceData.DEFAULT_AFP_SERVICE_CONF
         )
-        responder.ad.wifi.wifiP2pDiscoverPeers()
+        responder.ad.wifi.wifiP2pStartListening()
+
 
     def _setup_wifi_p2p(self):
         logging.info('Initializing Wi-Fi p2p.')
