@@ -4795,6 +4795,25 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testSetGroupExternalGatewayDoesNotActivateP2p() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        when(mFeatureFlags.p2pGcNetworkAgent()).thenReturn(true);
+        when(mWifiPermissionsUtil.checkNetworkStackPermission(anyInt())).thenReturn(true);
+        simulateWifiStateChange(true);
+        simulateLocationModeChange(true);
+        mWifiP2pServiceImpl.getMessenger(mClient1, TEST_PACKAGE_NAME, null);
+        sendChannelInfoUpdateMsg(TEST_PACKAGE_NAME, "testFeature", mClient1, mClientMessenger);
+
+        java.net.Inet4Address gateway =
+                (java.net.Inet4Address) InetAddress.getByName("192.168.49.1");
+        Message message = sendSetGroupExternalGatewayMsg(gateway);
+        assertEquals(WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY_FAILED, message.what);
+        assertEquals(WifiP2pManager.BUSY, message.arg1);
+
+        verify(mWifiNative, never()).setupInterface(any(), any(), any(), anyInt());
+    }
+
+    @Test
     public void testSetGroupExternalGatewaySuccess() throws Exception {
         assumeTrue(SdkLevel.isAtLeastC());
         when(mFeatureFlags.p2pGcNetworkAgent()).thenReturn(true);

@@ -1980,4 +1980,14 @@ public class WifiShellCommandTest extends WifiBaseTest {
                 new String[]{"set-mobility-detection-notification-enabled", "disabled"}));
         verify(mWifiService).setMobilityDetectionNotificationEnabled(false);
     }
+
+    @Test
+    public void testAddNetworkManaged() {
+        mWifiShellCommand.exec(
+                new android.os.Binder(), new java.io.FileDescriptor(), new java.io.FileDescriptor(),
+                new java.io.FileDescriptor(),
+                new String[]{"add-network", "012345", "open", "-M"});
+        verify(mWifiService).save(argThat(wifiConfiguration ->
+                (wifiConfiguration.isManaged())), any(), any());
+    }
 }

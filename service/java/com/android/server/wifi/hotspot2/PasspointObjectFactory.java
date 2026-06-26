@@ -19,6 +19,7 @@ package com.android.server.wifi.hotspot2;
 import android.content.Context;
 import android.net.wifi.hotspot2.PasspointConfiguration;
 import android.os.Handler;
+import android.util.Log;
 
 import com.android.server.wifi.Clock;
 import com.android.server.wifi.WifiCarrierInfoManager;
@@ -39,6 +40,7 @@ import javax.net.ssl.TrustManagerFactory;
  * in the unit tests.
  */
 public class PasspointObjectFactory{
+    private static final String TAG = "PasspointObjectFactory";
     /**
      * Create a PasspointEventHandler instance.
      *
@@ -173,7 +175,7 @@ public class PasspointObjectFactory{
         try {
             tlsContext = SSLContext.getInstance(tlsVersion);
         } catch (NoSuchAlgorithmException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to get SSLContext instance", e);
         }
         return tlsContext;
     }

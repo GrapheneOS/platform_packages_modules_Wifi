@@ -957,6 +957,23 @@ public class WifiP2pManagerSnippet implements Snippet {
     }
 
     /**
+     * Start listening for peers.
+     *
+     * @param channelId The ID of the channel for Wi-Fi P2P to operate on.
+     * @throws Throwable If the P2P operation failed or timed out, or got invalid channel ID.
+     */
+    @Rpc(description = "Start listening for peers.")
+    public void wifiP2pStartListening(
+            @RpcDefault(value = "0") Integer channelId
+    ) throws Throwable {
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        String callbackId = UUID.randomUUID().toString();
+        mP2pManager.startListening(channel, new ActionListener(callbackId));
+        verifyActionListenerSucceed(callbackId);
+    }
+
+
+    /**
      * Add an external approver for a specific peer.
      *
      * @param callbackId The callback ID assigned by Mobly.

@@ -9581,6 +9581,14 @@ public class WifiServiceImplTest extends WifiBaseTest {
         assertThrows(IllegalArgumentException.class,
                 () -> mWifiServiceImpl.acquireWifiLock(mAppBinder, wifiLockModeInvalid, "",
                         new WorkSource(TEST_UID, TEST_PACKAGE_NAME), TEST_PACKAGE_NAME, null));
+
+        // Invalid WorkSource.
+        WorkSource invalidWorkSource = mock(WorkSource.class);
+        when(invalidWorkSource.size()).thenReturn(-1);
+        assertThrows(IllegalArgumentException.class,
+                () -> mWifiServiceImpl.acquireWifiLock(mAppBinder,
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "", invalidWorkSource,
+                    TEST_PACKAGE_NAME, null));
     }
 
     private void setupReportActivityInfo() {

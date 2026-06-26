@@ -23,6 +23,7 @@ import android.net.wifi.p2p.WifiP2pDevice;
 import android.net.wifi.util.Environment;
 import android.os.Parcel;
 import android.os.Parcelable;
+import android.util.Log;
 
 import com.android.wifi.flags.Flags;
 
@@ -39,6 +40,7 @@ import java.util.Objects;
  */
 @Hide
 public class WifiP2pServiceResponse implements Parcelable {
+    private static final String TAG = "WifiP2pServiceResponse";
 
     private static int MAX_BUF_SIZE = 1024;
 
@@ -327,7 +329,7 @@ public class WifiP2pServiceResponse implements Parcelable {
             }
             return respList;
         } catch (IOException e) {
-            e.printStackTrace();
+            Log.e(TAG, "Failed to read service response", e);
         }
 
         if (respList.size() > 0) {
@@ -350,7 +352,7 @@ public class WifiP2pServiceResponse implements Parcelable {
             try {
                 b[i] = (byte)Integer.parseInt(hex.substring(i*2, i*2+2), 16);
             } catch (Exception e) {
-                e.printStackTrace();
+                Log.e(TAG, "Failed to parse hex string", e);
                 return null;
             }
         }

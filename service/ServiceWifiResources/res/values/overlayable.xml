@@ -549,6 +549,7 @@
           <item type="string" name="wifi_aware_display_pin_instructions" />
           <item type="string" name="wifi_aware_keypad_pin_instructions" />
           <item type="string" name="wifi_aware_keypad_pin_instructions_peer" />
+          <item type="string" name="wifi_aware_display_pin_instructions_peer" />
           <item type="string" name="wifi_aware_pin_input_content_description" />
           <!-- Params from strings.xml that can be overlayed -->
 

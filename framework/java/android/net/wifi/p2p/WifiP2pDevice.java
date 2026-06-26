@@ -757,7 +757,7 @@ public class WifiP2pDevice implements Parcelable {
                         try {
                             device.mIpAddress = InetAddress.getByAddress(in.createByteArray());
                         } catch (UnknownHostException e) {
-                            e.printStackTrace();
+                            Log.e(TAG, "Failed to get InetAddress by address", e);
                             return new WifiP2pDevice();
                         }
                     }

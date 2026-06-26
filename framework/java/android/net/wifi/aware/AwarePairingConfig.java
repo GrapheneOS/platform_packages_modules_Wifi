@@ -18,14 +18,12 @@ package android.net.wifi.aware;
 
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import com.android.wifi.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -183,7 +181,6 @@ public final class AwarePairingConfig implements Parcelable {
     /**
      * Get the supported cipher suites in this config.
      */
-    @FlaggedApi(Flags.FLAG_AWARE_PAIRING)
     @Characteristics.WifiAwarePairingCipherSuites
     public int getSupportedCipherSuites() {
         return mCipherSuites;
@@ -333,7 +330,6 @@ public final class AwarePairingConfig implements Parcelable {
          * @param cipherSuites cipher suites supported
          * @return the current {@link Builder} builder, enabling chaining of builder methods.
          */
-        @FlaggedApi(Flags.FLAG_AWARE_PAIRING)
         @NonNull public Builder setSupportedCipherSuites(
                 @Characteristics.WifiAwarePairingCipherSuites int cipherSuites) {
             mCipherSuites = cipherSuites;

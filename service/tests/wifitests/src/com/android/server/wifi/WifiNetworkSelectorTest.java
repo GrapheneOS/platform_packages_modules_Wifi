@@ -4307,4 +4307,124 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         // Verify network is selected because isDisableInsecureWifiAutojoinEnabled is false
         assertEquals(1, candidates.size());
     }
+
+    @Test
+    public void testIsNetworkSufficient_ManagedOnlyPolicy_UnmanagedNetwork() {
+        WifiConfiguration testConfig = WifiConfigurationTestUtil.createOpenNetwork();
+        testConfig.setManaged(false);
+        when(mWifiConfigManager.getConfiguredNetwork(anyInt())).thenReturn(testConfig);
+        when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
+
+        when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
+                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+
+        assertFalse(mWifiNetworkSelector.isNetworkSufficient(mWifiInfo));
+    }
+
+    @Test
+    public void testIsNetworkSufficient_ManagedOnlyPolicy_ManagedNetwork() {
+        WifiConfiguration testConfig = WifiConfigurationTestUtil.createOpenNetwork();
+        testConfig.setManaged(true);
+        when(mWifiConfigManager.getConfiguredNetwork(anyInt())).thenReturn(testConfig);
+        when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
+
+        when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
+                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+
+        assertTrue(mWifiNetworkSelector.isNetworkSufficient(mWifiInfo));
+    }
+
+    @Test
+    public void testIsNetworkSufficient_ManagedOnlyPolicy_FlagDisabled() {
+        WifiConfiguration testConfig = WifiConfigurationTestUtil.createOpenNetwork();
+        testConfig.setManaged(false);
+        when(mWifiConfigManager.getConfiguredNetwork(anyInt())).thenReturn(testConfig);
+        when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
+
+        when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(false);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
+                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+
+        assertTrue(mWifiNetworkSelector.isNetworkSufficient(mWifiInfo));
+    }
+
+    @Test
+    public void testIsNetworkSufficient_ManagedWhenAvailablePolicy_ManagedNetworkAvailable() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + RSSI_BUMP, mThresholdMinimumRssi5G + RSSI_BUMP};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        savedConfigs[0].setManaged(true);
+        savedConfigs[1].setManaged(false);
+        mPlaceholderNominator.setNetworkIndexToReturn(PlaceholderNominator.RETURN_ALL_INDEX);
+
+        WifiConfiguration currentConfig = WifiConfigurationTestUtil.createOpenNetwork();
+        currentConfig.networkId = 100;
+        currentConfig.setManaged(false);
+        when(mWifiConfigManager.getConfiguredNetwork(100)).thenReturn(currentConfig);
+        when(mWifiInfo.getNetworkId()).thenReturn(100);
+        when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
+
+        when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
+                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+
+        mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), true, 0);
+
+        assertFalse(mWifiNetworkSelector.isNetworkSufficient(mWifiInfo));
+    }
+
+    @Test
+    public void testIsNetworkSufficient_ManagedWhenAvailablePolicy_NoManagedNetworkAvailable() {
+        String[] ssids = {"\"test1\"", "\"test2\""};
+        String[] bssids = {"6c:f3:7f:ae:8c:f3", "6c:f3:7f:ae:8c:f4"};
+        int[] freqs = {2437, 5180};
+        String[] caps = {"[WPA2-PSK][ESS]", "[WPA2-PSK][ESS]"};
+        int[] levels = {mThresholdMinimumRssi2G + RSSI_BUMP, mThresholdMinimumRssi5G + RSSI_BUMP};
+        int[] securities = {SECURITY_PSK, SECURITY_PSK};
+
+        ScanDetailsAndWifiConfigs scanDetailsAndConfigs =
+                WifiNetworkSelectorTestUtil.setupScanDetailsAndConfigStore(ssids, bssids,
+                    freqs, caps, levels, securities, mWifiConfigManager, mClock);
+        List<ScanDetail> scanDetails = scanDetailsAndConfigs.getScanDetails();
+        WifiConfiguration[] savedConfigs = scanDetailsAndConfigs.getWifiConfigs();
+
+        savedConfigs[0].setManaged(false);
+        savedConfigs[1].setManaged(false);
+        mPlaceholderNominator.setNetworkIndexToReturn(PlaceholderNominator.RETURN_ALL_INDEX);
+
+        WifiConfiguration currentConfig = WifiConfigurationTestUtil.createOpenNetwork();
+        currentConfig.networkId = 100;
+        currentConfig.setManaged(false);
+        when(mWifiConfigManager.getConfiguredNetwork(100)).thenReturn(currentConfig);
+        when(mWifiInfo.getNetworkId()).thenReturn(100);
+        when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
+
+        when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
+                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+
+        mWifiNetworkSelector.getCandidatesFromScan(
+                scanDetails, new HashSet<>(),
+                Arrays.asList(new ClientModeManagerState(TEST_IFACE_NAME, false, true, mWifiInfo,
+                        false, ROLE_CLIENT_PRIMARY)),
+                false, true, true, Collections.emptySet(), true, 0);
+
+        assertTrue(mWifiNetworkSelector.isNetworkSufficient(mWifiInfo));
+    }
 }

@@ -8845,11 +8845,14 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             Log.d(getTag(), "Select candidate security params for " + config.getProfileKey());
         }
 
+        String targetBssid = (config.BSSID != null) ? config.BSSID : mTargetBssid;
+        boolean hasTargetBssid = targetBssid != null && !SUPPLICANT_BSSID_ANY.equals(targetBssid);
         // This comes from wifi picker directly so there is no candidate security params.
         // Run network selection against this SSID.
         List<ScanDetail> scanDetailsList = scanResults.stream()
                 .filter(scanResult -> config.SSID.equals(
-                        ScanResultUtil.createQuotedSsid(scanResult.SSID)))
+                        ScanResultUtil.createQuotedSsid(scanResult.SSID))
+                        && (!hasTargetBssid || targetBssid.equalsIgnoreCase(scanResult.BSSID)))
                 .map(ScanDetail::new)
                 .collect(Collectors.toList());
         List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector
@@ -8905,11 +8908,16 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
     void updateWifiConfigOnStartConnection(WifiConfiguration config, String bssid) {
         setTargetBssid(config, bssid);
 
+        String targetBssid = (config.BSSID != null) ? config.BSSID : mTargetBssid;
+        boolean hasTargetBssid = targetBssid != null && !SUPPLICANT_BSSID_ANY.equals(targetBssid);
         // Go through the matching scan results and update wifi config.
         ScanResultMatchInfo key1 = ScanResultMatchInfo.fromWifiConfiguration(config);
         List<ScanResult> scanResults = mScanRequestProxy.getScanResults();
         for (ScanResult scanResult : scanResults) {
             if (!config.SSID.equals(ScanResultUtil.createQuotedSsid(scanResult.SSID))) {
+                continue;
+            }
+            if (hasTargetBssid && !targetBssid.equalsIgnoreCase(scanResult.BSSID)) {
                 continue;
             }
             ScanResultMatchInfo key2 = ScanResultMatchInfo.fromScanResult(scanResult);

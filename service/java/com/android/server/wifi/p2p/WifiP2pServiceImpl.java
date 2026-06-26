@@ -2288,6 +2288,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 // These commands could be cached and executed on activating P2P.
                 case WifiP2pManager.SET_DEVICE_NAME:
                 case WifiP2pManager.SET_VENDOR_ELEMENTS:
+                case WifiP2pManager.SET_AGENT_EXTERNAL_GATEWAY:
                     return false;
                 case WifiP2pManager.REQUEST_DEVICE_INFO:
                     if (!mWifiGlobals.isP2pMacRandomizationSupported()

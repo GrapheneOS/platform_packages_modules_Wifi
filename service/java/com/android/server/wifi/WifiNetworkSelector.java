@@ -303,6 +303,14 @@ public class WifiNetworkSelector {
             return false;
         }
 
+        // If the network is unmanaged, policy restricts, and managed network candidate found, then
+        // the current network is insufficient.
+        if (isNetworkSelectionNeededForPolicy(network)) {
+            localLog("Current network is unmanaged, policy restricts, and managed network "
+                    + "candidate found.");
+            return false;
+        }
+
         // Skip autojoin for the first few seconds of a user-initiated connection.
         // This delays network selection during the time that connectivity service may be posting
         // a dialog about a no-internet network.
@@ -450,6 +458,40 @@ public class WifiNetworkSelector {
         }
         // none of the CMM instances need network selection, skip network selection.
         return false;
+    }
+
+    private boolean isNetworkSelectionNeededForPolicy(WifiConfiguration currentNetwork) {
+        if (!Flags.managedWifiForMum()) {
+            return false;
+        }
+
+        if (currentNetwork != null && currentNetwork.isManaged()) {
+            return false;
+        }
+
+        switch (mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()) {
+            case PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY:
+                // The current network is unmanaged, policy restricts, so the current network is
+                // insufficient. In normal cases, this should not happen.
+                return true;
+
+            case PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE:
+                // If the current network is unmanaged, check if there is any managed network
+                // available.
+                for (ScanDetail scanDetail : mFilteredNetworks) {
+                    WifiConfiguration config =
+                            mWifiConfigManager.getSavedNetworkForScanDetail(scanDetail);
+                    if (config != null && config.isManaged()) {
+                        return true;
+                    }
+                }
+                // If no managed network is available, unmanaged networks are sufficient.
+                return false;
+
+            case PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION:
+            default:
+                return false;
+        }
     }
 
     /**

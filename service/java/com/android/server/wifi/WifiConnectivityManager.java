@@ -697,7 +697,7 @@ public class WifiConnectivityManager {
 
         // Check if any blocklisted BSSIDs can be freed.
         List<Integer> enabledNetworks =
-                mWifiBlocklistMonitor.tryEnablingBlockedBssids(scanDetails);
+                mWifiBlocklistMonitor.tryEnablingBlockedBssids(scanDetails, connectedBssids);
         for (int networkId : enabledNetworks) {
             WifiConfiguration config = mConfigManager.getConfiguredNetwork(networkId);
             if (config != null && config.getNetworkSelectionStatus().isNetworkTemporaryDisabled()) {

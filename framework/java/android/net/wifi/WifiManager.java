@@ -364,7 +364,6 @@ public class WifiManager {
     /**
      * Reason code if local-only network request rejected by the user.
      */
-    @FlaggedApi(Flags.FLAG_LOCAL_ONLY_CONNECTION_OPTIMIZATION)
     public static final int STATUS_LOCAL_ONLY_CONNECTION_FAILURE_USER_REJECT = 6;
 
     @Hide
@@ -14049,7 +14048,6 @@ public class WifiManager {
      *
      * @param blockingOption Option to change for the network blocking {@link BlockingOption}
      */
-    @FlaggedApi(Flags.FLAG_BSSID_BLOCKLIST_FOR_SUGGESTION)
     @RequiresPermission(CHANGE_WIFI_STATE)
     public void disallowCurrentSuggestedNetwork(@NonNull BlockingOption blockingOption) {
         Objects.requireNonNull(blockingOption, "blockingOption cannot be null");
@@ -14214,7 +14212,6 @@ public class WifiManager {
      * @throws IllegalArgumentException if networkId is invalid
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_REFRESH_MAC_RANDOMIZATION_API)
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_SETTINGS,
             android.Manifest.permission.NETWORK_SETUP_WIZARD

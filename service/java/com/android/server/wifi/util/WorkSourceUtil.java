@@ -17,6 +17,7 @@
 package com.android.server.wifi.util;
 
 import android.os.WorkSource;
+import android.util.Log;
 import android.util.Pair;
 
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ import java.util.List;
  * Class for general helper methods for WorkSource operations.
  */
 public class WorkSourceUtil {
+    private static final String TAG = "WorkSourceUtil";
 
     /**
      * Retrieve an array of uids & tags within the worksource.
@@ -52,5 +54,44 @@ public class WorkSourceUtil {
                 tags.toArray(new String[0]));
     }
 
+    /**
+     * Validate the given WorkSource. This is to prevent crashes when the WorkSource is malformed.
+     *
+     * @param ws The WorkSource to validate.
+     * @return true if the WorkSource is valid, false otherwise.
+     */
+    public static boolean validateWorkSource(WorkSource ws) {
+        if (ws == null) {
+            Log.e(TAG, "WorkSource is null");
+            return false;
+        }
+        if (ws.size() < 1) {
+            Log.e(TAG, "WorkSource has invalid size: " + ws.size());
+            return false;
+        }
 
+        // Number of uids and package names should match the declared size.
+        for (int i = 0; i < ws.size(); i++) {
+            try {
+                ws.getUid(i);
+                ws.getPackageName(i);
+            } catch (ArrayIndexOutOfBoundsException e) {
+                Log.e(TAG, "Expected size of WorkSource to be " + ws.size() + ", but index " + i
+                        + " is out of bounds", e);
+                return false;
+            }
+        }
+
+        // Any work chains should be non-null.
+        List<WorkSource.WorkChain> workChains = ws.getWorkChains();
+        if (workChains != null) {
+            for (WorkSource.WorkChain workChain : workChains) {
+                if (workChain == null) {
+                    Log.e(TAG, "List of work chains contains a null entry");
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 }

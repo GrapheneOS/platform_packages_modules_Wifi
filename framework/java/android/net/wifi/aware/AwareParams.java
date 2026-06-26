@@ -16,7 +16,6 @@
 
 package android.net.wifi.aware;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -24,7 +23,6 @@ import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import com.android.wifi.flags.Flags;
 
 /**
  * An object to use with {@link WifiAwareManager#setAwareParams(AwareParams)} specifying
@@ -50,7 +48,6 @@ public final class AwareParams implements Parcelable {
     /**
      * An integer representing the NDP session limit is not set.
      */
-    @FlaggedApi(Flags.FLAG_ALLOW_OVERRIDE_MAX_NDP_SESSION)
     public static final int NDP_SESSION_LIMIT_UNSET = 0;
 
     /**
@@ -253,7 +250,6 @@ public final class AwareParams implements Parcelable {
      *               {@link #NDP_SESSION_LIMIT_UNSET}
      *               will remove the limit - use the device capabilities
      */
-    @FlaggedApi(Flags.FLAG_ALLOW_OVERRIDE_MAX_NDP_SESSION)
     public void setNdpSessionLimit(@IntRange(from = NDP_SESSION_LIMIT_UNSET) int maxNum) {
         if (maxNum < NDP_SESSION_LIMIT_UNSET) {
             throw new IllegalArgumentException("Max NDP session number must be at least 0");
@@ -265,7 +261,6 @@ public final class AwareParams implements Parcelable {
      * Get the NDP session limit
      * @return The number of max NDP session allow to use
      */
-    @FlaggedApi(Flags.FLAG_ALLOW_OVERRIDE_MAX_NDP_SESSION)
     public int getNdpSessionLimit() {
         return mNdpSessionLimit;
     }

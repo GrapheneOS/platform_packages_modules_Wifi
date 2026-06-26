@@ -23,6 +23,7 @@ import android.net.NetworkCapabilities;
 import android.net.TransportInfo;
 import android.os.Parcel;
 import android.os.Parcelable;
+import android.util.Log;
 
 import java.net.Inet6Address;
 import java.net.NetworkInterface;
@@ -51,6 +52,8 @@ import java.util.Objects;
  * Note: these are the peer's IPv6 and port information - not the local device's!
  */
 public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
+    private static final String TAG = "WifiAwareNetworkInfo";
+
     private final Inet6Address mIpv6Addr;
     private final int mPort;
     private final int mTransportProtocol;
@@ -170,12 +173,12 @@ public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
                             try {
                                 ni = NetworkInterface.getByName(interfaceName);
                             } catch (SocketException e) {
-                                e.printStackTrace();
+                                Log.e(TAG, "Failed to get NetworkInterface by name", e);
                             }
                         }
                         ipv6Addr = Inet6Address.getByAddress(null, addr, ni);
                     } catch (UnknownHostException e) {
-                        e.printStackTrace();
+                        Log.e(TAG, "Failed to get Inet6Address by address", e);
                         return new WifiAwareNetworkInfo();
                     }
                     return new WifiAwareNetworkInfo(ipv6Addr, port, transportProtocol,

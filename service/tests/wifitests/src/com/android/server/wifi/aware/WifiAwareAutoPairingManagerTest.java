@@ -71,7 +71,8 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
 
         when(WifiInjector.getInstance()).thenReturn(mWifiInjectorMock);
         when(mWifiInjectorMock.getWifiDialogManager()).thenReturn(mWifiDialogManagerMock);
-        when(mWifiDialogManagerMock.createAwarePairingDisplayDialog(nullable(String.class)))
+        when(mWifiDialogManagerMock.createAwarePairingDisplayDialog(
+                 nullable(String.class), nullable(String.class)))
                 .thenReturn(mDialogHandleMock);
         when(mWifiDialogManagerMock.createAwarePairingKeypadDialog(
                 anyInt(), anyInt(), anyInt(), anyInt(), nullable(String.class),
@@ -167,13 +168,14 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
 
     @Test
     public void testStartAutoPairingAsPublisher_nullCallback() {
-        assertFalse(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, null));
+        assertFalse(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, null, null));
     }
 
     @Test
     public void testStartAutoPairingAsPublisher_alreadyExists() {
-        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
-        assertFalse(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
+        assertFalse(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
+        assertEquals(mPeerSsi, mDut.getMatchedSsi(TEST_PEER_ID));
     }
 
     @Test
@@ -236,12 +238,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
 
     @Test
     public void testOnBootStrappingConfirmReceived_unexpectedState() {
-        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
         // trigger confirm twice
         assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
         assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+        assertEquals(mPeerSsi, mDut.getMatchedSsi(TEST_PEER_ID));
     }
 
     @Test
@@ -266,7 +269,8 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
     @Test
     public void testOnBootStrappingConfirmReceived_displayMethod() {
         mDut.setServiceSpecificInfo(mSelfSsi);
-        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
+        assertEquals(mPeerSsi, mDut.getMatchedSsi(TEST_PEER_ID));
         assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
 
@@ -274,7 +278,35 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY));
 
-        verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(anyString());
+        verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(anyString(),
+                eq("Pixel-5678"));
+        verify(mDialogHandleMock).launchDialog();
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_displayMethod_nullSsi() {
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, null));
+        assertEquals(null, mDut.getMatchedSsi(TEST_PEER_ID));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+
+        verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(anyString(),
+                isNull());
+        verify(mDialogHandleMock).launchDialog();
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_displayMethod_invalidSsi() {
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        byte[] invalidSsi = new byte[] {0, 1, 2, 3};
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, invalidSsi));
+        assertEquals(invalidSsi, mDut.getMatchedSsi(TEST_PEER_ID));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+
+        verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(anyString(),
+                isNull());
         verify(mDialogHandleMock).launchDialog();
     }
 
@@ -308,14 +340,14 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
 
     @Test
     public void testOnPairingRequestReceived_unexpectedState() {
-        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
         assertFalse(mDut.onPairingRequestReceived(1, 2, TEST_PEER_ID, 1234));
     }
 
     @Test
     public void testOnPairingRequestReceived_success() {
         mDut.setServiceSpecificInfo(mSelfSsi);
-        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
         assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
 
@@ -332,14 +364,14 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
 
     @Test
     public void testOnPairingConfirmReceived_unexpectedState() {
-        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
         assertFalse(mDut.onPairingConfirmReceived(TEST_PEER_ID, true));
     }
 
     @Test
     public void testOnPairingConfirmReceived_success_publisher() {
         mDut.setServiceSpecificInfo(mSelfSsi);
-        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
         assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
         assertTrue(mDut.onPairingRequestReceived(1, 2, TEST_PEER_ID, 1234));
@@ -354,7 +386,7 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
     @Test
     public void testOnPairingConfirmReceived_failure_publisher() {
         mDut.setServiceSpecificInfo(mSelfSsi);
-        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock));
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
         assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
         assertTrue(mDut.onPairingRequestReceived(1, 2, TEST_PEER_ID, 1234));
@@ -395,13 +427,21 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         mDut.setPairingConfig(mConfigDisplay);
         mDut.setServiceSpecificInfo(mSelfSsi);
         mDut.onMatch(TEST_PEER_ID, mConfigDisplay, mPeerSsi);
-        mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock);
+        mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi);
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
 
         mDut.terminate();
 
         assertEquals(null, mDut.getPairingConfig());
         assertEquals(null, mDut.getServiceSpecificInfo());
         assertEquals(null, mDut.getAutoPairingSession(TEST_PEER_ID));
+        verify(mDialogHandleMock).dismissDialog();
+
+        java.io.StringWriter sw = new java.io.StringWriter();
+        java.io.PrintWriter pw = new java.io.PrintWriter(sw);
+        mDut.dump(null, pw, null);
+        assertTrue(sw.toString().contains("Discovery session terminated"));
     }
 
     @Test
@@ -409,7 +449,7 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         mDut.setPairingConfig(mConfigDisplay);
         mDut.setServiceSpecificInfo(mSelfSsi);
         mDut.onMatch(TEST_PEER_ID, mConfigDisplay, mPeerSsi);
-        mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock);
+        mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi);
 
         java.io.StringWriter sw = new java.io.StringWriter();
         java.io.PrintWriter pw = new java.io.PrintWriter(sw);

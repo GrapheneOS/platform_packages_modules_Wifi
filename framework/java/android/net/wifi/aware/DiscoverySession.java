@@ -21,7 +21,6 @@ import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS
 
 import static com.android.wifi.flags.Flags.FLAG_MULTI_PEER_AWARE_DATAPATH;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -519,7 +518,6 @@ public class DiscoverySession implements AutoCloseable {
      *                   or {@link SubscribeDiscoverySession#initiateDataPathRequest(PeerHandle, AwareDataPathRequest)}
      * @return true if the data path is released successfully, false otherwise.
      */
-    @FlaggedApi(FLAG_MULTI_PEER_AWARE_DATAPATH)
     public boolean releaseDataPath(@NonNull PeerHandle peerHandle) {
         if (mTerminated) {
             return false;
