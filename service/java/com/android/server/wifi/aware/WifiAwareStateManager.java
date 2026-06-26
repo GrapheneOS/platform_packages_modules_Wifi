@@ -4819,7 +4819,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
             if (session.isFrameworkOffloadedPairingEnabled() && peerMac != null
                     && !session.isPeerPaired(peerMac)
-                    && !msg.getData().getBoolean(MESSAGE_BUNDLE_KEY_IS_FROM_AUTO_PAIRING)) {
+                    && !msg.getData().getBoolean(MESSAGE_BUNDLE_KEY_IS_FROM_AUTO_PAIRING)
+                    && !hasActivePairingRequestToPeer(clientId, sessionId, peerId)) {
                 Log.i(TAG, "initiateDataPathSetupLocal: starting auto bootstrapping and pairing");
                 session.startAutoPairingAsSubscriber(
                         peerId, Message.obtain(msg), mAutoPairingCallback);
