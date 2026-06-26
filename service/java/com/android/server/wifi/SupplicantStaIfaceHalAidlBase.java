@@ -419,6 +419,13 @@ public abstract class SupplicantStaIfaceHalAidlBase implements ISupplicantStaIfa
         }
     }
 
+    @Override
+    public boolean isIfaceSetup(@NonNull String ifaceName) {
+        synchronized (mLock) {
+            return getStaIface(ifaceName) != null;
+        }
+    }
+
     /**
      * Create a STA interface for the specified iface name.
      *

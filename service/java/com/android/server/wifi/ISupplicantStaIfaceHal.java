@@ -61,6 +61,13 @@ interface ISupplicantStaIfaceHal {
     boolean setupIface(@NonNull String ifaceName);
 
     /**
+     * Check if a STA interface is setup.
+     * @param ifaceName Name of the interface.
+     * @return true if setup, false otherwise.
+     */
+    boolean isIfaceSetup(@NonNull String ifaceName);
+
+    /**
      * Teardown a STA interface for the specified iface name.
      *
      * @param ifaceName Name of the interface.
