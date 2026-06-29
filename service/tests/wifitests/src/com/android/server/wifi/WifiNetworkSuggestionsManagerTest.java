@@ -606,6 +606,40 @@ public class WifiNetworkSuggestionsManagerTest extends WifiBaseTest {
     }
 
     @Test
+    public void testAddEnterpriseNetworkSuggestionSanitizesCredentials() {
+        WifiConfiguration config = WifiConfigurationTestUtil.createEapNetwork();
+        config.enterpriseConfig =
+                WifiConfigurationTestUtil.createPEAPWifiEnterpriseConfigWithGTCPhase2();
+        // Clear raw certs.
+        config.enterpriseConfig.setCaCertificates(null);
+        config.enterpriseConfig.resetClientKeyEntry();
+        // Set custom aliases and flags to true.
+        config.enterpriseConfig.setCaCertificateAlias("custom_ca_alias");
+        config.enterpriseConfig.setClientCertificateAlias("custom_client_alias");
+        config.enterpriseConfig.initIsAppInstalledCaCert(true);
+        config.enterpriseConfig.initIsAppInstalledDeviceKeyAndCert(true);
+
+        WifiNetworkSuggestion networkSuggestion = createWifiNetworkSuggestion(
+                config, null, false, false, true, true, DEFAULT_PRIORITY_GROUP);
+
+        when(mWifiKeyStore.updateNetworkKeys(eq(networkSuggestion.wifiConfiguration), any()))
+                .thenReturn(true);
+
+        assertEquals(WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS,
+                mWifiNetworkSuggestionsManager.add(List.of(networkSuggestion), TEST_UID_1,
+                        TEST_PACKAGE_1, TEST_FEATURE));
+
+        Set<WifiNetworkSuggestion> allNetworkSuggestions =
+                mWifiNetworkSuggestionsManager.getAllNetworkSuggestions();
+        assertEquals(1, allNetworkSuggestions.size());
+        WifiNetworkSuggestion storedSuggestion = allNetworkSuggestions.iterator().next();
+
+        assertFalse(storedSuggestion.wifiConfiguration.enterpriseConfig.isAppInstalledCaCert());
+        assertFalse(storedSuggestion.wifiConfiguration.enterpriseConfig
+                .isAppInstalledDeviceKeyAndCert());
+    }
+
+    @Test
     public void testAddInsecureEnterpriseNetworkSuggestion() {
         WifiNetworkSuggestion networkSuggestion = createWifiNetworkSuggestion(
                 WifiConfigurationTestUtil.createEapNetwork(), null, false, false, true, true,
