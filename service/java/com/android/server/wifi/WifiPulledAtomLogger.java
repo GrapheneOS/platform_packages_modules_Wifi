@@ -24,6 +24,7 @@ import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSuggestion;
 import android.net.wifi.rtt.WifiRttManager;
+import android.net.wifi.p2p.WifiP2pManager;
 import android.net.wifi.WifiSsid;
 import android.net.wifi.rtt.ProximityDetectionCharacteristics;
 import android.os.Handler;
@@ -196,6 +197,18 @@ public class WifiPulledAtomLogger {
         data.add(WifiStatsLog.buildStatsEvent(atomTag,
                 WifiStatsLog.WIFI_SETTING_INFO__SETTING_NAME__WIFI_USD_SUBSCRIBER_SUPPORTED,
                 mWifiInjector.getWifiNative().isUsdSubscriberSupported()));
+        boolean isWfdR2Supported = false;
+        WifiP2pManager wifiP2pManager = mContext.getSystemService(WifiP2pManager.class);
+        if (wifiP2pManager != null) {
+            try {
+                isWfdR2Supported = wifiP2pManager.isWiFiDirectR2Supported();
+            } catch (RuntimeException | NoSuchMethodError e) {
+                Log.e(TAG, "Failed to get WiFi Direct R2 support: " + e);
+            }
+        }
+        data.add(WifiStatsLog.buildStatsEvent(atomTag,
+                WifiStatsLog.WIFI_SETTING_INFO__SETTING_NAME__WIFI_DIRECT_R2_SUPPORTED,
+                isWfdR2Supported));
         return StatsManager.PULL_SUCCESS;
     }
 

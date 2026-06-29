@@ -35,6 +35,7 @@ import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSuggestion;
 import android.net.wifi.rtt.WifiRttManager;
+import android.net.wifi.p2p.WifiP2pManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.test.TestLooper;
@@ -83,6 +84,7 @@ public class WifiPulledAtomLoggerTest extends WifiBaseTest {
     @Mock private WifiConfiguration mWifiConfiguration;
     @Mock private WifiNative mWifiNative;
     @Mock private WifiRttManager mWifiRttManager;
+    @Mock private WifiP2pManager mWifiP2pManager;
     @Mock private Bundle mCharacteristics;
     @Captor ArgumentCaptor<StatsManager.StatsPullAtomCallback> mPullAtomCallbackArgumentCaptor;
 
@@ -94,6 +96,7 @@ public class WifiPulledAtomLoggerTest extends WifiBaseTest {
         when(mContext.getResources()).thenReturn(mResources);
         when(mWifiInjector.getWifiSettingsStore()).thenReturn(mWifiSettingsStore);
         when(mContext.getSystemService(WifiRttManager.class)).thenReturn(mWifiRttManager);
+        when(mContext.getSystemService(WifiP2pManager.class)).thenReturn(mWifiP2pManager);
         mWifiPulledAtomLogger = new WifiPulledAtomLogger(mStatsManager,
                 new Handler(mLooper.getLooper()), mContext, mWifiInjector);
 
@@ -199,12 +202,13 @@ public class WifiPulledAtomLoggerTest extends WifiBaseTest {
         when(mWifiNative.isUsdPublisherSupported()).thenReturn(true);
         when(mWifiNative.isUsdSubscriberSupported()).thenReturn(true);
         when(mWifiRttManager.getRttCharacteristics()).thenReturn(mCharacteristics);
+        when(mWifiP2pManager.isWiFiDirectR2Supported()).thenReturn(true);
 
         // Verify that all settings were retrieved.
         List<StatsEvent> data = new ArrayList<>();
         assertEquals(StatsManager.PULL_SUCCESS, mPullAtomCallbackArgumentCaptor.getValue()
                 .onPullAtom(WifiStatsLog.WIFI_SETTING_INFO, data));
-        assertEquals(15, data.size());
+        assertEquals(16, data.size());
     }
 
     @Test
