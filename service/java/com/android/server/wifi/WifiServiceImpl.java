@@ -3176,10 +3176,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 }
                 // At this point, the request is accepted.
                 if (mLocalOnlyHotspotRequests.isEmpty()) {
-                    mWifiThreadRunner.post(() -> {
-                        startForFirstRequestLocked(request);
-                    }, "LohsSoftApTracker#start");
-
+                    startForFirstRequestLocked(request);
                 } else if (mLohsInterfaceMode == WifiManager.IFACE_IP_MODE_LOCAL_ONLY) {
                     // LOHS has already started up for an earlier request, so we can send the
                     // current config to the incoming request right away.
@@ -3208,25 +3205,37 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             } else {
                 mIsExclusive = (request.getCustomConfig() != null);
             }
-            final SoftApCapability lohsCapability = mLohsSoftApTracker.getSoftApCapability();
-            SoftApConfiguration softApConfig = mWifiApConfigStore.generateLocalOnlyHotspotConfig(
-                    mContext, request.getCustomConfig(), lohsCapability, mIsExclusive);
 
-            mActiveConfig = new SoftApModeConfiguration(
-                    WifiManager.IFACE_IP_MODE_LOCAL_ONLY,
-                    softApConfig, lohsCapability, mCountryCode.getCountryCode(), null);
-            int uid = -1;
-            WorkSource ws = request.getWorkSource();
-            if (ws != null && !ws.isEmpty()) {
-                uid = ws.getUid(0);
-            }
-            int pid = request.getPid();
-            // Report the error if we got failure in startSoftApInternal
-            if (!startSoftApInternal(mActiveConfig, request.getWorkSource(), null, uid, pid)) {
-                onStateChanged(new SoftApState(
-                        WIFI_AP_STATE_FAILED, SAP_START_FAILURE_GENERAL,
-                        mActiveConfig.getTetheringRequest(), null /* iface */));
-            }
+            mWifiThreadRunner.post(() -> {
+                synchronized (mLocalOnlyHotspotRequests) {
+                    if (mLocalOnlyHotspotRequests.isEmpty()) {
+                        mLog.trace("LOHS request was cancelled before startup handler executed. "
+                                + "Aborting.").flush();
+                        return;
+                    }
+                    final SoftApCapability lohsCapability =
+                            mLohsSoftApTracker.getSoftApCapability();
+                    SoftApConfiguration softApConfig =
+                            mWifiApConfigStore.generateLocalOnlyHotspotConfig(
+                            mContext, request.getCustomConfig(), lohsCapability, mIsExclusive);
+                    int uid = -1;
+                    WorkSource ws = request.getWorkSource();
+                    if (ws != null && !ws.isEmpty()) {
+                        uid = ws.getUid(0);
+                    }
+                    int pid = request.getPid();
+                    mActiveConfig = new SoftApModeConfiguration(
+                            WifiManager.IFACE_IP_MODE_LOCAL_ONLY,
+                            softApConfig, lohsCapability, mCountryCode.getCountryCode(), null);
+                    // Report the error if we got failure in startSoftApInternal
+                    if (!startSoftApInternal(mActiveConfig, request.getWorkSource(),
+                            null, uid, pid)) {
+                        onStateChanged(new SoftApState(
+                                WIFI_AP_STATE_FAILED, SAP_START_FAILURE_GENERAL,
+                                mActiveConfig.getTetheringRequest(), null /* iface */));
+                    }
+                }
+            }, "LohsSoftApTracker#startForFirstRequest");
         }
 
         /**
@@ -3274,9 +3283,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         @GuardedBy("mLocalOnlyHotspotRequests")
         private void stopIfEmptyLocked() {
             if (mLocalOnlyHotspotRequests.isEmpty()) {
-                mActiveConfig = null;
-                mIsExclusive = false;
-                mCurrentWs = null;
+                resetActiveConfigAndWorkSourceLocked();
                 mLohsInterfaceName = null;
                 mPidRestartingLohsFor = UNSPECIFIED_PID;
                 mLohsInterfaceMode = WifiManager.IFACE_IP_MODE_UNSPECIFIED;
@@ -3330,6 +3337,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                             WifiManager.IFACE_IP_MODE_UNSPECIFIED);
                     // failed, reset restarting pid info
                     mPidRestartingLohsFor = UNSPECIFIED_PID;
+                    resetActiveConfigAndWorkSourceLocked();
                 } else if (state == WIFI_AP_STATE_DISABLING || state == WIFI_AP_STATE_DISABLED) {
                     // softap is shutting down or is down...  let requestors know via the
                     // onStopped call
@@ -3352,6 +3360,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     // also clear interface ip state
                     updateInterfaceIpState(mLohsInterfaceName,
                             WifiManager.IFACE_IP_MODE_UNSPECIFIED);
+                    resetActiveConfigAndWorkSourceLocked();
                 } else if (state ==  WIFI_AP_STATE_ENABLING
                         && mPidRestartingLohsFor != UNSPECIFIED_PID) {
                     // restarting, reset pid info
@@ -3361,6 +3370,13 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 setState(softApState);
                 notifyRegisterOnStateChanged(mRegisteredSoftApCallbacks, softApState);
             }
+        }
+
+        @GuardedBy("mLocalOnlyHotspotRequests")
+        private void resetActiveConfigAndWorkSourceLocked() {
+            mActiveConfig = null;
+            mIsExclusive = false;
+            mCurrentWs = null;
         }
     }
 
