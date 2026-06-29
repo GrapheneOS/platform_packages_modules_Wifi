@@ -34,12 +34,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import android.os.Message;
-
-import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.IWifiAwareDiscoverySessionCallback;
+import android.os.Message;
 
 import androidx.test.filters.SmallTest;
 
@@ -69,9 +67,9 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
     private static final byte PUB_SUB_ID = 15;
     private static final int CLIENT_ID = 1000;
     private static final int REQUESTOR_INSTANCE_ID = 10;
-    private static final byte[] PEER_MAC = new byte[] {0, 1, 2, 3, 4, 5};
-    private static final byte[] SSI = new byte[] {10, 11, 12};
-    private static final byte[] MATCH_FILTER = new byte[] {1, 2};
+    private static final byte[] PEER_MAC = {0, 1, 2, 3, 4, 5};
+    private static final byte[] SSI = {10, 11, 12};
+    private static final byte[] MATCH_FILTER = {1, 2};
 
     @Before
     public void setUp() throws Exception {
@@ -97,8 +95,8 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
     @Test
     public void testDiscoverySessionStatePeerIdMapping() {
         int instanceId = 123;
-        byte[] mac1 = new byte[] {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
-        byte[] mac2 = new byte[] {0x12, 0x13, 0x14, 0x15, 0x16, 0x17};
+        byte[] mac1 = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+        byte[] mac2 = {0x12, 0x13, 0x14, 0x15, 0x16, 0x17};
         WifiAwareDiscoverySessionState session =
                 new WifiAwareDiscoverySessionState(
                         /* wifiAwareNativeApi= */ null,
@@ -161,7 +159,7 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
         assertFalse(session.isFrameworkOffloadedPairingEnabled());
         assertNull(session.getSelfServiceSpecificInfo());
 
-        byte[] ssi = new byte[] {10, 20, 30};
+        byte[] ssi = {10, 20, 30};
         session.setFrameworkOffloadedPairingEnabled(true);
         session.setSelfServiceSpecificInfo(ssi);
 
@@ -172,7 +170,7 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
     @Test
     public void testAutoPairingManager_setConfigAndSsi() {
         mDut.setFrameworkOffloadedPairingEnabled(true);
-        byte[] ssi = new byte[] {1, 2, 3};
+        byte[] ssi = {1, 2, 3};
         mDut.setSelfServiceSpecificInfo(ssi);
         verify(mMockAutoPairingManager).setServiceSpecificInfo(ssi);
 
@@ -200,7 +198,7 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
         mDut.setFrameworkOffloadedPairingEnabled(true);
         WifiAwareAutoPairingManager.AutoPairingCallback mockCallback =
                 mock(WifiAwareAutoPairingManager.AutoPairingCallback.class);
-        byte[] ssi = new byte[] {1, 2, 3};
+        byte[] ssi = {1, 2, 3};
         mDut.startAutoPairingAsPublisher(100, mockCallback, ssi);
         verify(mMockAutoPairingManager).startAutoPairingAsPublisher(100, mockCallback, ssi);
     }
