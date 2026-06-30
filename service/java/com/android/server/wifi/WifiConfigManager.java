@@ -1635,26 +1635,26 @@ public class WifiConfigManager {
 
     private void updateManagedState(WifiConfiguration config) {
         if (mFeatureFlags.managedWifiForMum()) {
-            // TODO: b/454116188 - We will add UC or DC role in future.
             boolean wasManaged = config.isManaged();
-            boolean creatorIsDoPo = isDeviceOwnerProfileOwner(
+            boolean creatorCanManage = mWifiPermissionsUtil.canManageNetwork(
                     config.creatorUid, config.creatorName);
-            boolean updaterIsDoPo = isDeviceOwnerProfileOwner(
+            boolean updaterCanManage = mWifiPermissionsUtil.canManageNetwork(
                     config.lastUpdateUid, config.lastUpdateName);
 
-            config.setManaged(wasManaged || creatorIsDoPo || updaterIsDoPo);
+            config.setManaged(wasManaged || creatorCanManage || updaterCanManage);
 
             if (config.isManaged()) {
                 if (config.managedUid == -1) {
-                    if (updaterIsDoPo) {
+                    if (updaterCanManage) {
                         config.managedUid = config.lastUpdateUid;
-                    } else if (creatorIsDoPo) {
+                    } else if (creatorCanManage) {
                         config.managedUid = config.creatorUid;
                     }
                 } else {
                     // If already has a valid managedUid, we keep it unless the updater itself
-                    // is a DO/PO, in which case we can update managedUid to the new DO/PO.
-                    if (updaterIsDoPo) {
+                    // has managed permission, in which case we can update managedUid to the
+                    // new owner.
+                    if (updaterCanManage) {
                         config.managedUid = config.lastUpdateUid;
                     }
                 }
@@ -1766,7 +1766,7 @@ public class WifiConfigManager {
         if (mFeatureFlags.managedWifiForMum()
                 && WifiConfigurationUtil.hasManagedConfigChanged(
                 existingInternalConfig, newInternalConfig)
-                && !isDeviceOwnerProfileOwner(uid, packageName)) {
+                && !mWifiPermissionsUtil.canManageNetwork(uid, packageName)) {
             Log.e(TAG, "UID " + uid
                     + " does not have permission to modify managed or locked Settings");
             return new Pair<>(
