@@ -15,6 +15,8 @@
  */
 package com.android.server.wifi;
 
+import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_INVALID;
+
 import com.google.auto.value.AutoValue;
 
 @AutoValue
@@ -31,6 +33,17 @@ public abstract class ConnectedScoreResult {
     public abstract boolean shouldBlockBssid();
     /** The request to trigger Wi-Fi scan from the scorer */
     public abstract boolean shouldTriggerScan();
+    /** The type of the scorer which generated this result */
+    public abstract int scorerType();
+    /** The name of the scorer which generated this result */
+    public abstract String scorerName();
+    /** Whether the result is used to make Wi-Fi connection decisions */
+    public abstract boolean isUsed();
+
+    /**
+     * Returns a {@link Builder} pre-populated with the values of this instance.
+     */
+    public abstract Builder toBuilder();
 
     /** Builder of {@link ConnectedScoreResult}. */
     @AutoValue.Builder
@@ -69,6 +82,22 @@ public abstract class ConnectedScoreResult {
          * Sets whether trigger Wi-Fi scan.
          */
         public abstract Builder setShouldTriggerScan(boolean shouldTriggerScan);
+
+        /**
+         * Sets the type of the scorer.
+         */
+        public abstract Builder setScorerType(int scorerType);
+
+        /**
+         * Sets the name of the scorer.
+         */
+        public abstract Builder setScorerName(String scorerName);
+
+        /**
+         * Sets whether the result is used to make Wi-Fi connection decisions.
+         */
+        public abstract Builder setIsUsed(boolean isUsed);
+
     }
 
     /**
@@ -78,6 +107,8 @@ public abstract class ConnectedScoreResult {
         return new AutoValue_ConnectedScoreResult.Builder()
             .setShouldCheckNud(false)
             .setShouldBlockBssid(false)
-            .setShouldTriggerScan(false);
+            .setShouldTriggerScan(false)
+            .setScorerType(SCORER_TYPE_INVALID)
+            .setIsUsed(false);
     }
 }

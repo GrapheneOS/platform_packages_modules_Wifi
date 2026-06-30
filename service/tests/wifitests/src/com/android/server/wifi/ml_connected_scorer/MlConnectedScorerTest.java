@@ -16,6 +16,8 @@
 
 package com.android.server.wifi.ml_connected_scorer;
 
+import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_ML;
+
 import static com.android.server.wifi.ConnectedScorer.WIFI_MAX_SCORE;
 import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_COUNT;
 import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
@@ -301,6 +303,24 @@ public final class MlConnectedScorerTest {
         assertEquals(0, result.adjustedScore());
         assertFalse(result.isWifiUsable());
         assertTrue(result.shouldTriggerScan());
+    }
+
+    @Test
+    public void generateScoreResult_setsScorerName() {
+        ConnectedScoreResult scoreResult =
+                mScorer.generateScoreResult(
+                        mMockWifiInfo, getUsabilityStats(TIME_STAMP_MS), TIME_STAMP_MS, true);
+
+        assertEquals(scoreResult.scorerName(), MlConnectedScorer.TAG);
+    }
+
+    @Test
+    public void generateScoreResult_setsScorerType() {
+        ConnectedScoreResult scoreResult =
+                mScorer.generateScoreResult(
+                        mMockWifiInfo, getUsabilityStats(TIME_STAMP_MS), TIME_STAMP_MS, true);
+
+        assertEquals(scoreResult.scorerType(), SCORER_TYPE_ML);
     }
 
     @Test

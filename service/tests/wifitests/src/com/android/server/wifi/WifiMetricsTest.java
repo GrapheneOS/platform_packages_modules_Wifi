@@ -132,6 +132,7 @@ import com.android.server.wifi.hotspot2.NetworkDetail;
 import com.android.server.wifi.hotspot2.PasspointManager;
 import com.android.server.wifi.hotspot2.PasspointMatch;
 import com.android.server.wifi.hotspot2.PasspointProvider;
+import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
 import com.android.server.wifi.nl80211.GenericNetlinkMsg;
 import com.android.server.wifi.nl80211.NetlinkConstants;
 import com.android.server.wifi.p2p.WifiP2pMetrics;
@@ -224,6 +225,7 @@ public class WifiMetricsTest extends WifiBaseTest {
     private static final int WIFI_STATS_LOG_TRI_STATE_FALSE = 2;
     private static final int TEST_SEQ_NUM_INSIDE_FRAMEWORK = 101;
     private static final boolean TEST_IS_SAME_BSSID_AND_FREQ = true;
+    private static final String TEST_EXTERNAL_SCORER_NAME = "TestExternalScorer";
     private MockitoSession mSession;
     @Mock Context mContext;
     MockResources mResources;
@@ -7538,7 +7540,18 @@ public class WifiMetricsTest extends WifiBaseTest {
     }
 
     @Test
-    public void logScorerPredictionResult_withoutExternalScorer() {
+    public void logScorerPredictionResult_emptyConnectedScoreResultsMap() {
+        mWifiMetrics.logScorerPredictionResult(false, false, false, POLLING_INTERVAL_DEFAULT,
+                new HashMap<String, ConnectedScoreResult>());
+
+        ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
+                anyInt(),
+                anyInt(), any(), anyInt(), anyInt(), anyBoolean(), anyInt(), anyInt(),
+                anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt()), never());
+    }
+
+    @Test
+    public void logScorerPredictionResult_oneVelocityScorer() {
         when(mWifiDataStall.isThroughputSufficient()).thenReturn(false);
         when(mClock.getElapsedSinceBootMillis()).thenReturn((long) 10000);
 
@@ -7546,14 +7559,60 @@ public class WifiMetricsTest extends WifiBaseTest {
         mWifiMetrics.mLastIgnoredPollTimeMillis = 3000;
 
         mWifiMetrics.updateWiFiEvaluationAndScorerStats(true, null, null);
+        HashMap<String, ConnectedScoreResult> connectedScoreResults = new HashMap<>();
+        connectedScoreResults.put(VelocityBasedConnectedScorer.TAG,
+                ConnectedScoreResult.builder()
+                        .setScore(100)
+                        .setAdjustedScore(100)
+                        .setIsWifiUsable(true)
+                        .setScorerType(SCORER_TYPE_VELOCITY)
+                        .setScorerName(VelocityBasedConnectedScorer.TAG)
+                        .setIsUsed(true)
+                        .build());
         mWifiMetrics.logScorerPredictionResult(false, false, false, POLLING_INTERVAL_DEFAULT,
+                connectedScoreResults);
+        ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
+                SCORER_PREDICTION_RESULT_REPORTED,
+                Process.WIFI_UID,
+                VelocityBasedConnectedScorer.TAG,
                 WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                false, SCORER_TYPE_INVALID);
+                SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_NONE,
+                false,
+                SCORER_PREDICTION_RESULT_REPORTED__DEVICE_STATE__STATE_NO_CELLULAR_MODEM,
+                POLLING_INTERVAL_DEFAULT,
+                SCORER_PREDICTION_RESULT_REPORTED__WIFI_FRAMEWORK_STATE__FRAMEWORK_STATE_LINGERING,
+                WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
+                WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
+                WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
+                WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
+                WIFI_STATS_LOG_TRI_STATE_TRUE));
+    }
+
+    @Test
+    public void logScorerPredictionResult_oneExternalScorer() {
+        mWifiMetrics.setIsExternalWifiScorerOn(true, TEST_UID);
+        when(mWifiDataStall.isThroughputSufficient()).thenReturn(false);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn((long) 10000);
+        mWifiMetrics.mLastScreenOffTimeMillis = 1000;
+        mWifiMetrics.mLastIgnoredPollTimeMillis = 3000;
+        HashMap<String, ConnectedScoreResult> connectedScoreResults = new HashMap<>();
+        connectedScoreResults.put(TEST_EXTERNAL_SCORER_NAME,
+                ConnectedScoreResult.builder()
+                        .setScore(100)
+                        .setAdjustedScore(100)
+                        .setIsWifiUsable(true)
+                        .setScorerType(SCORER_TYPE_INVALID)
+                        .setScorerName(TEST_EXTERNAL_SCORER_NAME)
+                        .setIsUsed(true)
+                        .build());
+
+        mWifiMetrics.updateWiFiEvaluationAndScorerStats(true, null, null);
+        mWifiMetrics.logScorerPredictionResult(false, false, false, POLLING_INTERVAL_DEFAULT,
+                connectedScoreResults);
 
         ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
                 SCORER_PREDICTION_RESULT_REPORTED,
-                Process.WIFI_UID, null,
+                TEST_UID, TEST_EXTERNAL_SCORER_NAME,
                 WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
                 SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_NONE,
                 false,
@@ -7569,22 +7628,40 @@ public class WifiMetricsTest extends WifiBaseTest {
     }
 
     @Test
-    public void logScorerPredictionResult_withExternalScorer() {
-        mWifiMetrics.setIsExternalWifiScorerOn(true, TEST_UID);
+    public void logScorerPredictionResult_oneMlScorerAndOneExternalScorer() {
         when(mWifiDataStall.isThroughputSufficient()).thenReturn(false);
         when(mClock.getElapsedSinceBootMillis()).thenReturn((long) 10000);
         mWifiMetrics.mLastScreenOffTimeMillis = 1000;
         mWifiMetrics.mLastIgnoredPollTimeMillis = 3000;
-
         mWifiMetrics.updateWiFiEvaluationAndScorerStats(true, null, null);
+        mWifiMetrics.setIsExternalWifiScorerOn(true, TEST_UID);
+        HashMap<String, ConnectedScoreResult> connectedScoreResults = new HashMap<>();
+        connectedScoreResults.put(MlConnectedScorer.TAG,
+                ConnectedScoreResult.builder()
+                        .setScore(100)
+                        .setAdjustedScore(100)
+                        .setIsWifiUsable(true)
+                        .setScorerType(SCORER_TYPE_ML)
+                        .setScorerName(MlConnectedScorer.TAG)
+                        .setIsUsed(true)
+                        .build());
+        connectedScoreResults.put(TEST_EXTERNAL_SCORER_NAME,
+                ConnectedScoreResult.builder()
+                        .setScore(100)
+                        .setAdjustedScore(100)
+                        .setIsWifiUsable(true)
+                        .setScorerType(SCORER_TYPE_INVALID)
+                        .setScorerName(TEST_EXTERNAL_SCORER_NAME)
+                        .setIsUsed(true)
+                        .build());
+
         mWifiMetrics.logScorerPredictionResult(false, false, false, POLLING_INTERVAL_DEFAULT,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                true, SCORER_TYPE_ML);
+                connectedScoreResults);
 
         ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
                 SCORER_PREDICTION_RESULT_REPORTED,
-                Process.WIFI_UID, WifiMetrics.INTERNAL_ML_SCORER_NAME,
+                Process.WIFI_UID,
+                MlConnectedScorer.TAG,
                 WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
                 SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_NONE,
                 false,
@@ -7595,11 +7672,10 @@ public class WifiMetricsTest extends WifiBaseTest {
                 WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
                 WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
                 WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
-                WIFI_STATS_LOG_TRI_STATE_FALSE
-        ));
+                WIFI_STATS_LOG_TRI_STATE_TRUE));
         ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
                 SCORER_PREDICTION_RESULT_REPORTED,
-                TEST_UID, null,
+                TEST_UID, TEST_EXTERNAL_SCORER_NAME,
                 WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
                 SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_NONE,
                 false,
@@ -7620,16 +7696,24 @@ public class WifiMetricsTest extends WifiBaseTest {
         when(mClock.getElapsedSinceBootMillis()).thenReturn((long) 10000);
         mWifiMetrics.mLastScreenOffTimeMillis = 1000;
         mWifiMetrics.mLastIgnoredPollTimeMillis = 3000;
+        HashMap<String, ConnectedScoreResult> connectedScoreResults = new HashMap<>();
+        connectedScoreResults.put(VelocityBasedConnectedScorer.TAG,
+                ConnectedScoreResult.builder()
+                        .setScore(100)
+                        .setAdjustedScore(100)
+                        .setIsWifiUsable(true)
+                        .setScorerType(SCORER_TYPE_VELOCITY)
+                        .setScorerName(VelocityBasedConnectedScorer.TAG)
+                        .setIsUsed(true)
+                        .build());
 
         mWifiMetrics.updateWiFiEvaluationAndScorerStats(true, null, null);
         mWifiMetrics.logScorerPredictionResult(false, false, false, POLLING_INTERVAL_NOT_DEFAULT,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                false, SCORER_TYPE_VELOCITY);
+                connectedScoreResults);
 
         ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
                 SCORER_PREDICTION_RESULT_REPORTED,
-                Process.WIFI_UID, WifiMetrics.INTERNAL_VELOCITY_SCORER_NAME,
+                Process.WIFI_UID, VelocityBasedConnectedScorer.TAG,
                 WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
                 SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_NONE,
                 false,
@@ -7650,18 +7734,26 @@ public class WifiMetricsTest extends WifiBaseTest {
         when(mClock.getElapsedSinceBootMillis()).thenReturn((long) 10000);
         mWifiMetrics.mLastScreenOffTimeMillis = 1000;
         mWifiMetrics.mLastIgnoredPollTimeMillis = 3000;
+        HashMap<String, ConnectedScoreResult> connectedScoreResults = new HashMap<>();
+        connectedScoreResults.put(VelocityBasedConnectedScorer.TAG,
+                ConnectedScoreResult.builder()
+                        .setScore(100)
+                        .setAdjustedScore(100)
+                        .setIsWifiUsable(true)
+                        .setScorerType(SCORER_TYPE_VELOCITY)
+                        .setScorerName(VelocityBasedConnectedScorer.TAG)
+                        .setIsUsed(true)
+                        .build());
 
         mWifiMetrics.logWifiIsUnusableEvent(TEST_IFACE_NAME,
                 WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX);
         mWifiMetrics.updateWiFiEvaluationAndScorerStats(true, null, null);
         mWifiMetrics.logScorerPredictionResult(false, false, false, POLLING_INTERVAL_DEFAULT,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                false, SCORER_TYPE_VELOCITY);
+                connectedScoreResults);
 
         ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
                 SCORER_PREDICTION_RESULT_REPORTED,
-                Process.WIFI_UID, WifiMetrics.INTERNAL_VELOCITY_SCORER_NAME,
+                Process.WIFI_UID, VelocityBasedConnectedScorer.TAG,
                 WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
                 SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_DATA_STALL,
                 false,
@@ -7683,15 +7775,24 @@ public class WifiMetricsTest extends WifiBaseTest {
         mWifiMetrics.mLastScreenOffTimeMillis = 1000;
         mWifiMetrics.mLastIgnoredPollTimeMillis = 3000;
 
+        HashMap<String, ConnectedScoreResult> connectedScoreResults = new HashMap<>();
+        connectedScoreResults.put(VelocityBasedConnectedScorer.TAG,
+                ConnectedScoreResult.builder()
+                        .setScore(100)
+                        .setAdjustedScore(100)
+                        .setIsWifiUsable(true)
+                        .setScorerType(SCORER_TYPE_VELOCITY)
+                        .setScorerName(VelocityBasedConnectedScorer.TAG)
+                        .setIsUsed(true)
+                        .build());
+
         mWifiMetrics.updateWiFiEvaluationAndScorerStats(true, null, null);
         mWifiMetrics.logScorerPredictionResult(false, false, false, POLLING_INTERVAL_DEFAULT,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                false, SCORER_TYPE_VELOCITY);
+                connectedScoreResults);
 
         ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
                 SCORER_PREDICTION_RESULT_REPORTED,
-                Process.WIFI_UID, WifiMetrics.INTERNAL_VELOCITY_SCORER_NAME,
+                Process.WIFI_UID, VelocityBasedConnectedScorer.TAG,
                 WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
                 SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_NONE,
                 true,
