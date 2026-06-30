@@ -9221,7 +9221,6 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     public void testGroupRemovedBeforeGroupFormed() throws Exception {
         assumeTrue(SdkLevel.isAtLeastT());
         forceP2pEnabled(mClient1);
-        mWifiP2pServiceImpl.registerWifiP2pListener(mP2pListener, TEST_PACKAGE_NAME, mExtras);
         mLooper.dispatchAll();
 
         WifiP2pGroup group = new WifiP2pGroup();
