@@ -16,7 +16,6 @@
 
 package android.net.wifi.aware;
 
-import static com.android.wifi.flags.Flags.FLAG_AWARE_PERIODIC_RANGING_INTERVALS;
 import static com.android.ranging.flags.Flags.FLAG_RANGING_RTT_ENABLED;
 
 import android.annotation.FlaggedApi;
@@ -97,7 +96,6 @@ public final class Characteristics implements Parcelable {
     public static final String KEY_MAX_SUPPORTED_RX_CHAINS = "key_max_supported_rx_chains";
 
     @Hide
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     public static final String KEY_SUPPORTED_PERIODIC_RANGING_INTERVALS =
             "key_supported_periodic_ranging_intervals";
 
@@ -290,35 +288,27 @@ public final class Characteristics implements Parcelable {
     /**
      * Indicates that periodic ranging is not supported.
      */
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_NONE = 0;
 
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_128TU = 1 << 0;
 
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_256TU = 1 << 1;
 
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_512TU = 1 << 2;
 
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_1024TU = 1 << 3;
 
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_2048TU = 1 << 4;
 
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_4096TU = 1 << 5;
 
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public static final int SUPPORTED_PERIODIC_RANGING_INTERVAL_8192TU = 1 << 6;
 
@@ -330,7 +320,6 @@ public final class Characteristics implements Parcelable {
      * {@code SUPPORTED_PERIODIC_RANGING_INTERVAL_*} constants, or
      * {@link #SUPPORTED_PERIODIC_RANGING_INTERVAL_NONE} if the feature is not supported.
      */
-    @FlaggedApi(FLAG_AWARE_PERIODIC_RANGING_INTERVALS)
     @SystemApi
     public @SupportedPeriodicRangingIntervals int getSupportedPeriodicRangingIntervals() {
         return mCharacteristics.getInt(KEY_SUPPORTED_PERIODIC_RANGING_INTERVALS);
