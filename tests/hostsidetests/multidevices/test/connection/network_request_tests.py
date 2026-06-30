@@ -15,6 +15,7 @@ from connection import test_utils
 from connection import ui_action_utils
 from connection import wifi_utils
 import wifi_test_utils
+from android.platform.test.annotations import ApiTest
 
 _ERROR_MSG_NETWORK_CONNECT_FAILED = (
     'DUT failed to connect to Wi-Fi via network request. Please check:\n'
@@ -148,6 +149,17 @@ class NetworkRequestTests(base_test.BaseTestClass):
   def on_fail(self, record: records.TestResultRecord) -> None:
     self.ad.take_bug_report(destination=self.current_test_info.output_path)
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSpecifier.Builder#build()',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setSsid(java.lang.String)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setBssid(android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.NetworkRequest.Builder#setNetworkSpecifier(android.net.NetworkSpecifier)',
+          'android.net.ConnectivityManager#requestNetwork(android.net.NetworkRequest,android.net.ConnectivityManager.NetworkCallback,int)',
+      ]
+  )
   def test_with_a_specific_ssid_and_bssid(self) -> None:
     """Tests WiFi connection with a specific SSID and BSSID.
 
@@ -225,6 +237,17 @@ class NetworkRequestTests(base_test.BaseTestClass):
         constants.WIFI_CONTINUOUSLY_CHECK_TIMEOUT,
     )
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSpecifier.Builder#build()',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setSsidPattern(android.os.PatternMatcher)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setBssidPattern(android.net.MacAddress,android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.NetworkRequest.Builder#setNetworkSpecifier(android.net.NetworkSpecifier)',
+          'android.net.ConnectivityManager#requestNetwork(android.net.NetworkRequest,android.net.ConnectivityManager.NetworkCallback,int)',
+      ]
+  )
   def test_with_pattern_network_specifier(self) -> None:
     """Tests WiFi connection with a pattern network specifier.
 
@@ -309,6 +332,17 @@ class NetworkRequestTests(base_test.BaseTestClass):
         constants.WIFI_CONTINUOUSLY_CHECK_TIMEOUT,
     )
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSpecifier.Builder#build()',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setSsid(java.lang.String)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setBssid(android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.NetworkRequest.Builder#setNetworkSpecifier(android.net.NetworkSpecifier)',
+          'android.net.ConnectivityManager#requestNetwork(android.net.NetworkRequest,android.net.ConnectivityManager.NetworkCallback,int)',
+      ]
+  )
   def test_with_unavailable_network_specifier(self) -> None:
     """Tests WiFi connection with SSID that is not in scan results.
 
@@ -350,6 +384,17 @@ class NetworkRequestTests(base_test.BaseTestClass):
         button_no_device_found=self._close_button_of_no_device_found_dialog,
     )
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSpecifier.Builder#build()',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setSsid(java.lang.String)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setBssid(android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSpecifier.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.NetworkRequest.Builder#setNetworkSpecifier(android.net.NetworkSpecifier)',
+          'android.net.ConnectivityManager#requestNetwork(android.net.NetworkRequest,android.net.ConnectivityManager.NetworkCallback,int)',
+      ]
+  )
   def test_with_invalid_credential_in_network_specifier(self) -> None:
     """Tests WiFi connection with a wrong credential in network specifier.
 
