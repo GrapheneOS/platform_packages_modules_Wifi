@@ -7580,6 +7580,34 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verify getMessenger with validateCallerPackage flag disabled still performs package
+     * verification check when a custom display ID is requested and package evaluates to system.
+     */
+    @Test
+    public void testGetMessenger_validateCallerPkgDisabled_spoofedSystemPkgThrows()
+            throws Exception {
+        final int someNonDefaultDisplayId = 123;
+        Bundle bundle = new Bundle();
+        bundle.putInt(WifiP2pManager.EXTRA_PARAM_KEY_DISPLAY_ID, someNonDefaultDisplayId);
+
+        // 1. Test when the flag validate_caller_package is disabled.
+        when(mFeatureFlags.validateCallerPackage()).thenReturn(false);
+
+        // Stub checkPackage to throw a SecurityException for spoofed package name.
+        doThrow(new SecurityException("Package check failed"))
+                .when(mWifiPermissionsUtil).checkPackage(anyInt(), eq("android"));
+
+        // Stub isSystem to evaluate to true for the spoofed package name.
+        when(mWifiPermissionsUtil.isSystem(eq("android"), anyInt())).thenReturn(true);
+
+        // Verify call fails with SecurityException because it detects the spoofing attempt.
+        assertThrows(SecurityException.class, () -> {
+            mWifiP2pServiceImpl.getMessenger(mClient1, "android", bundle);
+        });
+    }
+
+
+    /**
      * Verify p2p connection dialog triggering without any Display ID information
      */
     @Test
