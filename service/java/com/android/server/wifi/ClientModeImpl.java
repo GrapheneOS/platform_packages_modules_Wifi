@@ -7603,11 +7603,8 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                         mWifiCarrierInfoManager.hasActiveSubInfo(),
                         mWifiCarrierInfoManager.isMobileDataEnabled(),
                         mWifiGlobals.getPollRssiIntervalMillis(),
-                        mWifiScoreReport.getAospScorerPredictionStatusForEvaluation(),
-                        mWifiScoreReport.getExternalScorerPredictionStatusForEvaluation(),
-                        mWifiScoreReport.isExternalScorerActive(),
-                        mWifiScoreReport.getLastInternalScorerType());
-                mWifiScoreReport.clearScorerPredictionStatusForEvaluation();
+                        mWifiScoreReport.getConnectedScoreResultsMap());
+                mWifiScoreReport.clearConnectedScoreResultsMap();
             }
             // Send the update score to network agent.
             WifiUsabilityStatsEntry statsEntry = mWifiMetrics.buildStatsEntry(

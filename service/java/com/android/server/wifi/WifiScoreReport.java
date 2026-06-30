@@ -60,6 +60,8 @@ import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.util.Calendar;
 import java.util.LinkedList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.StringJoiner;
 
 /**
@@ -76,6 +78,8 @@ public class WifiScoreReport {
 
     private static final int WIFI_CONNECTED_NETWORK_SCORER_IDENTIFIER = 0;
     private static final int INVALID_SESSION_ID = -1;
+    @VisibleForTesting
+    static final String EXTERNAL_SCORER_NAME = "EXTERNAL_SCORER";
 
     /**
      * Set lingering score to be artificially lower than all other scores so that it will force
@@ -89,11 +93,8 @@ public class WifiScoreReport {
     int mLegacyIntScore = ConnectedScorer.WIFI_INITIAL_SCORE;
     // Cache of the last usability status
     private boolean mIsUsable = true;
-    private int mExternalScorerPredictionStatusForEvaluation =
-            WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE;
-    private int mAospScorerPredictionStatusForEvaluation =
-            WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE;
-    private int mLastInternalScorerType = SCORER_TYPE_INVALID;
+    // Map of the connected scorer name to the connected score results from all scorers.
+    private Map<String, ConnectedScoreResult> mConnectedScoreResultsMap = new HashMap<>();
 
     /**
      * If true, indicates that the associated {@link ClientModeImpl} instance is lingering
@@ -248,8 +249,14 @@ public class WifiScoreReport {
                         + " isUsable=" + isUsable);
                 return;
             }
-            mExternalScorerPredictionStatusForEvaluation =
-                    convertToPredictionStatusForEvaluation(isUsable);
+            mConnectedScoreResultsMap.put(EXTERNAL_SCORER_NAME,
+                    ConnectedScoreResult.builder()
+                            .setScore(mLegacyIntScore)
+                            .setAdjustedScore(mLegacyIntScore)
+                            .setIsWifiUsable(isUsable)
+                            .setScorerName(EXTERNAL_SCORER_NAME)
+                            .setIsUsed(true)
+                            .build());
             if (mIsUsable != isUsable) {
                 Log.i(TAG, "notifyStatusUpdate: isUsable changed from " + mIsUsable + " to "
                         + isUsable);
@@ -641,7 +648,7 @@ public class WifiScoreReport {
      */
     public void reset() {
         mSessionNumber++;
-        clearScorerPredictionStatusForEvaluation();
+        clearConnectedScoreResultsMap();
         mLegacyIntScore = isPrimary() ? ConnectedScorer.WIFI_INITIAL_SCORE
                 : ConnectedScorer.WIFI_SECONDARY_INITIAL_SCORE;
         mIsUsable = true;
@@ -703,16 +710,16 @@ public class WifiScoreReport {
         statsEntry.setInternalScorerType(internalScorerType);
         mParcelableStatsEntry = statsEntry;
 
-        mLastInternalScorerType = internalScorerType;
-        mAospScorerPredictionStatusForEvaluation =
-                convertToPredictionStatusForEvaluation(scoreResult.isWifiUsable());
         mWifiMetrics.setScorerPredictedWifiUsabilityState(mInterfaceName, scoreResult.isWifiUsable()
                 ? WifiMetrics.WifiUsabilityState.UNUSABLE : WifiMetrics.WifiUsabilityState.USABLE);
 
         // Bypass AOSP scorer if Wifi connected network scorer is set
         if (mWifiConnectedNetworkScorerHolder != null) {
+            mConnectedScoreResultsMap.put(scoreResult.scorerName(), scoreResult);
             return;
         }
+        scoreResult = scoreResult.toBuilder().setIsUsed(true).build();
+        mConnectedScoreResultsMap.put(scoreResult.scorerName(), scoreResult);
 
         if (mAdaptiveConnectivityEnabledSettingObserver.get()
                 && mWifiSettingsStore.isWifiScoringEnabled()) {
@@ -1176,48 +1183,15 @@ public class WifiScoreReport {
         mNetworkAgent.sendNetworkScore(getNetworkScore(adjustedScore, isUsable));
     }
 
-    private int convertToPredictionStatusForEvaluation(boolean isUsable) {
-        return isUsable
-                ? WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE
-                : WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_UNUSABLE;
+    public Map<String, ConnectedScoreResult> getConnectedScoreResultsMap() {
+        return mConnectedScoreResultsMap;
     }
 
     /**
-     * Get whether an external scorer is active for scoring.
+     * Clear the connected score results.
      */
-    public boolean isExternalScorerActive() {
-        return mWifiConnectedNetworkScorerHolder != null;
-    }
-
-    /**
-     * Get wifi predicted state for metrics
-     */
-    public int getExternalScorerPredictionStatusForEvaluation() {
-        return mExternalScorerPredictionStatusForEvaluation;
-    }
-
-    /**
-     * Get wifi predicted state for metrics
-     */
-    public int getAospScorerPredictionStatusForEvaluation() {
-        return mAospScorerPredictionStatusForEvaluation;
-    }
-
-    /**
-     * Get the internal scorer type that did the latest evaluation
-     */
-    public int getLastInternalScorerType() {
-        return mLastInternalScorerType;
-    }
-
-    /**
-     * Clear the predicted states for metrics
-     */
-    public void clearScorerPredictionStatusForEvaluation() {
-        mExternalScorerPredictionStatusForEvaluation =
-                WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE;
-        mAospScorerPredictionStatusForEvaluation =
-                WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE;
+    public void clearConnectedScoreResultsMap() {
+        mConnectedScoreResultsMap.clear();
     }
 
     /** Called when the owner {@link ConcreteClientModeManager}'s role changes. */

@@ -18,8 +18,6 @@ package com.android.server.wifi;
 
 import static android.net.wifi.WifiConfiguration.MeteredOverride;
 import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_INVALID;
-import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_ML;
-import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY;
 
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_PRIMARY;
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED;
@@ -10167,10 +10165,7 @@ public class WifiMetrics {
             boolean hasActiveSubInfo,
             boolean isMobileDataEnabled,
             int pollingIntervalMs,
-            int aospScorerPrediction,
-            int externalScorerPrediction,
-            boolean isExternalScorerActive,
-            int internalScorerType
+            Map<String, ConnectedScoreResult> connectedScoreResultsMap
     ) {
         boolean isCellularDataAvailable = mWifiDataStall.isCellularDataAvailable();
         boolean isThroughputSufficient = mWifiDataStall.isThroughputSufficient();
@@ -10179,38 +10174,28 @@ public class WifiMetrics {
                 hasActiveSubInfo, isMobileDataEnabled, isCellularDataAvailable,
                 mAdaptiveConnectivityEnabled);
         int scorerUnusableEvent = convertWifiUnusableTypeForScorer(mUnusableEventType);
-        String internalAttributionTag = null;
-        if (internalScorerType == SCORER_TYPE_VELOCITY) {
-            internalAttributionTag = INTERNAL_VELOCITY_SCORER_NAME;
-        } else if (internalScorerType == SCORER_TYPE_ML) {
-            internalAttributionTag = INTERNAL_ML_SCORER_NAME;
-        }
-        WifiStatsLog.write_non_chained(SCORER_PREDICTION_RESULT_REPORTED,
-                Process.WIFI_UID,
-                internalAttributionTag,
-                aospScorerPrediction,
+        for (ConnectedScoreResult connectedScoreResult : connectedScoreResultsMap.values()) {
+            int scorerUid;
+            if (connectedScoreResult.scorerType() == SCORER_TYPE_INVALID) { // External scorer.
+                scorerUid = mScorerUid;
+            } else {
+                scorerUid = Process.WIFI_UID;
+            }
+            WifiStatsLog.write_non_chained(SCORER_PREDICTION_RESULT_REPORTED,
+                scorerUid,
+                connectedScoreResult.scorerName(),
+                connectedScoreResult.isWifiUsable()
+                        ? WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE
+                        : WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_UNUSABLE,
                 scorerUnusableEvent,
                 isThroughputSufficient, deviceState, pollingIntervalMs,
                 mWifiFrameworkState, mSpeedSufficientNetworkCapabilities.Downstream,
                 mSpeedSufficientNetworkCapabilities.Upstream,
                 mSpeedSufficientThroughputPredictor.Downstream,
                 mSpeedSufficientThroughputPredictor.Upstream,
-                isExternalScorerActive ? SCORER_PREDICTION_RESULT_REPORTED__IS_ACTIVE_SCORER__FALSE
-                        : SCORER_PREDICTION_RESULT_REPORTED__IS_ACTIVE_SCORER__TRUE);
-        if (mScorerUid != Process.WIFI_UID) {
-            WifiStatsLog.write_non_chained(SCORER_PREDICTION_RESULT_REPORTED,
-                    mScorerUid,
-                    null, // TODO(b/354737760): log the attribution tag
-                    externalScorerPrediction,
-                    scorerUnusableEvent,
-                    isThroughputSufficient, deviceState, pollingIntervalMs,
-                    mWifiFrameworkState, mSpeedSufficientNetworkCapabilities.Downstream,
-                    mSpeedSufficientNetworkCapabilities.Upstream,
-                    mSpeedSufficientThroughputPredictor.Downstream,
-                    mSpeedSufficientThroughputPredictor.Upstream,
-                    isExternalScorerActive
-                            ? SCORER_PREDICTION_RESULT_REPORTED__IS_ACTIVE_SCORER__TRUE
-                            : SCORER_PREDICTION_RESULT_REPORTED__IS_ACTIVE_SCORER__FALSE);
+                connectedScoreResult.isUsed()
+                        ? SCORER_PREDICTION_RESULT_REPORTED__IS_ACTIVE_SCORER__TRUE
+                        : SCORER_PREDICTION_RESULT_REPORTED__IS_ACTIVE_SCORER__FALSE);
         }
 
         // We'd better reset to TYPE_NONE if it is defined in the future.

@@ -16,6 +16,8 @@
 
 package com.android.server.wifi;
 
+import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY;
+
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -189,6 +191,24 @@ public class VelocityBasedConnectedScorerTest extends WifiBaseTest {
         assertTrue(scoreResult.score() < ConnectedScorer.WIFI_SECONDARY_TRANSITION_SCORE);
         assertTrue(scoreResult.adjustedScore() < ConnectedScorer.WIFI_SECONDARY_TRANSITION_SCORE);
         assertFalse(scoreResult.isWifiUsable());
+    }
+
+    @Test
+    public void generateScoreResult_setsScorerName() {
+        ConnectedScoreResult scoreResult =
+                mVelocityBasedConnectedScorerWithMockHelper.generateScoreResult(
+                        mWifiInfo, null, mClock.getWallClockMillis(), true);
+
+        assertEquals(scoreResult.scorerName(), VelocityBasedConnectedScorer.TAG);
+    }
+
+    @Test
+    public void generateScoreResult_setsScorerType() {
+        ConnectedScoreResult scoreResult =
+                mVelocityBasedConnectedScorerWithMockHelper.generateScoreResult(
+                        mWifiInfo, null, mClock.getWallClockMillis(), true);
+
+        assertEquals(scoreResult.scorerType(), SCORER_TYPE_VELOCITY);
     }
 
     @Test

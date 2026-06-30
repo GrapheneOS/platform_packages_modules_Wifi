@@ -28,6 +28,8 @@ import static com.android.server.wifi.ml_connected_scorer.Constants.POLLING_INTE
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -97,6 +99,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Unit tests for {@link com.android.server.wifi.WifiScoreReport}.
@@ -138,6 +141,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
     private static final long TEST_WALL_CLOCK_MILLIS_2 = 22345678L;
     private static final int TEST_INTERNAL_ADJUSTED_SCORE = 89;
     private static final int TEST_INTERNAL_SCORER_TYPE = SCORER_TYPE_VELOCITY;
+    private static final String TEST_SCORER_NAME = "test_scorer";
 
     FakeClock mClock;
     @Mock Clock mMockClock;
@@ -421,10 +425,14 @@ public class WifiScoreReportTest extends WifiBaseTest {
      */
     @Test
     public void calculateAndReportScoreSucceeds() throws Exception {
+        when(mWifiGlobals.getInternalScorerType()).thenReturn(SCORER_TYPE_VELOCITY);
         ConnectedScoreResult scoreResult = ConnectedScoreResult.builder()
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
+                .setScorerType(SCORER_TYPE_VELOCITY)
+                .setIsUsed(true)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -433,20 +441,17 @@ public class WifiScoreReportTest extends WifiBaseTest {
         verifySentAnyNetworkScore();
 
         mWifiInfo.setRssi(-77);
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE,
-                mWifiScoreReport.getAospScorerPredictionStatusForEvaluation());
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE,
-                mWifiScoreReport.getExternalScorerPredictionStatusForEvaluation());
         mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
 
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(not(eq(-1)));
         // called again after calculateAndReportScore()
         verifySentAnyNetworkScore(times(2));
         verify(mWifiMetrics).incrementWifiScoreCount(eq(TEST_IFACE_NAME), anyInt());
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                mWifiScoreReport.getAospScorerPredictionStatusForEvaluation());
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE,
-                mWifiScoreReport.getExternalScorerPredictionStatusForEvaluation());
+        Map<String, ConnectedScoreResult> map = mWifiScoreReport.getConnectedScoreResultsMap();
+        assertEquals(1, map.size());
+        assertTrue(map.containsKey(VelocityBasedConnectedScorer.TAG));
+        assertEquals(scoreResult, map.get(VelocityBasedConnectedScorer.TAG));
+        assertTrue(scoreResult.isWifiUsable());
         assertEquals(ADJUSTED_SCORE, mWifiScoreReport.mLegacyIntScore);
     }
 
@@ -458,6 +463,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
+                .setScorerType(SCORER_TYPE_VELOCITY)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult1);
@@ -472,6 +479,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(false)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
+                .setScorerType(SCORER_TYPE_VELOCITY)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult2);
@@ -490,6 +499,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
+                .setScorerType(SCORER_TYPE_ML)
+                .setScorerName(MlConnectedScorer.TAG)
                 .build();
         when(mMockMlConnectedScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -497,7 +508,9 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReportWithMockHelper.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(eq(ADJUSTED_SCORE));
         verify(mMockWifiUsabilityStatsEntry).setInternalScorerType(eq(SCORER_TYPE_ML));
-        assertEquals(SCORER_TYPE_ML, mWifiScoreReportWithMockHelper.getLastInternalScorerType());
+        assertEquals(mWifiScoreReportWithMockHelper.getConnectedScoreResultsMap().size(), 1);
+        assertNotNull(mWifiScoreReportWithMockHelper.getConnectedScoreResultsMap()
+                            .get(MlConnectedScorer.TAG));
     }
 
     @Test
@@ -510,6 +523,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
+                .setScorerType(SCORER_TYPE_VELOCITY)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -518,8 +533,9 @@ public class WifiScoreReportTest extends WifiBaseTest {
 
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(eq(ADJUSTED_SCORE));
         verify(mMockWifiUsabilityStatsEntry).setInternalScorerType(eq(SCORER_TYPE_VELOCITY));
-        assertEquals(SCORER_TYPE_VELOCITY,
-                mWifiScoreReportWithMockHelper.getLastInternalScorerType());
+        assertEquals(mWifiScoreReportWithMockHelper.getConnectedScoreResultsMap().size(), 1);
+        assertNotNull(mWifiScoreReportWithMockHelper.getConnectedScoreResultsMap()
+                            .get(VelocityBasedConnectedScorer.TAG));
     }
 
     @Test
@@ -531,6 +547,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
+                .setScorerType(SCORER_TYPE_ML)
+                .setScorerName(MlConnectedScorer.TAG)
                 .build();
         when(mMockMlConnectedScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -539,12 +557,12 @@ public class WifiScoreReportTest extends WifiBaseTest {
 
         verify(mMockWifiUsabilityStatsEntry, never()).setInternalScore(anyInt());
         verify(mMockWifiUsabilityStatsEntry, never()).setInternalScorerType(anyInt());
-        assertEquals(SCORER_TYPE_INVALID,
-                mWifiScoreReportWithMockHelper.getLastInternalScorerType());
+        assertTrue(mWifiScoreReportWithMockHelper.getConnectedScoreResultsMap().isEmpty());
     }
 
     @Test
     public void calculateAndReportScore_velocityInternalScorerAndPrimary() {
+        when(mWifiGlobals.getInternalScorerType()).thenReturn(SCORER_TYPE_VELOCITY);
         assumeTrue(mIsPrimary);
         mWifiInfo.setRssi(-77);
         when(mWifiGlobals.getInternalScorerType()).thenReturn(SCORER_TYPE_VELOCITY);
@@ -552,6 +570,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
+                .setScorerType(SCORER_TYPE_VELOCITY)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -571,6 +591,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
+                .setScorerType(SCORER_TYPE_VELOCITY)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -592,6 +614,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
                 .setShouldTriggerScan(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -617,6 +640,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
                 .setShouldTriggerScan(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -642,6 +666,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
                 .setShouldTriggerScan(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -667,6 +692,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
                 .setShouldTriggerScan(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -693,6 +719,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
                 .setShouldTriggerScan(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -721,6 +748,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
                 .setShouldTriggerScan(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -744,6 +772,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setIsWifiUsable(true)
                 .setShouldTriggerScan(false)
                 .setShouldBlockBssid(true)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -1245,32 +1274,11 @@ public class WifiScoreReportTest extends WifiBaseTest {
      * below transition score for a certain period of time.
      */
     @Test
-    public void stayAtBelowTransitionScoreWithReset() throws Exception {
-        mWifiScoreReport.enableVerboseLogging(true);
-        mWifiInfo.setFrequency(5220);
+    public void reset_scorersAreReset() throws Exception {
+        mWifiScoreReportWithMockHelper.reset();
 
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE,
-                mWifiScoreReport.getAospScorerPredictionStatusForEvaluation());
-        // Reduce RSSI value to fall below the transition score
-        for (int rssi = -60; rssi >= -83; rssi -= 1) {
-            mWifiInfo.setRssi(rssi);
-            mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
-        }
-        assertTrue(mWifiInfo.getScore() < getTransitionScore());
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_UNUSABLE,
-                mWifiScoreReport.getAospScorerPredictionStatusForEvaluation());
-
-        // Then, set high RSSI value to exceed the transition score
-        mWifiInfo.setRssi(-50);
-        // Reset the internal timer so that no need to wait for 9 seconds
-        mWifiScoreReport.reset();
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE,
-                mWifiScoreReport.getAospScorerPredictionStatusForEvaluation());
-
-        mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
-        assertTrue(mWifiInfo.getScore() > getTransitionScore());
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                mWifiScoreReport.getAospScorerPredictionStatusForEvaluation());
+        verify(mMockMlConnectedScorer).reset();
+        verify(mMockVelocityScorer).reset();
     }
 
     /**
@@ -1422,11 +1430,9 @@ public class WifiScoreReportTest extends WifiBaseTest {
     public void testFrameworkTriggersUpdateOfWifiUsabilityStats() throws Exception {
         WifiConnectedNetworkScorerImpl scorerImpl = new WifiConnectedNetworkScorerImpl();
         // Register Client for verification.
-        assertFalse(mWifiScoreReport.isExternalScorerActive());
         mWifiScoreReport.setWifiConnectedNetworkScorer(mAppBinder, scorerImpl, TEST_UID);
         verify(mExternalScoreUpdateObserverProxy).registerCallback(
                 mExternalScoreUpdateObserverCbCaptor.capture());
-        assertTrue(mWifiScoreReport.isExternalScorerActive());
         when(mNetwork.getNetId()).thenReturn(TEST_NETWORK_ID);
 
         WifiSignalPollResults signalPollResults = new WifiSignalPollResults();
@@ -1500,6 +1506,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
                 .setShouldCheckNud(true)
+                .setScorerType(SCORER_TYPE_VELOCITY)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -1537,12 +1545,15 @@ public class WifiScoreReportTest extends WifiBaseTest {
      */
     @Test
     public void verifyNudCheckIfScoringDisabledForAospScorer() throws Exception {
+        when(mWifiGlobals.getInternalScorerType()).thenReturn(SCORER_TYPE_VELOCITY);
         when(mWifiSettingsStore.isWifiScoringEnabled()).thenReturn(false);
         ConnectedScoreResult scoreResult = ConnectedScoreResult.builder()
                 .setScore(TEST_SCORE)
                 .setAdjustedScore(ADJUSTED_SCORE)
                 .setIsWifiUsable(true)
                 .setShouldCheckNud(true)
+                .setScorerType(SCORER_TYPE_VELOCITY)
+                .setScorerName(VelocityBasedConnectedScorer.TAG)
                 .build();
         when(mMockVelocityScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
                 .thenReturn(scoreResult);
@@ -1588,13 +1599,9 @@ public class WifiScoreReportTest extends WifiBaseTest {
         when(mNetwork.getNetId()).thenReturn(TEST_NETWORK_ID);
         mWifiScoreReport.startConnectedNetworkScorer(TEST_NETWORK_ID, TEST_USER_SELECTED);
 
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_NONE,
-                mWifiScoreReport.getExternalScorerPredictionStatusForEvaluation());
         mExternalScoreUpdateObserverCbCaptor.getValue().notifyStatusUpdate(
                 scorerImpl.mSessionId, true);
         mLooper.dispatchAll();
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                mWifiScoreReport.getExternalScorerPredictionStatusForEvaluation());
 
         {
             ArgumentCaptor<NetworkScore> scoreCaptor = ArgumentCaptor.forClass(NetworkScore.class);
@@ -1604,13 +1611,19 @@ public class WifiScoreReportTest extends WifiBaseTest {
             assertEquals(60, ns.getLegacyInt());
             assertFalse(ns.isExiting());
             if (mIsPrimary) assertTrue(ns.isTransportPrimary());
+            Map<String, ConnectedScoreResult> scoreResultsMap =
+                    mWifiScoreReport.getConnectedScoreResultsMap();
+            assertNotNull(scoreResultsMap);
+            assertTrue(scoreResultsMap.containsKey(WifiScoreReport.EXTERNAL_SCORER_NAME));
+            ConnectedScoreResult scoreResult =
+                    scoreResultsMap.get(WifiScoreReport.EXTERNAL_SCORER_NAME);
+            assertNotNull(scoreResult);
+            assertTrue(scoreResult.isWifiUsable());
         }
 
         mExternalScoreUpdateObserverCbCaptor.getValue().notifyStatusUpdate(
                 scorerImpl.mSessionId, false);
         mLooper.dispatchAll();
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_UNUSABLE,
-                mWifiScoreReport.getExternalScorerPredictionStatusForEvaluation());
 
         {
             ArgumentCaptor<NetworkScore> scoreCaptor = ArgumentCaptor.forClass(NetworkScore.class);
@@ -1620,14 +1633,20 @@ public class WifiScoreReportTest extends WifiBaseTest {
             assertEquals(60, ns.getLegacyInt());
             assertTrue(ns.isExiting());
             if (mIsPrimary) assertTrue(ns.isTransportPrimary());
+            Map<String, ConnectedScoreResult> scoreResultsMap =
+                    mWifiScoreReport.getConnectedScoreResultsMap();
+            assertNotNull(scoreResultsMap);
+            assertTrue(scoreResultsMap.containsKey(WifiScoreReport.EXTERNAL_SCORER_NAME));
+            ConnectedScoreResult scoreResult =
+                    scoreResultsMap.get(WifiScoreReport.EXTERNAL_SCORER_NAME);
+            assertNotNull(scoreResult);
+            assertFalse(scoreResult.isWifiUsable());
         }
 
         // Not usable -> Usable should disable the network switch dialog for the specified duration.
         mExternalScoreUpdateObserverCbCaptor.getValue().notifyStatusUpdate(
                 scorerImpl.mSessionId, true);
         mLooper.dispatchAll();
-        assertEquals(WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE,
-                mWifiScoreReport.getExternalScorerPredictionStatusForEvaluation());
         verify(mWifiConnectivityManager).disableNetworkSwitchDialog(
                 TEST_NETWORK_SWITCH_DIALOG_DISABLED_MS);
     }
@@ -2033,8 +2052,6 @@ public class WifiScoreReportTest extends WifiBaseTest {
         // Register Client.
         mWifiScoreReport.setWifiConnectedNetworkScorer(mAppBinder, mWifiConnectedNetworkScorer,
                 TEST_UID);
-        assertTrue(mWifiScoreReport.isExternalScorerActive());
-
         // Mock onStart to throw RemoteException.
         doThrow(new RemoteException()).when(mWifiConnectedNetworkScorer).onStart(any());
 
@@ -2042,7 +2059,6 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReport.startConnectedNetworkScorer(TEST_NETWORK_ID, TEST_USER_SELECTED);
 
         // Verify that we reverted to the default scorer.
-        assertFalse(mWifiScoreReport.isExternalScorerActive());
         verify(mWifiGlobals).setUsingExternalScorer(false);
     }
 
@@ -2052,7 +2068,6 @@ public class WifiScoreReportTest extends WifiBaseTest {
         // Register Client and start a session.
         mWifiScoreReport.setWifiConnectedNetworkScorer(mAppBinder, mWifiConnectedNetworkScorer,
                 TEST_UID);
-        assertTrue(mWifiScoreReport.isExternalScorerActive());
         when(mNetwork.getNetId()).thenReturn(TEST_NETWORK_ID);
         mWifiScoreReport.startConnectedNetworkScorer(TEST_NETWORK_ID, TEST_USER_SELECTED);
         verify(mWifiConnectedNetworkScorer).onStart(any());
@@ -2063,7 +2078,6 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReport.stopConnectedNetworkScorer();
 
         // Verify that we reverted to the default scorer.
-        assertFalse(mWifiScoreReport.isExternalScorerActive());
         verify(mWifiGlobals).setUsingExternalScorer(false);
     }
 
@@ -2072,7 +2086,6 @@ public class WifiScoreReportTest extends WifiBaseTest {
         // Register Client.
         mWifiScoreReport.setWifiConnectedNetworkScorer(mAppBinder, mWifiConnectedNetworkScorer,
                 TEST_UID);
-        assertTrue(mWifiScoreReport.isExternalScorerActive());
         verify(mAppBinder).linkToDeath(mDeathRecipientCaptor.capture(), anyInt());
 
         // Simulate binder death.
@@ -2080,7 +2093,6 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         // Verify that we reverted to the default scorer.
-        assertFalse(mWifiScoreReport.isExternalScorerActive());
         verify(mWifiGlobals).setUsingExternalScorer(false);
     }
 

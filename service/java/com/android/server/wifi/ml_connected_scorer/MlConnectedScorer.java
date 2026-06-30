@@ -16,6 +16,7 @@
 
 package com.android.server.wifi.ml_connected_scorer;
 
+import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_ML;
 import static com.android.server.wifi.Clock.INVALID_TIMESTAMP_MS;
 import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_COUNT;
 import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
@@ -51,7 +52,7 @@ import java.util.Deque;
 
 /** Class to store a buffer of wifi stats and call classifier. */
 public class MlConnectedScorer extends ConnectedScorer {
-    private static final String TAG = "MlConnectedScorer";
+    public static final String TAG = "MlConnectedScorer";
     private boolean mVerboseLoggingEnabled = false;
     @VisibleForTesting
     final Deque<WifiUsabilityStatsEntryWrapper> mBuffer = new ArrayDeque<>();
@@ -154,6 +155,8 @@ public class MlConnectedScorer extends ConnectedScorer {
                     .setShouldTriggerScan(mHasDataStall ? true : !mRecommendDefaultNetwork)
                     .setShouldCheckNud(shouldCheckNud)
                     .setShouldBlockBssid(shouldBlockBssid)
+                    .setScorerType(SCORER_TYPE_ML)
+                    .setScorerName(TAG)
                     .build();
         } else {
             return ConnectedScoreResult.builder()
@@ -163,6 +166,8 @@ public class MlConnectedScorer extends ConnectedScorer {
                     .setShouldTriggerScan(mIsScoreScanThresholdBreach)
                     .setShouldCheckNud(shouldCheckNud)
                     .setShouldBlockBssid(mBlockCurrentBssid)
+                    .setScorerType(SCORER_TYPE_ML)
+                    .setScorerName(TAG)
                     .build();
         }
     }
