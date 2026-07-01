@@ -1605,9 +1605,6 @@ public class Nl80211UtilsTest {
         when(mNl80211Proxy.sendMessageAndReceiveResponse(any(GenericNetlinkMsg.class)))
                 .thenReturn(new Nl80211Response(statsResponse));
 
-        // Mock getInterfaceInfo
-        Nl80211Utils.InterfaceInfo mockInfo = new Nl80211Utils.InterfaceInfo(
-                TEST_IF_INDEX, 0, TEST_IF_NAME, new byte[6]);
         GenericNetlinkMsg interfaceResponse = new GenericNetlinkMsg(
                 NL80211_CMD_NEW_INTERFACE, (short) 0, (short) 0, 0);
         interfaceResponse.addAttribute(new StructNlAttr(NL80211_ATTR_WIPHY, TEST_WIPHY_INDEX));
