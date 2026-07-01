@@ -47,7 +47,6 @@ public abstract class RunnerState extends State {
     public static final int STATE_EXIT_CMD = -4;
 
     private final int mRunningTimeThresholdInMilliseconds;
-    // TODO: b/246623192 Add Wifi metric for Runner state overruns.
     private final LocalLog mLocalLog;
     private final WifiInjector mWifiInjector;
 
