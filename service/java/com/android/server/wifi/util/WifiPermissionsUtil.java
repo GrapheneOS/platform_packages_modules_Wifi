@@ -1100,6 +1100,15 @@ public class WifiPermissionsUtil {
     }
 
     /**
+     * Returns true if the calling |uid|/|packageName| can manage wifi networks.
+     *
+     * // TODO: b/454116188 - We will add UC or DC role in future.
+     */
+    public boolean canManageNetwork(int uid, @Nullable String packageName) {
+        return isDeviceOwner(uid, packageName) || isProfileOwner(uid, packageName);
+    }
+
+    /**
      * Returns {@code true} if the calling {@code uid} is the profile owner of
      * an organization owned device.
      */

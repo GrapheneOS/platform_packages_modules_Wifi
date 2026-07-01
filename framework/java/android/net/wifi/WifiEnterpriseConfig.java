@@ -1810,6 +1810,16 @@ public class WifiEnterpriseConfig implements Parcelable {
     }
 
     /**
+     * Sanitize credentials by conditionalizing the app-installed flags based on raw certs.
+     */
+    @Hide
+    public void sanitizeCredentials() {
+        mIsAppInstalledCaCert = (mCaCerts != null && mCaCerts.length > 0);
+        mIsAppInstalledDeviceKeyAndCert = (mClientPrivateKey != null
+                && mClientCertificateChain != null);
+    }
+
+    /**
      * Set the OCSP type.
      * @param ocsp is one of {@link ##OCSP_NONE}, {@link #OCSP_REQUEST_CERT_STATUS},
      *                   {@link #OCSP_REQUIRE_CERT_STATUS} or
