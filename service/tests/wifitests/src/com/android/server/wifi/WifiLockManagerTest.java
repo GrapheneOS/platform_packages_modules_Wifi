@@ -2416,6 +2416,55 @@ public class WifiLockManagerTest extends WifiBaseTest {
     }
 
     /**
+     * Test that {@link WifiLockManager#isLowLatencyModeActivatedByD2dExemptedApp()} returns true
+     * when an Android Auto app activates low-latency mode and a STA connection is active.
+     */
+    @Test
+    public void testIsLowLatencyActivatedByD2dForAndroidAutoApplication() throws Exception {
+        when(mClientModeManager.setLowLatencyMode(anyBoolean())).thenReturn(true);
+        when(mClientModeManager.setPowerSave(anyInt(), anyBoolean())).thenReturn(true);
+        when(mClientModeManager.getSupportedFeaturesBitSet())
+                .thenReturn(createCapabilityBitset(WifiManager.WIFI_FEATURE_LOW_LATENCY));
+
+        // Setup caller information for the Android Auto app.
+        IBinder binder = mock(IBinder.class);
+        WorkSource workSource = new WorkSource(DEFAULT_TEST_UID_1);
+        when(mWifiPermissionsUtil.checkRequestCompanionProfileAutomotiveProjectionPermission(
+                DEFAULT_TEST_UID_1)).thenReturn(true);
+        when(mActivityManager.getUidImportance(anyInt())).thenReturn(
+                ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+
+        // Acquire the lock while no connections are active. Low-latency mode should be disabled.
+        assertTrue(mWifiLockManager.acquireWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "",
+                binder, workSource));
+        assertEquals(WifiManager.WIFI_MODE_NO_LOCKS_HELD,
+                mWifiLockManager.getStrongestLockMode());
+        assertFalse(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+
+        // A P2P connection will not trigger low-latency mode.
+        mWifiLockManager.updateP2pConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_NO_LOCKS_HELD,
+                mWifiLockManager.getStrongestLockMode());
+        assertFalse(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        mWifiLockManager.updateP2pConnected(false);
+
+        // An Aware connection will not trigger low-latency mode.
+        mWifiLockManager.updateAwareConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_NO_LOCKS_HELD,
+                mWifiLockManager.getStrongestLockMode());
+        assertFalse(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        mWifiLockManager.updateAwareConnected(false);
+
+        // A STA connection will trigger low-latency mode, and indicate that an
+        // exempted app (i.e. Android Auto) is responsible for the activation.
+        setWifiConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                mWifiLockManager.getStrongestLockMode());
+        assertTrue(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        setWifiConnected(false);
+    }
+
+    /**
      * Test that D2D connections do not count toward the connection requirement
      * for non D2D-allowed apps, when a screen state change occurs.
      */
