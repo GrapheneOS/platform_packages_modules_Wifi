@@ -177,7 +177,7 @@ public class WifiPowerStatsManagerTest {
         // 1. Get stats to populate the log
         ByteBuffer testBuffer = createTestPowerStatsBuffer();
         when(mNl80211Native.getWifiChipStats(TEST_INTERFACE_NAME)).thenReturn(testBuffer);
-        WifiChipStats stats = mWifiPowerStatsManager.getWlanPwrStats();
+        mWifiPowerStatsManager.getWlanPwrStats();
 
         // 2. Capture dump output
         StringWriter sw = new StringWriter();

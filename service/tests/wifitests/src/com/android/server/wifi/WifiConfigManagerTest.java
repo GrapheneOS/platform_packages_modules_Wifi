@@ -9284,6 +9284,34 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         assertTrue(retrievedInsecureConfig.isAutoJoinInAdvancedProtectionModeEnabled());
     }
 
+    @Test
+    public void testAapmFeatureAutoJoinForManagedNetworks() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        when(mFeatureFlags.disableInsecureWifiAutojoinWhenAapmOn()).thenReturn(true);
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+
+        // 1. Insecure network, isManaged is true (creator has managed permission)
+        when(mWifiPermissionsUtil.canManageNetwork(anyInt(), any())).thenReturn(true);
+        WifiConfiguration managedInsecureConfig = WifiConfigurationTestUtil.createOpenNetwork();
+        NetworkUpdateResult result1 = addNetworkToWifiConfigManager(managedInsecureConfig);
+        assertTrue(result1.isSuccess());
+        WifiConfiguration retrieved1 = mWifiConfigManager
+                .getConfiguredNetwork(result1.getNetworkId());
+        assertTrue(retrieved1.isManaged());
+        assertTrue(retrieved1.isAutoJoinInAdvancedProtectionModeEnabled()); // NOT disabled
+
+        // 2. Insecure network, isManaged is false (creator does not have managed permission)
+        when(mWifiPermissionsUtil.canManageNetwork(anyInt(), any())).thenReturn(false);
+        WifiConfiguration unmanagedInsecureConfig = WifiConfigurationTestUtil
+                .createOpenNetwork("\"unmanaged_ssid\"");
+        NetworkUpdateResult result2 = addNetworkToWifiConfigManager(unmanagedInsecureConfig);
+        assertTrue(result2.isSuccess());
+        WifiConfiguration retrieved2 = mWifiConfigManager
+                .getConfiguredNetwork(result2.getNetworkId());
+        assertFalse(retrieved2.isManaged());
+        assertFalse(retrieved2.isAutoJoinInAdvancedProtectionModeEnabled()); // Should be disabled
+    }
+
     /**
      * Verify that {@link WifiConfigManager#isNetworkConfigured} can check the
      * existence of a network in internal database correctly.

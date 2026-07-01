@@ -17,6 +17,7 @@
 package com.android.server.wifi;
 
 import static com.android.server.wifi.Clock.INVALID_TIMESTAMP_MS;
+import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_VELOCITY;
 
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiInfo;
@@ -235,6 +236,8 @@ public class VelocityBasedConnectedScorer extends ConnectedScorer {
             .setShouldTriggerScan(adjustedScore
                     < mWifiGlobals.getWifiLowConnectedScoreThresholdToTriggerScanForMbb())
             .setShouldCheckNud(shouldCheckNud)
+            .setScorerType(SCORER_TYPE_VELOCITY)
+            .setScorerName(TAG)
             .build();
     }
 }
