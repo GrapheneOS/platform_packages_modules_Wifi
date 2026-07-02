@@ -162,8 +162,7 @@ public abstract class SupplicantStaIfaceHalAidlBase implements ISupplicantStaIfa
             Pattern.compile("^(\\d{1,2})-([0-9a-fA-F]{8})-(\\d{1,2})$");
     private static final boolean IS_PROXIMITY_RANGING_IMPL =
             com.android.wifi.flags.Flags.proximityRangingImpl();
-    private static final boolean IS_LEGACY_KEYSTORE_MIGRATION_READ_ONLY =
-            android.net.wifi.flags.Flags.legacyKeystoreToWifiBlobstoreMigrationReadOnly();
+
 
     protected final Object mLock = new Object();
     protected boolean mVerboseLoggingEnabled = false;
@@ -4044,7 +4043,7 @@ public abstract class SupplicantStaIfaceHalAidlBase implements ISupplicantStaIfa
             }
 
             if (!mHasMigratedLegacyKeystoreAliases && Environment.isSdkAtLeastB()
-                && IS_LEGACY_KEYSTORE_MIGRATION_READ_ONLY) {
+                ) {
                 if (mKeystoreMigrationStatusConsumer == null) {
                     // Create global callback temporarily for access in the unit tests
                     mKeystoreMigrationStatusConsumer = new KeystoreMigrationStatusConsumer();
