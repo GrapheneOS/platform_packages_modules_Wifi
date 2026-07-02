@@ -113,12 +113,11 @@ import android.net.wifi.BlockingOption;
 import android.net.wifi.CoexUnsafeChannel;
 import android.net.wifi.IActionListener;
 import android.net.wifi.IBooleanListener;
-import android.net.wifi.IBooleanListenerWithFailure;
 import android.net.wifi.IByteArrayListener;
 import android.net.wifi.ICoexCallback;
+import android.net.wifi.IDeviceWiphyCapabilitiesCallback;
 import android.net.wifi.IDppCallback;
 import android.net.wifi.IIntegerListener;
-import android.net.wifi.IIntegerListenerWithFailure;
 import android.net.wifi.IInterfaceCreationInfoCallback;
 import android.net.wifi.ILastCallerListener;
 import android.net.wifi.IListListener;
@@ -5563,114 +5562,38 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     }
 
     /**
-     * See {@link android.net.wifi.WifiManager#queryChannelWidthSupported(int, Executor,
-     * OutcomeReceiver)}
+     * See {@link WifiManager#queryDeviceWiphyCapabilities}
      */
     @Override
-    public void queryChannelWidthSupported(int channelWidth,
-            @NonNull IBooleanListenerWithFailure callback) {
+    public void queryDeviceWiphyCapabilities(@NonNull IDeviceWiphyCapabilitiesCallback callback) {
         Objects.requireNonNull(callback, "callback cannot be null");
         enforceAnyPermissionOf(
                 android.Manifest.permission.NETWORK_SETTINGS,
                 android.Manifest.permission.NETWORK_SETUP_WIZARD);
         int uid = Binder.getCallingUid();
         if (mVerboseLoggingEnabled) {
-            mLog.info("queryChannelWidthSupported uid=% channelWidth=%")
-                    .c(uid).c(channelWidth).flush();
+            mLog.info("queryDeviceWiphyCapabilities uid=%").c(uid).flush();
         }
         if (mActiveModeWarden.getWifiState() != WIFI_STATE_ENABLED) {
             try {
                 callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
             } catch (RemoteException e) {
-                Log.e(TAG, "Failed to call queryChannelWidthSupported callback", e);
+                Log.e(TAG, "Failed to call queryDeviceWiphyCapabilities callback", e);
             }
             return;
         }
-        mWifiThreadRunner.post(() -> mActiveModeWarden.getPrimaryClientModeManager()
-                .queryChannelWidthSupported(channelWidth, callback));
-    }
-
-    /**
-     * See {@link android.net.wifi.WifiManager#queryMaxNumberTxSpatialStreams(Executor,
-     * OutcomeReceiver)}
-     */
-    @Override
-    public void queryMaxNumberTxSpatialStreams(
-            @NonNull IIntegerListenerWithFailure callback) {
-        Objects.requireNonNull(callback, "callback cannot be null");
-        enforceAnyPermissionOf(
-                android.Manifest.permission.NETWORK_SETTINGS,
-                android.Manifest.permission.NETWORK_SETUP_WIZARD);
-        int uid = Binder.getCallingUid();
-        if (mVerboseLoggingEnabled) {
-            mLog.info("queryMaxNumberTxSpatialStreams uid=%").c(uid).flush();
-        }
-        if (mActiveModeWarden.getWifiState() != WIFI_STATE_ENABLED) {
-            try {
-                callback.onFailure(
-                        WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
-            } catch (RemoteException e) {
-                Log.e(TAG, "Failed to call queryMaxNumberTxSpatialStreams callback", e);
+        mWifiThreadRunner.post(() -> {
+            ClientModeManager primaryManager = mActiveModeWarden.getPrimaryClientModeManager();
+            if (primaryManager != null) {
+                primaryManager.queryDeviceWiphyCapabilities(callback);
+            } else {
+                try {
+                    callback.onFailure(WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
+                } catch (RemoteException e) {
+                    Log.e(TAG, "Failed to call queryDeviceWiphyCapabilities callback", e);
+                }
             }
-            return;
-        }
-        mWifiThreadRunner.post(() -> mActiveModeWarden.getPrimaryClientModeManager()
-                .queryMaxNumberTxSpatialStreams(callback));
-    }
-
-    /**
-     * See {@link android.net.wifi.WifiManager#queryMaxNumberRxSpatialStreams(Executor,
-     * OutcomeReceiver)}
-     */
-    @Override
-    public void queryMaxNumberRxSpatialStreams(
-            @NonNull IIntegerListenerWithFailure callback) {
-        Objects.requireNonNull(callback, "callback cannot be null");
-        enforceAnyPermissionOf(
-                android.Manifest.permission.NETWORK_SETTINGS,
-                android.Manifest.permission.NETWORK_SETUP_WIZARD);
-        int uid = Binder.getCallingUid();
-        if (mVerboseLoggingEnabled) {
-            mLog.info("queryMaxNumberRxSpatialStreams uid=%").c(uid).flush();
-        }
-        if (mActiveModeWarden.getWifiState() != WIFI_STATE_ENABLED) {
-            try {
-                callback.onFailure(
-                        WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
-            } catch (RemoteException e) {
-                Log.e(TAG, "Failed to call queryMaxNumberRxSpatialStreams callback", e);
-            }
-            return;
-        }
-        mWifiThreadRunner.post(() -> mActiveModeWarden.getPrimaryClientModeManager()
-                .queryMaxNumberRxSpatialStreams(callback));
-    }
-
-    /**
-     * See {@link android.net.wifi.WifiManager#queryMaxNumberAkms(Executor,
-     * OutcomeReceiver)}
-     */
-    @Override
-    public void queryMaxNumberAkms(@NonNull IIntegerListenerWithFailure callback) {
-        Objects.requireNonNull(callback, "callback cannot be null");
-        enforceAnyPermissionOf(
-                android.Manifest.permission.NETWORK_SETTINGS,
-                android.Manifest.permission.NETWORK_SETUP_WIZARD);
-        int uid = Binder.getCallingUid();
-        if (mVerboseLoggingEnabled) {
-            mLog.info("queryMaxNumberAkms uid=%").c(uid).flush();
-        }
-        if (mActiveModeWarden.getWifiState() != WIFI_STATE_ENABLED) {
-            try {
-                callback.onFailure(
-                        WifiManager.CALLBACK_ERROR_WIFI_DISABLED);
-            } catch (RemoteException e) {
-                Log.e(TAG, "Failed to call queryMaxNumberAkms callback", e);
-            }
-            return;
-        }
-        mWifiThreadRunner.post(() -> mActiveModeWarden.getPrimaryClientModeManager()
-                .queryMaxNumberAkms(callback));
+        });
     }
 
     private boolean isCurrentRequestWsContainsCaller(int uid, String callingPackage) {
