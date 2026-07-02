@@ -272,4 +272,15 @@
             column="73"/>
     </issue>
 
+    <issue
+        id="NewApi"
+        message="Class requires API level CUR_DEVELOPMENT/10000 (current min is 31): `android.app.admin.ResolvedDeviceWidePolicyCallback`"
+        errorLine1="                    new ResolvedDeviceWidePolicyCallback&lt;Integer>() {"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiDevicePolicyChangeManager.java"
+            line="91"
+            column="25"/>
+    </issue>
+
 </issues>
