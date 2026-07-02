@@ -152,6 +152,7 @@ import android.net.wifi.IWifiLowLatencyLockListener;
 import android.net.wifi.IWifiManager;
 import android.net.wifi.IWifiNetworkSelectionConfigListener;
 import android.net.wifi.IWifiNetworkStateChangedListener;
+import android.net.wifi.IWifiScanResultInterceptor;
 import android.net.wifi.IWifiStateChangedListener;
 import android.net.wifi.IWifiVerboseLoggingStatusChangedListener;
 import android.net.wifi.MscsParams;
@@ -276,6 +277,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -399,6 +401,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     public final CountryCodeTracker mCountryCodeTracker;
     private final MultiInternetManager mMultiInternetManager;
     private final DeviceConfigFacade mDeviceConfigFacade;
+    private IBinder.DeathRecipient mScanResultInterceptorDeathRecipient;
     private boolean mIsWifiServiceStarted = false;
     private static final String PACKAGE_NAME_NOT_AVAILABLE = "Not Available";
     private static final String CERT_INSTALLER_PKG = "com.android.certinstaller";
@@ -7873,6 +7876,88 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mWifiThreadRunner.post(() ->
                 mWifiMetrics.removeOnWifiUsabilityListener(listener),
                 TAG + "#removeOnWifiUsabilityStatsListener");
+    }
+
+    /**
+     * Register a {@link WifiScanResultInterceptor} to intercept scan results.
+     */
+    @Override
+    public void registerScanResultInterceptor(IWifiScanResultInterceptor interceptor) {
+        mContext.enforceCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS, "WifiService");
+        if (interceptor == null) {
+            throw new IllegalArgumentException("interceptor cannot be null");
+        }
+        mWifiThreadRunner.post(() -> {
+            final IWifiScanResultInterceptor currentInterceptor = interceptor;
+            final IBinder.DeathRecipient deathRecipient = new IBinder.DeathRecipient() {
+                @Override
+                public void binderDied() {
+                    mWifiThreadRunner.post(() -> {
+                        Log.i(TAG, "WifiScanResultInterceptor binder died");
+                        unregisterScanResultInterceptorInternal(currentInterceptor, this);
+                    });
+                }
+            };
+            try {
+                interceptor.asBinder().linkToDeath(deathRecipient, 0);
+            } catch (RemoteException e) {
+                Log.e(TAG, "Failed to link to death for interceptor", e);
+                return;
+            }
+            // Only unregister the existing interceptor after successfully linking the
+            // new one to death, so the old interceptor is preserved on failure.
+            IWifiScanResultInterceptor existingInterceptor =
+                    mWifiInjector.getScanResultInterceptor();
+            if (existingInterceptor != null) {
+                Log.w(TAG, "Replacing existing WifiScanResultInterceptor");
+                unregisterScanResultInterceptorInternal(
+                        existingInterceptor, mScanResultInterceptorDeathRecipient);
+            }
+            mScanResultInterceptorDeathRecipient = deathRecipient;
+            mWifiInjector.setScanResultInterceptor(interceptor);
+        }, TAG + "#registerScanResultInterceptor");
+    }
+
+    /**
+     * Unregister a {@link WifiScanResultInterceptor}.
+     */
+    @Override
+    public void unregisterScanResultInterceptor(IWifiScanResultInterceptor interceptor) {
+        mContext.enforceCallingOrSelfPermission(
+                android.Manifest.permission.NETWORK_SETTINGS, "WifiService");
+        if (interceptor == null) {
+            throw new IllegalArgumentException("interceptor cannot be null");
+        }
+        mWifiThreadRunner.post(() -> {
+            IWifiScanResultInterceptor currentInterceptor =
+                    mWifiInjector.getScanResultInterceptor();
+            if (currentInterceptor == null
+                    || !currentInterceptor.asBinder().equals(interceptor.asBinder())) {
+                Log.w(TAG, "Interceptor not registered or mismatch");
+                return;
+            }
+            unregisterScanResultInterceptorInternal(
+                    currentInterceptor, mScanResultInterceptorDeathRecipient);
+        }, TAG + "#unregisterScanResultInterceptor");
+    }
+
+    private void unregisterScanResultInterceptorInternal(
+            IWifiScanResultInterceptor interceptor, IBinder.DeathRecipient deathRecipient) {
+        if (interceptor == null) return;
+        if (deathRecipient != null) {
+            try {
+                interceptor.asBinder().unlinkToDeath(deathRecipient, 0);
+            } catch (NoSuchElementException e) {
+                Log.w(TAG, "Failed to unlink to death for interceptor", e);
+            }
+        }
+        IWifiScanResultInterceptor currentInterceptor = mWifiInjector.getScanResultInterceptor();
+        if (currentInterceptor != null
+                && currentInterceptor.asBinder().equals(interceptor.asBinder())) {
+            mScanResultInterceptorDeathRecipient = null;
+            mWifiInjector.setScanResultInterceptor(null);
+        }
     }
 
     /**

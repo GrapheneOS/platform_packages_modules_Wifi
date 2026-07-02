@@ -55,11 +55,6 @@
            be checked via NL80211 interface -->
     <bool translatable="false" name="config_wifi11beSupportOverride">false</bool>
 
-    <!-- Indicates whether the Wi-Fi scan result interceptor system API is enabled.
-         When set to true, scan results will be routed to WifiScanResultInterceptor
-         in framework.jar to allow partner customization. -->
-    <bool translatable="false" name="config_wifiScanResultInterceptorEnabled">false</bool>
-
     <!-- Indicates whether networks using the WEP Wi-Fi security protocol is deprecated -->
     <bool translatable="false" name="config_wifiWepDeprecated">false</bool>
 

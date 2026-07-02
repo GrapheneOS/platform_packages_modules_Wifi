@@ -62,6 +62,7 @@ import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.IWifiLowLatencyLockListener;
 import android.net.wifi.IWifiNetworkSelectionConfigListener;
 import android.net.wifi.IWifiNetworkStateChangedListener;
+import android.net.wifi.IWifiScanResultInterceptor;
 import android.net.wifi.IWifiStateChangedListener;
 import android.net.wifi.IWifiVerboseLoggingStatusChangedListener;
 import android.net.wifi.MscsParams;
@@ -600,4 +601,6 @@ interface IWifiManager {
     void queryMaxNumberTxSpatialStreams(in IIntegerListenerWithFailure callback);
     void queryMaxNumberRxSpatialStreams(in IIntegerListenerWithFailure callback);
     void queryMaxNumberAkms(in IIntegerListenerWithFailure callback);
+    void registerScanResultInterceptor(in IWifiScanResultInterceptor interceptor);
+    void unregisterScanResultInterceptor(in IWifiScanResultInterceptor interceptor);
 }

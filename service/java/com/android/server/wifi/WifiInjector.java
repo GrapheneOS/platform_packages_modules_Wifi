@@ -31,6 +31,7 @@ import android.net.MatchAllNetworkSpecifier;
 import android.net.NetworkAgentConfig;
 import android.net.NetworkCapabilities;
 import android.net.NetworkProvider;
+import android.net.wifi.IWifiScanResultInterceptor;
 import android.net.wifi.WifiContext;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiTwtSession;
@@ -1478,5 +1479,15 @@ public class WifiInjector {
 
     public DeviceMobilityDetectionNotifier getDeviceMobilityDetectionNotifier() {
         return mDeviceMobilityDetectionNotifier;
+    }
+
+    private IWifiScanResultInterceptor mScanResultInterceptor;
+
+    public IWifiScanResultInterceptor getScanResultInterceptor() {
+        return mScanResultInterceptor;
+    }
+
+    public void setScanResultInterceptor(IWifiScanResultInterceptor interceptor) {
+        mScanResultInterceptor = interceptor;
     }
 }
