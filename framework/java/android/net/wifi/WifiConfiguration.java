@@ -82,7 +82,6 @@ import java.util.Set;
  * This class can still be used with privileged APIs only such as
  * {@link WifiManager#addNetwork(WifiConfiguration)}.
  */
-@FlaggedApi(Flags.FLAG_UN_DEPRECATED_WIFICONFIGURATION)
 public class WifiConfiguration implements Parcelable {
     private static final String TAG = "WifiConfiguration";
     /**

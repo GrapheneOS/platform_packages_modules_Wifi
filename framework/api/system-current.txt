@@ -605,7 +605,7 @@ package android.net.wifi {
     field @NonNull public static final android.os.Parcelable.Creator<android.net.wifi.WifiClient> CREATOR;
   }
 
-  @FlaggedApi("com.android.wifi.flags.un_deprecated_wificonfiguration") public class WifiConfiguration implements android.os.Parcelable {
+  public class WifiConfiguration implements android.os.Parcelable {
     method @NonNull public java.util.Set<String> getAllNetworkKeys();
     method public int getAuthType();
     method @Nullable public java.util.List<android.net.MacAddress> getBssidAllowlist();
@@ -676,7 +676,7 @@ package android.net.wifi {
     field public boolean useExternalScores;
   }
 
-  @FlaggedApi("com.android.wifi.flags.un_deprecated_wificonfiguration") public static class WifiConfiguration.NetworkSelectionStatus {
+  public static class WifiConfiguration.NetworkSelectionStatus {
     method public int getDisableReasonCounter(int);
     method public long getDisableTime();
     method public static int getMaxNetworkSelectionDisableReason();
@@ -705,7 +705,7 @@ package android.net.wifi {
     field public static final int NETWORK_SELECTION_TEMPORARY_DISABLED = 1; // 0x1
   }
 
-  @FlaggedApi("com.android.wifi.flags.un_deprecated_wificonfiguration") public static final class WifiConfiguration.NetworkSelectionStatus.Builder {
+  public static final class WifiConfiguration.NetworkSelectionStatus.Builder {
     ctor public WifiConfiguration.NetworkSelectionStatus.Builder();
     method @NonNull public android.net.wifi.WifiConfiguration.NetworkSelectionStatus build();
     method @NonNull public android.net.wifi.WifiConfiguration.NetworkSelectionStatus.Builder setNetworkSelectionDisableReason(int);
