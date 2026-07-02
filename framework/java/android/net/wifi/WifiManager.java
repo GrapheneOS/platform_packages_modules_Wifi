@@ -960,7 +960,6 @@ public class WifiManager {
      * {@link WifiManager#getLastCallerInfoForApi(int, Executor, BiConsumer)}
      * Tracks usage of {@link WifiManager#disconnect()}
      */
-    @FlaggedApi(Flags.FLAG_LAST_CALLER_26Q2)
     @SystemApi
     public static final int API_DISCONNECT = 39;
 

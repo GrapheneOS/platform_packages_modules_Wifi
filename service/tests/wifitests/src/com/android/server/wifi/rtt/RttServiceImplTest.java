@@ -43,6 +43,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -721,24 +722,38 @@ public class RttServiceImplTest extends WifiBaseTest {
     }
 
     /**
-     * Verify that for ranging request to only aware APs, nearby devices' permission can be used
-     * to bypass location check.
+     * Verify that for ranging request to only aware APs (using PeerHandle), nearby devices'
+     * permission can be used to bypass location check.
      * @throws Exception
      */
     @Test
-    public void testRangingOnlyAwareAps() throws Exception {
+    public void testRangingOnlyAwareApsWithPeerHandle() throws Exception {
         final int burstSize = 31;
         assumeTrue(SdkLevel.isAtLeastT());
         mExtras.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE, mock(
                 AttributionSource.class));
         when(mockPermissionUtil.checkNearbyDevicesPermission(any(), eq(true), any()))
                 .thenReturn(true);
+        PeerHandle peerHandle1 = new PeerHandle(1022);
+        PeerHandle peerHandle2 = new PeerHandle(1023);
         RangingRequest request =
                 new RangingRequest.Builder()
-                        .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
-                        .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:02"))
+                        .addWifiAwarePeer(peerHandle1)
+                        .addWifiAwarePeer(peerHandle2)
                         .setRttBurstSize(burstSize)
                         .build();
+
+        MacAddrMapping peerMapping1 = new MacAddrMapping();
+        MacAddrMapping peerMapping2 = new MacAddrMapping();
+        peerMapping1.peerId = peerHandle1.peerId;
+        peerMapping2.peerId = peerHandle2.peerId;
+        peerMapping1.macAddress = MacAddress.fromString("08:09:08:07:06:01").toByteArray();
+        peerMapping2.macAddress = MacAddress.fromString("08:09:08:07:06:02").toByteArray();
+        MacAddrMapping[] peerHandleToMacList = {peerMapping1, peerMapping2};
+
+        AwareTranslatePeerHandlesToMac answer = new AwareTranslatePeerHandlesToMac(mDefaultUid,
+                peerHandleToMacList);
+        doAnswer(answer).when(mockAwareManager).requestMacAddresses(anyInt(), any(), any());
 
         // issue request
         ClockAnswer clock = new ClockAnswer();
@@ -766,6 +781,156 @@ public class RttServiceImplTest extends WifiBaseTest {
         verify(mockPermissionUtil, times(2)).checkNearbyDevicesPermission(
                 any(), eq(true), any());
         verify(mockPermissionUtil, never()).enforceFineLocationPermission(any(), any(), anyInt());
+    }
+
+    /**
+     * Verify that for ranging request to Aware APs specified by MAC address (not PeerHandle),
+     * nearby devices' permission is NOT sufficient, and location permission is required.
+     */
+    @Test
+    public void testRangingAwareApsByMacAddressRequiresLocation() throws Exception {
+        final int burstSize = 31;
+        assumeTrue(SdkLevel.isAtLeastT());
+        mExtras.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE, mock(
+                AttributionSource.class));
+        // Grant nearby permission, but NOT location
+        when(mockPermissionUtil.checkNearbyDevicesPermission(any(), eq(true), any()))
+                .thenReturn(true);
+        // Throw exception if location permission is checked (to simulate it being missing)
+        doThrow(new SecurityException()).when(mockPermissionUtil)
+                .enforceFineLocationPermission(any(), any(), anyInt());
+
+        RangingRequest request =
+                new RangingRequest.Builder()
+                        .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
+                        .setRttBurstSize(burstSize)
+                        .build();
+
+        // issue request - should fail with SecurityException because it falls back to location
+        assertThrows(SecurityException.class, () ->
+                mDut.startRanging(mockIbinder, mPackageName, mFeatureId, null, request,
+                        mockCallback, mExtras));
+        mMockLooper.dispatchAll();
+
+        // Verify that RttController was never called (request blocked)
+        verify(mockRttControllerHal, never()).rangeRequest(anyInt(), any());
+
+        // Verify that fine location permission WAS enforced
+        verify(mockPermissionUtil).enforceFineLocationPermission(eq(mPackageName), eq(mFeatureId),
+                anyInt());
+    }
+
+    /**
+     * Verify that for ranging request to Aware APs specified by MAC address (not PeerHandle),
+     * if the caller is not privileged, and location permission is lost before results arrive,
+     * the results are not delivered.
+     */
+    @Test
+    public void testRangingAwareApsByMacAddress_locationPermissionLost() throws Exception {
+        final int burstSize = 31;
+        assumeTrue(SdkLevel.isAtLeastT());
+        mExtras.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE, mock(
+                AttributionSource.class));
+
+        // Mock non-privileged caller (no LOCATION_HARDWARE)
+        when(mockContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.LOCATION_HARDWARE)).thenReturn(
+                PackageManager.PERMISSION_DENIED);
+
+        // Grant nearby permission
+        when(mockPermissionUtil.checkNearbyDevicesPermission(any(), eq(true), any()))
+                .thenReturn(true);
+
+        // Grant location permission initially
+        when(mockPermissionUtil.checkCallersLocationPermission(eq(mPackageName), eq(mFeatureId),
+                anyInt(), anyBoolean(), nullable(String.class))).thenReturn(true);
+        when(mockPermissionUtil.isLocationModeEnabled()).thenReturn(true);
+
+        RangingRequest request =
+                new RangingRequest.Builder()
+                        .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
+                        .setRttBurstSize(burstSize)
+                        .build();
+
+        // issue request - should succeed because location permission is present
+        ClockAnswer clock = new ClockAnswer();
+        doAnswer(clock).when(mockClock).getWallClockMillis();
+        clock.time = 100;
+        mDut.startRanging(mockIbinder, mPackageName, mFeatureId, null, request,
+                mockCallback, mExtras);
+        mMockLooper.dispatchAll();
+
+        verify(mockRttControllerHal).rangeRequest(mIntCaptor.capture(), mRequestCaptor.capture());
+
+        // Now revoke location permission
+        when(mockPermissionUtil.checkCallersLocationPermission(eq(mPackageName), eq(mFeatureId),
+                anyInt(), anyBoolean(), nullable(String.class))).thenReturn(false);
+
+        // issue results
+        Pair<List<RangingResult>, List<RangingResult>> results =
+                RttTestUtils.getDummyRangingResults(mRequestCaptor.getValue());
+        clock.time += MEASUREMENT_DURATION;
+        mRangingResultsCbCaptor.getValue()
+                .onRangingResults(mIntCaptor.getValue(), results.first);
+        mMockLooper.dispatchAll();
+
+        // Verify failure callback
+        verify(mockCallback).onRangingFailure(RangingResultCallback.STATUS_CODE_FAIL);
+        verify(mockCallback, never()).onRangingResults(any());
+    }
+
+    /**
+     * Verify that for ranging request to Aware APs specified by MAC address (not PeerHandle),
+     * if the caller is privileged (has LOCATION_HARDWARE) and passes a workSource,
+     * they can bypass location permission check (nearby permission is still checked/required).
+     */
+    @Test
+    public void testRangingAwareApsByMacAddress_privilegedBypassesLocation() throws Exception {
+        final int burstSize = 31;
+        assumeTrue(SdkLevel.isAtLeastT());
+        mExtras.putParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE, mock(
+                AttributionSource.class));
+
+        // Mock privileged caller (has LOCATION_HARDWARE)
+        when(mockContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.LOCATION_HARDWARE)).thenReturn(
+                PackageManager.PERMISSION_GRANTED);
+
+        // Grant nearby permission, but NOT location
+        when(mockPermissionUtil.checkNearbyDevicesPermission(any(), eq(true), any()))
+                .thenReturn(true);
+        when(mockPermissionUtil.checkCallersLocationPermission(eq(mPackageName), eq(mFeatureId),
+                anyInt(), anyBoolean(), nullable(String.class))).thenReturn(false);
+
+        RangingRequest request =
+                new RangingRequest.Builder()
+                        .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
+                        .setRttBurstSize(burstSize)
+                        .build();
+
+        WorkSource workSource = new WorkSource(mDefaultUid);
+
+        // issue request - should succeed because caller is privileged and we have nearby
+        ClockAnswer clock = new ClockAnswer();
+        doAnswer(clock).when(mockClock).getWallClockMillis();
+        clock.time = 100;
+        mDut.startRanging(mockIbinder, mPackageName, mFeatureId, workSource, request,
+                mockCallback, mExtras);
+        mMockLooper.dispatchAll();
+
+        verify(mockRttControllerHal).rangeRequest(mIntCaptor.capture(), mRequestCaptor.capture());
+
+        // issue results
+        Pair<List<RangingResult>, List<RangingResult>> results =
+                RttTestUtils.getDummyRangingResults(mRequestCaptor.getValue());
+        clock.time += MEASUREMENT_DURATION;
+        mRangingResultsCbCaptor.getValue()
+                .onRangingResults(mIntCaptor.getValue(), results.first);
+        mMockLooper.dispatchAll();
+
+        // Verify success callback (results delivered) despite no location permission
+        verify(mockCallback).onRangingResults(any());
+        verify(mockCallback, never()).onRangingFailure(anyInt());
     }
 
     /**
