@@ -13933,7 +13933,6 @@ public class WifiManager {
      * @throws UnsupportedOperationException if the API is not supported.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_AUTOJOIN_RESTRICTION_SECURITY_TYPES_API)
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_SETTINGS,
@@ -13969,7 +13968,6 @@ public class WifiManager {
      * @throws UnsupportedOperationException if the API is not supported.
      */
     @SystemApi
-    @FlaggedApi(Flags.FLAG_AUTOJOIN_RESTRICTION_SECURITY_TYPES_API)
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     @RequiresPermission(anyOf = {
             android.Manifest.permission.NETWORK_SETTINGS,
