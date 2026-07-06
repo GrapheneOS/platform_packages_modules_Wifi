@@ -207,6 +207,19 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
     }
 
     @Test
+    public void testInitialPolicyFetchedOnBootCompleted() {
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION))
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+
+        verify(mCallback)
+                .onWifiSelectionPolicyUpdate(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+    }
+
+    @Test
     public void testRegisterCallback_dpmIsNull() {
         when(mContext.getSystemService(DevicePolicyManager.class)).thenReturn(null);
         mWifiDevicePolicyChangeManager.handleBootCompleted();
@@ -350,6 +363,29 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
         // Verify callback receives the update
         verify(mCallback)
                 .onWifiSelectionPolicyUpdate(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+    }
+
+    @Test
+    public void testInitialPolicyFetchedOnBoot_registeredBefore() {
+        // Register callback BEFORE boot completed
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        // Verify callback receives initial default policy (NO_RESTRICTION)
+        verify(mCallback).onWifiSelectionPolicyUpdate(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+        clearInvocations(mCallback);
+
+        // Mock initial policy to fetch on boot completed
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION))
+                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+
+        // Trigger boot completed
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mLooper.dispatchAll();
+
+        // Verify callback receives the fetched policy (MANAGED_ONLY)
+        verify(mCallback).onWifiSelectionPolicyUpdate(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
     }
 
     private static boolean isClassPresent(String className) {

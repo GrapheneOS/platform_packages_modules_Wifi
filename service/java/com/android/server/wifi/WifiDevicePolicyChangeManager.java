@@ -108,6 +108,11 @@ public class WifiDevicePolicyChangeManager {
                             });
                         }
                     });
+            Integer policyValue =
+                    dpm.getResolvedDeviceWidePolicy(PolicyIdentifier.WIFI_NETWORK_SELECTION);
+            if (policyValue != null) {
+                handleWifiSelectionPolicyChange(policyValue);
+            }
         }
         mIsWifiServiceStarted = true;
     }
