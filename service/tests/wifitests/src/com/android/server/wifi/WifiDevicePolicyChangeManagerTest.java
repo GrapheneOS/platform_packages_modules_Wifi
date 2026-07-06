@@ -71,6 +71,8 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
     @Before
     public void setUp() {
         assumeTrue(isClassPresent("android.app.admin.ResolvedDeviceWidePolicyCallback"));
+        // TODO: Use SDK level check rather then isClassPresent, now is ok for testing
+        // assumeTrue(android.net.wifi.util.Environment.isAtLeast27Q2());
         mSession =
                 ExtendedMockito.mockitoSession()
                         .initMocks(this)

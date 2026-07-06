@@ -12389,7 +12389,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
      */
     @Test
     public void testNotifyMinimumRequiredWifiSecurityLevelChanged_WepExcluded() throws Exception {
-        assumeTrue(SdkLevel.isAtLeastT());
+        assumeTrue(android.net.wifi.util.Environment.isAtLeast26Q4());
         when(android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly()).thenReturn(true);
 
         WifiInfo wifiInfo = setupForGetConnectionInfo();
