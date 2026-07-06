@@ -225,16 +225,10 @@
     <string name="wifi_disconnect_dialog_new_connection_title" msgid="6276398076311281426">"এটা বেলেগ ৱাই-ফাই নেটৱৰ্কৰ সৈতে সংযোগ কৰিব নেকি?"</string>
     <string name="wifi_disconnect_dialog_new_connection_message" msgid="2830348590173029295">"<xliff:g id="SSID">%2$s</xliff:g>ৰ সৈতে সংযোগ কৰিলে <xliff:g id="APP_NAME">%1$s</xliff:g>ৰ সংযোগ বিচ্ছিন্ন হ’ব।"</string>
     <string name="wifi_disconnect_dialog_new_connection_positive_button" msgid="4891994857934666730">"সংযোগ কৰক"</string>
-    <!-- no translation found for wifi_aware_pairing_title (1319446142024904125) -->
-    <skip />
-    <!-- no translation found for wifi_aware_display_pin_instructions (5993129207680868777) -->
-    <skip />
-    <!-- no translation found for wifi_aware_keypad_pin_instructions (7644248389919523424) -->
-    <skip />
-    <!-- no translation found for wifi_aware_keypad_pin_instructions_peer (5371678920085347289) -->
-    <skip />
-    <!-- no translation found for wifi_aware_display_pin_instructions_peer (2402345998522648854) -->
-    <skip />
-    <!-- no translation found for wifi_aware_pin_input_content_description (3162090286362911825) -->
-    <skip />
+    <string name="wifi_aware_pairing_title" msgid="1319446142024904125">"Wi‑Fi Aware যোৰা লগোৱা কাৰ্য"</string>
+    <string name="wifi_aware_display_pin_instructions" msgid="5993129207680868777">"সংযোগ কৰিবলৈ আনটো ডিভাইচত এই পিনটো দিয়ক।"</string>
+    <string name="wifi_aware_keypad_pin_instructions" msgid="7644248389919523424">"আনটো ডিভাইচত প্ৰদৰ্শিত হোৱা পিনটো দিয়ক।"</string>
+    <string name="wifi_aware_keypad_pin_instructions_peer" msgid="5371678920085347289">"<xliff:g id="DEVICE_NAME">%1$s</xliff:g>ত প্ৰদৰ্শিত হোৱা পিনটো দিয়ক।"</string>
+    <string name="wifi_aware_display_pin_instructions_peer" msgid="2402345998522648854">"সংযোগ কৰিবলৈ <xliff:g id="DEVICE_NAME">%1$s</xliff:g>ত এই পিনটো দিয়ক।"</string>
+    <string name="wifi_aware_pin_input_content_description" msgid="3162090286362911825">"এটা ৬ টা অংকৰ পিন দিয়ক"</string>
 </resources>
