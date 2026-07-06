@@ -30,6 +30,7 @@ import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
+import android.net.wifi.IIntegerListener;
 import android.net.wifi.WifiContext;
 import android.net.wifi.WifiManager;
 import android.net.wifi.aware.AwareDataPathRequest;
@@ -301,7 +302,8 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
     }
 
     @Override
-    public void removePairedDevicePrivileged(@NonNull String packageName, String alias) {
+    public void removePairedDevicePrivileged(@NonNull String packageName, String alias,
+            IIntegerListener listener) {
         if (packageName == null) {
             throw new IllegalArgumentException("packageName should not be null");
         }
@@ -314,7 +316,7 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
             Log.v(TAG, "removePairedDevicePrivileged: packageName=" + packageName
                     + ", alias=" + alias);
         }
-        mStateManager.removePairedDevicePrivileged(packageName, alias);
+        mStateManager.removePairedDevicePrivileged(packageName, alias, listener);
     }
 
     @Override

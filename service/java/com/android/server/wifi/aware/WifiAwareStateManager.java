@@ -85,6 +85,7 @@ import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
+import android.net.wifi.IIntegerListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
@@ -1237,12 +1238,20 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         );
     }
 
-    /**
-     * @see WifiAwareManager#removePairedDevicePrivileged(String, String)
-     */
-    public void removePairedDevicePrivileged(String packageName, String alias) {
+    public void removePairedDevicePrivileged(String packageName, String alias,
+            IIntegerListener listener) {
         mHandler.post(
-                () -> mPairingConfigManager.removePairedDevicePrivileged(packageName, alias));
+                () -> {
+                    int numRemoved = mPairingConfigManager
+                            .removePairedDevicePrivileged(packageName, alias);
+                    if (listener != null) {
+                        try {
+                            listener.onResult(numRemoved);
+                        } catch (RemoteException e) {
+                            Log.e(TAG, e.getMessage(), e);
+                        }
+                    }
+                });
     }
 
     /**

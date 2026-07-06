@@ -43,6 +43,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.wifi.IMapListener;
+import android.net.wifi.IIntegerListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiContext;
@@ -1641,12 +1642,13 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
         String alias = "some.alias";
         int uid = mDut.getMockableCallingUid();
         when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(true);
+        IIntegerListener listener = mock(IIntegerListener.class);
 
         assertThrows(IllegalArgumentException.class, () -> mDut.removePairedDevicePrivileged(
-                null, alias));
-        mDut.removePairedDevicePrivileged(packageName, alias);
+                null, alias, listener));
+        mDut.removePairedDevicePrivileged(packageName, alias, listener);
 
-        verify(mAwareStateManagerMock).removePairedDevicePrivileged(packageName, alias);
+        verify(mAwareStateManagerMock).removePairedDevicePrivileged(packageName, alias, listener);
     }
 
     @Test(expected = SecurityException.class)
@@ -1655,7 +1657,8 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
         String alias = "some.alias";
         int uid = mDut.getMockableCallingUid();
         when(mWifiPermissionsUtil.checkNetworkSettingsPermission(uid)).thenReturn(false);
+        IIntegerListener listener = mock(IIntegerListener.class);
 
-        mDut.removePairedDevicePrivileged(packageName, alias);
+        mDut.removePairedDevicePrivileged(packageName, alias, listener);
     }
 }
