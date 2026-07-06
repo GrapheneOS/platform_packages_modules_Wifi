@@ -35,7 +35,7 @@ import java.util.function.Supplier;
  */
 public class SupplicantWifiRttController {
     private static final String TAG = "SupplicantWifiRttController";
-    protected static final int CONVERSION_US_TO_MS = 1_000;
+    public static final int CONVERSION_US_TO_MS = 1_000;
 
     private ISupplicantWifiRttController mWifiRttController;
 
@@ -363,6 +363,14 @@ public class SupplicantWifiRttController {
     public ProximityRangingCapabilities getProximityRangingCapabilities() {
         return validateAndCall("getProximityRangingCapabilities", null,
                 () -> mWifiRttController.getProximityRangingCapabilities());
+    }
+
+    /**
+     * Check if Aware ranging is supported by the hardware.
+     */
+    public boolean isAwareRangingSupported() {
+        return validateAndCall("isAwareRangingSupported", false,
+                () -> mWifiRttController.isAwareRangingSupported());
     }
 
     /**
