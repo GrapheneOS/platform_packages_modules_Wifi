@@ -2090,6 +2090,43 @@ public class WifiNetworkSuggestionsManagerTest extends WifiBaseTest {
                         mWifiCarrierInfoManager).macRandomizationSetting);
     }
 
+    @Test
+    public void testCreateInternalWifiConfigurationUpdatesProfileKeyWhenSubIdResolved() {
+        assumeTrue(SdkLevel.isAtLeastS());
+        PerAppInfo appInfo = new PerAppInfo(TEST_UID_1, TEST_PACKAGE_1, TEST_FEATURE);
+        appInfo.hasUserApproved = true;
+
+        PasspointConfiguration passpointConfiguration =
+                createTestConfigWithUserCredential(TEST_FQDN, TEST_FRIENDLY_NAME);
+        passpointConfiguration.setSubscriptionId(SubscriptionManager.INVALID_SUBSCRIPTION_ID);
+
+        WifiConfiguration placeholderConfig = createPlaceholderConfigForPasspoint(TEST_FQDN,
+                passpointConfiguration.getUniqueId());
+
+        WifiNetworkSuggestion networkSuggestion = createWifiNetworkSuggestion(
+                placeholderConfig, passpointConfiguration, false, false, true, true,
+                DEFAULT_PRIORITY_GROUP);
+
+        when(mWifiCarrierInfoManager.getBestMatchSubscriptionId(any())).thenReturn(TEST_SUBID);
+
+        ExtendedWifiNetworkSuggestion extendedWifiNetworkSuggestion =
+                ExtendedWifiNetworkSuggestion.fromWns(networkSuggestion, appInfo, true);
+
+        String expectedUniqueIdBefore = passpointConfiguration.getUniqueId();
+        assertTrue(expectedUniqueIdBefore.contains(
+                "_" + SubscriptionManager.INVALID_SUBSCRIPTION_ID + "_"));
+
+        WifiConfiguration resolvedConfig = extendedWifiNetworkSuggestion
+                .createInternalWifiConfiguration(mWifiCarrierInfoManager);
+
+        assertEquals(TEST_SUBID, resolvedConfig.subscriptionId);
+
+        String expectedUniqueIdAfter = expectedUniqueIdBefore.replace(
+                "_" + SubscriptionManager.INVALID_SUBSCRIPTION_ID + "_",
+                "_" + TEST_SUBID + "_");
+        assertEquals(expectedUniqueIdAfter, resolvedConfig.getProfileKey());
+    }
+
     /**
      * Verify handling of initial config store read.
      */
