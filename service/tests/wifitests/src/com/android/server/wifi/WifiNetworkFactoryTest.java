@@ -273,6 +273,7 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         when(mPackageManager.getApplicationLabel(any())).thenReturn(TEST_APP_NAME);
         mockPackageImportance(TEST_PACKAGE_NAME_1, true, false);
         mockPackageImportance(TEST_PACKAGE_NAME_2, true, false);
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
         when(mDeviceConfigFacade.getFeatureFlags()).thenReturn(mFeatureFlags);
         when(mWifiInjector.getWifiScanner()).thenReturn(mWifiScanner);
         when(mWifiInjector.getActiveModeWarden()).thenReturn(mActiveModeWarden);
@@ -739,6 +740,8 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
                         argThat(config -> config == null || !config.isManaged())))
                 .thenReturn(true);
+        when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_UID_1), eq(TEST_PACKAGE_NAME_1)))
+                .thenReturn(true);
         attachDefaultWifiNetworkSpecifierAndAppInfo(
                 TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
 
@@ -768,6 +771,8 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
                         argThat(config -> config == null || !config.isManaged())))
                 .thenReturn(true);
+        when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_UID_1), eq(TEST_PACKAGE_NAME_1)))
+                .thenReturn(true);
         attachDefaultWifiNetworkSpecifierAndAppInfo(
                 TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
 
@@ -776,6 +781,87 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         specifier.wifiConfiguration.setManaged(true);
 
         assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+    }
+
+    @Test
+    public void testAcceptNetworkRequest_PolicyRestrictedNetwork_AllowAdmin() {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                argThat(config -> config == null || !config.isManaged())))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_UID_1), eq(TEST_PACKAGE_NAME_1)))
+                .thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        WifiNetworkSpecifier specifier =
+                (WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier();
+        assertFalse(specifier.wifiConfiguration.isManaged());
+
+        assertTrue(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+        assertTrue(specifier.wifiConfiguration.isManaged());
+    }
+
+    @Test
+    public void testAcceptNetworkRequest_PolicyRestrictedNetwork_AllowAdmin_FlagDisabled() {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(false);
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                argThat(config -> config == null || !config.isManaged())))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_UID_1), eq(TEST_PACKAGE_NAME_1)))
+                .thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        WifiNetworkSpecifier specifier =
+                (WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier();
+        assertFalse(specifier.wifiConfiguration.isManaged());
+
+        assertFalse(mWifiNetworkFactory.acceptRequest(mNetworkRequest));
+        assertFalse(specifier.wifiConfiguration.isManaged());
+    }
+
+    @Test
+    public void testHandleNetworkRequestWithSpecifier_PolicyRestrictedNetwork_AllowAdmin() {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                argThat(config -> config == null || !config.isManaged())))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_UID_1), eq(TEST_PACKAGE_NAME_1)))
+                .thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        WifiNetworkSpecifier specifier =
+                (WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier();
+        assertFalse(specifier.wifiConfiguration.isManaged());
+
+        mWifiNetworkFactory.needNetworkFor(mNetworkRequest);
+
+        verify(mWifiScanner).startScan(any(), any(), any(), any());
+        validateUiStartParams(true);
+        assertTrue(specifier.wifiConfiguration.isManaged());
+    }
+
+    @Test
+    public void testHandleNetworkRequestWithSpecifier_PolicyRestricted_AllowAdmin_FlagDisabled() {
+        when(mFeatureFlags.managedWifiForMum()).thenReturn(false);
+        when(mWifiPermissionsUtil.isWifiNetworkSelectionPolicyRestricted(
+                argThat(config -> config == null || !config.isManaged())))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_UID_1), eq(TEST_PACKAGE_NAME_1)))
+                .thenReturn(true);
+        attachDefaultWifiNetworkSpecifierAndAppInfo(
+                TEST_UID_1, false, new int[] {TEST_PREFERRED_CHANNEL_FREQ}, false);
+
+        WifiNetworkSpecifier specifier =
+                (WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier();
+        assertFalse(specifier.wifiConfiguration.isManaged());
+
+        mWifiNetworkFactory.needNetworkFor(mNetworkRequest);
+
+        verify(mWifiScanner, never()).startScan(any(), any(), any(), any());
+        assertFalse(specifier.wifiConfiguration.isManaged());
     }
 
     /**
