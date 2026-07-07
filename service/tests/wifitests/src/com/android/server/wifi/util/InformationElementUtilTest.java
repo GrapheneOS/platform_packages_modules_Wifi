@@ -19,6 +19,7 @@ package com.android.server.wifi.util;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.net.MacAddress;
@@ -2226,6 +2227,34 @@ public class InformationElementUtilTest extends WifiBaseTest {
         assertTrue(heOperation.isTwtRequired());
         assertEquals(ApType6GHz.AP_TYPE_6GHZ_STANDARD_POWER, heOperation.getApType6GHz());
         assertTrue(heOperation.isBssColorEnabled());
+    }
+
+    @Test
+    public void testHeOperationMalformedVhtInfoNoStateLeak() throws Exception {
+        // Parse a valid HE operation IE first (6 bytes, VHT info absent)
+        InformationElement ie1 = new InformationElement();
+        ie1.id = InformationElement.EID_EXTENSION_PRESENT;
+        ie1.idExt = InformationElement.EID_EXT_HE_OPERATION;
+        ie1.bytes = new byte[]{(byte) 0x08, (byte) 0x00, (byte) 0x00,
+                (byte) 0x00, (byte) 0x00, (byte) 0x00};
+
+        HeOperation heOperation = new HeOperation();
+        heOperation.from(ie1);
+        assertTrue(heOperation.isPresent());
+        assertFalse(heOperation.isVhtInfoPresent());
+        assertNull(heOperation.getVhtInfoElement());
+
+        // Parse a malformed HE operation IE (6 bytes, VHT info present flag set to 1)
+        InformationElement ie2 = new InformationElement();
+        ie2.id = InformationElement.EID_EXTENSION_PRESENT;
+        ie2.idExt = InformationElement.EID_EXT_HE_OPERATION;
+        ie2.bytes = new byte[]{(byte) 0x08, (byte) 0x40, (byte) 0x00,
+                (byte) 0x00, (byte) 0x00, (byte) 0x00};
+
+        heOperation.from(ie2);
+        assertFalse(heOperation.isPresent());
+        assertFalse(heOperation.isVhtInfoPresent());
+        assertNull(heOperation.getVhtInfoElement());
     }
 
     /**

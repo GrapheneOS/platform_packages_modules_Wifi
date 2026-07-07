@@ -269,5 +269,34 @@ public class NetworkDetailTest extends WifiBaseTest {
         assertTrue(networkDetail.isRangingFrameProtectionRequired());
         assertTrue(networkDetail.isSecureHeLtfSupported());
     }
+
+    @Test
+    public void verifyDuplicateHeOperationWithMalformedVhtInfoNoCrash() throws Exception {
+        InformationElement[] ies = new InformationElement[2];
+
+        // First HE Operation IE: Valid (6-byte payload, VHT-info absent)
+        ies[0] = new InformationElement();
+        ies[0].id = InformationElement.EID_EXTENSION_PRESENT;
+        ies[0].idExt = InformationElement.EID_EXT_HE_OPERATION;
+        ies[0].bytes = new byte[]{
+                (byte) 0x08, (byte) 0x00, (byte) 0x00,
+                (byte) 0x00, (byte) 0x00, (byte) 0x00
+        };
+
+        // Second HE Operation IE: Malformed/short (6-byte payload,
+        // VHT Operation Info Present bit set to 1)
+        ies[1] = new InformationElement();
+        ies[1].id = InformationElement.EID_EXTENSION_PRESENT;
+        ies[1].idExt = InformationElement.EID_EXT_HE_OPERATION;
+        ies[1].bytes = new byte[]{
+                (byte) 0x08, (byte) 0x40, (byte) 0x00,
+                (byte) 0x00, (byte) 0x00, (byte) 0x00
+        };
+
+        // This should not crash with NullPointerException
+        NetworkDetail networkDetail = new NetworkDetail(TEST_BSSID, ies,
+                Collections.emptyList(), 5745);
+        assertNotNull(networkDetail);
+    }
 }
 
