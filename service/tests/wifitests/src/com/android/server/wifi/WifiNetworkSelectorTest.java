@@ -59,10 +59,10 @@ import androidx.test.filters.SmallTest;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.WifiNetworkSelector.ClientModeManagerState;
-import com.android.server.wifi.util.WifiPermissionsUtil;
 import com.android.server.wifi.WifiNetworkSelectorTestUtil.ScanDetailsAndWifiConfigs;
 import com.android.server.wifi.hotspot2.PasspointNetworkNominateHelper;
 import com.android.server.wifi.proto.nano.WifiMetricsProto;
+import com.android.server.wifi.util.WifiPermissionsUtil;
 import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
@@ -1091,7 +1091,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
      */
     @Test
     public void filterOutAdminSecurityTypeRestrictedSsidWhenWepExcludedFromPersonalEnabled() {
-        assumeTrue(SdkLevel.isAtLeastT());
+        assumeTrue(android.net.wifi.util.Environment.isAtLeast26Q4());
         when(android.app.admin.flags.Flags.dpmSecurityLevelWpaOnly()).thenReturn(true);
         String[] ssids = {"\"test1\""};
         String[] bssids = {"6c:f3:7f:ae:8c:f3"};
