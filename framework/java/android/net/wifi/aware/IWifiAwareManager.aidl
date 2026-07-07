@@ -92,7 +92,8 @@ interface IWifiAwareManager {
             boolean accept);
     void releaseDataPath(int clientId, int sessionId, int peerId);
     void getPairedDevicesPrivileged(in IMapListener listener);
-    void removePairedDevicePrivileged(in String packageName, in String alias);
+    void removePairedDevicePrivileged(
+            in String packageName, in String alias, in IIntegerListener listener);
     void initiateNanPairingSetupRequestInternal(int clientId, int sessionId, int peerId,
             String password, String pairingDeviceAlias, int cipherSuite);
 }

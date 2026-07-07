@@ -46,6 +46,7 @@ import android.net.NetworkRequest;
 import android.net.NetworkSpecifier;
 import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
+import android.annotation.CallbackExecutor;
 import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
@@ -1489,14 +1490,27 @@ public class WifiAwareManager {
      * @param packageName The package name of the application.
      * @param alias The alias set by the application or null to remove all paired devices. If the
      *     alias is non-null but not found, the call will be no-op.
+     * @param executor The executor on which callback will be invoked.
+     * @param callback An asynchronous callback that will return the number of paired devices
+     *                 removed. Returns 0 if no matching package or alias exists.
      */
     @SystemApi
     @FlaggedApi(Flags.FLAG_AWARE_AUTO_PAIRING)
     @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)
-    public void removePairedDevicePrivileged(@NonNull String packageName, @Nullable String alias) {
+    public void removePairedDevicePrivileged(@NonNull String packageName, @Nullable String alias,
+            @NonNull @CallbackExecutor Executor executor,
+            @NonNull Consumer<Integer> callback) {
         Objects.requireNonNull(packageName, "packageName cannot be null");
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(callback, "callback cannot be null");
         try {
-            mService.removePairedDevicePrivileged(packageName, alias);
+            mService.removePairedDevicePrivileged(packageName, alias, new IIntegerListener.Stub() {
+                @Override
+                public void onResult(int value) {
+                    Binder.clearCallingIdentity();
+                    executor.execute(() -> callback.accept(value));
+                }
+            });
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
