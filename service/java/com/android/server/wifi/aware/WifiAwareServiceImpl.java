@@ -80,6 +80,7 @@ import java.io.PrintWriter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Random;
 
 /**
  * Implementation of the IWifiAwareManager AIDL interface. Performs validity
@@ -98,6 +99,7 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
     private WifiAwareNativeApi mWifiAwareNativeApi;
     private WifiAwareNativeCallback mWifiAwareNativeCallback;
     private WifiAwareShellCommand mShellCommand;
+    private String mAutoPairingAlias;
     private RunnerHandler mHandler;
 
     private final Object mLock = new Object();
@@ -147,6 +149,8 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         mWifiAwareNativeCallback = wifiAwareNativeCallback;
 
         mHandler.post(() -> {
+            int randomDigits = new Random().nextInt(9000) + 1000;
+            mAutoPairingAlias = "Android" + randomDigits;
             mStateManager.start(mContext, handlerThread.getLooper(), awareMetrics,
                     wifiPermissionsUtil, permissionsWrapper, new Clock(), netdWrapper,
                     interfaceConflictManager, wifiLockManager);
@@ -1024,7 +1028,8 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
                         "maybeInjectAutoPairingConfiguration: SSI is not valid for auto-pairing. "
                                 + "Injecting default SSI for auto-pairing.");
             }
-            builder.setServiceSpecificInfo(WifiAwareAutoPairingManager.generateSsiForAutoPairing());
+            builder.setServiceSpecificInfo(WifiAwareAutoPairingManager.generateSsiForAutoPairing(
+                    publishConfig.mServiceSpecificInfo, mAutoPairingAlias));
         }
         return builder.build();
     }
@@ -1070,7 +1075,8 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
                         "maybeInjectAutoPairingConfiguration: SSI is not valid for auto-pairing. "
                                 + "Injecting default SSI for auto-pairing.");
             }
-            builder.setServiceSpecificInfo(WifiAwareAutoPairingManager.generateSsiForAutoPairing());
+            builder.setServiceSpecificInfo(WifiAwareAutoPairingManager.generateSsiForAutoPairing(
+                    subscribeConfig.mServiceSpecificInfo, mAutoPairingAlias));
         }
         return builder.build();
     }

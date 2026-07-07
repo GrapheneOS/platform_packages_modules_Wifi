@@ -113,7 +113,7 @@ public class AwareIfaceCallbackSupplicantImpl extends ISupplicantNanIfaceEventCa
         byte[] serviceSpecificInfo = event.serviceSpecificInfo;
         boolean isExtendedServiceSpecificInfo = false;
         if (serviceSpecificInfo == null || serviceSpecificInfo.length == 0) {
-            serviceSpecificInfo = event.extendedServiceSpecificInfo;
+            serviceSpecificInfo = removeSdeaHeaderIfExists(event.extendedServiceSpecificInfo);
             isExtendedServiceSpecificInfo = true;
         }
         if (mVerboseLoggingEnabled) {
@@ -220,7 +220,7 @@ public class AwareIfaceCallbackSupplicantImpl extends ISupplicantNanIfaceEventCa
         byte[] serviceSpecificInfo = event.serviceSpecificInfo;
         boolean isExtendedServiceSpecificInfo = false;
         if (serviceSpecificInfo == null || serviceSpecificInfo.length == 0) {
-            serviceSpecificInfo = event.extendedServiceSpecificInfo;
+            serviceSpecificInfo = removeSdeaHeaderIfExists(event.extendedServiceSpecificInfo);
             isExtendedServiceSpecificInfo = true;
         }
 
@@ -835,5 +835,26 @@ public class AwareIfaceCallbackSupplicantImpl extends ISupplicantNanIfaceEventCa
         out.mPotentialSchedules = potentialList.toArray(
                 new com.android.server.wifi.aware.ScheduleBitmap[0]);
         return out;
+    }
+
+    private byte[] removeSdeaHeaderIfExists(byte[] extendedServiceSpecificInfo) {
+        if (extendedServiceSpecificInfo == null) {
+            return null;
+        }
+        byte[] sdeaHeader = WifiAwareNativeApi.SDEA_HEADER;
+        if (extendedServiceSpecificInfo.length >= sdeaHeader.length) {
+            boolean hasHeader = true;
+            for (int i = 0; i < sdeaHeader.length; i++) {
+                if (extendedServiceSpecificInfo[i] != sdeaHeader[i]) {
+                    hasHeader = false;
+                    break;
+                }
+            }
+            if (hasHeader) {
+                return Arrays.copyOfRange(extendedServiceSpecificInfo, sdeaHeader.length,
+                        extendedServiceSpecificInfo.length);
+            }
+        }
+        return extendedServiceSpecificInfo;
     }
 }

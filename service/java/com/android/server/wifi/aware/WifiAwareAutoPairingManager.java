@@ -16,6 +16,7 @@
 
 package com.android.server.wifi.aware;
 
+import android.net.wifi.util.HexEncoding;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.wifi.aware.AwarePairingConfig;
@@ -60,6 +61,9 @@ public final class WifiAwareAutoPairingManager {
                 int requestId, String password, String pairingDeviceAlias, boolean accept,
                 int cipherSuite);
     }
+
+    public static final String KEY_ORIGINAL_SSI = "originalSsi";
+    public static final String KEY_ORIGINAL_SSI_EMPTY = "originalSsiEmpty";
 
     // Initial state
     public static final int STATE_UNKNOWN = 0;
@@ -559,19 +563,27 @@ public final class WifiAwareAutoPairingManager {
     /**
      * Generate the service specific info (SSI) byte array for Wi-Fi Aware auto-pairing.
      *
-     * <p>Creates a TXT record map containing vendorName, modelName, and pairingName (formatted as
-     * "Android" + random 4 digit int).
+     * <p>Creates a TXT record map containing vendorName, modelName, and pairingName.
      *
      * @return The SSI byte array.
      */
     @NonNull
-    public static byte[] generateSsiForAutoPairing() {
+    public static byte[] generateSsiForAutoPairing(@Nullable byte[] originalSsi,
+            @NonNull String pairingAlias) {
         Map<String, String> map = new HashMap<>();
         map.put("vendorName", Build.MANUFACTURER);
         map.put("modelName", Build.MODEL);
+        map.put("pairingName", pairingAlias);
 
-        int randomDigits = new Random().nextInt(9000) + 1000;
-        map.put("pairingName", "Android" + randomDigits);
+        String originalSsiHex = "";
+        if (originalSsi != null && originalSsi.length > 0) {
+            originalSsiHex = HexEncoding.encodeToString(originalSsi);
+        }
+        if (!originalSsiHex.isEmpty()) {
+            map.put(KEY_ORIGINAL_SSI, originalSsiHex);
+        } else {
+            map.put(KEY_ORIGINAL_SSI_EMPTY, "true");
+        }
 
         return WifiAwareManager.createTxtRecordTlvBuffer(map);
     }
