@@ -977,30 +977,6 @@ public class WifiServiceImplTest extends WifiBaseTest {
     }
 
     /**
-     * Verify that metrics is incremented correctly for normal Apps targeting pre-Q.
-     */
-    @Test
-    public void testSetWifiEnabledMetricsNormalAppBelowQSdk() throws Exception {
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager)
-                .noteOp(AppOpsManager.OPSTR_CHANGE_WIFI_STATE, Process.myUid(), TEST_PACKAGE_NAME);
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.Q), anyInt())).thenReturn(true);
-        when(mSettingsStore.handleWifiToggled(anyBoolean())).thenReturn(true);
-        when(mSettingsStore.isAirplaneModeOn()).thenReturn(false);
-        when(mWakeupController.isUsable()).thenReturn(true);
-
-        InOrder inorder = inOrder(mWifiMetrics);
-        assertTrue(mWifiServiceImpl.setWifiEnabled(TEST_PACKAGE_NAME, true));
-        assertTrue(mWifiServiceImpl.setWifiEnabled(TEST_PACKAGE_NAME, false));
-        inorder.verify(mWifiMetrics).incrementNumWifiToggles(eq(false), eq(true));
-        inorder.verify(mWifiMetrics).reportWifiStateChanged(true, true, false,
-                Binder.getCallingUid());
-        inorder.verify(mWifiMetrics).incrementNumWifiToggles(eq(false), eq(false));
-        inorder.verify(mWifiMetrics).reportWifiStateChanged(false, true, false,
-                Binder.getCallingUid());
-    }
-
-    /**
      * Verify that metrics is not incremented by apps targeting Q SDK.
      */
     @Test
@@ -1078,24 +1054,6 @@ public class WifiServiceImplTest extends WifiBaseTest {
         when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
                 eq(Build.VERSION_CODES.Q), anyInt())).thenReturn(false);
         when(mWifiPermissionsUtil.isSystem(anyString(), anyInt())).thenReturn(true);
-
-        when(mSettingsStore.handleWifiToggled(eq(true))).thenReturn(true);
-        when(mSettingsStore.isAirplaneModeOn()).thenReturn(false);
-        assertTrue(mWifiServiceImpl.setWifiEnabled(TEST_PACKAGE_NAME, true));
-
-        verify(mActiveModeWarden).wifiToggled(
-                eq(new WorkSource(Binder.getCallingUid(), TEST_PACKAGE_NAME)));
-    }
-
-    /**
-     * Verify that wifi can be enabled by the apps targeting pre-Q SDK.
-     */
-    @Test
-    public void testSetWifiEnabledSuccessForAppsTargetingBelowQSdk() throws Exception {
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager)
-                .noteOp(AppOpsManager.OPSTR_CHANGE_WIFI_STATE, Process.myUid(), TEST_PACKAGE_NAME);
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.Q), anyInt())).thenReturn(true);
 
         when(mSettingsStore.handleWifiToggled(eq(true))).thenReturn(true);
         when(mSettingsStore.isAirplaneModeOn()).thenReturn(false);
@@ -5265,10 +5223,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
         PackageManager pm = mock(PackageManager.class);
         when(mContext.getPackageManager()).thenReturn(pm);
         when(pm.getApplicationInfoAsUser(any(), anyInt(), any())).thenReturn(mApplicationInfo);
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.Q), anyInt())).thenReturn(true);
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.R), anyInt())).thenReturn(true);
+        when(mWifiPermissionsUtil.isSystem(anyString(), anyInt())).thenReturn(true);
 
         when(mPasspointManager.addOrUpdateProvider(
                 any(PasspointConfiguration.class), anyInt(), eq(TEST_PACKAGE_NAME), eq(false),
@@ -7408,29 +7363,6 @@ public class WifiServiceImplTest extends WifiBaseTest {
      * Verify that add or update networks is allowed for apps targeting below Q SDK.
      */
     @Test
-    public void testAddOrUpdateNetworkIsAllowedForAppsTargetingBelowQSdk() throws Exception {
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager)
-                .noteOp(AppOpsManager.OPSTR_CHANGE_WIFI_STATE, Process.myUid(), TEST_PACKAGE_NAME);
-        when(mWifiConfigManager.addOrUpdateNetwork(any(),  anyInt(), any(), eq(false))).thenReturn(
-                new NetworkUpdateResult(0));
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.Q), anyInt())).thenReturn(true);
-
-        WifiConfiguration config = WifiConfigurationTestUtil.createOpenNetwork();
-        mLooper.startAutoDispatch();
-        assertEquals(0,
-                mWifiServiceImpl.addOrUpdateNetwork(config, TEST_PACKAGE_NAME, mAttribution));
-        mLooper.stopAutoDispatchAndIgnoreExceptions();
-
-        verifyCheckChangePermission(TEST_PACKAGE_NAME);
-        verify(mWifiConfigManager).addOrUpdateNetwork(any(),  anyInt(), any(), eq(false));
-        verify(mWifiMetrics).incrementNumAddOrUpdateNetworkCalls();
-    }
-
-    /**
-     * Verify that add or update networks is allowed for apps targeting below Q SDK.
-     */
-    @Test
     public void testAddOrUpdateNetworkWithBssidAllowListIsNotAllowedForAppsNotPrivileged()
             throws Exception {
         doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager)
@@ -7765,58 +7697,6 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 anyInt(), anyInt(), anyString(), eq(true));
     }
 
-    /**
-     * Verify that enableNetwork (with disableOthers=true) is allowed for Apps targeting a SDK
-     * version less than Q
-     */
-    @Test
-    public void testEnabledNetworkWithDisableOthersAllowedForAppsTargetingBelowQSdk()
-            throws Exception {
-        mLooper.dispatchAll();
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager)
-                .noteOp(AppOpsManager.OPSTR_CHANGE_WIFI_STATE, Process.myUid(), TEST_PACKAGE_NAME);
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.Q), anyInt())).thenReturn(true);
-
-        doAnswer(new AnswerWithArguments() {
-            public void answer(NetworkUpdateResult result, ActionListenerWrapper callback,
-                    int callingUid, String packageName, String attributionTag) {
-                callback.sendSuccess(); // return success
-            }
-        }).when(mConnectHelper).connectToNetwork(
-                eq(new NetworkUpdateResult(TEST_NETWORK_ID)), any(), anyInt(), any(), any());
-
-        mLooper.startAutoDispatch();
-        assertTrue(mWifiServiceImpl.enableNetwork(TEST_NETWORK_ID, true, TEST_PACKAGE_NAME));
-        mLooper.stopAutoDispatch();
-
-        verify(mConnectHelper).connectToNetwork(
-                eq(new NetworkUpdateResult(TEST_NETWORK_ID)), any(), anyInt(), any(), any());
-        verify(mWifiMetrics).incrementNumEnableNetworkCalls();
-    }
-
-    /**
-     * Verify that enableNetwork (with disableOthers=false) is allowed for Apps targeting a SDK
-     * version less than Q
-     */
-    @Test
-    public void testEnabledNetworkWithoutDisableOthersAllowedForAppsTargetingBelowQSdk()
-            throws Exception {
-        mLooper.dispatchAll();
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager)
-                .noteOp(AppOpsManager.OPSTR_CHANGE_WIFI_STATE, Process.myUid(), TEST_PACKAGE_NAME);
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.Q), anyInt())).thenReturn(true);
-
-        when(mWifiConfigManager.enableNetwork(anyInt(), anyBoolean(), anyInt(), anyString()))
-                .thenReturn(true);
-        mLooper.startAutoDispatch();
-        assertTrue(mWifiServiceImpl.enableNetwork(TEST_NETWORK_ID, false, TEST_PACKAGE_NAME));
-        mLooper.stopAutoDispatchAndIgnoreExceptions();
-        verify(mWifiConfigManager).enableNetwork(eq(TEST_NETWORK_ID), eq(false),
-                eq(Binder.getCallingUid()), eq(TEST_PACKAGE_NAME));
-        verify(mWifiMetrics).incrementNumEnableNetworkCalls();
-    }
 
     /**
      * Verify that enableNetwork is not allowed for Apps targeting Q SDK
@@ -8625,55 +8505,6 @@ public class WifiServiceImplTest extends WifiBaseTest {
             mWifiServiceImpl.stopDppSession();
         } catch (RemoteException e) {
         }
-    }
-
-    /**
-     * Verifies that configs can be removed.
-     */
-    @Test
-    public void testRemoveNetworkIsAllowedForAppsTargetingBelowQSdk() {
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager)
-                .noteOp(AppOpsManager.OPSTR_CHANGE_WIFI_STATE, Process.myUid(), TEST_PACKAGE_NAME);
-        when(mWifiConfigManager.removeNetwork(eq(0), anyInt(), anyString())).thenReturn(true);
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.Q), anyInt())).thenReturn(true);
-
-        mLooper.startAutoDispatch();
-        boolean result = mWifiServiceImpl.removeNetwork(0, TEST_PACKAGE_NAME);
-        mLooper.stopAutoDispatchAndIgnoreExceptions();
-
-        assertTrue(result);
-        verify(mWifiConfigManager).removeNetwork(anyInt(), anyInt(), anyString());
-    }
-
-    /**
-     * Verify that addOrUpdatePasspointConfiguration is allowed for apps targeting below R SDK.
-     */
-    @Test
-    public void addOrUpdatePasspointConfigIsAllowedForAppsTargetingBelowRSdk() throws Exception {
-        doReturn(AppOpsManager.MODE_ALLOWED).when(mAppOpsManager)
-                .noteOp(AppOpsManager.OPSTR_CHANGE_WIFI_STATE, Process.myUid(), TEST_PACKAGE_NAME);
-        when(mWifiPermissionsUtil.isTargetSdkLessThan(anyString(),
-                eq(Build.VERSION_CODES.R), anyInt())).thenReturn(true);
-        PasspointConfiguration config = new PasspointConfiguration();
-        HomeSp homeSp = new HomeSp();
-        homeSp.setFqdn("test.com");
-        config.setHomeSp(homeSp);
-
-        when(mPasspointManager.addOrUpdateProvider(
-                config, Binder.getCallingUid(), TEST_PACKAGE_NAME, false, true, false))
-                .thenReturn(true);
-        mLooper.startAutoDispatch();
-        assertTrue(mWifiServiceImpl.addOrUpdatePasspointConfiguration(config, TEST_PACKAGE_NAME));
-        mLooper.stopAutoDispatchAndIgnoreExceptions();
-        reset(mPasspointManager);
-
-        when(mPasspointManager.addOrUpdateProvider(
-                config, Binder.getCallingUid(), TEST_PACKAGE_NAME, false, true, false))
-                .thenReturn(false);
-        mLooper.startAutoDispatch();
-        assertFalse(mWifiServiceImpl.addOrUpdatePasspointConfiguration(config, TEST_PACKAGE_NAME));
-        mLooper.stopAutoDispatchAndIgnoreExceptions();
     }
 
     /**
