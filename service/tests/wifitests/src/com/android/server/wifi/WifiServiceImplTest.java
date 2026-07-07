@@ -9637,6 +9637,75 @@ public class WifiServiceImplTest extends WifiBaseTest {
                     TEST_PACKAGE_NAME, null));
     }
 
+    /**
+     * Verify that when acquireWifiLock is called with a custom WorkSource and the caller
+     * has UPDATE_DEVICE_STATS permission on Android 17+, the custom WorkSource is used.
+     */
+    @Test
+    public void acquireWifiLockWithCustomWorkSourceAndPermissionGrantedShouldUseCustomWorkSource() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.UPDATE_DEVICE_STATS))
+                .thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mLockManager.acquireWifiLock(anyInt(), anyString(), any(), any())).thenReturn(true);
+
+        WorkSource customWs = new WorkSource(TEST_UID + 1, "com.custom.package");
+        mLooper.startAutoDispatch();
+        mWifiServiceImpl.acquireWifiLock(mAppBinder, WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                "testTag", customWs, TEST_PACKAGE_NAME, null);
+        mLooper.stopAutoDispatchAndIgnoreExceptions();
+
+        verify(mLockManager).acquireWifiLock(eq(WifiManager.WIFI_MODE_FULL_LOW_LATENCY),
+                eq("testTag"), eq(mAppBinder), eq(customWs));
+    }
+
+    /**
+     * Verify that when acquireWifiLock is called with a custom WorkSource and the caller
+     * does not have UPDATE_DEVICE_STATS permission on Android 17+, the WorkSource is
+     * replaced with a default WorkSource containing the calling UID and package.
+     */
+    @Test
+    public void acquireWifiLockWithCustomWorkSourceAndPermissionDeniedShouldUseDefaultWorkSource() {
+        assumeTrue(Environment.isSdkAtLeastC());
+        when(mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.UPDATE_DEVICE_STATS))
+                .thenReturn(PackageManager.PERMISSION_DENIED);
+        when(mLockManager.acquireWifiLock(anyInt(), anyString(), any(), any())).thenReturn(true);
+
+        WorkSource customWs = new WorkSource(TEST_UID + 1, "com.custom.package");
+        mLooper.startAutoDispatch();
+        mWifiServiceImpl.acquireWifiLock(mAppBinder, WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                "testTag", customWs, TEST_PACKAGE_NAME, null);
+        mLooper.stopAutoDispatchAndIgnoreExceptions();
+
+        WorkSource defaultWs = new WorkSource(Binder.getCallingUid(), TEST_PACKAGE_NAME);
+        verify(mLockManager).acquireWifiLock(eq(WifiManager.WIFI_MODE_FULL_LOW_LATENCY),
+                eq("testTag"), eq(mAppBinder), eq(defaultWs));
+    }
+
+    /**
+     * Verify that when acquireWifiLock is called with a null or empty WorkSource, it uses a default
+     * WorkSource containing the calling UID and package without checking UPDATE_DEVICE_STATS.
+     */
+    @Test
+    public void acquireWifiLockWithNullWorkSourceShouldUseDefaultWorkSource() {
+        when(mLockManager.acquireWifiLock(anyInt(), anyString(), any(), any())).thenReturn(true);
+
+        mLooper.startAutoDispatch();
+        mWifiServiceImpl.acquireWifiLock(mAppBinder, WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                "testTag", null /* null worksource */, TEST_PACKAGE_NAME, null);
+        mWifiServiceImpl.acquireWifiLock(mAppBinder, WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                "testTag", new WorkSource() /* empty worksource */, TEST_PACKAGE_NAME, null);
+        mLooper.stopAutoDispatchAndIgnoreExceptions();
+
+        WorkSource defaultWs = new WorkSource(Binder.getCallingUid(), TEST_PACKAGE_NAME);
+        verify(mLockManager, times(2)).acquireWifiLock(eq(WifiManager.WIFI_MODE_FULL_LOW_LATENCY),
+                eq("testTag"), eq(mAppBinder), eq(defaultWs));
+        verify(mContext, never()).checkCallingOrSelfPermission(
+                android.Manifest.permission.UPDATE_DEVICE_STATS);
+    }
+
+
     private void setupReportActivityInfo() {
         WifiLinkLayerStats stats = new WifiLinkLayerStats();
         stats.on_time = 1000;
