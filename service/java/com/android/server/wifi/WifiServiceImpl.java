@@ -3164,10 +3164,17 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                 // shared requests.
                 if (!mLocalOnlyHotspotRequests.isEmpty()) {
                     final boolean requestIsExclusive = request.getCustomConfig() != null;
-                    final int newRequestorWsPriority = mWifiInjector
-                            .makeWsHelper(request.getWorkSource()).getRequestorWsPriority();
-                    final int currentWsPriority = mWifiInjector
-                            .makeWsHelper(mCurrentWs).getRequestorWsPriority();
+                    final int newRequestorWsPriority;
+                    final int currentWsPriority;
+                    final long token = Binder.clearCallingIdentity();
+                    try {
+                        newRequestorWsPriority = mWifiInjector
+                                .makeWsHelper(request.getWorkSource()).getRequestorWsPriority();
+                        currentWsPriority = mWifiInjector
+                                .makeWsHelper(mCurrentWs).getRequestorWsPriority();
+                    } finally {
+                        Binder.restoreCallingIdentity(token);
+                    }
                     final boolean isCurrentLohsWorksOnNonDefaultBand = mActiveConfig != null
                             && mActiveConfig.getSoftApConfiguration().getBand()
                                     != SoftApConfiguration.BAND_2GHZ;
@@ -3213,8 +3220,14 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         @GuardedBy("mLocalOnlyHotspotRequests")
         private void startForFirstRequestLocked(LocalOnlyHotspotRequestInfo request) {
             mCurrentWs = request.getWorkSource();
-            final int currentWsPriority = mWifiInjector.makeWsHelper(mCurrentWs)
-                    .getRequestorWsPriority();
+            final long token = Binder.clearCallingIdentity();
+            final int currentWsPriority;
+            try {
+                currentWsPriority = mWifiInjector.makeWsHelper(mCurrentWs)
+                        .getRequestorWsPriority();
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
             if (mFeatureFlags.publicBandsForLohs() && Environment.isSdkAtLeastB()) {
                 mIsExclusive = (request.getCustomConfig() != null)
                         && currentWsPriority >= WorkSourceHelper.PRIORITY_SYSTEM;
