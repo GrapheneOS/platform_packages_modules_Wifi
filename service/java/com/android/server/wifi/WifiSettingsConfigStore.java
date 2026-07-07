@@ -586,6 +586,13 @@ public class WifiSettingsConfigStore {
      * @param value Value to be stored.
      */
     public <T> void put(@NonNull Key<T> key, @Nullable T value) {
+        if (value != null && key.defaultValue != null
+                && !value.getClass().equals(key.defaultValue.getClass())) {
+            Log.e(TAG, "Type mismatch for " + key.key + ": expected "
+                    + key.defaultValue.getClass().getName() + " but got "
+                    + value.getClass().getName());
+            return;
+        }
         synchronized (mLock) {
             mSettings.put(key.key, value);
         }
