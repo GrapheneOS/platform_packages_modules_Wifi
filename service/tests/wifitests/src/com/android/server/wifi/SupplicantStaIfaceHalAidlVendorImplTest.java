@@ -304,8 +304,7 @@ public class SupplicantStaIfaceHalAidlVendorImplTest extends WifiBaseTest {
                     return ssids;
                 });
         when(mWifiInjector.getSettingsConfigStore()).thenReturn(mWifiSettingsConfigStore);
-        when(android.net.wifi.flags.Flags.legacyKeystoreToWifiBlobstoreMigrationReadOnly())
-                .thenReturn(true);
+
         when(com.android.wifi.flags.Flags.proximityRangingImpl()).thenReturn(true);
         mDut = new SupplicantStaIfaceHalSpy(mContext, mWifiMonitor, mHandler, mClock,
                 mWifiMetrics, mWifiGlobals, mSsidTranslator, mWifiInjector);

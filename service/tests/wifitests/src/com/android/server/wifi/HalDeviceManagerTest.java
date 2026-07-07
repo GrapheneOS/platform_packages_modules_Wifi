@@ -135,6 +135,8 @@ public class HalDeviceManagerTest extends WifiBaseTest {
     @Mock private Clock mClock;
     @Mock private WifiInjector mWifiInjector;
     @Mock private ConcreteClientModeManager mConcreteClientModeManager;
+    @Mock private ConcreteClientModeManager mConcreteClientModeManager2;
+    @Mock private ActiveModeWarden mActiveModeWarden;
     @Mock private SoftApManager mSoftApManager;
     @Mock private WifiSettingsConfigStore mWifiSettingsConfigStore;
     @Mock private InterfaceConflictManager mInterfaceConflictManager;
@@ -180,6 +182,9 @@ public class HalDeviceManagerTest extends WifiBaseTest {
         mHandler = new Handler(mTestLooper.getLooper());
 
         when(mWifiInjector.getInterfaceConflictManager()).thenReturn(mInterfaceConflictManager);
+        when(mWifiInjector.getActiveModeWarden()).thenReturn(mActiveModeWarden);
+        when(mActiveModeWarden.getClientModeManagers())
+                .thenReturn(Collections.singletonList(mConcreteClientModeManager));
         when(mInterfaceConflictManager.needsUserApprovalToDelete(anyInt(), any(), anyInt(), any()))
                 .thenReturn(false);
         when(mWifiInjector.makeWsHelper(TEST_WORKSOURCE_0)).thenReturn(mWorkSourceHelper0);
@@ -5892,6 +5897,149 @@ public class HalDeviceManagerTest extends WifiBaseTest {
             chipModeIdValidForRtt = CHIP_MODE_ID;
             doAnswer(new GetAvailableModesAnswer(this)).when(chip).getAvailableModes();
         }
+    }
+
+    /**
+     * Test that we can create a new STA interface even if there is an existing STA interface
+     * with the same priority, provided that the existing STA's ClientModeManager is a zombie
+     * (not active in ActiveModeWarden).
+     */
+    @Test
+    public void testCreateStaIfaceDisplacesZombieSta() throws Exception {
+        TestChipV1 chipMock = new TestChipV1();
+        chipMock.initialize();
+
+        InterfaceDestroyedListener staIdl1 = mock(InterfaceDestroyedListener.class);
+        InterfaceDestroyedListener staIdl2 = mock(InterfaceDestroyedListener.class);
+
+        mInOrder = inOrder(mWifiMock, chipMock.chip, mManagerStatusListenerMock, staIdl1, staIdl2);
+
+        // Register listener & start Wi-Fi
+        mDut.registerStatusListener(mManagerStatusListenerMock, null);
+        assertTrue(mDut.start());
+        mInOrder.verify(mManagerStatusListenerMock).onStatusChanged();
+
+        // Create first STA Iface.
+        WifiStaIface staIface1 = mock(WifiStaIface.class);
+        doAnswer(new GetNameAnswer("wlan0")).when(staIface1).getName();
+        doAnswer(new CreateStaIfaceAnswer(chipMock, true, staIface1))
+                .when(chipMock.chip).createStaIface();
+
+        assertEquals(staIface1, mDut.createStaIface(staIdl1, mHandler, TEST_WORKSOURCE_0,
+                mConcreteClientModeManager));
+        mInOrder.verify(chipMock.chip).configureChip(TestChipV1.STA_CHIP_MODE_ID);
+
+        // Set up ActiveModeWarden to NOT contain mConcreteClientModeManager (it's a zombie)
+        when(mActiveModeWarden.getClientModeManagers()).thenReturn(Collections.emptyList());
+
+        // Create second STA Iface with same priority.
+        // It should displace the first one because it's a zombie.
+        WifiStaIface staIface2 = mock(WifiStaIface.class);
+        doAnswer(new GetNameAnswer("wlan0")).when(staIface2).getName();
+        // Mock the chip to allow creating it again (after removal)
+        doAnswer(new CreateStaIfaceAnswer(chipMock, true, staIface2))
+                .when(chipMock.chip).createStaIface();
+
+        assertEquals(staIface2, mDut.createStaIface(staIdl2, mHandler, TEST_WORKSOURCE_0,
+                mConcreteClientModeManager2));
+
+        // Verify that the first interface was removed
+        mInOrder.verify(chipMock.chip).removeStaIface("wlan0");
+        mInOrder.verify(staIdl1).onDestroyed("wlan0");
+        mInOrder.verify(chipMock.chip).createStaIface();
+    }
+
+    /**
+     * Test that we cannot create a new STA interface if there is an existing STA interface
+     * with the same priority, and the existing STA's ClientModeManager is active (not a zombie).
+     */
+    @Test
+    public void testCreateStaIfaceDoesNotDisplaceActiveStaOfSamePriority() throws Exception {
+        TestChipV1 chipMock = new TestChipV1();
+        chipMock.initialize();
+
+        InterfaceDestroyedListener staIdl1 = mock(InterfaceDestroyedListener.class);
+        InterfaceDestroyedListener staIdl2 = mock(InterfaceDestroyedListener.class);
+
+        mInOrder = inOrder(mWifiMock, chipMock.chip, mManagerStatusListenerMock, staIdl1, staIdl2);
+
+        // Register listener & start Wi-Fi
+        mDut.registerStatusListener(mManagerStatusListenerMock, null);
+        assertTrue(mDut.start());
+        mInOrder.verify(mManagerStatusListenerMock).onStatusChanged();
+
+        // Create first STA Iface.
+        WifiStaIface staIface1 = mock(WifiStaIface.class);
+        doAnswer(new GetNameAnswer("wlan0")).when(staIface1).getName();
+        doAnswer(new CreateStaIfaceAnswer(chipMock, true, staIface1))
+                .when(chipMock.chip).createStaIface();
+
+        assertEquals(staIface1, mDut.createStaIface(staIdl1, mHandler, TEST_WORKSOURCE_0,
+                mConcreteClientModeManager));
+        mInOrder.verify(chipMock.chip).configureChip(TestChipV1.STA_CHIP_MODE_ID);
+
+        // Set up ActiveModeWarden to contain mConcreteClientModeManager (it's active)
+        when(mActiveModeWarden.getClientModeManagers())
+                .thenReturn(Collections.singletonList(mConcreteClientModeManager));
+
+        // Try to create second STA Iface with same priority.
+        // It should FAIL because the existing one is active and has same priority.
+        assertNull(mDut.createStaIface(staIdl2, mHandler, TEST_WORKSOURCE_0,
+                mConcreteClientModeManager2));
+
+        // Verify that the first interface was NOT removed
+        verify(chipMock.chip, never()).removeStaIface(anyString());
+        verify(staIdl1, never()).onDestroyed(anyString());
+    }
+
+    /**
+     * Test that we can create a new AP interface (displacing an existing STA interface)
+     * if the existing STA interface is a zombie, even if the chip doesn't support
+     * STA+AP concurrency.
+     */
+    @Test
+    public void testCreateApIfaceDisplacesZombieSta() throws Exception {
+        TestChipV1 chipMock = new TestChipV1();
+        chipMock.initialize();
+
+        InterfaceDestroyedListener staIdl = mock(InterfaceDestroyedListener.class);
+        InterfaceDestroyedListener apIdl = mock(InterfaceDestroyedListener.class);
+
+        mInOrder = inOrder(mWifiMock, chipMock.chip, mManagerStatusListenerMock, staIdl, apIdl);
+
+        // Register listener & start Wi-Fi
+        mDut.registerStatusListener(mManagerStatusListenerMock, null);
+        assertTrue(mDut.start());
+        mInOrder.verify(mManagerStatusListenerMock).onStatusChanged();
+
+        // Create STA Iface.
+        WifiStaIface staIface = mock(WifiStaIface.class);
+        doAnswer(new GetNameAnswer("wlan0")).when(staIface).getName();
+        doAnswer(new CreateStaIfaceAnswer(chipMock, true, staIface))
+                .when(chipMock.chip).createStaIface();
+
+        assertEquals(staIface, mDut.createStaIface(staIdl, mHandler, TEST_WORKSOURCE_0,
+                mConcreteClientModeManager));
+        mInOrder.verify(chipMock.chip).configureChip(TestChipV1.STA_CHIP_MODE_ID);
+
+        // Set up ActiveModeWarden to NOT contain mConcreteClientModeManager (it's a zombie)
+        when(mActiveModeWarden.getClientModeManagers()).thenReturn(Collections.emptyList());
+
+        // Create AP Iface.
+        WifiApIface apIface = mock(WifiApIface.class);
+        doAnswer(new GetNameAnswer("wlan1")).when(apIface).getName();
+        doAnswer(new CreateApIfaceAnswer(chipMock, true, apIface))
+                .when(chipMock.chip).createApIface(anyList());
+
+        assertEquals(apIface, mDut.createApIface(
+                CHIP_CAPABILITY_ANY, apIdl, mHandler, TEST_WORKSOURCE_0, false, mSoftApManager,
+                new ArrayList<>()));
+
+        // Verify that the STA interface was removed and chip reconfigured to AP mode
+        mInOrder.verify(chipMock.chip).removeStaIface("wlan0");
+        mInOrder.verify(staIdl).onDestroyed("wlan0");
+        mInOrder.verify(chipMock.chip).configureChip(TestChipV1.AP_CHIP_MODE_ID);
+        mInOrder.verify(chipMock.chip).createApIface(anyList());
     }
 
     // test chip configuration for P2P/STA exclusivity

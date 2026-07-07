@@ -534,6 +534,12 @@ public class WifiLockManager {
         return false;
     }
 
+    private boolean isUidForXrApplication(int uid) {
+        // Only XR applications are expected to have the nearby device streaming permission.
+        return mWifiPermissionsUtil
+            .checkRequestCompanionProfileNearbyDeviceStreamingPermission(uid);
+    }
+
     private boolean isAppExemptedFromImportance(int uid, int importance) {
         // Exemption for applications running with CAR Mode permissions.
         if (mWifiPermissionsUtil.checkRequestCompanionProfileAutomotiveProjectionPermission(uid)
@@ -541,9 +547,8 @@ public class WifiLockManager {
                 <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE)) {
             return true;
         }
-        // Exemption for applications that can project to a nearby device.
-        if (mWifiPermissionsUtil.checkRequestCompanionProfileNearbyDeviceStreamingPermission(uid)
-                && (importance
+        // Exemption for XR applications.
+        if (isUidForXrApplication(uid) && (importance
                 <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE)) {
             return true;
         }
@@ -575,8 +580,8 @@ public class WifiLockManager {
         if (mWifiPermissionsUtil.checkRequestCompanionProfileAutomotiveProjectionPermission(uid)) {
             return true;
         }
-        // Exemption for applications that can project to a nearby device.
-        if (mWifiPermissionsUtil.checkRequestCompanionProfileNearbyDeviceStreamingPermission(uid)) {
+        // Exemption for XR applications.
+        if (isUidForXrApplication(uid)) {
             return true;
         }
         // Add more exemptions here
@@ -584,10 +589,9 @@ public class WifiLockManager {
     }
 
     private boolean doesD2dSatisfyConnectionRequirementForApp(int uid) {
-        if (mWifiPermissionsUtil.checkRequestCompanionProfileNearbyDeviceStreamingPermission(uid)) {
-            return true;
-        }
-        return false;
+        // Only XR applications can currently use D2D connections
+        // to satisfy the connection requirement.
+        return isUidForXrApplication(uid);
     }
 
     private boolean doesD2dSatisfyConnectionRequirementForAnyApp() {
@@ -618,6 +622,7 @@ public class WifiLockManager {
             uidRec.mIsScreenOnExempted = isAppExemptedFromScreenOn(uid);
             uidRec.mD2dSatisfiesConnectionRequirement =
                     doesD2dSatisfyConnectionRequirementForApp(uid);
+            uidRec.mIsXrApplication = isUidForXrApplication(uid);
 
             if (canAppActivateLowLatencyLock(uidRec)) {
                 // Share the blame for this uid
@@ -1297,6 +1302,7 @@ public class WifiLockManager {
         boolean mIsFgExempted = false;
         boolean mIsScreenOnExempted = false;
         boolean mD2dSatisfiesConnectionRequirement = false;
+        boolean mIsXrApplication = false;
 
         UidRec(int uid) {
             mUid = uid;
@@ -1305,7 +1311,8 @@ public class WifiLockManager {
         public String toString() {
             return "UidRec{uid=" + mUid + ", lockCount=" + mLockCount + ", isFg=" + mIsFg
                     + ", isFgExempt=" + mIsFgExempted + ", isScreenExempt=" + mIsScreenOnExempted
-                    + ", d2dSatisfiesConnection=" + mD2dSatisfiesConnectionRequirement + "}";
+                    + ", d2dSatisfiesConnection=" + mD2dSatisfiesConnectionRequirement
+                    + ", isXrApplication=" + mIsXrApplication + "}";
         }
     }
 }

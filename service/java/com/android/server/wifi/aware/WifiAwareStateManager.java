@@ -85,6 +85,7 @@ import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
+import android.net.wifi.IIntegerListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
@@ -1237,12 +1238,20 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         );
     }
 
-    /**
-     * @see WifiAwareManager#removePairedDevicePrivileged(String, String)
-     */
-    public void removePairedDevicePrivileged(String packageName, String alias) {
+    public void removePairedDevicePrivileged(String packageName, String alias,
+            IIntegerListener listener) {
         mHandler.post(
-                () -> mPairingConfigManager.removePairedDevicePrivileged(packageName, alias));
+                () -> {
+                    int numRemoved = mPairingConfigManager
+                            .removePairedDevicePrivileged(packageName, alias);
+                    if (listener != null) {
+                        try {
+                            listener.onResult(numRemoved);
+                        } catch (RemoteException e) {
+                            Log.e(TAG, e.getMessage(), e);
+                        }
+                    }
+                });
     }
 
     /**
@@ -4819,7 +4828,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
             if (session.isFrameworkOffloadedPairingEnabled() && peerMac != null
                     && !session.isPeerPaired(peerMac)
-                    && !msg.getData().getBoolean(MESSAGE_BUNDLE_KEY_IS_FROM_AUTO_PAIRING)) {
+                    && !msg.getData().getBoolean(MESSAGE_BUNDLE_KEY_IS_FROM_AUTO_PAIRING)
+                    && !hasActivePairingRequestToPeer(clientId, sessionId, peerId)) {
                 Log.i(TAG, "initiateDataPathSetupLocal: starting auto bootstrapping and pairing");
                 session.startAutoPairingAsSubscriber(
                         peerId, Message.obtain(msg), mAutoPairingCallback);

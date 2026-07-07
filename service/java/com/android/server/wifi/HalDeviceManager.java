@@ -2203,6 +2203,23 @@ public class HalDeviceManager {
             return allowedToDeleteForR(requestedCreateType, existingCreateType);
         }
 
+        // If the existing STA interface is a "zombie" (its associated
+        // ConcreteClientModeManager is no longer active in ActiveModeWarden),
+        // allow it to be deleted to make room for any new request.
+        if (existingCreateType == HDM_CREATE_IFACE_STA) {
+            ConcreteClientModeManager cmm = mClientModeManagers.get(existingIfaceInfo.name);
+            if (cmm != null) {
+                ActiveModeWarden warden = mWifiInjector.getActiveModeWarden();
+                if (warden != null) {
+                    if (!warden.getClientModeManagers().contains(cmm)) {
+                        Log.i(TAG, "Allowed to delete zombie STA: "
+                                + existingIfaceInfo.name);
+                        return true;
+                    }
+                }
+            }
+        }
+
         // Special case to let other requesters delete secondary internet STAs
         if (existingCreateType == HDM_CREATE_IFACE_STA
                 && newRequestorWsPriority > WorkSourceHelper.PRIORITY_BG) {

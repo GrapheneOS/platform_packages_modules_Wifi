@@ -28,7 +28,9 @@ public abstract class WifiBaseTest {
      * See https://github.com/mockito/mockito/issues/1614
      */
     @After
-    public final void clearInlineMocks() {
+    public final void clearInlineMocksAndRestoreBinderIdentity() {
         Mockito.framework().clearInlineMocks();
+        // Automatically clean up any mocked Binder identities from the thread
+        BinderUtil.restore();
     }
 }

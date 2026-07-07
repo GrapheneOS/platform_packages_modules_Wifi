@@ -275,4 +275,63 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
         mDut.terminate();
         verify(mMockAutoPairingManager, times(2)).terminate();
     }
+
+    @Test
+    public void testOnMatch_extractsOriginalSsi() throws Exception {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        byte[] originalSsi = new byte[] {5, 6, 7};
+        byte[] autoPairingSsi = WifiAwareAutoPairingManager.generateSsiForAutoPairing(originalSsi,
+                "Android1234");
+
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder().build();
+        mDut.onMatch(REQUESTOR_INSTANCE_ID, PEER_MAC, autoPairingSsi, MATCH_FILTER, 0, 0, 0, null,
+                null, pairingConfig, new ArrayList<>(), mMockWifiInfo);
+
+        verify(mMockAutoPairingManager).onMatch(anyInt(), eq(pairingConfig), eq(autoPairingSsi));
+        verify(mMockCallback).onMatch(anyInt(), eq(originalSsi), eq(MATCH_FILTER), anyInt(),
+                any(), any(), eq(pairingConfig), any());
+    }
+
+    @Test
+    public void testOnMatch_extractsEmptyOriginalSsi() throws Exception {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        byte[] originalSsi = new byte[0];
+        byte[] autoPairingSsi = WifiAwareAutoPairingManager.generateSsiForAutoPairing(originalSsi,
+                "Android1234");
+
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder().build();
+        mDut.onMatch(REQUESTOR_INSTANCE_ID, PEER_MAC, autoPairingSsi, MATCH_FILTER, 0, 0, 0, null,
+                null, pairingConfig, new ArrayList<>(), mMockWifiInfo);
+
+        verify(mMockCallback).onMatch(anyInt(), eq(originalSsi), eq(MATCH_FILTER), anyInt(),
+                any(), any(), eq(pairingConfig), any());
+    }
+
+    @Test
+    public void testOnMatch_noOriginalSsi() throws Exception {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        byte[] ssi = new byte[] {1, 2, 3};
+
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder().build();
+        mDut.onMatch(REQUESTOR_INSTANCE_ID, PEER_MAC, ssi, MATCH_FILTER, 0, 0, 0, null, null,
+                pairingConfig, new ArrayList<>(), mMockWifiInfo);
+
+        verify(mMockCallback).onMatch(anyInt(), eq(ssi), eq(MATCH_FILTER), anyInt(),
+                any(), any(), eq(pairingConfig), any());
+    }
+
+    @Test
+    public void testOnMatchWithDistance_extractsOriginalSsi() throws Exception {
+        mDut.setFrameworkOffloadedPairingEnabled(true);
+        byte[] originalSsi = new byte[] {5, 6, 7};
+        byte[] autoPairingSsi = WifiAwareAutoPairingManager.generateSsiForAutoPairing(originalSsi,
+                "Android1234");
+
+        AwarePairingConfig pairingConfig = new AwarePairingConfig.Builder().build();
+        mDut.onMatch(REQUESTOR_INSTANCE_ID, PEER_MAC, autoPairingSsi, MATCH_FILTER, 1, 1000, 0,
+                null, null, pairingConfig, new ArrayList<>(), mMockWifiInfo);
+
+        verify(mMockCallback).onMatchWithDistance(anyInt(), eq(originalSsi), eq(MATCH_FILTER),
+                eq(1000), anyInt(), any(), any(), eq(pairingConfig), any());
+    }
 }

@@ -287,12 +287,14 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
     /**
      * Remove all the caches related to the target calling App
      */
-    public void removePackage(String packageName) {
+    public int removePackage(String packageName) {
         if (mPackageNameToNikMap.remove(packageName) == null) {
-            return;
+            return 0;
         }
+        int numRemoved = 0;
         Set<String> aliasSet = mPerAppPairedAliasMap.remove(packageName);
         if (aliasSet != null) {
+            numRemoved = aliasSet.size();
             for (String alias : aliasSet) {
                 mAliasToNikMap.remove(getCompositeKey(packageName, alias));
                 mAliasToSecurityInfoMap.remove(getCompositeKey(packageName, alias));
@@ -300,20 +302,27 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
         }
         mHasNewDataToSerialize = true;
         saveToStore();
+        return numRemoved;
     }
 
     /**
      * Remove the caches related to the target alias
      */
-    public void removePairedDevice(String packageName, String alias) {
-        if (packageName == null || alias == null) return;
-        mAliasToNikMap.remove(getCompositeKey(packageName, alias));
-        mAliasToSecurityInfoMap.remove(getCompositeKey(packageName, alias));
+    public int removePairedDevice(String packageName, String alias) {
+        if (packageName == null || alias == null) return 0;
+        Object removedNik = mAliasToNikMap.remove(getCompositeKey(packageName, alias));
+        Object removedInfo = mAliasToSecurityInfoMap.remove(getCompositeKey(packageName, alias));
+        int numRemoved = 0;
         if (mPerAppPairedAliasMap.containsKey(packageName)) {
-            mPerAppPairedAliasMap.get(packageName).remove(alias);
+            if (mPerAppPairedAliasMap.get(packageName).remove(alias)) {
+                numRemoved = 1;
+            }
         }
-        mHasNewDataToSerialize = true;
-        saveToStore();
+        if (removedNik != null || removedInfo != null || numRemoved > 0) {
+            mHasNewDataToSerialize = true;
+            saveToStore();
+        }
+        return numRemoved;
     }
 
     /**
@@ -343,11 +352,11 @@ public class PairingConfigManager implements PairingConfigManagerData.DataSource
     /**
      * Remove paired devices for a package: either specific alias or all aliases when alias is null.
      */
-    public void removePairedDevicePrivileged(String packageName, String alias) {
+    public int removePairedDevicePrivileged(String packageName, String alias) {
         if (alias == null) {
-            removePackage(packageName);
+            return removePackage(packageName);
         } else {
-            removePairedDevice(packageName, alias);
+            return removePairedDevice(packageName, alias);
         }
     }
 

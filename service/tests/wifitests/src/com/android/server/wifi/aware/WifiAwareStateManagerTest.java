@@ -90,6 +90,7 @@ import android.net.ip.IIpClient;
 import android.net.ip.IpClientCallbacks;
 import android.net.wifi.IBooleanListener;
 import android.net.wifi.IMapListener;
+import android.net.wifi.IIntegerListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
@@ -7516,9 +7517,12 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         verify(listener).onResult(testMap);
 
-        mDut.removePairedDevicePrivileged("pkg", "alias1");
+        IIntegerListener intListener = mock(IIntegerListener.class);
+        when(mPairingConfigManager.removePairedDevicePrivileged("pkg", "alias1")).thenReturn(1);
+        mDut.removePairedDevicePrivileged("pkg", "alias1", intListener);
         mMockLooper.dispatchAll();
         verify(mPairingConfigManager).removePairedDevicePrivileged("pkg", "alias1");
+        verify(intListener).onResult(1);
     }
 
     @Test

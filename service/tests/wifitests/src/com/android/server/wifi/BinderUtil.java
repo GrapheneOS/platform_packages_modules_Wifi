@@ -22,11 +22,27 @@ import android.os.Binder;
  * Utilities for faking the calling uid in Binder.
  */
 public class BinderUtil {
+    private static final ThreadLocal<Long> sOriginalIdentity = new ThreadLocal<>();
+
     /**
      * Fake the calling uid in Binder.
      * @param uid the calling uid that Binder should return from now on
      */
     public static void setUid(int uid) {
+        // Save the real thread identity only on the first mock call
+        if (sOriginalIdentity.get() == null) {
+            sOriginalIdentity.set(Binder.clearCallingIdentity());
+        }
+
         Binder.restoreCallingIdentity((((long) uid) << 32) | Binder.getCallingPid());
+    }
+
+    /** Restores the thread's original identity back to its pre-mocked state. */
+    public static void restore() {
+        Long original = sOriginalIdentity.get();
+        if (original != null) {
+            Binder.restoreCallingIdentity(original);
+            sOriginalIdentity.remove();
+        }
     }
 }

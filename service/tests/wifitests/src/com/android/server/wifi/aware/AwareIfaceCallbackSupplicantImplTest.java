@@ -191,6 +191,58 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testEventMatchExtendedSsiWithSdeaHeader() throws Exception {
+        byte discoverySessionId = 1;
+        int peerId = 2;
+        int rangingIndicationType = NanRangingIndication.EGRESS_MET_MASK;
+        int rangingMeasurementInMm = 1000;
+        int peerCipherType = NanCipherSuiteType.SHARED_KEY_128_MASK;
+        NanIdentityResolutionAttribute peerNira = new NanIdentityResolutionAttribute();
+        peerNira.nonce = new byte[16];
+        peerNira.tag = new byte[8];
+        NanPairingConfig peerPairingConfig = new NanPairingConfig();
+        peerPairingConfig.enablePairingSetup = true;
+
+        NanMatchInd event = new NanMatchInd();
+        event.discoverySessionId = discoverySessionId;
+        event.peerId = peerId;
+        event.addr = MAC_ADDRESS;
+        event.serviceSpecificInfo = new byte[0];
+
+        byte[] sdeaHeader = WifiAwareNativeApi.SDEA_HEADER;
+        byte[] originalSsi = SERVICE_SPECIFIC_INFO;
+        byte[] extendedSsi = new byte[sdeaHeader.length + originalSsi.length];
+        System.arraycopy(sdeaHeader, 0, extendedSsi, 0, sdeaHeader.length);
+        System.arraycopy(originalSsi, 0, extendedSsi, sdeaHeader.length, originalSsi.length);
+        event.extendedServiceSpecificInfo = extendedSsi;
+
+        event.matchFilter = MATCH_FILTER;
+        event.rangingIndicationType = rangingIndicationType;
+        event.rangingMeasurementInMm = rangingMeasurementInMm;
+        event.scid = SCID;
+        event.peerCipherType = peerCipherType;
+        event.peerNira = peerNira;
+        event.peerPairingConfig = peerPairingConfig;
+
+        mDut.eventMatch(event);
+
+        verify(mMockFrameworkCallback).eventMatch(
+                discoverySessionId,
+                peerId,
+                MAC_ADDRESS,
+                SERVICE_SPECIFIC_INFO,
+                MATCH_FILTER,
+                WifiNanIface.NanRangingIndication.fromAidl(rangingIndicationType),
+                rangingMeasurementInMm,
+                SCID,
+                Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_SK_128,
+                peerNira.nonce,
+                peerNira.tag,
+                new AwarePairingConfig(true, false, false, 0, 0),
+                null);
+    }
+
+    @Test
     public void testEventMatchExpired() throws Exception {
         byte discoverySessionId = 1;
         int peerId = 2;
@@ -266,6 +318,31 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         event.addr = MAC_ADDRESS;
         event.serviceSpecificInfo = new byte[0];
         event.extendedServiceSpecificInfo = SERVICE_SPECIFIC_INFO;
+
+        mDut.eventFollowupReceived(event);
+
+        verify(mMockFrameworkCallback).eventFollowupReceived(discoverySessionId, peerId,
+                MAC_ADDRESS,
+                SERVICE_SPECIFIC_INFO);
+    }
+
+    @Test
+    public void testEventFollowupReceivedExtendedSsiWithSdeaHeader() throws Exception {
+        byte discoverySessionId = 1;
+        int peerId = 2;
+
+        NanFollowupReceivedInd event = new NanFollowupReceivedInd();
+        event.discoverySessionId = discoverySessionId;
+        event.peerId = peerId;
+        event.addr = MAC_ADDRESS;
+        event.serviceSpecificInfo = new byte[0];
+
+        byte[] sdeaHeader = WifiAwareNativeApi.SDEA_HEADER;
+        byte[] originalSsi = SERVICE_SPECIFIC_INFO;
+        byte[] extendedSsi = new byte[sdeaHeader.length + originalSsi.length];
+        System.arraycopy(sdeaHeader, 0, extendedSsi, 0, sdeaHeader.length);
+        System.arraycopy(originalSsi, 0, extendedSsi, sdeaHeader.length, originalSsi.length);
+        event.extendedServiceSpecificInfo = extendedSsi;
 
         mDut.eventFollowupReceived(event);
 

@@ -43,6 +43,7 @@ import android.content.pm.PackageManager;
 import android.net.MacAddress;
 import android.net.wifi.IBooleanListener;
 import android.net.wifi.IMapListener;
+import android.net.wifi.IIntegerListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.OuiKeyedDataUtil;
 import android.net.wifi.RttManager;
@@ -2461,9 +2462,28 @@ public class WifiAwareManagerTest {
 
     @Test
     public void testRemovePairedDevicePrivileged() throws Exception {
-        mDut.removePairedDevicePrivileged("packageName", "alias");
-        verify(mockAwareService).removePairedDevicePrivileged("packageName", "alias");
+        Consumer<Integer> callback = mock(Consumer.class);
+        mDut.removePairedDevicePrivileged("packageName", "alias", new SynchronousExecutor(),
+                callback);
+
+        ArgumentCaptor<IIntegerListener> listenerCaptor = ArgumentCaptor
+                .forClass(IIntegerListener.class);
+        verify(mockAwareService).removePairedDevicePrivileged(eq("packageName"), eq("alias"),
+                listenerCaptor.capture());
+
+        listenerCaptor.getValue().onResult(5);
+        verify(callback).accept(5);
+    }
+
+    @Test
+    public void testRemovePairedDevicePrivilegedParameters() {
+        Consumer<Integer> callback = mock(Consumer.class);
         assertThrows(NullPointerException.class, () ->
-            mDut.removePairedDevicePrivileged(null, "alias"));
+            mDut.removePairedDevicePrivileged(null, "alias", new SynchronousExecutor(), callback));
+        assertThrows(NullPointerException.class, () ->
+            mDut.removePairedDevicePrivileged("packageName", "alias", null, callback));
+        assertThrows(NullPointerException.class, () ->
+            mDut.removePairedDevicePrivileged("packageName", "alias", new SynchronousExecutor(),
+                    null));
     }
 }

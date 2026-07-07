@@ -400,6 +400,17 @@ public class WifiNetworkSuggestionsManager {
             config.getNetworkSelectionStatus().setConnectChoiceRssi(connectChoiceRssi);
             if (carrierInfoManager != null) {
                 config.subscriptionId = carrierInfoManager.getBestMatchSubscriptionId(config);
+                if (!TextUtils.isEmpty(config.FQDN) && wns.passpointConfiguration != null
+                        && config.subscriptionId
+                        != wns.passpointConfiguration.getSubscriptionId()) {
+                    // Update the cached unique ID (profile key) of the suggestion's
+                    // WifiConfiguration when the subscription ID is dynamically resolved.
+                    // This prevents profile key mismatch during nomination/connection.
+                    PasspointConfiguration copy = new PasspointConfiguration(
+                            wns.passpointConfiguration);
+                    copy.setSubscriptionId(config.subscriptionId);
+                    config.setPasspointUniqueId(copy.getUniqueId());
+                }
                 // shouldDisableMacRandomization checks if the SSID matches with a SSID configured
                 // in CarrierConfigManger for the provided subscriptionId.
                 if (carrierInfoManager.shouldDisableMacRandomization(config.SSID,

@@ -335,28 +335,29 @@ public class PairingConfigManagerTest extends WifiBaseTest {
 
         // 2. Remove paired device privileged for a specific package name with NULL alias
         // (removes all)
-        mPairingConfigManager.removePairedDevicePrivileged(mPackageName, null);
+        assertEquals(1, mPairingConfigManager.removePairedDevicePrivileged(mPackageName, null));
         assertTrue(mPairingConfigManager.getAllPairedDevices(mPackageName).isEmpty());
         assertTrue(mPairingConfigManager.getAllPairedDevicesPrivileged().isEmpty());
 
         // 3. Re-add and remove paired device privileged with a non-null alias
         mPairingConfigManager.addPairedDeviceSecurityAssociation(mPackageName, mAlias, pairingInfo);
-        mPairingConfigManager.removePairedDevicePrivileged(mPackageName, mAlias);
+        assertEquals(1, mPairingConfigManager.removePairedDevicePrivileged(mPackageName, mAlias));
         assertTrue(mPairingConfigManager.getAllPairedDevices(mPackageName).isEmpty());
     }
 
     @Test
     public void testRemovePairedDevicePrivileged_NonExistentPackageNoOp() {
         // Verify safe no-op execution when removing a non-existent package with null alias
-        mPairingConfigManager.removePairedDevicePrivileged("com.nonexistent.package", null);
+        assertEquals(0, mPairingConfigManager.removePairedDevicePrivileged(
+                "com.nonexistent.package", null));
         assertTrue(mPairingConfigManager.getAllPairedDevicesPrivileged().isEmpty());
     }
 
     @Test
     public void testRemovePairedDevicePrivileged_NonExistentAliasNoOp() {
         // Verify safe no-op execution when removing a non-existent alias
-        mPairingConfigManager.removePairedDevicePrivileged("com.nonexistent.package",
-                "nonexistentAlias");
+        assertEquals(0, mPairingConfigManager.removePairedDevicePrivileged(
+                "com.nonexistent.package", "nonexistentAlias"));
         assertTrue(mPairingConfigManager.getAllPairedDevicesPrivileged().isEmpty());
     }
 }
