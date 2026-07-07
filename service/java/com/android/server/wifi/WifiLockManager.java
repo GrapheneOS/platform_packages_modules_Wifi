@@ -242,6 +242,41 @@ public class WifiLockManager {
         return releaseLock(binder);
     }
 
+    /**
+     * Method used to check if low latency mode is activated by a D2D connection.
+     * Note that device-to-device (D2D) refers to P2P and Aware connections, or a
+     * direct AP/STA connection between two devices.
+     *
+     * @return true if low latency mode is activated by a D2D connection, false otherwise.
+     */
+    public synchronized boolean isLowLatencyModeActivatedByD2dExemptedApp() {
+        if (!mIsLowLatencyActivated) {
+            Log.d(TAG, "Low latency mode is not activated");
+            return false;
+        }
+
+        int[] activeUserUids = getLowLatencyActiveUsers();
+        for (int uid : activeUserUids) {
+            UidRec uidRec = mLowLatencyUidWatchList.get(uid);
+            if (uidRec == null) {
+                continue;
+            }
+            if (uidRec.mIsXrApplication && (mP2pConnected || mAwareConnected)) {
+                Log.d(TAG, "Low latency is activated by an XR application with D2D connection");
+                return true;
+            }
+            if (uidRec.mIsAndroidAutoApplication && mStaConnected) {
+                // For Android Auto, the head unit in the vehicle acts as an AP,
+                // and the mobile device acts as a STA which connects to that AP.
+                Log.d(TAG, "Low latency is activated by an Android Auto app with STA connection");
+                return true;
+            }
+        }
+
+        Log.d(TAG, "Low latency mode is not activated by a D2D connection");
+        return false;
+    }
+
     private int getNumActiveConnectionTypes(boolean countD2dConnections) {
         int numConnectionTypes = 0;
         if (mStaConnected) numConnectionTypes++;
@@ -540,10 +575,14 @@ public class WifiLockManager {
             .checkRequestCompanionProfileNearbyDeviceStreamingPermission(uid);
     }
 
+    private boolean isUidForAndroidAutoApplication(int uid) {
+        // Only Android Auto applications are expected to have the automotive projection permission.
+        return mWifiPermissionsUtil.checkRequestCompanionProfileAutomotiveProjectionPermission(uid);
+    }
+
     private boolean isAppExemptedFromImportance(int uid, int importance) {
         // Exemption for applications running with CAR Mode permissions.
-        if (mWifiPermissionsUtil.checkRequestCompanionProfileAutomotiveProjectionPermission(uid)
-                && (importance
+        if (isUidForAndroidAutoApplication(uid) && (importance
                 <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE)) {
             return true;
         }
@@ -577,7 +616,7 @@ public class WifiLockManager {
 
     private boolean isAppExemptedFromScreenOn(int uid) {
         // Exemption for applications running with CAR Mode permissions.
-        if (mWifiPermissionsUtil.checkRequestCompanionProfileAutomotiveProjectionPermission(uid)) {
+        if (isUidForAndroidAutoApplication(uid)) {
             return true;
         }
         // Exemption for XR applications.
@@ -623,6 +662,7 @@ public class WifiLockManager {
             uidRec.mD2dSatisfiesConnectionRequirement =
                     doesD2dSatisfyConnectionRequirementForApp(uid);
             uidRec.mIsXrApplication = isUidForXrApplication(uid);
+            uidRec.mIsAndroidAutoApplication = isUidForAndroidAutoApplication(uid);
 
             if (canAppActivateLowLatencyLock(uidRec)) {
                 // Share the blame for this uid
@@ -1303,6 +1343,7 @@ public class WifiLockManager {
         boolean mIsScreenOnExempted = false;
         boolean mD2dSatisfiesConnectionRequirement = false;
         boolean mIsXrApplication = false;
+        boolean mIsAndroidAutoApplication = false;
 
         UidRec(int uid) {
             mUid = uid;
@@ -1312,7 +1353,8 @@ public class WifiLockManager {
             return "UidRec{uid=" + mUid + ", lockCount=" + mLockCount + ", isFg=" + mIsFg
                     + ", isFgExempt=" + mIsFgExempted + ", isScreenExempt=" + mIsScreenOnExempted
                     + ", d2dSatisfiesConnection=" + mD2dSatisfiesConnectionRequirement
-                    + ", isXrApplication=" + mIsXrApplication + "}";
+                    + ", isXrApplication=" + mIsXrApplication
+                    + ", isAndroidAutoApplication=" + mIsAndroidAutoApplication + "}";
         }
     }
 }

@@ -378,6 +378,7 @@
           <item type="string" name="config_wifiTetheringConfigStateSettingName" />
           <item type="integer" name="config_wifiTetheringConfigRestrictedValue" />
           <item type="bool" name="config_wifiAlwaysPreferSharedMechanism" />
+          <item type="bool" name="config_wifiSuppressScansDuringLowLatencyD2d" />
 
           <!-- Params from config.xml that can be overlayed -->
 
