@@ -17,6 +17,7 @@
 package com.android.server.wifi;
 
 import static android.app.AppOpsManager.MODE_ALLOWED;
+import static android.content.pm.PackageManager.PERMISSION_DENIED;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static android.net.wifi.ScanResult.WIFI_BAND_24_GHZ;
 import static android.net.wifi.ScanResult.WIFI_BAND_5_GHZ;
@@ -6766,8 +6767,20 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mContext.enforceCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK, null);
 
         // If no UID is provided in worksource, use the calling UID
-        WorkSource updatedWs = (ws == null || ws.isEmpty())
+        boolean emptyWsProvided = (ws == null || ws.isEmpty());
+        WorkSource updatedWs = emptyWsProvided
                 ? new WorkSource(Binder.getCallingUid(), packageName) : ws;
+
+        // As of Android 17, require the UPDATE_DEVICE_STATS permission to provide a
+        // custom worksource. This permission is already required for updating the worksource.
+        if (Environment.isSdkAtLeastC() && !emptyWsProvided
+                && mContext.checkCallingOrSelfPermission(
+                        android.Manifest.permission.UPDATE_DEVICE_STATS) == PERMISSION_DENIED) {
+            Log.d(TAG, "acquireWifiLock using default worksource since caller does not"
+                    + " have UPDATE_DEVICE_STATS");
+            updatedWs = new WorkSource(Binder.getCallingUid(), packageName);
+        }
+
         if (!validateWorkSource(updatedWs)) {
             throw new IllegalArgumentException("WorkSource is invalid");
         }
@@ -6776,8 +6789,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             throw new IllegalArgumentException("lockMode =" + lockMode);
         }
 
+        WorkSource finalWs = updatedWs;
         return mWifiThreadRunner.call(() ->
-                mWifiLockManager.acquireWifiLock(lockMode, tag, binder, updatedWs), false,
+                mWifiLockManager.acquireWifiLock(lockMode, tag, binder, finalWs), false,
                 TAG + "#acquireWifiLock");
     }
 
