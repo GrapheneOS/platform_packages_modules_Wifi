@@ -5077,7 +5077,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             }
         }
         if (config != null
-                && config.carrierId != TelephonyManager.UNKNOWN_CARRIER_ID
                 && config.enterpriseConfig != null
                 && config.enterpriseConfig.isAuthenticationSimBased()) {
             int resolvedSubId = mWifiCarrierInfoManager.getBestMatchSubscriptionId(config);
