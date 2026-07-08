@@ -15,15 +15,12 @@
  */
 package android.net.wifi;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.os.Parcel;
 import android.os.Parcelable;
-
-import com.android.wifi.flags.Flags;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -186,7 +183,6 @@ public final class WifiAvailableChannel implements Parcelable {
      * {@link ScanResult#CHANNEL_WIDTH_80MHZ}, {@link ScanResult#CHANNEL_WIDTH_160MHZ},
      * {@link ScanResult#CHANNEL_WIDTH_80MHZ_PLUS_MHZ} or {@link ScanResult#CHANNEL_WIDTH_320MHZ}.
      */
-    @FlaggedApi(Flags.FLAG_GET_CHANNEL_WIDTH_API)
     public @WifiAnnotations.ChannelWidth int getChannelWidth() {
         return mChannelWidth;
     }
