@@ -593,12 +593,11 @@ public class WifiAwareDiscoverySessionState {
             }
             if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
                 mAutoPairingManager.onPairingConfirmReceived(peerId, false);
-            } else {
-                try {
-                    mCallback.onPairingSetupConfirmed(peerId, false, null);
-                } catch (RemoteException e) {
-                    Log.e(TAG, "initiatePairing: RemoteException=" + e);
-                }
+            }
+            try {
+                mCallback.onPairingSetupConfirmed(peerId, false, null);
+            } catch (RemoteException e) {
+                Log.e(TAG, "initiatePairing: RemoteException=" + e);
             }
             return false;
         }
@@ -613,12 +612,11 @@ public class WifiAwareDiscoverySessionState {
             }
             if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
                 mAutoPairingManager.onPairingConfirmReceived(peerId, false);
-            } else {
-                try {
-                    mCallback.onPairingSetupConfirmed(peerId, false, null);
-                } catch (RemoteException e) {
-                    Log.e(TAG, "initiatePairing: RemoteException=" + e);
-                }
+            }
+            try {
+                mCallback.onPairingSetupConfirmed(peerId, false, null);
+            } catch (RemoteException e) {
+                Log.e(TAG, "initiatePairing: RemoteException=" + e);
             }
             return false;
         }
@@ -655,12 +653,11 @@ public class WifiAwareDiscoverySessionState {
             }
             if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
                 mAutoPairingManager.onPairingConfirmReceived(peerId, false);
-            } else {
-                try {
-                    mCallback.onPairingSetupConfirmed(peerId, false, null);
-                } catch (RemoteException e) {
-                    Log.e(TAG, "respondToPairingRequest: RemoteException=" + e);
-                }
+            }
+            try {
+                mCallback.onPairingSetupConfirmed(peerId, false, null);
+            } catch (RemoteException e) {
+                Log.e(TAG, "respondToPairingRequest: RemoteException=" + e);
             }
             return false;
         }
@@ -674,12 +671,11 @@ public class WifiAwareDiscoverySessionState {
             }
             if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
                 mAutoPairingManager.onPairingConfirmReceived(peerId, false);
-            } else {
-                try {
-                    mCallback.onPairingSetupConfirmed(peerId, false, null);
-                } catch (RemoteException e) {
-                    Log.e(TAG, "respondToPairingRequest: RemoteException=" + e);
-                }
+            }
+            try {
+                mCallback.onPairingSetupConfirmed(peerId, false, null);
+            } catch (RemoteException e) {
+                Log.e(TAG, "respondToPairingRequest: RemoteException=" + e);
             }
             return false;
         }
@@ -1034,16 +1030,15 @@ public class WifiAwareDiscoverySessionState {
             int requestType) {
         if (mIsFrameworkOffloadedPairingEnabled && mAutoPairingManager != null) {
             mAutoPairingManager.onPairingConfirmReceived(peerId, accept);
-        } else {
-            try {
-                if (requestType == NAN_PAIRING_REQUEST_TYPE_SETUP) {
-                    mCallback.onPairingSetupConfirmed(peerId, accept, alias);
-                } else {
-                    mCallback.onPairingVerificationConfirmed(peerId, accept, alias);
-                }
-            } catch (RemoteException e) {
-                Log.w(TAG, "onPairingConfirmReceived: RemoteException (FYI): " + e);
+        }
+        try {
+            if (requestType == NAN_PAIRING_REQUEST_TYPE_SETUP) {
+                mCallback.onPairingSetupConfirmed(peerId, accept, alias);
+            } else {
+                mCallback.onPairingVerificationConfirmed(peerId, accept, alias);
             }
+        } catch (RemoteException e) {
+            Log.w(TAG, "onPairingConfirmReceived: RemoteException (FYI): " + e);
         }
         PeerInfo peerInfo = getPeerInfo(peerId);
         if (accept) {
