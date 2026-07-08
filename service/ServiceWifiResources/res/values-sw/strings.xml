@@ -225,16 +225,10 @@
     <string name="wifi_disconnect_dialog_new_connection_title" msgid="6276398076311281426">"Ungependa kuunganisha kwenye mtandao tofauti wa Wi‑Fi?"</string>
     <string name="wifi_disconnect_dialog_new_connection_message" msgid="2830348590173029295">"Kuunganisha kwenye <xliff:g id="SSID">%2$s</xliff:g> kutatenganisha <xliff:g id="APP_NAME">%1$s</xliff:g>."</string>
     <string name="wifi_disconnect_dialog_new_connection_positive_button" msgid="4891994857934666730">"Unganisha"</string>
-    <!-- no translation found for wifi_aware_pairing_title (1319446142024904125) -->
-    <skip />
-    <!-- no translation found for wifi_aware_display_pin_instructions (5993129207680868777) -->
-    <skip />
-    <!-- no translation found for wifi_aware_keypad_pin_instructions (7644248389919523424) -->
-    <skip />
-    <!-- no translation found for wifi_aware_keypad_pin_instructions_peer (5371678920085347289) -->
-    <skip />
-    <!-- no translation found for wifi_aware_display_pin_instructions_peer (2402345998522648854) -->
-    <skip />
-    <!-- no translation found for wifi_aware_pin_input_content_description (3162090286362911825) -->
-    <skip />
+    <string name="wifi_aware_pairing_title" msgid="1319446142024904125">"Kuunganisha Wi‑Fi Aware"</string>
+    <string name="wifi_aware_display_pin_instructions" msgid="5993129207680868777">"Weka PIN hii kwenye kifaa kingine ili uunganishe."</string>
+    <string name="wifi_aware_keypad_pin_instructions" msgid="7644248389919523424">"Weka PIN inayoonyeshwa kwenye kifaa kingine."</string>
+    <string name="wifi_aware_keypad_pin_instructions_peer" msgid="5371678920085347289">"Weka PIN inayoonyeshwa kwenye <xliff:g id="DEVICE_NAME">%1$s</xliff:g>."</string>
+    <string name="wifi_aware_display_pin_instructions_peer" msgid="2402345998522648854">"Weka PIN hii kwenye <xliff:g id="DEVICE_NAME">%1$s</xliff:g> ili uunganishe."</string>
+    <string name="wifi_aware_pin_input_content_description" msgid="3162090286362911825">"Weka PIN yenye tarakimu 6"</string>
 </resources>
