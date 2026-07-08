@@ -86,6 +86,9 @@ python_test_host {
         "connection/__init__.py", // Unused, but required by Soong
     ],
     test_config: "connection/AndroidTest.xml",
+    libs: [
+        "platform-test-py-annotations",
+    ],
     data: [
         // The py sources are loaded as a package here.
         ":CtsWifiConnectionTests_py_zip",
@@ -109,6 +112,8 @@ genrule {
         "connection/*",
         // Include the python files in the parent folder
         "*.py",
+        // Include xTS annotations files
+        ":platform-test-py-annotations-files",
     ],
     tools: [
         "soong_zip",
@@ -122,6 +127,15 @@ genrule {
         "cp $(genDir)/dist/connection/wifi_connection_test_suite.py $(genDir)/dist/__main__.py &&" +
         // Copy requirements file to package root
         "cp $(genDir)/dist/connection/requirements.txt $(genDir)/dist/ &&" +
+        // Copy annotations library
+        "mkdir -p $(genDir)/dist/android/platform/test/annotations/ &&" +
+        "touch $(genDir)/dist/android/__init__.py &&" +
+        "touch $(genDir)/dist/android/platform/__init__.py &&" +
+        "touch $(genDir)/dist/android/platform/test/__init__.py &&" +
+        "touch $(genDir)/dist/android/platform/test/annotations/__init__.py &&" +
+        "echo -e 'from .ApiTest import ApiTest\nfrom .CddTest import CddTest' > $(genDir)/dist/android/platform/test/annotations/__init__.py &&" +
+        "cp platform_testing/libraries/annotations/src/py/ApiTest.py $(genDir)/dist/android/platform/test/annotations/ &&" +
+        "cp platform_testing/libraries/annotations/src/py/CddTest.py $(genDir)/dist/android/platform/test/annotations/ &&" +
         // Zip contents of dist directory
         "$(location soong_zip) -o $(out) -C $(genDir)/dist -D $(genDir)/dist",
     out: ["CtsWifiConnectionTests_py.zip"],
