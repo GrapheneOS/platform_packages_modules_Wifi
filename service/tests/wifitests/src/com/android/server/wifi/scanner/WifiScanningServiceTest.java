@@ -72,11 +72,9 @@ import android.app.test.TestAlarmManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import com.android.modules.utils.ParceledListSlice;
 import android.net.wifi.IWifiScannerListener;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
-import java.util.Arrays;
 import android.net.wifi.WifiScanner;
 import android.os.BatteryStatsManager;
 import android.os.Binder;
@@ -91,12 +89,14 @@ import android.util.Pair;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SmallTest;
 
+import com.android.modules.utils.ParceledListSlice;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.Clock;
 import com.android.server.wifi.DeviceConfigFacade;
 import com.android.server.wifi.FakeWifiLog;
 import com.android.server.wifi.FrameworkFacade;
 import com.android.server.wifi.MockResources;
+import com.android.server.wifi.ScanRequestProxy;
 import com.android.server.wifi.ScanResults;
 import com.android.server.wifi.WifiBaseTest;
 import com.android.server.wifi.WifiGlobals;
@@ -170,6 +170,7 @@ public class WifiScanningServiceTest extends WifiBaseTest {
     @Mock LastCallerInfoManager mLastCallerInfoManager;
     @Mock DeviceConfigFacade mDeviceConfigFacade;
     @Mock WifiGlobals mWifiGlobals;
+    @Mock ScanRequestProxy mScanRequestProxy;
     PresetKnownBandsChannelHelper mChannelHelper0;
     PresetKnownBandsChannelHelper mChannelHelper1;
     TestLooper mLooper;
@@ -245,6 +246,9 @@ public class WifiScanningServiceTest extends WifiBaseTest {
                 anyInt(), eq(Binder.getCallingUid())))
                 .thenReturn(PERMISSION_GRANTED);
         when(mWifiInjector.getLastCallerInfoManager()).thenReturn(mLastCallerInfoManager);
+        when(mWifiInjector.getScanRequestProxy()).thenReturn(mScanRequestProxy);
+        when(mScanRequestProxy.shouldSuppressScanDueToLowLatencyD2d(anyInt(), anyBoolean()))
+                .thenReturn(false);
         // Defaulting apps to target SDK level that's prior to U. This is needed to test for
         // backward compatibility of API changes.
         when(mWifiPermissionsUtil.isTargetSdkLessThan(any(),
@@ -4337,5 +4341,66 @@ public class WifiScanningServiceTest extends WifiBaseTest {
         client.verifyFailedResponse(
                 WifiScanner.REASON_ABORT,
                 "Scan aborted");
+    }
+
+    /**
+     * Verify that scan requests are suppressed when shouldSuppressScanDueToLowLatencyD2d
+     * returns true.
+     */
+    @Test
+    public void testStartScanSuppressed() throws Exception {
+        startServiceAndLoadDriver();
+        when(mScanRequestProxy.shouldSuppressScanDueToLowLatencyD2d(anyInt(), anyBoolean()))
+                .thenReturn(true);
+
+        TestClient client = new TestClient();
+        WifiScanner.ScanSettings settings = createRequest(WifiScanner.WIFI_BAND_BOTH, 0,
+                0, 20, WifiScanner.REPORT_EVENT_AFTER_EACH_SCAN);
+        mWifiScanningServiceImpl.startScan(client.listener, settings, null, TEST_PACKAGE_NAME,
+                TEST_FEATURE_ID);
+        mLooper.dispatchAll();
+
+        client.verifyFailedResponse(WifiScanner.REASON_UNSPECIFIED, "Low latency D2D scan");
+    }
+
+    /**
+     * Verify that background scan requests are suppressed when shouldSuppressScanDueToLowLatencyD2d
+     * returns true.
+     */
+    @Test
+    public void testStartBackgroundScanSuppressed() throws Exception {
+        startServiceAndLoadDriver();
+        when(mScanRequestProxy.shouldSuppressScanDueToLowLatencyD2d(anyInt(), anyBoolean()))
+                .thenReturn(true);
+
+        TestClient client = new TestClient();
+        mWifiScanningServiceImpl.startBackgroundScan(client.listener, generateValidScanSettings(),
+                null, TEST_PACKAGE_NAME, TEST_FEATURE_ID);
+        mLooper.dispatchAll();
+
+        client.verifyFailedResponse(WifiScanner.REASON_UNSPECIFIED, "Low latency D2D scan");
+    }
+
+    /**
+     * Verify that PNO scan requests are suppressed when shouldSuppressScanDueToLowLatencyD2d
+     * returns true.
+     */
+    @Test
+    public void testStartPnoScanSuppressed() throws Exception {
+        startServiceAndLoadDriver();
+        when(mScanRequestProxy.shouldSuppressScanDueToLowLatencyD2d(anyInt(), anyBoolean()))
+                .thenReturn(true);
+
+        TestClient client = new TestClient();
+        ScanResults scanResults = createScanResultsForPno();
+        Pair<WifiScanner.ScanSettings, WifiNative.ScanSettings> scanSettings =
+                createScanSettingsForHwPno();
+        Pair<WifiScanner.PnoSettings, WifiNative.PnoSettings> pnoSettings =
+                createPnoSettings(scanResults);
+
+        client.sendPnoScanRequest(scanSettings.first, pnoSettings.first);
+        mLooper.dispatchAll();
+
+        client.verifyFailedResponse(WifiScanner.REASON_UNSPECIFIED, "Low latency D2D scan");
     }
 }

@@ -47,9 +47,11 @@ import android.util.ArrayMap;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.scanner.WifiScannerInternal;
 import com.android.server.wifi.util.WifiPermissionsUtil;
+import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import org.junit.After;
@@ -59,6 +61,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.mockito.MockitoSession;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -93,6 +96,7 @@ public class ScanRequestProxyTest extends WifiBaseTest {
     @Mock private Clock mClock;
     @Mock private WifiSettingsConfigStore mWifiSettingsConfigStore;
     @Mock private WifiNetworkSuggestionsManager mWifiNetworkSuggestionsManager;
+    @Mock private WifiLockManager mWifiLockManager;
     @Mock private IScanResultsCallback mScanResultsCallback;
     @Mock private IScanResultsCallback mAnotherScanResultsCallback;
     @Mock private IBinder mBinder;
@@ -111,9 +115,11 @@ public class ScanRequestProxyTest extends WifiBaseTest {
     private TestLooper mLooper;
     private ScanRequestProxy mScanRequestProxy;
     private MockResources mResources;
+    private MockitoSession mSession;
 
     private MockResources getMockResources() {
         MockResources resources = new MockResources();
+        resources.setBoolean(R.bool.config_wifiSuppressScansDuringLowLatencyD2d, true);
         return resources;
     }
 
@@ -127,16 +133,23 @@ public class ScanRequestProxyTest extends WifiBaseTest {
         WifiLocalServices.addService(WifiScannerInternal.class, mWifiScanner);
         when(mWifiInjector.getWifiNetworkSuggestionsManager())
                 .thenReturn(mWifiNetworkSuggestionsManager);
+        when(mWifiInjector.getWifiLockManager()).thenReturn(mWifiLockManager);
         when(mWifiConfigManager.retrieveHiddenNetworkList(false /* autoJoinOnly */))
                 .thenReturn(TEST_HIDDEN_NETWORKS_LIST);
         when(mWifiNetworkSuggestionsManager.retrieveHiddenNetworkList(false /* autoJoinOnly */))
                 .thenReturn(TEST_HIDDEN_NETWORKS_LIST_NS);
+        when(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp()).thenReturn(false);
         when(mWifiMetrics.getScanMetrics()).thenReturn(mScanMetrics);
         doNothing().when(mWifiScanner).registerScanListener(
                 mGlobalScanListenerArgumentCaptor.capture());
         doNothing().when(mWifiScanner).startScan(
                 mScanSettingsArgumentCaptor.capture(),
                 mScanRequestListenerArgumentCaptor.capture(), any());
+
+        mSession = ExtendedMockito.mockitoSession()
+                .mockStatic(Flags.class, withSettings().lenient())
+                .startMocking();
+        when(Flags.suppressScansDuringLowLatencyD2d()).thenReturn(true);
 
         mInOrder = inOrder(mWifiScanner, mWifiConfigManager,
                 mContext, mWifiNetworkSuggestionsManager);
@@ -165,6 +178,9 @@ public class ScanRequestProxyTest extends WifiBaseTest {
     public void cleanUp() throws Exception {
         verifyNoMoreInteractions(mWifiScanner, mWifiConfigManager, mWifiMetrics);
         validateMockitoUsage();
+        if (mSession != null) {
+            mSession.finishMocking();
+        }
     }
 
     private void enableScanning() {
@@ -314,6 +330,87 @@ public class ScanRequestProxyTest extends WifiBaseTest {
         validateScanSettings(mScanSettingsArgumentCaptor.getValue(), true);
 
         verifyScanMetricsDataWasSet();
+    }
+
+    /**
+     * Verify that scan requests are suppressed when a low latency D2D connection is active.
+     */
+    @Test
+    public void testStartScanSuppressedWhenLowLatencyModeActivatedByD2d() throws Exception {
+        enableScanning();
+        when(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp()).thenReturn(true);
+        assertFalse(mScanRequestProxy.startScan(TEST_UID, TEST_PACKAGE_NAME_1));
+        mInOrder.verify(mWifiScanner, never()).startScan(any(), any(), any());
+    }
+
+    /**
+     * Verify that scan requests are not suppressed when a low latency D2D connection is active and
+     * the requesting app is Settings.
+     */
+    @Test
+    public void testScanNotSuppressedForSettingsWhenLowLatencyModeActivatedByD2d()
+            throws Exception {
+        enableScanning();
+        when(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp()).thenReturn(true);
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(TEST_UID)).thenReturn(true);
+
+        assertTrue(mScanRequestProxy.startScan(TEST_UID, TEST_PACKAGE_NAME_1));
+        mInOrder.verify(mWifiScanner).startScan(any(), any(), any());
+
+        validateScanSettings(mScanSettingsArgumentCaptor.getValue(), false, true);
+        verifyScanMetricsDataWasSet(0, 1);
+    }
+
+    /**
+     * Verify that scan requests are not suppressed when a low latency D2D connection is active and
+     * the requesting app is Setup Wizard.
+     */
+    @Test
+    public void testScanNotSuppressedForSetupWizardWhenLowLatencyModeActivatedByD2d()
+            throws Exception {
+        enableScanning();
+        when(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp()).thenReturn(true);
+        when(mWifiPermissionsUtil.checkNetworkSetupWizardPermission(TEST_UID)).thenReturn(true);
+
+        assertTrue(mScanRequestProxy.startScan(TEST_UID, TEST_PACKAGE_NAME_1));
+        mInOrder.verify(mWifiScanner).startScan(any(), any(), any());
+
+        validateScanSettings(mScanSettingsArgumentCaptor.getValue(), false, true);
+        verifyScanMetricsDataWasSet(0, 1);
+    }
+
+    /**
+     * Verify that scan requests are not suppressed if the low-latency D2D feature flag is disabled,
+     * even if a low latency D2D connection is active.
+     */
+    @Test
+    public void testScanNotSuppressedIfLowLatencyD2dFeatureFlagDisabled() throws Exception {
+        enableScanning();
+        when(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp()).thenReturn(true);
+        when(Flags.suppressScansDuringLowLatencyD2d()).thenReturn(false); // feature flag
+
+        assertTrue(mScanRequestProxy.startScan(TEST_UID, TEST_PACKAGE_NAME_1));
+        mInOrder.verify(mWifiScanner).startScan(any(), any(), any());
+
+        validateScanSettings(mScanSettingsArgumentCaptor.getValue(), false, false);
+        verifyScanMetricsDataWasSet(1, 1);
+    }
+
+    /**
+     * Verify that scan requests are not suppressed if the low-latency D2D overlay is disabled,
+     * even if a low latency D2D connection is active.
+     */
+    @Test
+    public void testScanNotSuppressedIfLowLatencyD2dOverlayDisabled() throws Exception {
+        enableScanning();
+        when(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp()).thenReturn(true);
+        mResources.setBoolean(R.bool.config_wifiSuppressScansDuringLowLatencyD2d, false); // overlay
+
+        assertTrue(mScanRequestProxy.startScan(TEST_UID, TEST_PACKAGE_NAME_1));
+        mInOrder.verify(mWifiScanner).startScan(any(), any(), any());
+
+        validateScanSettings(mScanSettingsArgumentCaptor.getValue(), false, false);
+        verifyScanMetricsDataWasSet(1, 1);
     }
 
     @Test

@@ -16,6 +16,8 @@ from connection import ui_action_utils
 from connection import wifi_utils
 import wifi_test_utils
 
+from android.platform.test.annotations import ApiTest
+
 _ERROR_MSG_NETWORK_CONNECT_FAILED = (
     'DUT failed to connect to Wi-Fi via network suggestion. Please check:\n'
     '1. Verify that SSID "{wifi_ssid}" and password "{wifi_pwd}" are correct'
@@ -141,6 +143,22 @@ class NetworkSuggestionTests(base_test.BaseTestClass):
   def on_fail(self, record: records.TestResultRecord) -> None:
     self.ad.take_bug_report(destination=self.current_test_info.output_path)
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSuggestion.Builder#build()',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setSsid(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setBssid(android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered(boolean)',
+          'android.net.wifi.WifiManager#addNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionUserApprovalStatusListener)',
+          'android.net.wifi.WifiManager#getNetworkSuggestions()',
+          'android.net.wifi.WifiManager#removeNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener(android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+          'android.net.wifi.WifiManager#addSuggestionConnectionStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+      ]
+  )
   def test_with_ssid_specified(self) -> None:
     """Tests WiFi connection with SSID suggestions.
 
@@ -228,6 +246,22 @@ class NetworkSuggestionTests(base_test.BaseTestClass):
     )
     logging.info('wifi network suggestion and connection removed.')
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSuggestion.Builder#build()',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setSsid(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setBssid(android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered(boolean)',
+          'android.net.wifi.WifiManager#addNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionUserApprovalStatusListener)',
+          'android.net.wifi.WifiManager#getNetworkSuggestions()',
+          'android.net.wifi.WifiManager#removeNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener(android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+          'android.net.wifi.WifiManager#addSuggestionConnectionStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+      ]
+  )
   def test_with_ssid_and_bssid_specified(self) -> None:
     """Tests WiFi connection with SSID and BSSID suggestions.
 
@@ -316,6 +350,22 @@ class NetworkSuggestionTests(base_test.BaseTestClass):
     )
     logging.info('wifi network suggestion and connection removed.')
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSuggestion.Builder#build()',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setSsid(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setBssid(android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered(boolean)',
+          'android.net.wifi.WifiManager#addNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionUserApprovalStatusListener)',
+          'android.net.wifi.WifiManager#getNetworkSuggestions()',
+          'android.net.wifi.WifiManager#removeNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener(android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+          'android.net.wifi.WifiManager#addSuggestionConnectionStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+      ]
+  )
   def test_with_ssid_and_post_connect_broadcast(self) -> None:
     """Tests WiFi connection with SSID and post connect broadcast.
 
@@ -420,6 +470,22 @@ class NetworkSuggestionTests(base_test.BaseTestClass):
     )
     logging.info('wifi network suggestion and connection removed.')
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSuggestion.Builder#build()',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setSsid(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setBssid(android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered(boolean)',
+          'android.net.wifi.WifiManager#addNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionUserApprovalStatusListener)',
+          'android.net.wifi.WifiManager#getNetworkSuggestions()',
+          'android.net.wifi.WifiManager#removeNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener(android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+          'android.net.wifi.WifiManager#addSuggestionConnectionStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+      ]
+  )
   def test_with_connection_failure(self) -> None:
     """Tests WiFi connection with connection failure.
 
@@ -518,6 +584,22 @@ class NetworkSuggestionTests(base_test.BaseTestClass):
         check_on_lost_callback=False,
     )
 
+  @ApiTest(
+      apis=[
+          'android.net.wifi.WifiNetworkSuggestion.Builder#build()',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setSsid(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setBssid(android.net.MacAddress)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa2Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setWpa3Passphrase(java.lang.String)',
+          'android.net.wifi.WifiNetworkSuggestion.Builder#setIsMetered(boolean)',
+          'android.net.wifi.WifiManager#addNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#addSuggestionUserApprovalStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionUserApprovalStatusListener)',
+          'android.net.wifi.WifiManager#getNetworkSuggestions()',
+          'android.net.wifi.WifiManager#removeNetworkSuggestions(java.util.List)',
+          'android.net.wifi.WifiManager#removeSuggestionConnectionStatusListener(android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+          'android.net.wifi.WifiManager#addSuggestionConnectionStatusListener(java.util.concurrent.Executor,android.net.wifi.WifiManager.SuggestionConnectionStatusListener)',
+      ]
+  )
   def test_that_suggestion_modification_in_place(self) -> None:
     """Tests WiFi connection suggestion modification in place.
 

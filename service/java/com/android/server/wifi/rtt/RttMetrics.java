@@ -102,7 +102,6 @@ public class RttMetrics {
 
     private static final int PEER_AP = 0;
     private static final int PEER_AWARE = 1;
-    private static final int DATA_BATCH_SIZE = 50;
 
     private int mNumStartRangingCalls = 0;
     private SparseIntArray mOverallStatusHistogram = new SparseIntArray();
@@ -116,8 +115,6 @@ public class RttMetrics {
     private SparseIntArray mContinuousRangingTerminationReasonHistogram = new SparseIntArray();
     private SparseIntArray mContinuousRangingIntervalHistogram = new SparseIntArray();
     private SparseIntArray mContinuousRangingResultStatusHistogram = new SparseIntArray();
-    private HashMap<Integer, ArrayList<Integer>> mContinuousRangingDistancePerSession =
-             new HashMap<>();
 
     public RttMetrics(Clock clock) {
         mClock = clock;
@@ -258,15 +255,6 @@ public class RttMetrics {
         mOverallStatusHistogram.put(status, mOverallStatusHistogram.get(status) + 1);
     }
 
-    private int calculateStdDev(List<Integer> distances, int avg) {
-        long sumSqDiff = 0;
-        for (int distance : distances) {
-            long diff = (long) distance - avg;
-            sumSqDiff += diff * diff;
-        }
-        return (int) Math.sqrt(sumSqDiff / distances.size());
-    }
-
     /**
      * Record metrics for continuous ranging results.
      *
@@ -282,17 +270,8 @@ public class RttMetrics {
             if (result.getStatus() != RangingResult.STATUS_SUCCESS) {
                 return;
             }
-            mContinuousRangingDistancePerSession.computeIfAbsent(cmdId,
-                    k -> new ArrayList<>()).add(result.getDistanceMm());
-            if (mContinuousRangingDistancePerSession.get(cmdId).size() >= DATA_BATCH_SIZE) {
-                List<Integer> distances = mContinuousRangingDistancePerSession.get(cmdId);
-                int avg = (int) distances.stream()
-                        .mapToInt(Integer::intValue).average().orElse(0);
-                int std = calculateStdDev(distances, avg);
-                WifiStatsLog.write(WifiStatsLog.WIFI_CONTINUOUS_RANGING_DISTANCE_REPORTED,
-                        std, avg);
-                mContinuousRangingDistancePerSession.remove(cmdId);
-            }
+            WifiStatsLog.write(WifiStatsLog.WIFI_CONTINUOUS_RANGING_DISTANCE_REPORTED,
+                    result.getDistanceStdDevMm(), result.getDistanceMm());
         } else {
             mContinuousRangingResultStatusHistogram.put(WifiMetricsProto.WifiRttLog.MISSING_RESULT,
                 mContinuousRangingResultStatusHistogram
@@ -598,8 +577,6 @@ public class RttMetrics {
                     + mContinuousRangingIntervalHistogram);
             pw.println("mContinuousRangingSessionDurationHistogram:"
                     + mContinuousRangingSessionDurationHistogram);
-            pw.println("mContinuousRangingDistancePerSession:"
-                    + mContinuousRangingDistancePerSession);
         }
     }
 
@@ -620,7 +597,6 @@ public class RttMetrics {
             mContinuousRangingResultStatusHistogram.clear();
             mContinuousRangingIntervalHistogram.clear();
             mContinuousRangingSessionDurationHistogram.clear();
-            mContinuousRangingDistancePerSession.clear();
         }
     }
 

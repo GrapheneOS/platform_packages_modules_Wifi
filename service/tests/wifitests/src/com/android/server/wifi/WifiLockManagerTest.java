@@ -17,6 +17,7 @@
 package com.android.server.wifi;
 
 import static android.net.wifi.WifiManager.MAX_LOCK_TAG_LENGTH;
+
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_LOCAL_ONLY;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_PRIMARY;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_SECONDARY_TRANSIENT;
@@ -2363,6 +2364,104 @@ public class WifiLockManagerTest extends WifiBaseTest {
         mWifiLockManager.updateP2pConnected(false);
         verify(mBatteryStats).reportFullWifiLockReleasedFromSource(d2dAllowedWs);
         verifyNoMoreInteractions(mBatteryStats);
+    }
+
+    /**
+     * Test that {@link WifiLockManager#isLowLatencyModeActivatedByD2dExemptedApp()} returns true
+     * when an XR app activates low-latency mode and a D2D connection is active.
+     */
+    @Test
+    public void testIsLowLatencyActivatedByD2dForXrApplication() throws Exception {
+        when(mClientModeManager.setLowLatencyMode(anyBoolean())).thenReturn(true);
+        when(mClientModeManager.setPowerSave(anyInt(), anyBoolean())).thenReturn(true);
+        when(mClientModeManager.getSupportedFeaturesBitSet())
+                .thenReturn(createCapabilityBitset(WifiManager.WIFI_FEATURE_LOW_LATENCY));
+
+        // Setup caller information for the XR app.
+        IBinder binder = mock(IBinder.class);
+        WorkSource workSource = new WorkSource(DEFAULT_TEST_UID_1);
+        when(mWifiPermissionsUtil.checkRequestCompanionProfileNearbyDeviceStreamingPermission(
+                DEFAULT_TEST_UID_1)).thenReturn(true);
+        when(mActivityManager.getUidImportance(anyInt())).thenReturn(
+                ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+
+        // Acquire the lock while no connections are active. Low-latency mode should be disabled.
+        assertTrue(mWifiLockManager.acquireWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "",
+                binder, workSource));
+        assertEquals(WifiManager.WIFI_MODE_NO_LOCKS_HELD,
+                mWifiLockManager.getStrongestLockMode());
+        assertFalse(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+
+        // A STA connection will enable low-latency mode, but will not report that
+        // D2D is responsible for the activation.
+        setWifiConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                mWifiLockManager.getStrongestLockMode());
+        assertFalse(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        setWifiConnected(false);
+
+        // A P2P connection will report that D2D is responsible for the activation.
+        mWifiLockManager.updateP2pConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                mWifiLockManager.getStrongestLockMode());
+        assertTrue(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        mWifiLockManager.updateP2pConnected(false);
+
+        // An Aware connection will also report that D2D is responsible for the activation.
+        mWifiLockManager.updateAwareConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                mWifiLockManager.getStrongestLockMode());
+        assertTrue(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        mWifiLockManager.updateAwareConnected(false);
+    }
+
+    /**
+     * Test that {@link WifiLockManager#isLowLatencyModeActivatedByD2dExemptedApp()} returns true
+     * when an Android Auto app activates low-latency mode and a STA connection is active.
+     */
+    @Test
+    public void testIsLowLatencyActivatedByD2dForAndroidAutoApplication() throws Exception {
+        when(mClientModeManager.setLowLatencyMode(anyBoolean())).thenReturn(true);
+        when(mClientModeManager.setPowerSave(anyInt(), anyBoolean())).thenReturn(true);
+        when(mClientModeManager.getSupportedFeaturesBitSet())
+                .thenReturn(createCapabilityBitset(WifiManager.WIFI_FEATURE_LOW_LATENCY));
+
+        // Setup caller information for the Android Auto app.
+        IBinder binder = mock(IBinder.class);
+        WorkSource workSource = new WorkSource(DEFAULT_TEST_UID_1);
+        when(mWifiPermissionsUtil.checkRequestCompanionProfileAutomotiveProjectionPermission(
+                DEFAULT_TEST_UID_1)).thenReturn(true);
+        when(mActivityManager.getUidImportance(anyInt())).thenReturn(
+                ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND);
+
+        // Acquire the lock while no connections are active. Low-latency mode should be disabled.
+        assertTrue(mWifiLockManager.acquireWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "",
+                binder, workSource));
+        assertEquals(WifiManager.WIFI_MODE_NO_LOCKS_HELD,
+                mWifiLockManager.getStrongestLockMode());
+        assertFalse(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+
+        // A P2P connection will not trigger low-latency mode.
+        mWifiLockManager.updateP2pConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_NO_LOCKS_HELD,
+                mWifiLockManager.getStrongestLockMode());
+        assertFalse(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        mWifiLockManager.updateP2pConnected(false);
+
+        // An Aware connection will not trigger low-latency mode.
+        mWifiLockManager.updateAwareConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_NO_LOCKS_HELD,
+                mWifiLockManager.getStrongestLockMode());
+        assertFalse(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        mWifiLockManager.updateAwareConnected(false);
+
+        // A STA connection will trigger low-latency mode, and indicate that an
+        // exempted app (i.e. Android Auto) is responsible for the activation.
+        setWifiConnected(true);
+        assertEquals(WifiManager.WIFI_MODE_FULL_LOW_LATENCY,
+                mWifiLockManager.getStrongestLockMode());
+        assertTrue(mWifiLockManager.isLowLatencyModeActivatedByD2dExemptedApp());
+        setWifiConnected(false);
     }
 
     /**

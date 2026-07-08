@@ -131,4 +131,22 @@ public class Environment {
         return Build.VERSION.CODENAME.equalsIgnoreCase("CINNAMONBUN")
                 || Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN;
     }
+
+    /**
+     * Check if the device has a SDK >= 26Q4
+     * @return True if the SDK >= 26Q4
+     */
+    public static boolean isAtLeast26Q4() {
+        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1;
+    }
+
+    /**
+     * Check if the device has a SDK > 37.
+     * This is for 27Q2 version.
+     * Use {@link #isAtLeast26Q4()} if 26Q4 version check is needed.
+     * @return True if the SDK > 37
+     */
+    public static boolean isAtLeast27Q2() {
+        return Build.VERSION.SDK_INT > Build.VERSION_CODES.CINNAMON_BUN;
+    }
 }
