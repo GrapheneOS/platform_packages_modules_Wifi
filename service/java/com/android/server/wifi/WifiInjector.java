@@ -953,7 +953,7 @@ public class WifiInjector {
         MlConnectedScorer2 mlConnectedScorer2 = null;
         if (mFeatureFlags.newMlScorer()) {
             mlConnectedScorer2 = new MlConnectedScorer2(mWifiUsabilityClassifierFactory,
-                    new MlConnectedScorerHelper(), mFeatureFlags);
+                    new MlConnectedScorerHelper(), mScoringParams, mWifiVoipDetector, mWifiGlobals);
         }
         return new ClientModeImpl(mContext, mWifiMetrics, mClock,
                 mWifiScoreCard, mWifiStateTracker, mWifiPermissionsUtil, mWifiConfigManager,
