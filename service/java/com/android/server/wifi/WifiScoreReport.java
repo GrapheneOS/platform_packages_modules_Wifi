@@ -51,6 +51,7 @@ import androidx.annotation.RequiresApi;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.wifi.ActiveModeManager.ClientRole;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
+import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2;
 import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.server.wifi.util.RssiUtil;
 import com.android.server.wifi.util.StringUtil;
@@ -123,6 +124,7 @@ public class WifiScoreReport {
     @VisibleForTesting
     VelocityBasedConnectedScorer mVelocityBasedConnectedScorer;
     private MlConnectedScorer mMlConnectedScorer;
+    private MlConnectedScorer2 mMlConnectedScorer2;
     private final WifiSettingsStore mWifiSettingsStore;
     private int mSessionIdNoReset = INVALID_SESSION_ID;
     // Indicate whether current network is selected by the user
@@ -148,8 +150,6 @@ public class WifiScoreReport {
     private int mNudCount = 0;  // Counts when we were told a NUD was sent
     private final ConnectedScorerHelper mConnectedScorerHelper;
     private final NetworkPreEvaluationManager mNetworkPreEvaluationManager;
-
-    private WifiUsabilityStatsEntry mParcelableStatsEntry;
 
     /**
      * Callback from {@link ExternalScoreUpdateObserverProxy}
@@ -231,10 +231,9 @@ public class WifiScoreReport {
             // TODO(b/153075963): This should not be plumbed through WifiMetrics
             com.android.server.wifi.proto.nano.WifiMetricsProto.WifiUsabilityStatsEntry statsEntry =
                     mWifiMetrics.buildStatsEntry(mInterfaceName, mWifiInfo, stats, false, 0);
-            mParcelableStatsEntry =
-                    mWifiMetrics.createNewWifiUsabilityStatsEntryParcelable(statsEntry,
-                            stats, mWifiInfo);
-            mWifiMetrics.sendWifiUsabilityStats(statsEntry, mParcelableStatsEntry);
+            mWifiMetrics.sendWifiUsabilityStats(statsEntry,
+                    mWifiMetrics.createNewWifiUsabilityStatsEntryParcelable(statsEntry, stats,
+                            mWifiInfo));
             mWifiMetrics.addWifiUsabilityStatsEntries(statsEntry);
         }
 
@@ -257,6 +256,9 @@ public class WifiScoreReport {
                             .setScorerName(EXTERNAL_SCORER_NAME)
                             .setIsUsed(true)
                             .build());
+            logLinkMetrics(mClock.getWallClockMillis(), getCurrentNetId(),
+                    mConnectedScoreResultsMap);
+
             if (mIsUsable != isUsable) {
                 Log.i(TAG, "notifyStatusUpdate: isUsable changed from " + mIsUsable + " to "
                         + isUsable);
@@ -304,14 +306,6 @@ public class WifiScoreReport {
                             : WifiMetrics.WifiUsabilityState.UNUSABLE);
             // Only primary network can have external scorer.
             // Call notifyScoreUpdate() before this to update the mLegacyIntScore.
-            if (mParcelableStatsEntry != null) {
-                updateWifiMetrics(mClock.getWallClockMillis(),
-                        mParcelableStatsEntry.getInternalScorerType(), -1,
-                        mParcelableStatsEntry.getInternalScore(), "NA", mLegacyIntScore,
-                        String.valueOf(mIsUsable));
-            } else {
-                Log.w(TAG, "mParcelableStatsEntry is null");
-            }
         }
 
         @Override
@@ -609,6 +603,7 @@ public class WifiScoreReport {
             WifiConfigManager wifiConfigManager,
             ConnectedScorerHelper connectedScorerHelper,
             MlConnectedScorer mlConnectedScorer,
+            MlConnectedScorer2 mlConnectedScorer2,
             NetworkPreEvaluationManager networkPreEvaluationManager) {
         mScoringParams = scoringParams;
         mClock = clock;
@@ -616,6 +611,7 @@ public class WifiScoreReport {
         mVelocityBasedConnectedScorer = new VelocityBasedConnectedScorer(scoringParams, wifiGlobals,
                 connectedScorerHelper);
         mMlConnectedScorer = mlConnectedScorer;
+        mMlConnectedScorer2 = mlConnectedScorer2;
         mWifiMetrics = wifiMetrics;
         mWifiInfo = wifiInfo;
         mWifiNative = wifiNative;
@@ -660,6 +656,9 @@ public class WifiScoreReport {
         if (mMlConnectedScorer != null) {
             mMlConnectedScorer.reset();
         }
+        if (mMlConnectedScorer2 != null) {
+            mMlConnectedScorer2.reset();
+        }
         mLastLowScoreScanTimestampMs = INVALID_TIMESTAMP_MS;
         mLastNudCheckTimeMs = INVALID_TIMESTAMP_MS;
         if (mNetworkPreEvaluationManager != null) {
@@ -702,22 +701,29 @@ public class WifiScoreReport {
         } else if (internalScorerType == SCORER_TYPE_ML && isPrimary()) {
             scoreResult = mMlConnectedScorer.generateScoreResult(mWifiInfo, statsEntry, millis,
                     isPrimary());
+            if (mMlConnectedScorer2 != null) {
+                // For evaluation purposes only
+                ConnectedScoreResult theOtherScorerResult = mMlConnectedScorer2.generateScoreResult(
+                        mWifiInfo, statsEntry, millis, isPrimary());
+                mConnectedScoreResultsMap.put(theOtherScorerResult.scorerName(),
+                        theOtherScorerResult);
+            }
         } else {
             return;
         }
         int adjustedScore = scoreResult.adjustedScore();
         statsEntry.setInternalScore(adjustedScore);
         statsEntry.setInternalScorerType(internalScorerType);
-        mParcelableStatsEntry = statsEntry;
-
-        mWifiMetrics.setScorerPredictedWifiUsabilityState(mInterfaceName, scoreResult.isWifiUsable()
-                ? WifiMetrics.WifiUsabilityState.UNUSABLE : WifiMetrics.WifiUsabilityState.USABLE);
 
         // Bypass AOSP scorer if Wifi connected network scorer is set
         if (mWifiConnectedNetworkScorerHolder != null) {
             mConnectedScoreResultsMap.put(scoreResult.scorerName(), scoreResult);
             return;
         }
+        mWifiMetrics.setScorerPredictedWifiUsabilityState(mInterfaceName,
+                scoreResult.isWifiUsable()
+                        ? WifiMetrics.WifiUsabilityState.USABLE
+                        : WifiMetrics.WifiUsabilityState.UNUSABLE);
         scoreResult = scoreResult.toBuilder().setIsUsed(true).build();
         mConnectedScoreResultsMap.put(scoreResult.scorerName(), scoreResult);
 
@@ -761,8 +767,7 @@ public class WifiScoreReport {
             mIsUsable = true;
         }
 
-        updateWifiMetrics(millis, internalScorerType, scoreResult.score(), adjustedScore,
-                String.valueOf(mIsUsable));
+        logLinkMetrics(millis, getCurrentNetId(), mConnectedScoreResultsMap);
     }
 
     private boolean enoughTimePassedSinceLastLowConnectedScoreScan() {
@@ -804,23 +809,6 @@ public class WifiScoreReport {
         return (int) (((long) netId * 10 + (8 - (netId % 9))) % Integer.MAX_VALUE + 1);
     }
 
-    private void updateWifiMetrics(long now, int internalScorerType, int internalScore,
-            int internalAdjustedScore, String internalIsUsable) {
-        updateWifiMetrics(now, internalScorerType, internalScore, internalAdjustedScore,
-                internalIsUsable, -1, "N/A");
-    }
-
-    private void updateWifiMetrics(long now, int internalScorerType, int internalScore,
-            int internalAdjustedScore, String internalIsUsable, int externalScore,
-            String externalIsUsable) {
-        int netId = getCurrentNetId();
-
-        logLinkMetrics(now, netId, internalScorerType, internalScore, internalAdjustedScore,
-                internalIsUsable, externalScore, externalIsUsable);
-        mWifiMetrics.incrementWifiScoreCount(mInterfaceName,
-                internalScorerType == SCORER_TYPE_INVALID ? externalScore : internalAdjustedScore);
-    }
-
     /** Called when the IpClientManager is changed. */
     public void setIpClientManager(@Nullable IpClientManager ipClientManager) {
         mIpClientManager = ipClientManager;
@@ -847,9 +835,8 @@ public class WifiScoreReport {
     /**
      * Data logging for dumpsys
      */
-    private void logLinkMetrics(long now, int netId, int internalScorerType, int internalScore,
-            int internalAdjustedScore, String internalIsUsable, int externalScore,
-            String externalIsUsable) {
+    private void logLinkMetrics(long now, int netId,
+            Map<String, ConnectedScoreResult> connectedScoreResultsMap) {
         if (now < FIRST_REASONABLE_WALL_CLOCK) return;
         double filteredRssi = -1;
         double rssiThreshold = -1;
@@ -886,17 +873,9 @@ public class WifiScoreReport {
         stats.add(StringUtil.doubleToString(mWifiInfo.getSuccessfulRxPacketsPerSecond(), 2));
         stats.add(Integer.toString(mNudYes));
         stats.add(Integer.toString(mNudCount));
-        String internalScorerName = switch (internalScorerType) {
-            case SCORER_TYPE_VELOCITY -> "Velocity";
-            case SCORER_TYPE_ML -> "ML";
-            default -> "Invalid";
-        };
-        stats.add(internalScorerName);
-        stats.add(Integer.toString(internalScore));
-        stats.add(Integer.toString(internalAdjustedScore));
-        stats.add(internalIsUsable);
-        stats.add(Integer.toString(externalScore));
-        stats.add(externalIsUsable);
+        for (ConnectedScoreResult connectedScoreResult : connectedScoreResultsMap.values()) {
+            stats.add(connectedScoreResult.toString());
+        }
         // MLO stats
         for (MloLink link : mWifiInfo.getAffiliatedMloLinks()) {
             StringJoiner mloStats = new StringJoiner(",", "{", "}");
@@ -958,8 +937,7 @@ public class WifiScoreReport {
                 "time,session,netid,rssi,filtered_rssi,rssi_threshold,freq,txLinkSpeed,"
                     + "rxLinkSpeed,txTput,rxTput,calculatedTx,calculatedRx,CU,FRR,PER,bcnCnt,"
                     + "tx_good,tx_retry,tx_bad,rx_pps,nudrq,nuds,"
-                    + "internalScorerType, internalScore, internalAdjustedScore, internalIsUsable,"
-                    + " externalScore, externalIsUsable,"
+                    + "score_results,"
                     + "{linkId,linkRssi,linkFreq,txLinkSpeed,rxLinkSpeed,linkBcnCnt,"
                     + "linkTxGood,linkTxRetry,linkTxBad,linkRxGood,linkMloState,linkUsageState}");
         for (String line : history) {

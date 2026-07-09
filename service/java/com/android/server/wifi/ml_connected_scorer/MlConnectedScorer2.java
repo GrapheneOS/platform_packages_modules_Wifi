@@ -52,7 +52,7 @@ import java.util.Deque;
 
 /** Class to store a buffer of wifi stats and call classifier. */
 public class MlConnectedScorer2 extends ConnectedScorer {
-    private static final String TAG = "MlConnectedScorer2";
+    public static final String TAG = "MlConnectedScorer2";
     private boolean mVerboseLoggingEnabled = false;
     @VisibleForTesting
     final Deque<WifiUsabilityStatsEntryWrapper> mBuffer = new ArrayDeque<>();
