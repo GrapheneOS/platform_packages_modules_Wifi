@@ -30,6 +30,11 @@ import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiUsabilityStatsEntry;
 import android.util.Log;
 
+import com.android.modules.utils.build.SdkLevel;
+import com.android.server.wifi.ScoringParams;
+import com.android.server.wifi.WifiVoipDetector;
+
+
 /** Class to store a buffer of wifi stats and call classifier. */
 public class MlConnectedScorerHelper {
     private boolean mVerboseLoggingEnabled = false;
@@ -90,6 +95,27 @@ public class MlConnectedScorerHelper {
                 && stats.getRxLinkSpeedMbps() > 0;
         boolean isRssiLow = stats.getRssi() < SCORE_BREACHING_RSSI_THRESHOLD;
         return isRssiLow && (isTxLinkSpeedVeryLow || isRxLinkSpeedVeryLow);
+    }
+
+    public int adjustScore(int score, boolean isSameBssidAndFreq, int rssi, int frequency,
+            ScoringParams scoringParams) {
+        if (rssi < (scoringParams.getExitRssi(frequency) - 3)) {
+            // Force to a low score in case the ML model doesn't work with outliers.
+            return 0;
+        }
+        if (!isSameBssidAndFreq) {
+            // Force to a high score so that the new network has the chance to evaluate
+            return (int) Constants.MAX_SCORE;
+        }
+        return score;
+    }
+
+    /**
+     * Return true if the score is low.
+     */
+    public boolean isWifiVoipOn(WifiVoipDetector wifiVoipDetector) {
+        return wifiVoipDetector != null && SdkLevel.isAtLeastV()
+                && wifiVoipDetector.isWifiVoipOn();
     }
 
     /**
