@@ -733,6 +733,7 @@ public class WifiNative {
     private final Object mLock = new Object();
     private final IfaceManager mIfaceMgr = new IfaceManager();
     private HashSet<StatusListener> mStatusListeners = new HashSet<>();
+    private HashSet<SupplicantIfaceListener> mSupplicantIfaceListeners = new HashSet<>();
 
     /** Helper method invoked to start supplicant if there were no ifaces */
     private boolean startHal() {
@@ -931,6 +932,7 @@ public class WifiNative {
             if (!mSupplicantStaIfaceHal.teardownIface(iface.name)) {
                 Log.e(TAG, "Failed to teardown iface in supplicant on " + iface);
             }
+            notifySupplicantIfaceStateChanged(iface.name, false);
             if (!mNl80211Native.tearDownClientInterface(iface.name)) {
                 Log.e(TAG, "Failed to teardown nl80211 iface on " + iface);
             }
@@ -1590,6 +1592,51 @@ public class WifiNative {
     }
 
     /**
+     * Callback to notify when the associated interface is added or removed from supplicant.
+     */
+    public interface SupplicantIfaceListener {
+        /**
+         * @param ifaceName Name of the interface.
+         * @param isAdded True if interface was added to supplicant, false if removed.
+         */
+        void onIfaceStateChanged(String ifaceName, boolean isAdded);
+    }
+
+    /**
+     * Register a SupplicantIfaceListener to get notified when an interface state changes in
+     * supplicant.
+     *
+     * It is safe to re-register the same callback object - duplicates are detected and only a
+     * single copy kept.
+     *
+     * @param listener SupplicantIfaceListener listener object.
+     */
+    public void registerSupplicantIfaceListener(@NonNull SupplicantIfaceListener listener) {
+        synchronized (mLock) {
+            mSupplicantIfaceListeners.add(listener);
+        }
+    }
+
+    /**
+     * Deregister a SupplicantIfaceListener.
+     */
+    public void unregisterSupplicantIfaceListener(@NonNull SupplicantIfaceListener listener) {
+        synchronized (mLock) {
+            mSupplicantIfaceListeners.remove(listener);
+        }
+    }
+
+    private void notifySupplicantIfaceStateChanged(String ifaceName, boolean isAdded) {
+        List<SupplicantIfaceListener> listeners;
+        synchronized (mLock) {
+            listeners = new ArrayList<>(mSupplicantIfaceListeners);
+        }
+        for (SupplicantIfaceListener listener : listeners) {
+            listener.onIfaceStateChanged(ifaceName, isAdded);
+        }
+    }
+
+    /**
      * Callback to notify when the associated interface is destroyed, up or down.
      */
     public interface InterfaceCallback {
@@ -1908,6 +1955,7 @@ public class WifiNative {
                 mWifiMetrics.incrementNumSetupClientInterfaceFailureDueToSupplicant();
                 return false;
             }
+            notifySupplicantIfaceStateChanged(iface.name, true);
             if (mContext.getResources().getBoolean(
                     R.bool.config_wifiNetworkCentricQosPolicyFeatureEnabled)
                     && isSupplicantUsingAidlService()) {
@@ -2041,6 +2089,15 @@ public class WifiNative {
         synchronized (mLock) {
             return mIfaceMgr.findAllStaIfaceNames();
         }
+    }
+
+    /**
+     * Check if a STA interface is setup in supplicant.
+     * @param ifaceName Name of the interface.
+     * @return true if setup, false otherwise.
+     */
+    public boolean isStaIfaceSetupInSupplicant(@NonNull String ifaceName) {
+        return mSupplicantStaIfaceHal.isIfaceSetup(ifaceName);
     }
 
     /**

@@ -17,6 +17,7 @@
 package com.android.server.wifi;
 
 import static android.app.AppOpsManager.MODE_ALLOWED;
+import static android.content.pm.PackageManager.PERMISSION_DENIED;
 import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static android.net.wifi.ScanResult.WIFI_BAND_24_GHZ;
 import static android.net.wifi.ScanResult.WIFI_BAND_5_GHZ;
@@ -1704,13 +1705,11 @@ public class WifiServiceImpl extends IWifiManager.Stub {
 
     /**
      * Helper method to check if the app is allowed to access public API's deprecated in
-     * {@link Build.VERSION_CODES#Q}.
+     * {@link Build.VERSION_CODES#Q} or {@link Build.VERSION_CODES#R}.
      * Note: Invoke mAppOps.checkPackage(uid, packageName) before to ensure correct package name.
      */
-    private boolean isTargetSdkLessThanQOrPrivileged(String packageName, int pid, int uid) {
-        return (mWifiPermissionsUtil.isTargetSdkLessThan(packageName, Build.VERSION_CODES.Q, uid)
-                && !isGuestUser())
-                || isPrivileged(pid, uid)
+    private boolean isPrivilegedAdminOrSystem(String packageName, int pid, int uid) {
+        return isPrivileged(pid, uid)
                 || mWifiPermissionsUtil.isAdmin(uid, packageName)
                 || mWifiPermissionsUtil.isSystem(packageName, uid);
     }
@@ -1722,19 +1721,6 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         } finally {
             Binder.restoreCallingIdentity(ident);
         }
-    }
-
-    /**
-     * Helper method to check if the app is allowed to access public API's deprecated in
-     * {@link Build.VERSION_CODES#R}.
-     * Note: Invoke mAppOps.checkPackage(uid, packageName) before to ensure correct package name.
-     */
-    private boolean isTargetSdkLessThanROrPrivileged(String packageName, int pid, int uid) {
-        return (mWifiPermissionsUtil.isTargetSdkLessThan(packageName, Build.VERSION_CODES.R, uid)
-                && !isGuestUser())
-                || isPrivileged(pid, uid)
-                || mWifiPermissionsUtil.isAdmin(uid, packageName)
-                || mWifiPermissionsUtil.isSystem(packageName, uid);
     }
 
     private boolean isPlatformOrTargetSdkLessThanT(String packageName, int uid) {
@@ -3891,7 +3877,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
-        if (!isTargetSdkLessThanQOrPrivileged(
+        if (!isPrivilegedAdminOrSystem(
                 packageName, Binder.getCallingPid(), callingUid)) {
             mLog.info("disconnect not allowed for uid=%").c(callingUid).flush();
             return false;
@@ -3916,7 +3902,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
-        if (!isTargetSdkLessThanQOrPrivileged(packageName, Binder.getCallingPid(), callingUid)) {
+        if (!isPrivilegedAdminOrSystem(packageName, Binder.getCallingPid(), callingUid)) {
             mLog.info("reconnect not allowed for uid=%").c(callingUid).flush();
             return false;
         }
@@ -3938,7 +3924,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
-        if (!isTargetSdkLessThanQOrPrivileged(
+        if (!isPrivilegedAdminOrSystem(
                 packageName, Binder.getCallingPid(), callingUid)) {
             mLog.info("reassociate not allowed for uid=%").c(callingUid).flush();
             return false;
@@ -4085,9 +4071,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         "Not a DO, PO, carrier or privileged app");
             }
         }
-        boolean isTargetSdkLessThanQOrPrivileged = isTargetSdkLessThanQOrPrivileged(
+        boolean isPrivilegedAdminOrSystem = isPrivilegedAdminOrSystem(
                 packageName, Binder.getCallingPid(), callingUid);
-        if (!isTargetSdkLessThanQOrPrivileged && !isCarrierApp) {
+        if (!isPrivilegedAdminOrSystem && !isCarrierApp) {
             mLog.info("getConfiguredNetworks not allowed for uid=%")
                     .c(callingUid).flush();
             return new ParceledListSlice<>(new ArrayList<>());
@@ -4106,7 +4092,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         List<WifiConfiguration> configs = mWifiThreadRunner.call(
                 () -> mWifiConfigManager.getSavedNetworks(finalTargetConfigUid),
                 Collections.emptyList(), TAG + "#getConfiguredNetworks");
-        if (isTargetSdkLessThanQOrPrivileged && !callerNetworksOnly) {
+        if (isPrivilegedAdminOrSystem && !callerNetworksOnly) {
             return new ParceledListSlice<>(
                     WifiConfigurationUtil.convertMultiTypeConfigsToLegacyConfigs(configs, false));
         }
@@ -4741,7 +4727,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             return -1;
         }
 
-        if (!isTargetSdkLessThanQOrPrivileged(packageName, callingPid, callingUid)) {
+        if (!isPrivilegedAdminOrSystem(packageName, callingPid, callingUid)) {
             mLog.info("addOrUpdateNetwork not allowed for uid=%").c(callingUid).flush();
             return -1;
         }
@@ -4874,7 +4860,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
-        if (!isTargetSdkLessThanQOrPrivileged(
+        if (!isPrivilegedAdminOrSystem(
                 packageName, Binder.getCallingPid(), callingUid)) {
             mLog.info("removeNetwork not allowed for uid=%").c(callingUid).flush();
             return false;
@@ -4957,7 +4943,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
-        if (!isTargetSdkLessThanQOrPrivileged(
+        if (!isPrivilegedAdminOrSystem(
                 packageName, Binder.getCallingPid(), callingUid)) {
             mLog.info("enableNetwork not allowed for uid=%").c(callingUid).flush();
             return false;
@@ -5024,7 +5010,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
-        if (!isTargetSdkLessThanQOrPrivileged(
+        if (!isPrivilegedAdminOrSystem(
                 packageName, Binder.getCallingPid(), callingUid)) {
             mLog.info("disableNetwork not allowed for uid=%").c(callingUid).flush();
             return false;
@@ -5830,8 +5816,8 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         int callingUid = Binder.getCallingUid();
         mWifiPermissionsUtil.checkPackage(callingUid, packageName);
-        if (!isTargetSdkLessThanROrPrivileged(
-                packageName, Binder.getCallingPid(), callingUid)) {
+        if (!isPrivilegedAdminOrSystem(packageName, Binder.getCallingPid(), callingUid))
+        {
             mLog.info("addOrUpdatePasspointConfiguration not allowed for uid=%")
                     .c(callingUid).flush();
             return false;
@@ -6781,8 +6767,20 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mContext.enforceCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK, null);
 
         // If no UID is provided in worksource, use the calling UID
-        WorkSource updatedWs = (ws == null || ws.isEmpty())
+        boolean emptyWsProvided = (ws == null || ws.isEmpty());
+        WorkSource updatedWs = emptyWsProvided
                 ? new WorkSource(Binder.getCallingUid(), packageName) : ws;
+
+        // As of Android 17, require the UPDATE_DEVICE_STATS permission to provide a
+        // custom worksource. This permission is already required for updating the worksource.
+        if (Environment.isSdkAtLeastC() && !emptyWsProvided
+                && mContext.checkCallingOrSelfPermission(
+                        android.Manifest.permission.UPDATE_DEVICE_STATS) == PERMISSION_DENIED) {
+            Log.d(TAG, "acquireWifiLock using default worksource since caller does not"
+                    + " have UPDATE_DEVICE_STATS");
+            updatedWs = new WorkSource(Binder.getCallingUid(), packageName);
+        }
+
         if (!validateWorkSource(updatedWs)) {
             throw new IllegalArgumentException("WorkSource is invalid");
         }
@@ -6791,8 +6789,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             throw new IllegalArgumentException("lockMode =" + lockMode);
         }
 
+        WorkSource finalWs = updatedWs;
         return mWifiThreadRunner.call(() ->
-                mWifiLockManager.acquireWifiLock(lockMode, tag, binder, updatedWs), false,
+                mWifiLockManager.acquireWifiLock(lockMode, tag, binder, finalWs), false,
                 TAG + "#acquireWifiLock");
     }
 

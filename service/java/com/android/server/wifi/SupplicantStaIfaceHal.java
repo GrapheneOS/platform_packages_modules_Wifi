@@ -963,6 +963,22 @@ public class SupplicantStaIfaceHal {
     }
 
     /**
+     * Check if a STA interface is setup.
+     *
+     * @param ifaceName Name of the interface.
+     * @return true on success, false otherwise.
+     */
+    public boolean isIfaceSetup(@NonNull String ifaceName) {
+        synchronized (mLock) {
+            String methodStr = "isIfaceSetup";
+            if (mStaIfaceHal == null) {
+                return handleNullHal(methodStr);
+            }
+            return mStaIfaceHal.isIfaceSetup(ifaceName);
+        }
+    }
+
+    /**
      * Teardown a STA interface for the specified iface name.
      *
      * @param ifaceName Name of the interface.

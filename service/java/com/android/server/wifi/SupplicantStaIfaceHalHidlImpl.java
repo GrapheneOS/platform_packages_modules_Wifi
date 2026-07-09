@@ -462,6 +462,13 @@ public class SupplicantStaIfaceHalHidlImpl implements ISupplicantStaIfaceHal {
         return true;
     }
 
+    @Override
+    public boolean isIfaceSetup(@NonNull String ifaceName) {
+        synchronized (mLock) {
+            return getStaIface(ifaceName) != null;
+        }
+    }
+
     /**
      * Get a STA interface for the specified iface name.
      *

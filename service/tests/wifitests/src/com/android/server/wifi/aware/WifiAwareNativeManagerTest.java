@@ -25,6 +25,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -344,4 +346,147 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         verifyNoMoreInteractions(mWifiAwareStateManagerMock, mWifiNanIfaceMock,
                 mSupplicantNanIface);
     }
+
+    private void setupDeferralWhenParentNotReady() {
+        when(mMainlineSupplicant.isServiceAvailableMockable(any())).thenReturn(true);
+        when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC)).thenReturn(true);
+
+        mWifiNativeNanIfaceMock.name = "wifi_nan-wlan0";
+        when(mHalDeviceManager.isStarted()).thenReturn(true);
+        when(mWifiNative.createNanIface(any(), any(), any()))
+                .thenReturn(mWifiNativeNanIfaceMock);
+
+        when(mWifiNative.isStaIfaceSetupInSupplicant("wlan0")).thenReturn(false);
+        mDut.tryToGetAware(TEST_WS);
+    }
+
+    @Test
+    public void testTryToGetAware_deferralWhenParentNotReady() {
+        setupDeferralWhenParentNotReady();
+
+        // Verify we created the interface and captured the listener
+        mInOrder.verify(mWifiNative).createNanIface(mDestroyedListenerCaptor.capture(),
+                any(), eq(TEST_WS));
+
+        // Verify we checked if parent is ready
+        mInOrder.verify(mWifiNative).isStaIfaceSetupInSupplicant("wlan0");
+
+        // Verify we deferred:
+        // 1. Registered listener
+        ArgumentCaptor<WifiNative.SupplicantIfaceListener> listenerCaptor =
+                ArgumentCaptor.forClass(WifiNative.SupplicantIfaceListener.class);
+        mInOrder.verify(mWifiNative).registerSupplicantIfaceListener(listenerCaptor.capture());
+        // 2. Cleaned up the HAL interface
+        mInOrder.verify(mHalDeviceManager).removeIface(mWifiNanIfaceMock);
+        // 3. Cleaned up the native interface (Teardown)
+        mInOrder.verify(mWifiNative).teardownNanIface(anyInt());
+        // 4. Supplicant NAN interface was NOT requested
+        mInOrder.verify(mMainlineSupplicant, never()).getWifiNanIface(anyString());
+        assertNull("Interface non-null!", mDut.getWifiNanIface());
+
+        // Trigger the destroyed listener (simulating the HAL callback)
+        mDestroyedListenerCaptor.getValue().onDestroyed("wifi_nan-wlan0");
+        // Verify that awareIsDown was NOT called (which would call disableUsage)
+        verify(mWifiAwareStateManagerMock, never()).disableUsage(anyBoolean());
+
+        // Now mock parent interface becoming ready
+        when(mWifiNative.isStaIfaceSetupInSupplicant("wlan0")).thenReturn(true);
+        // Trigger the listener callback
+        listenerCaptor.getValue().onIfaceStateChanged("wlan0", true);
+
+        // Capture the runnable posted to the handler and run it
+        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(mHandlerMock).post(runnableCaptor.capture());
+        runnableCaptor.getValue().run();
+
+        // Verify listener unregistration and capability check occurred on handler thread
+        mInOrder.verify(mWifiNative).unregisterSupplicantIfaceListener(listenerCaptor.getValue());
+        mInOrder.verify(mWifiAwareStateManagerMock).tryToGetAwareCapability();
+    }
+
+    @Test
+    public void testTryToGetAware_clearsPendingParentIfaceWhenParentReady() throws Exception {
+        // 1. Initial attempt: parent is not ready in supplicant -> deferral
+        setupDeferralWhenParentNotReady();
+
+        ArgumentCaptor<WifiNative.SupplicantIfaceListener> listenerCaptor =
+                ArgumentCaptor.forClass(WifiNative.SupplicantIfaceListener.class);
+        mInOrder.verify(mWifiNative).registerSupplicantIfaceListener(listenerCaptor.capture());
+
+        // 2. Second attempt: parent is now ready -> proceeds without deferral
+        when(mWifiNative.isStaIfaceSetupInSupplicant("wlan0")).thenReturn(true);
+        when(mMainlineSupplicant.isInitializationComplete()).thenReturn(true);
+        when(mMainlineSupplicant.getWifiNanIface(anyString())).thenReturn(mSupplicantNanIface);
+        when(mSupplicantNanIface.registerFrameworkCallback(any())).thenReturn(true);
+
+        mDut.tryToGetAware(TEST_WS);
+
+        // Verify clearPendingParentIfaceAndListener unregisters listener immediately upon proceed
+        mInOrder.verify(mWifiNative).unregisterSupplicantIfaceListener(listenerCaptor.getValue());
+        assertEquals(mSupplicantNanIface, mDut.getSupplicantNanIface());
+
+        // 3. Stale callback arriving later should be ignored since pending iface was cleared
+        listenerCaptor.getValue().onIfaceStateChanged("wlan0", true);
+        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(mHandlerMock).post(runnableCaptor.capture());
+        runnableCaptor.getValue().run();
+
+        verify(mWifiAwareStateManagerMock, never()).tryToGetAwareCapability();
+    }
+
+    @Test
+    public void testOnIfaceStateChanged_ignoresMismatchOrRemoval() throws Exception {
+        setupDeferralWhenParentNotReady();
+
+        ArgumentCaptor<WifiNative.SupplicantIfaceListener> listenerCaptor =
+                ArgumentCaptor.forClass(WifiNative.SupplicantIfaceListener.class);
+        mInOrder.verify(mWifiNative).registerSupplicantIfaceListener(listenerCaptor.capture());
+
+        // 1. Callback for a different interface name -> should be ignored
+        listenerCaptor.getValue().onIfaceStateChanged("wlan1", true);
+        ArgumentCaptor<Runnable> runnableCaptor1 = ArgumentCaptor.forClass(Runnable.class);
+        verify(mHandlerMock).post(runnableCaptor1.capture());
+        runnableCaptor1.getValue().run();
+        verify(mWifiNative, never()).unregisterSupplicantIfaceListener(any());
+
+        // 2. Callback with isAdded = false -> should be ignored
+        listenerCaptor.getValue().onIfaceStateChanged("wlan0", false);
+        ArgumentCaptor<Runnable> runnableCaptor2 = ArgumentCaptor.forClass(Runnable.class);
+        verify(mHandlerMock, times(2)).post(runnableCaptor2.capture());
+        runnableCaptor2.getValue().run();
+        verify(mWifiNative, never()).unregisterSupplicantIfaceListener(any());
+        verify(mWifiAwareStateManagerMock, never()).tryToGetAwareCapability();
+    }
+
+    @Test
+    public void testAwareIsDown_clearsPendingParentIfaceWhenDeferred() throws Exception {
+        setupDeferralWhenParentNotReady();
+
+        ArgumentCaptor<WifiNative.SupplicantIfaceListener> listenerCaptor =
+                ArgumentCaptor.forClass(WifiNative.SupplicantIfaceListener.class);
+        mInOrder.verify(mWifiNative).registerSupplicantIfaceListener(listenerCaptor.capture());
+
+        // Simulate Aware subsystem going down while deferral is pending
+        when(mHalDeviceManager.isStarted()).thenReturn(false);
+        mManagerStatusListenerCaptor.getValue().onStatusChanged();
+
+        // Verify listener is unregistered immediately
+        mInOrder.verify(mWifiNative).unregisterSupplicantIfaceListener(listenerCaptor.getValue());
+    }
+
+    @Test
+    public void testReleaseAware_clearsPendingParentIfaceWhenDeferred() throws Exception {
+        setupDeferralWhenParentNotReady();
+
+        ArgumentCaptor<WifiNative.SupplicantIfaceListener> listenerCaptor =
+                ArgumentCaptor.forClass(WifiNative.SupplicantIfaceListener.class);
+        mInOrder.verify(mWifiNative).registerSupplicantIfaceListener(listenerCaptor.capture());
+
+        // Simulate releaseAware called while deferral is pending
+        mDut.releaseAware();
+
+        // Verify listener is unregistered immediately
+        mInOrder.verify(mWifiNative).unregisterSupplicantIfaceListener(listenerCaptor.getValue());
+    }
 }
+
