@@ -58,6 +58,9 @@ import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESUL
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_FRAMEWORK_STATE__FRAMEWORK_STATE_AWAKENING;
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_FRAMEWORK_STATE__FRAMEWORK_STATE_CONNECTED;
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_FRAMEWORK_STATE__FRAMEWORK_STATE_LINGERING;
+import static com.android.server.wifi.proto.WifiStatsLog.WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_LEGACY;
+import static com.android.server.wifi.proto.WifiStatsLog.WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_NEW_POWER_STATS;
+import static com.android.server.wifi.proto.WifiStatsLog.WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_UNKNOWN;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -8203,7 +8206,7 @@ public class WifiMetricsTest extends WifiBaseTest {
                 any(), any(), any(), any(), any(), // TxRateStats
                 any(), any(), any(), any(), any(), // RxRateStats
                 anyInt(), anyInt(), any(), // ChipPowerState
-                anyInt(), anyInt(), anyInt()),
+                anyInt(), anyInt(), anyInt(), anyInt()),
                     never());
     }
 
@@ -8264,7 +8267,7 @@ public class WifiMetricsTest extends WifiBaseTest {
                 any(), any(), any(), any(), any(), // TxRateStats
                 any(), any(), any(), any(), any(), // RxRateStats
                 anyInt(), anyInt(), any(), // ChipPowerState
-                anyInt(), anyInt(), eq(event)), times(1));
+                anyInt(), anyInt(), eq(event), anyInt()), times(1));
     }
 
     @Test
@@ -8285,7 +8288,7 @@ public class WifiMetricsTest extends WifiBaseTest {
                 any(), any(), any(), any(), any(), // TxRateStats
                 any(), any(), any(), any(), any(), // RxRateStats
                 anyInt(), anyInt(), any(), // ChipPowerState
-                anyInt(), anyInt(), anyInt()),
+                anyInt(), anyInt(), anyInt(), anyInt()),
                     never());
     }
 
@@ -8356,7 +8359,8 @@ public class WifiMetricsTest extends WifiBaseTest {
                     eq(new int[]{0}), eq(new int[]{2}), eq(new int[]{80}), eq(new int[]{2}),
                     eq(new int[]{1000}), // RxRateStats
                     eq(2000), eq(3), eq(new int[]{200, 400, 300}), // ChipPowerState
-                    anyInt(), anyInt(), eq(event)));
+                    anyInt(), anyInt(), eq(event),
+                    eq(WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_NEW_POWER_STATS)));
         }
     }
 
@@ -8424,7 +8428,8 @@ public class WifiMetricsTest extends WifiBaseTest {
                 eq(new int[]{1000}), // RxRateStats
                 eq(2000), eq(3), eq(new int[]{200, 400, 300}), // ChipPowerState
                 anyInt(), anyInt(),
-                eq(WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_STA_DISCONNECTED)));
+                eq(WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_STA_DISCONNECTED),
+                eq(WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_NEW_POWER_STATS)));
     }
 
     @Test
@@ -8485,7 +8490,20 @@ public class WifiMetricsTest extends WifiBaseTest {
                     eq(new int[]{0}), eq(new int[]{2}), eq(new int[]{80}), eq(new int[]{2}),
                     eq(new int[]{1000}), // RxRateStats (second one is filtered out)
                     eq(2000), eq(3), eq(new int[]{200, 400, 300}), // ChipPowerState
-                    anyInt(), anyInt(), eq(event)));
+                    anyInt(), anyInt(), eq(event),
+                    eq(WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_NEW_POWER_STATS)));
         }
+    }
+
+    @Test
+    public void testWifiPowerStatsDataSourceConversion() {
+        assertEquals(WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_LEGACY,
+                mWifiMetrics.convertWifiChipStatsDataSourceToProto(
+                        WifiChipStats.STATS_SOURCE_LEGACY));
+        assertEquals(WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_NEW_POWER_STATS,
+                mWifiMetrics.convertWifiChipStatsDataSourceToProto(
+                        WifiChipStats.STATS_SOURCE_NEW_POWER_STATS));
+        assertEquals(WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_UNKNOWN,
+                mWifiMetrics.convertWifiChipStatsDataSourceToProto(-1));
     }
 }
