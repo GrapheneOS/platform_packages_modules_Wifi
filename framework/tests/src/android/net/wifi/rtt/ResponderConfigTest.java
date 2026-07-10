@@ -278,8 +278,73 @@ public class ResponderConfigTest {
                 discoveryResult, pdConfig, secureRangingConfig);
 
         assertNotNull(config);
-        // This is a placeholder. The actual implementation will populate fields.
-        // For now, we just check that it returns a non-null object.
+        assertEquals(TEST_USD_PEER_ID, config.getUsdPeerId());
+        assertEquals(ResponderConfig.RESPONDER_STA, config.getResponderType());
+        assertTrue(config.is80211mcSupported());
+        assertTrue(config.is80211azNtbSupported());
+        assertEquals(ScanResult.CHANNEL_WIDTH_20MHZ, config.getChannelWidth());
+        assertEquals(TEST_PREAMBLE_SCAN_RESULT, config.getPreamble());
+    }
+
+    @Test
+    public void testFromProximityDetectionPeer_only11mcSupported() {
+        assumeTrue(Environment.isSdkNewerThanB());
+        ProximityRangingInfo prInfo = new ProximityRangingInfo.Builder()
+                .setDeviceName("Test Device")
+                .set80211mcBasedRangingSupported(true)
+                .setNtbSecureLtfRangingSupported(false)
+                .setNtbNonSecureLtfRangingSupported(false)
+                .setAuthenticatedPasnModeSupported(true)
+                .set80211mcBasedRstaRoleSupported(true)
+                .setMaxSupportedPacketWidth80211mcBased(ScanResult.CHANNEL_WIDTH_80MHZ)
+                .setMaxSupportedPreamble80211mcBased(ScanResult.PREAMBLE_VHT)
+                .setMaxSupportedPacketWidthNtb(-1) // Invalid NTB value should be ignored
+                .setMaxSupportedPreambleNtb(-1) // Invalid NTB value should be ignored
+                .build();
+        DiscoveryResult discoveryResult = new DiscoveryResult.Builder(TEST_USD_PEER_ID)
+                .setDeviceIdentityKey(TEST_DEV_IK)
+                .setProximityRangingInfo(prInfo)
+                .build();
+
+        ResponderConfig config = ResponderConfig.fromProximityDetectionPeer(
+                discoveryResult, createTestProximityDetectionConfig(),
+                createTestSecureRangingConfig());
+
+        assertNotNull(config);
+        assertTrue(config.is80211mcSupported());
+        assertFalse(config.is80211azNtbSupported());
+        assertEquals(ScanResult.CHANNEL_WIDTH_80MHZ, config.getChannelWidth());
+        assertEquals(ScanResult.PREAMBLE_VHT, config.getPreamble());
+    }
+
+    @Test
+    public void testFromProximityDetectionPeer_only11azSupported() {
+        assumeTrue(Environment.isSdkNewerThanB());
+        ProximityRangingInfo prInfo = new ProximityRangingInfo.Builder()
+                .setDeviceName("Test Device")
+                .set80211mcBasedRangingSupported(false)
+                .setNtbSecureLtfRangingSupported(true)
+                .setAuthenticatedPasnModeSupported(true)
+                .setNtbRstaRoleSupported(true)
+                .setMaxSupportedPacketWidth80211mcBased(-1) // Invalid EDCA value should be ignored
+                .setMaxSupportedPreamble80211mcBased(-1) // Invalid EDCA value should be ignored
+                .setMaxSupportedPacketWidthNtb(ScanResult.CHANNEL_WIDTH_160MHZ)
+                .setMaxSupportedPreambleNtb(ScanResult.PREAMBLE_HE)
+                .build();
+        DiscoveryResult discoveryResult = new DiscoveryResult.Builder(TEST_USD_PEER_ID)
+                .setDeviceIdentityKey(TEST_DEV_IK)
+                .setProximityRangingInfo(prInfo)
+                .build();
+
+        ResponderConfig config = ResponderConfig.fromProximityDetectionPeer(
+                discoveryResult, createTestProximityDetectionConfig(),
+                createTestSecureRangingConfig());
+
+        assertNotNull(config);
+        assertFalse(config.is80211mcSupported());
+        assertTrue(config.is80211azNtbSupported());
+        assertEquals(ScanResult.CHANNEL_WIDTH_160MHZ, config.getChannelWidth());
+        assertEquals(ScanResult.PREAMBLE_HE, config.getPreamble());
     }
 
     @Test(expected = IllegalArgumentException.class)
