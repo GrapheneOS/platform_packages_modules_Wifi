@@ -2516,7 +2516,7 @@ public class ActiveModeWarden {
                         break;
                     case CMD_USER_UNLOCK:
                         handleStaToggleChangeInDisabledState(
-                                new WorkSource(Process.WIFI_UID));
+                                mFacade.getSettingsWorkSource(mContext));
                         break;
                     case CMD_SET_AP:
                         // note: CMD_SET_AP is handled/dropped in ECM mode - will not start here

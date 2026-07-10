@@ -761,6 +761,25 @@ public class ActiveModeWardenTest extends WifiBaseTest {
         verify(mScanRequestProxy).enableScanning(true, true);
     }
 
+    @Test
+    public void testUserUnlockInDisabledState() throws Exception {
+        assertInDisabledState();
+
+        when(mFacade.getSettingsWorkSource(any())).thenReturn(TEST_WORKSOURCE);
+        when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
+        when(mSettingsStore.isWifiToggleEnabled()).thenReturn(true);
+        when(mUserManager.isUserUnlockingOrUnlocked(any())).thenReturn(false);
+
+        mActiveModeWarden.handleUserSwitch(10);
+        mLooper.dispatchAll();
+
+        mActiveModeWarden.handleUserUnlock(10);
+        mLooper.dispatchAll();
+
+        verify(mWifiInjector).makeClientModeManager(
+                any(), eq(TEST_WORKSOURCE), eq(ROLE_CLIENT_PRIMARY), anyBoolean());
+    }
+
     /**
      * Test that ActiveModeWarden properly starts the SoftApManager from the
      * DisabledState state.
