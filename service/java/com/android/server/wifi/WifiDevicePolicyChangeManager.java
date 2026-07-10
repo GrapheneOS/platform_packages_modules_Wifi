@@ -94,9 +94,6 @@ public class WifiDevicePolicyChangeManager {
                                 @NonNull PolicyIdentifier<Integer> id,
                                 @Nullable Integer newValue,
                                 @Nullable Integer oldValue) {
-                            if (!id.equals(PolicyIdentifier.WIFI_NETWORK_SELECTION)) {
-                                return;
-                            }
                             mRunner.post(() -> {
                                 Log.i(
                                         TAG,
@@ -139,10 +136,14 @@ public class WifiDevicePolicyChangeManager {
 
     private void handleWifiSelectionPolicyChange(@Nullable Integer newValue) {
         Log.i(TAG, "handleWifiSelectionPolicyChange: newValue=" + newValue);
-        mWifiSelectionPolicy =
+        int newPolicyValue =
                 newValue != null
                         ? newValue
                         : PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+        if (mWifiSelectionPolicy == newPolicyValue) {
+            return;
+        }
+        mWifiSelectionPolicy = newPolicyValue;
 
         for (DevicePolicyUpdateCallback cb : mCallbacks) {
             cb.onWifiSelectionPolicyUpdate(mWifiSelectionPolicy);
