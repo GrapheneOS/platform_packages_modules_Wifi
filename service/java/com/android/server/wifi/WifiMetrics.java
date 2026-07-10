@@ -1996,6 +1996,12 @@ public class WifiMetrics {
             Log.e(TAG, "get null Wifi chip stats for event: " + event);
             return;
         }
+        if (wifiChipStats.statsSource == WifiChipStats.STATS_SOURCE_LEGACY &&
+            event != WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_STA_CONNECTED &&
+            event != WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_BATTERY_DROP) {
+            Log.e(TAG, "Legacy power stats only support battery drop and STA connected events.");
+            return;
+        }
         synchronized (mLock) {
             long now = mClock.getElapsedSinceBootMillis();
             mPreviousPowerDataPerEvent.put(event, new WifiPowerStatsData(wifiChipStats, now));
@@ -2100,6 +2106,19 @@ public class WifiMetrics {
             }
         }
         return deltaRateInfoList;
+    }
+
+    @VisibleForTesting
+    public int convertWifiChipStatsDataSourceToProto(int statsSource) {
+        switch (statsSource) {
+            case WifiChipStats.STATS_SOURCE_LEGACY:
+                return WifiStatsLog.WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_LEGACY;
+            case WifiChipStats.STATS_SOURCE_NEW_POWER_STATS:
+                return WifiStatsLog
+                        .WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_NEW_POWER_STATS;
+            default:
+                return WifiStatsLog.WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_UNKNOWN;
+        }
     }
 
     /**
@@ -2232,7 +2251,9 @@ public class WifiMetrics {
                             chipPowerStateDelta.sleepTimeMsPerLevels,
                             0, // reporting_sequence, unused.
                             mWifiRole,
-                            event);
+                            event,
+                            convertWifiChipStatsDataSourceToProto(
+                                    currentWifiChipStats.statsSource));
             }
             // Remove the previous power data, and update the data if the event is battery drop.
             mPreviousPowerDataPerEvent.remove(previousCachedEvent);

@@ -359,7 +359,6 @@ public class RttServiceImplTest extends WifiBaseTest {
         when(mockContext.getContentResolver()).thenReturn(mock(ContentResolver.class));
         when(mFrameworkFacade.getSecureStringSetting(any(), eq(Settings.Secure.ANDROID_ID)))
                 .thenReturn(TEST_ANDROID_ID);
-        when(Flags.proximityRanging()).thenReturn(true);
 
         doAnswer(mBinderLinkToDeathCounter).when(mockIbinder).linkToDeath(any(), anyInt());
         doAnswer(mBinderUnlinkToDeathCounter).when(mockIbinder).unlinkToDeath(any(), anyInt());
@@ -369,7 +368,7 @@ public class RttServiceImplTest extends WifiBaseTest {
                 mWifiConfigManager, mSsidTranslator, mWifiNative, mActiveModeWarden,
                 mMockClientModeImplMonitor);
         mMockLooper.dispatchAll();
-        if (Environment.isSdkNewerThanB() && Flags.proximityRanging()) {
+        if (Environment.isSdkNewerThanB()) {
             verify(mActiveModeWarden).registerPrimaryClientModeManagerChangedCallback(
                     mPrimaryCmmChangedCallbackCaptor.capture());
         }
@@ -2869,23 +2868,8 @@ public class RttServiceImplTest extends WifiBaseTest {
         reset(mMockSupplicantRttController);
         mDut.mSupplicantWifiRttController = null; // Clear state for the next test case
 
-        // Scenario 2: Wi-Fi ENABLED - Flags.proximityRanging() is false
-        when(Flags.proximityRanging()).thenReturn(false);
-        when(mWifiNative.isSupplicantAidlServiceVersionAtLeast(5))
-                .thenReturn(true);
-
-        mDut.setWifiState(WifiManager.WIFI_STATE_ENABLED);
-        assertNull(mDut.mSupplicantWifiRttController);
-        verify(mWifiNative, never()).createSupplicantWifiRttController(anyString());
-
-        // Reset mocks
-        mDut.setWifiState(WifiManager.WIFI_STATE_DISABLED);
-        reset(mWifiNative, mMockSupplicantRttController);
-        mDut.mSupplicantWifiRttController = null;
-
         // Scenario 3: Wi-Fi ENABLED - mWifiNative.isSupplicantAidlServiceVersionAtLeast(5) is
         // false
-        when(Flags.proximityRanging()).thenReturn(true);
         when(mWifiNative.isSupplicantAidlServiceVersionAtLeast(5))
                 .thenReturn(false);
 

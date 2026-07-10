@@ -621,7 +621,7 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
     }
 
     private boolean isProximityRangingFeatureSupported() {
-        return Environment.isSdkNewerThanB() && Flags.proximityRanging();
+        return Environment.isSdkNewerThanB();
     }
 
     private boolean isSupplicantHalProximityRangingFeatureSupported() {

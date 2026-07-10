@@ -171,6 +171,23 @@ public class WifiSettingsConfigStoreTest extends WifiBaseTest {
     }
 
     @Test
+    public void testPutWithMismatchedTypeIsIgnored() {
+        initializeWifiSettingsConfigStore();
+        assertFalse(mWifiSettingsConfigStore.get(WIFI_VERBOSE_LOGGING_ENABLED));
+
+        // Put a String value for a Boolean key to simulate XML parsing type mismatch.
+        // We use raw types to bypass the compiler's type checking.
+        Key testKey = WIFI_VERBOSE_LOGGING_ENABLED;
+        mWifiSettingsConfigStore.put(testKey, "TypeMismatchString");
+        mLooper.dispatchAll();
+
+        // Verify that the value was NOT stored because of the type mismatch.
+        assertFalse(mWifiSettingsConfigStore.get(WIFI_VERBOSE_LOGGING_ENABLED));
+        // Verify that saveToStore was NOT called since the put operation returned early.
+        verify(mWifiConfigManager, times(0)).saveToStore();
+    }
+
+    @Test
     public void testSetterTriggerSaveToStore() {
         assumeTrue(Environment.isSdkNewerThanB());
         when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(true);

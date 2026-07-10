@@ -79,6 +79,7 @@ import androidx.test.filters.SmallTest;
 
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
+import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2;
 import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.wifi.resources.R;
 
@@ -147,6 +148,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
     @Mock Clock mMockClock;
     WifiScoreReport mWifiScoreReport;
     WifiScoreReport mWifiScoreReportWithMockHelper;
+    WifiScoreReport mWifiScoreReportWithMockHelper2;
     ExtendedWifiInfo mWifiInfo;
     ScoringParams mScoringParams;
     @Mock WifiNetworkAgent mNetworkAgent;
@@ -178,6 +180,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
     @Mock IpClientManager mMockIpClientManager;
     @Mock WifiUsabilityStatsEntry mMockWifiUsabilityStatsEntry;
     @Mock MlConnectedScorer mMockMlConnectedScorer;
+    @Mock MlConnectedScorer2 mMockMlConnectedScorer2;
     @Mock NetworkPreEvaluationManager mMockNetworkPreEvaluationManager;
     @Captor ArgumentCaptor<WifiManager.ScoreUpdateObserver> mExternalScoreUpdateObserverCbCaptor;
     @Captor ArgumentCaptor<IBinder.DeathRecipient> mDeathRecipientCaptor;
@@ -324,7 +327,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
                 mWifiGlobals, mActiveModeWarden, mWifiConnectivityManager, mWifiConfigManager,
                 new ConnectedScorerHelper(mScoringParams, mWifiGlobals, mWifiConnectivityManager,
                         mActiveModeWarden),
-                mMockMlConnectedScorer, mMockNetworkPreEvaluationManager);
+                mMockMlConnectedScorer, null, mMockNetworkPreEvaluationManager);
         mWifiScoreReport.onRoleChanged(mIsPrimary ? ActiveModeManager.ROLE_CLIENT_PRIMARY
                 : ActiveModeManager.ROLE_CLIENT_SECONDARY_LONG_LIVED);
         mWifiScoreReport.setNetworkAgent(mNetworkAgent);
@@ -341,11 +344,32 @@ public class WifiScoreReportTest extends WifiBaseTest {
             mAdaptiveConnectivityEnabledSettingObserver, TEST_IFACE_NAME,
             mExternalScoreUpdateObserverProxy, mWifiSettingsStore,
             mWifiGlobals, mActiveModeWarden, mWifiConnectivityManager, mWifiConfigManager,
-            mMockConnectedScorerHelper, mMockMlConnectedScorer, mMockNetworkPreEvaluationManager);
+            mMockConnectedScorerHelper, mMockMlConnectedScorer, null,
+            mMockNetworkPreEvaluationManager);
         mWifiScoreReportWithMockHelper.mVelocityBasedConnectedScorer = mMockVelocityScorer;
         mWifiScoreReportWithMockHelper.setNetworkAgent(mMockNetworkAgent);
         mWifiScoreReportWithMockHelper.setIpClientManager(mMockIpClientManager);
         mWifiScoreReportWithMockHelper.onRoleChanged(mIsPrimary
+                ? ActiveModeManager.ROLE_CLIENT_PRIMARY
+                : ActiveModeManager.ROLE_CLIENT_SECONDARY_LONG_LIVED);
+
+        /* This mWifiScoreReportWithMockHelper2 is used for the tests whose MlConnectedScorer2
+         * is enabled.
+         */
+        mWifiScoreReportWithMockHelper2 = new WifiScoreReport(mScoringParams, mMockClock,
+            mWifiMetrics,
+            mWifiInfo,
+            mWifiNative, mWifiBlocklistMonitor, mWifiThreadRunner, mWifiScoreCard,
+            mDeviceConfigFacade, mContext,
+            mAdaptiveConnectivityEnabledSettingObserver, TEST_IFACE_NAME,
+            mExternalScoreUpdateObserverProxy, mWifiSettingsStore,
+            mWifiGlobals, mActiveModeWarden, mWifiConnectivityManager, mWifiConfigManager,
+            mMockConnectedScorerHelper, mMockMlConnectedScorer, mMockMlConnectedScorer2,
+            mMockNetworkPreEvaluationManager);
+        mWifiScoreReportWithMockHelper2.mVelocityBasedConnectedScorer = mMockVelocityScorer;
+        mWifiScoreReportWithMockHelper2.setNetworkAgent(mMockNetworkAgent);
+        mWifiScoreReportWithMockHelper2.setIpClientManager(mMockIpClientManager);
+        mWifiScoreReportWithMockHelper2.onRoleChanged(mIsPrimary
                 ? ActiveModeManager.ROLE_CLIENT_PRIMARY
                 : ActiveModeManager.ROLE_CLIENT_SECONDARY_LONG_LIVED);
 
@@ -446,7 +470,6 @@ public class WifiScoreReportTest extends WifiBaseTest {
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(not(eq(-1)));
         // called again after calculateAndReportScore()
         verifySentAnyNetworkScore(times(2));
-        verify(mWifiMetrics).incrementWifiScoreCount(eq(TEST_IFACE_NAME), anyInt());
         Map<String, ConnectedScoreResult> map = mWifiScoreReport.getConnectedScoreResultsMap();
         assertEquals(1, map.size());
         assertTrue(map.containsKey(VelocityBasedConnectedScorer.TAG));
@@ -787,6 +810,46 @@ public class WifiScoreReportTest extends WifiBaseTest {
     }
 
     @Test
+    public void calculateAndReportScore_withMlConnectedScorer2_twoScoreResults()
+            throws Exception {
+        assumeTrue(mIsPrimary);
+        mWifiInfo.setRssi(TEST_RSSI);
+        when(mWifiGlobals.getPollRssiIntervalMillis()).thenReturn((int) POLLING_INTERVAL_MS);
+        when(mWifiGlobals.getInternalScorerType()).thenReturn(SCORER_TYPE_ML);
+        ConnectedScoreResult scoreResult1 = ConnectedScoreResult.builder()
+                .setScore(TEST_SCORE)
+                .setAdjustedScore(ADJUSTED_SCORE)
+                .setIsWifiUsable(true)
+                .setShouldTriggerScan(false)
+                .setShouldBlockBssid(true)
+                .setScorerName(MlConnectedScorer.TAG)
+                .build();
+        when(mMockMlConnectedScorer.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
+                .thenReturn(scoreResult1);
+        ConnectedScoreResult scoreResult2 = ConnectedScoreResult.builder()
+                .setScore(TEST_SCORE)
+                .setAdjustedScore(ADJUSTED_SCORE)
+                .setIsWifiUsable(true)
+                .setShouldTriggerScan(false)
+                .setShouldBlockBssid(true)
+                .setScorerName(MlConnectedScorer2.TAG)
+                .build();
+        when(mMockMlConnectedScorer2.generateScoreResult(any(), any(), anyLong(), anyBoolean()))
+                .thenReturn(scoreResult2);
+
+        mWifiScoreReportWithMockHelper2.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
+
+        Map<String, ConnectedScoreResult> scoreResultsMap =
+                mWifiScoreReportWithMockHelper2.getConnectedScoreResultsMap();
+        assertEquals(2, scoreResultsMap.size());
+        assertTrue(scoreResultsMap.containsKey(MlConnectedScorer.TAG));
+        assertTrue(scoreResultsMap.containsKey(MlConnectedScorer2.TAG));
+        assertTrue(scoreResultsMap.get(MlConnectedScorer.TAG).isUsed());
+        assertFalse(scoreResultsMap.get(MlConnectedScorer2.TAG).isUsed());
+    }
+
+
+    @Test
     public void mbbNetworkForceKeepUp() throws Exception {
         reset(mNetworkAgent);
 
@@ -954,7 +1017,6 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReport.enableVerboseLogging(true);
         mWifiScoreReport.setNetworkAgent(null);
         mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
-        verify(mWifiMetrics).incrementWifiScoreCount(eq(TEST_IFACE_NAME), anyInt());
     }
 
     /**
@@ -1275,9 +1337,10 @@ public class WifiScoreReportTest extends WifiBaseTest {
      */
     @Test
     public void reset_scorersAreReset() throws Exception {
-        mWifiScoreReportWithMockHelper.reset();
+        mWifiScoreReportWithMockHelper2.reset();
 
         verify(mMockMlConnectedScorer).reset();
+        verify(mMockMlConnectedScorer2).reset();
         verify(mMockVelocityScorer).reset();
     }
 
@@ -1688,10 +1751,9 @@ public class WifiScoreReportTest extends WifiBaseTest {
         List<String> printedLines = printCaptor.getAllValues();
         boolean foundNotifyStatusUpdateLog = false;
         for (String line : printedLines) {
-            if (line.contains("false") && line.contains("NA")
+            if (line.contains("false")
                     && line.contains(String.valueOf(TEST_SCORE))
-                    && line.contains(String.valueOf(TEST_INTERNAL_ADJUSTED_SCORE))
-                    && line.contains("Velocity")) {
+                    && line.contains(WifiScoreReport.EXTERNAL_SCORER_NAME)) {
                 foundNotifyStatusUpdateLog = true;
                 break;
             }

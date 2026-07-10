@@ -21,13 +21,20 @@ import static com.android.server.wifi.ml_connected_scorer.Constants.POLLING_INTE
 import static com.android.server.wifi.ml_connected_scorer.Flags.SCORE_LOW_RSSI_THR_DBM;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assume.assumeTrue;
+import static org.junit.Assume.assumeFalse;
 import static org.mockito.Mockito.when;
 
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiUsabilityStatsEntry;
 
 import androidx.test.filters.SmallTest;
+
+import com.android.server.wifi.ScoringParams;
+import com.android.server.wifi.WifiVoipDetector;
+import com.android.modules.utils.build.SdkLevel;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -51,6 +58,8 @@ public final class MlConnectedScorerHelperTest {
     @Mock WifiUsabilityStatsEntry mMockStatsEntry1;
     @Mock WifiUsabilityStatsEntry mMockStatsEntry2;
     @Mock WifiInfo mMockWifiInfo;
+    @Mock ScoringParams mMockScoringParams;
+    @Mock WifiVoipDetector mMockWifiVoipDetector;
 
     @Before
     public void setUp() {
@@ -121,5 +130,79 @@ public final class MlConnectedScorerHelperTest {
     public void isLinkQualityBad_lowRssi_returnTrue2() {
         assertTrue(mHelper.isLinkQualityBad(TEST_TOTAL_TX_BAD_DIFF, TEST_TOTAL_TX_SUCCESS_DIFF,
                 SCORE_LOW_RSSI_THR_DBM - 1));
+    }
+
+    @Test
+    public void adjustScore_returnsZeroWhenRssiIsExtremelyLow() {
+        int frequency = 5000;
+        int exitRssi = -70;
+        when(mMockScoringParams.getExitRssi(frequency)).thenReturn(exitRssi);
+
+        // Condition: rssi < exitRssi - 3
+        int rssi = exitRssi - 4;
+        int initialScore = 50;
+
+        int adjustedScore = mHelper.adjustScore(
+                initialScore, true, rssi, frequency, mMockScoringParams);
+
+        // Expecting 0 since it should force a low score for outliers
+        assertEquals(0, adjustedScore);
+    }
+
+    @Test
+    public void adjustScore_returnsMaxScoreWhenNotSameBssidAndFreq() {
+        int frequency = 5000;
+        int exitRssi = -70;
+        when(mMockScoringParams.getExitRssi(frequency)).thenReturn(exitRssi);
+
+        // Ensure RSSI is high enough to bypass the first condition
+        int rssi = exitRssi - 3;
+        int initialScore = 50;
+
+        int adjustedScore = mHelper.adjustScore(
+                initialScore, false, rssi, frequency, mMockScoringParams);
+
+        // Expecting MAX_SCORE since isSameBssidAndFreq is false
+        assertEquals((int) Constants.MAX_SCORE, adjustedScore);
+    }
+
+    @Test
+    public void adjustScore_returnsOriginalScoreWhenConditionsMet() {
+        int frequency = 5000;
+        int exitRssi = -70;
+        when(mMockScoringParams.getExitRssi(frequency)).thenReturn(exitRssi);
+
+        // Ensure RSSI is high enough to bypass the first condition
+        int rssi = exitRssi;
+        int initialScore = 50;
+
+        int adjustedScore = mHelper.adjustScore(
+                initialScore, true, rssi, frequency, mMockScoringParams);
+
+        // Expecting the original score to be returned
+        assertEquals(initialScore, adjustedScore);
+    }
+
+    @Test
+    public void isWifiVoipOn_atLeastV_returnTrue() {
+        assumeTrue(SdkLevel.isAtLeastV());
+        when(mMockWifiVoipDetector.isWifiVoipOn()).thenReturn(true);
+        assertTrue(mHelper.isWifiVoipOn(mMockWifiVoipDetector));
+    }
+
+    @Test
+    public void isWifiVoipOn_atLeastV_returnFalse() {
+        assumeTrue(SdkLevel.isAtLeastV());
+        when(mMockWifiVoipDetector.isWifiVoipOn()).thenReturn(false);
+        assertFalse(mHelper.isWifiVoipOn(mMockWifiVoipDetector));
+    }
+
+    @Test
+    public void isWifiVoipOn_notAtLeastV_returnFalse() {
+        assumeFalse(SdkLevel.isAtLeastV());
+        when(mMockWifiVoipDetector.isWifiVoipOn()).thenReturn(true);
+        assertFalse(mHelper.isWifiVoipOn(mMockWifiVoipDetector));
+        when(mMockWifiVoipDetector.isWifiVoipOn()).thenReturn(false);
+        assertFalse(mHelper.isWifiVoipOn(mMockWifiVoipDetector));
     }
 }

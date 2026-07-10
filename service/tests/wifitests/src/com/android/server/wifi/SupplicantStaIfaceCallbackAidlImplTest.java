@@ -25,6 +25,7 @@ import android.hardware.wifi.supplicant.ProximityRangingProtocolInfo;
 import android.hardware.wifi.supplicant.DeviceIdentityKey;
 import android.hardware.wifi.supplicant.RttBw;
 import android.net.MacAddress;
+import android.net.wifi.ScanResult;
 import android.net.wifi.WifiSsid;
 import android.os.Handler;
 import android.os.test.TestLooper;
@@ -148,10 +149,14 @@ public class SupplicantStaIfaceCallbackAidlImplTest extends WifiBaseTest {
         assertTrue(result.proximityRangingProtocolInfo.isEdcaBasedRangingSupported);
         assertFalse(result.proximityRangingProtocolInfo.isNtbNonSecureLtfRangingSupported);
         assertTrue(result.proximityRangingProtocolInfo.isNtbSecureLtfRangingSupported);
-        assertEquals(RttBw.BW_80MHZ,
+        assertEquals(ScanResult.CHANNEL_WIDTH_80MHZ,
                 result.proximityRangingProtocolInfo.maxSupportedPacketBandwidthEdcaBased);
-        assertEquals(RttBw.BW_160MHZ,
+        assertEquals(ScanResult.PREAMBLE_LEGACY,
+                result.proximityRangingProtocolInfo.maxSupportedPreambleEdcaBased);
+        assertEquals(ScanResult.CHANNEL_WIDTH_160MHZ,
                 result.proximityRangingProtocolInfo.maxSupportedPacketBandwidthNtb);
+        assertEquals(ScanResult.PREAMBLE_HT,
+                result.proximityRangingProtocolInfo.maxSupportedPreambleNtb);
         assertTrue(result.proximityRangingProtocolInfo.is6GHzSupported);
     }
 
@@ -196,6 +201,14 @@ public class SupplicantStaIfaceCallbackAidlImplTest extends WifiBaseTest {
         assertEquals(TEST_DEVICE_NAME, result.proximityRangingProtocolInfo.deviceName);
         assertTrue(result.proximityRangingProtocolInfo.isEdcaBasedRangingSupported);
         assertFalse(result.proximityRangingProtocolInfo.isNtbNonSecureLtfRangingSupported);
+        assertEquals(ScanResult.CHANNEL_WIDTH_20MHZ,
+                result.proximityRangingProtocolInfo.maxSupportedPacketBandwidthEdcaBased);
+        assertEquals(ScanResult.PREAMBLE_LEGACY,
+                result.proximityRangingProtocolInfo.maxSupportedPreambleEdcaBased);
+        assertEquals(ScanResult.CHANNEL_WIDTH_20MHZ,
+                result.proximityRangingProtocolInfo.maxSupportedPacketBandwidthNtb);
+        assertEquals(ScanResult.PREAMBLE_LEGACY,
+                result.proximityRangingProtocolInfo.maxSupportedPreambleNtb);
         assertNotNull(result.deviceIdentityKey);
     }
 

@@ -67,6 +67,7 @@ import com.android.server.wifi.hotspot2.PasspointManager;
 import com.android.server.wifi.hotspot2.PasspointNetworkNominateHelper;
 import com.android.server.wifi.hotspot2.PasspointObjectFactory;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
+import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorerHelper;
 import com.android.server.wifi.ml_connected_scorer.RandomForestModule;
 import com.android.server.wifi.ml_connected_scorer.WifiUsabilityClassifierFactory;
@@ -959,6 +960,11 @@ public class WifiInjector {
         supplicantStateTracker.enableVerboseLogging(verboseLoggingEnabled);
         MlConnectedScorer mlConnectedScorer = new MlConnectedScorer(mWifiUsabilityClassifierFactory,
                 new MlConnectedScorerHelper(), mFeatureFlags);
+        MlConnectedScorer2 mlConnectedScorer2 = null;
+        if (mFeatureFlags.newMlScorer()) {
+            mlConnectedScorer2 = new MlConnectedScorer2(mWifiUsabilityClassifierFactory,
+                    new MlConnectedScorerHelper(), mScoringParams, mWifiVoipDetector, mWifiGlobals);
+        }
         return new ClientModeImpl(mContext, mWifiMetrics, mClock,
                 mWifiScoreCard, mWifiStateTracker, mWifiPermissionsUtil, mWifiConfigManager,
                 mPasspointManager, mWifiMonitor, mWifiDiagnostics,
@@ -983,7 +989,8 @@ public class WifiInjector {
                         mDeviceConfigFacade, mContext, mAdaptiveConnectivityEnabledSettingObserver,
                         ifaceName, mExternalScoreUpdateObserverProxy, mSettingsStore, mWifiGlobals,
                         mActiveModeWarden, mWifiConnectivityManager, mWifiConfigManager,
-                        mConnectedScorerHelper, mlConnectedScorer, mNetworkPreEvaluationManager),
+                        mConnectedScorerHelper, mlConnectedScorer, mlConnectedScorer2,
+                        mNetworkPreEvaluationManager),
                 mWifiP2pConnection, mWifiGlobals, ifaceName, clientModeManager,
                 mCmiMonitor, mBroadcastQueue, mWifiNetworkSelector, makeTelephonyManager(),
                 this, mSettingsConfigStore, verboseLoggingEnabled, mWifiNotificationManager,

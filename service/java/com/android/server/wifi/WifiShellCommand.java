@@ -98,6 +98,13 @@ import android.net.wifi.rtt.ProximityDetectionConfig;
 import android.net.wifi.rtt.RangingRequest;
 import android.net.wifi.rtt.RangingResult;
 import android.net.wifi.rtt.ResponderConfig;
+import android.net.wifi.usd.DiscoveryResult;
+import android.net.wifi.usd.PublishSession;
+import android.net.wifi.usd.PublishSessionCallback;
+import android.net.wifi.usd.SubscribeSession;
+import android.net.wifi.usd.SubscribeSessionCallback;
+import android.net.wifi.usd.UsdManager;
+import java.util.concurrent.ConcurrentHashMap;
 import android.net.wifi.rtt.WifiRttManager;
 import android.net.wifi.rtt.PasnConfig;
 import android.net.wifi.rtt.SecureRangingConfig;
@@ -248,6 +255,9 @@ public class WifiShellCommand extends BasicShellCommandHandler {
             "get-pd-mac-address",
             "pd-range-request",
             "pd-range-cancel",
+            "usd-publish",
+            "usd-subscribe",
+            "usd-cancel",
     };
 
     private static final Map<String, Pair<NetworkRequest, ConnectivityManager.NetworkCallback>>
@@ -317,6 +327,106 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     }
                 };
     }
+
+
+    @RequiresApi(36)
+    private static class UsdPublishCallbackImpl extends PublishSessionCallback {
+        private final int mCmdId;
+        private final CountDownLatch mLatch;
+        private final int[] mAllocatedSessionId;
+        private PublishSession mSession;
+
+        UsdPublishCallbackImpl(int cmdId, CountDownLatch latch, int[] allocatedSessionId) {
+            mCmdId = cmdId;
+            mLatch = latch;
+            mAllocatedSessionId = allocatedSessionId;
+        }
+
+        @Override
+        public void onPublishStarted(@NonNull PublishSession session) {
+            mSession = session;
+            Log.i(TAG, "USD publish started: cmdId=" + mCmdId +
+                    ", sessionId=" + session.getSessionId());
+            sUsdPublishSessions.put(session.getSessionId(), session);
+            if (mAllocatedSessionId != null) {
+                mAllocatedSessionId[0] = session.getSessionId();
+            }
+            if (mLatch != null) {
+                mLatch.countDown();
+            }
+        }
+
+        @Override
+        public void onPublishFailed(int reason) {
+            Log.e(TAG, "USD publish failed: cmdId=" + mCmdId + ", reason=" + reason);
+            if (mLatch != null) {
+                mLatch.countDown();
+            }
+        }
+
+        @Override
+        public void onPublishReplied(@NonNull DiscoveryResult discoveryResult) {
+            Log.i(TAG, "USD publish replied: " + discoveryResult);
+        }
+
+        @Override
+        public void onSessionTerminated(int reason) {
+            Log.i(TAG, "USD publish session terminated: reason=" + reason);
+            if (mSession != null) {
+                sUsdPublishSessions.remove(mSession.getSessionId());
+            }
+        }
+    }
+
+    @RequiresApi(36)
+    private static class UsdSubscribeCallbackImpl extends SubscribeSessionCallback {
+        private final int mCmdId;
+        private final CountDownLatch mLatch;
+        private final int[] mAllocatedSessionId;
+        private SubscribeSession mSession;
+
+        UsdSubscribeCallbackImpl(int cmdId, CountDownLatch latch, int[] allocatedSessionId) {
+            mCmdId = cmdId;
+            mLatch = latch;
+            mAllocatedSessionId = allocatedSessionId;
+        }
+
+        @Override
+        public void onSubscribeStarted(@NonNull SubscribeSession session) {
+            mSession = session;
+            Log.i(TAG, "USD subscribe started: cmdId=" + mCmdId +
+                    ", sessionId=" + session.getSessionId());
+            sUsdSubscribeSessions.put(session.getSessionId(), session);
+            if (mAllocatedSessionId != null) {
+                mAllocatedSessionId[0] = session.getSessionId();
+            }
+            if (mLatch != null) {
+                mLatch.countDown();
+            }
+        }
+
+        @Override
+        public void onSubscribeFailed(int reason) {
+            Log.e(TAG, "USD subscribe failed: cmdId=" + mCmdId + ", reason=" + reason);
+            if (mLatch != null) {
+                mLatch.countDown();
+            }
+        }
+
+        @Override
+        public void onServiceDiscovered(@NonNull DiscoveryResult discoveryResult) {
+            Log.i(TAG, "USD service discovered: " + discoveryResult);
+        }
+
+        @Override
+        public void onSessionTerminated(int reason) {
+            Log.i(TAG, "USD subscribe session terminated: reason=" + reason);
+            if (mSession != null) {
+                sUsdSubscribeSessions.remove(mSession.getSessionId());
+            }
+        }
+    }
+
     private final ActiveModeWarden mActiveModeWarden;
     private final WifiGlobals mWifiGlobals;
     private final WifiLockManager mWifiLockManager;
@@ -358,6 +468,10 @@ public class WifiShellCommand extends BasicShellCommandHandler {
     private static WifiAwareSession sWifiAwareSession;
     private static PeerHandle sPeerHandle;
     private static DiscoverySession sDiscoverySession;
+    private static final Map<Integer, PublishSession> sUsdPublishSessions =
+            new ConcurrentHashMap<>();
+    private static final Map<Integer, SubscribeSession> sUsdSubscribeSessions =
+            new ConcurrentHashMap<>();
 
     private class SoftApCallbackProxy extends ISoftApCallback.Stub {
         private final PrintWriter mPrintWriter;
@@ -3646,7 +3760,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                                 try {
                                     devIk = libcore.util.HexEncoding.decode(getNextArgRequired());
                                 } catch (IllegalArgumentException e) {
-                                    pw.println("Invalid hex string for devik.");
+                                    pw.println("Invalid hex string for DevIK.");
                                     return -1;
                                 }
                             }
@@ -3678,7 +3792,7 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     if (devIk != null) {
                         if (password == null && pmk == null) {
                             pw.println("Error: Either password or pmk must be "
-                                    + "provided when devik is specified.");
+                                    + "provided when DevIK is specified.");
                             return -1;
                         }
                         pasnConfigBuilder = new PasnConfig.Builder(PasnConfig.AKM_SAE,
@@ -3737,6 +3851,304 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     }
                     rttManager.stopContinuousRanging(null);
                     pw.println("Stopped continuous ranging request.");
+                    return 0;
+                }
+                case "usd-publish": {
+                    if (!SdkLevel.isAtLeastB()) {
+                        pw.println("This command requires API level 36+ (Android B).");
+                        return -1;
+                    }
+                    String usdServiceName = null;
+                    int usdTtlSeconds = 3000;
+                    int usdServiceProtoType = 0; // Generic
+                    byte[] usdSsi = null;
+                    int[] usdFrequencies = null;
+                    boolean usdRangingEnabled = false;
+                    byte[] usdSelfDevIk = null;
+                    java.util.List<byte[]> usdPeerDevIks = null;
+
+                    String usdOption = getNextOption();
+                    while (usdOption != null) {
+                        switch (usdOption) {
+                            case "-s" -> usdServiceName = getNextArgRequired();
+                            case "-t" -> usdTtlSeconds = Integer.parseInt(getNextArgRequired());
+                            case "-p" -> usdServiceProtoType =
+                                    Integer.parseInt(getNextArgRequired());
+                            case "-i" -> usdSsi =
+                            getNextArgRequired().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                            case "-f" -> {
+                                String[] freqStrings = getNextArgRequired().split(",");
+                                usdFrequencies = new int[freqStrings.length];
+                                for (int i = 0; i < freqStrings.length; i++) {
+                                    usdFrequencies[i] = Integer.parseInt(freqStrings[i]);
+                                }
+                            }
+                            case "-r" -> usdRangingEnabled = true;
+                            case "-k" -> {
+                                try {
+                                    usdSelfDevIk =
+                                        libcore.util.HexEncoding.decode(getNextArgRequired());
+                                } catch (IllegalArgumentException e) {
+                                    pw.println("Invalid hex string for self DevIK.");
+                                    return -1;
+                                }
+                            }
+                            case "-K" -> {
+                                try {
+                                    String[] hexKeys = getNextArgRequired().split(",");
+                                    java.util.List<byte[]> keysList = new java.util.ArrayList<>();
+                                    for (String hexKey : hexKeys) {
+                                        keysList.add(libcore.util.HexEncoding.decode(hexKey));
+                                    }
+                                    usdPeerDevIks = keysList;
+                                } catch (IllegalArgumentException e) {
+                                    pw.println("Invalid hex string in peer DevIKs list.");
+                                    return -1;
+                                }
+                            }
+                            default -> pw.println("Ignoring unknown option " + usdOption);
+                        }
+                        usdOption = getNextOption();
+                    }
+
+                    if (usdServiceName == null) {
+                        pw.println("Error: Service name is required. Use -s <service_name>");
+                        return -1;
+                    }
+
+                    android.net.wifi.usd.PublishConfig.Builder builder =
+                        new android.net.wifi.usd.PublishConfig.Builder(usdServiceName)
+                            .setTtlSeconds(usdTtlSeconds)
+                            .setServiceProtoType(usdServiceProtoType);
+                    if (usdSsi != null) {
+                        builder.setServiceSpecificInfo(usdSsi);
+                    }
+                    if (usdFrequencies != null) {
+                        builder.setOperatingFrequenciesMhz(usdFrequencies);
+                    }
+                    if (usdRangingEnabled) {
+                        if (!SdkLevel.isAtLeastC()) {
+                            pw.println("Proximity ranging requires API level 37+");
+                            return -1;
+                        }
+                        builder.setProximityRangingEnabled(true);
+                        builder.setPublishType(
+                                android.net.wifi.usd.PublishConfig.PUBLISH_TYPE_SOLICITED);
+                    }
+                    if (usdSelfDevIk != null) {
+                        if (!SdkLevel.isAtLeastC()) {
+                            pw.println("Proximity ranging DevIK requires API level 37+");
+                            return -1;
+                        }
+                        builder.setSelfDeviceIdentityKey(usdSelfDevIk);
+                    }
+                    if (usdPeerDevIks != null) {
+                        if (!SdkLevel.isAtLeastC()) {
+                            pw.println("Proximity ranging peer DevIKs require API level 37+");
+                            return -1;
+                        }
+                        builder.setPeerDeviceIdentityKeys(usdPeerDevIks);
+                    }
+
+                    UsdManager usdManager = mContext.getSystemService(UsdManager.class);
+                    if (usdManager == null) {
+                        pw.println("Failed to get UsdManager");
+                        return -1;
+                    }
+                    int cmdId = new java.util.Random().nextInt(10000);
+                    CountDownLatch latch = new CountDownLatch(1);
+                    int[] allocatedSessionId = new int[]{-1};
+                    try {
+                        usdManager.publish(builder.build(), mContext.getMainExecutor(),
+                                new UsdPublishCallbackImpl(cmdId, latch, allocatedSessionId));
+                        if (latch.await(5, TimeUnit.SECONDS)) {
+                            if (allocatedSessionId[0] != -1) {
+                                pw.println("SessionId: " + allocatedSessionId[0]);
+                                return 0;
+                            } else {
+                                pw.println("Failed to start publish (check logcat)");
+                                return -1;
+                            }
+                        } else {
+                            pw.println("Timeout waiting for publish to start");
+                            return -1;
+                        }
+                    } catch (Exception e) {
+                        pw.println("Failed to publish: " + e);
+                        return -1;
+                    }
+                }
+                case "usd-subscribe": {
+                    if (!SdkLevel.isAtLeastB()) {
+                        pw.println("This command requires API level 36+ (Android B).");
+                        return -1;
+                    }
+                    String usdServiceName = null;
+                    int usdTtlSeconds = 3000;
+                    int usdServiceProtoType = 0; // Generic
+                    byte[] usdSsi = null;
+                    int[] usdFrequencies = null;
+                    boolean usdRangingEnabled = false;
+                    byte[] usdSelfDevIk = null;
+                    java.util.List<byte[]> usdPeerDevIks = null;
+
+                    String usdOption = getNextOption();
+                    while (usdOption != null) {
+                        switch (usdOption) {
+                            case "-s" -> usdServiceName = getNextArgRequired();
+                            case "-t" -> usdTtlSeconds = Integer.parseInt(getNextArgRequired());
+                            case "-p" -> usdServiceProtoType =
+                                Integer.parseInt(getNextArgRequired());
+                            case "-i" -> usdSsi =
+                            getNextArgRequired().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                            case "-f" -> {
+                                String[] freqStrings = getNextArgRequired().split(",");
+                                usdFrequencies = new int[freqStrings.length];
+                                for (int i = 0; i < freqStrings.length; i++) {
+                                    usdFrequencies[i] = Integer.parseInt(freqStrings[i]);
+                                }
+                            }
+                            case "-r" -> usdRangingEnabled = true;
+                            case "-k" -> {
+                                try {
+                                    usdSelfDevIk =
+                                        libcore.util.HexEncoding.decode(getNextArgRequired());
+                                } catch (IllegalArgumentException e) {
+                                    pw.println("Invalid hex string for self DevIK.");
+                                    return -1;
+                                }
+                            }
+                            case "-K" -> {
+                                try {
+                                    String[] hexKeys = getNextArgRequired().split(",");
+                                    java.util.List<byte[]> keysList = new java.util.ArrayList<>();
+                                    for (String hexKey : hexKeys) {
+                                        keysList.add(libcore.util.HexEncoding.decode(hexKey));
+                                    }
+                                    usdPeerDevIks = keysList;
+                                } catch (IllegalArgumentException e) {
+                                    pw.println("Invalid hex string in peer DevIKs list.");
+                                    return -1;
+                                }
+                            }
+                            default -> pw.println("Ignoring unknown option " + usdOption);
+                        }
+                        usdOption = getNextOption();
+                    }
+
+                    if (usdServiceName == null) {
+                        pw.println("Error: Service name is required. Use -s <service_name>");
+                        return -1;
+                    }
+
+                    android.net.wifi.usd.SubscribeConfig.Builder builder =
+                        new android.net.wifi.usd.SubscribeConfig.Builder(usdServiceName)
+                            .setTtlSeconds(usdTtlSeconds)
+                            .setServiceProtoType(usdServiceProtoType);
+                    if (usdSsi != null) {
+                        builder.setServiceSpecificInfo(usdSsi);
+                    }
+                    if (usdFrequencies != null) {
+                        builder.setOperatingFrequenciesMhz(usdFrequencies);
+                    }
+                    if (usdRangingEnabled) {
+                        if (!SdkLevel.isAtLeastC()) {
+                            pw.println("Proximity ranging requires API level 37+");
+                            return -1;
+                        }
+                        builder.setProximityRangingEnabled(true);
+                    }
+                    if (usdSelfDevIk != null) {
+                        if (!SdkLevel.isAtLeastC()) {
+                            pw.println("Proximity ranging DevIK requires API level 37+");
+                            return -1;
+                        }
+                        builder.setSelfDeviceIdentityKey(usdSelfDevIk);
+                    }
+                    if (usdPeerDevIks != null) {
+                        if (!SdkLevel.isAtLeastC()) {
+                            pw.println("Proximity ranging peer DevIKs require API level 37+");
+                            return -1;
+                        }
+                        builder.setPeerDeviceIdentityKeys(usdPeerDevIks);
+                    }
+
+                    UsdManager usdManager = mContext.getSystemService(UsdManager.class);
+                    if (usdManager == null) {
+                        pw.println("Failed to get UsdManager");
+                        return -1;
+                    }
+                    int cmdId = new java.util.Random().nextInt(10000);
+                    CountDownLatch latch = new CountDownLatch(1);
+                    int[] allocatedSessionId = new int[]{-1};
+                    try {
+                        usdManager.subscribe(builder.build(), mContext.getMainExecutor(),
+                                new UsdSubscribeCallbackImpl(cmdId, latch, allocatedSessionId));
+                        if (latch.await(5, TimeUnit.SECONDS)) {
+                            if (allocatedSessionId[0] != -1) {
+                                pw.println("SessionId: " + allocatedSessionId[0]);
+                                return 0;
+                            } else {
+                                pw.println("Failed to start subscribe (check logcat)");
+                                return -1;
+                            }
+                        } else {
+                            pw.println("Timeout waiting for subscribe to start");
+                            return -1;
+                        }
+                    } catch (Exception e) {
+                        pw.println("Failed to subscribe: " + e);
+                        return -1;
+                    }
+                }
+                case "usd-cancel": {
+                    if (!SdkLevel.isAtLeastB()) {
+                        pw.println("This command requires API level 36+ (Android B).");
+                        return -1;
+                    }
+                    Integer usdPublishSessionId = null;
+                    Integer usdSubscribeSessionId = null;
+
+                    String usdOption = getNextOption();
+                    while (usdOption != null) {
+                        switch (usdOption) {
+                            case "-p" -> usdPublishSessionId =
+                                Integer.parseInt(getNextArgRequired());
+                            case "-s" -> usdSubscribeSessionId =
+                                Integer.parseInt(getNextArgRequired());
+                            default -> pw.println("Ignoring unknown option " + usdOption);
+                        }
+                        usdOption = getNextOption();
+                    }
+
+                    if (usdPublishSessionId == null && usdSubscribeSessionId == null) {
+                        pw.println("Error: Specify either -p <sessionId> (to cancel publish) or"
+                                    + "-s <sessionId> (to cancel subscribe)");
+                        return -1;
+                    }
+
+                    if (usdPublishSessionId != null) {
+                        PublishSession session = sUsdPublishSessions.get(usdPublishSessionId);
+                        if (session != null) {
+                            session.cancel();
+                            sUsdPublishSessions.remove(usdPublishSessionId);
+                            pw.println("Cancelled USD publish session: " + usdPublishSessionId);
+                        } else {
+                            pw.println("No active USD publish session found with ID: "
+                                           + usdPublishSessionId);
+                        }
+                    }
+                    if (usdSubscribeSessionId != null) {
+                        SubscribeSession session = sUsdSubscribeSessions.get(usdSubscribeSessionId);
+                        if (session != null) {
+                            session.cancel();
+                            sUsdSubscribeSessions.remove(usdSubscribeSessionId);
+                            pw.println("Cancelled USD subscribe session: " + usdSubscribeSessionId);
+                        } else {
+                            pw.println("No active USD subscribe session found with ID: "
+                                           + usdSubscribeSessionId);
+                        }
+                    }
                     return 0;
                 }
                 default:
