@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -231,12 +232,14 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
 
         mDut.onPairingConfirmReceived(peerId, true, "alias", 0);
         verify(mMockAutoPairingManager).onPairingConfirmReceived(peerId, true);
+        verify(mMockCallback).onPairingSetupConfirmed(peerId, true, "alias");
+
+        mDut.onPairingConfirmReceived(peerId, true, "alias", 1);
+        verify(mMockAutoPairingManager, times(2)).onPairingConfirmReceived(peerId, true);
+        verify(mMockCallback).onPairingVerificationConfirmed(peerId, true, "alias");
 
         // Verify that the session callbacks are never called.
         verify(mMockCallback, never()).onPairingSetupRequestReceived(anyInt(), anyInt());
-        verify(mMockCallback, never()).onPairingSetupConfirmed(anyInt(), anyBoolean(), any());
-        verify(mMockCallback, never()).onPairingVerificationConfirmed(anyInt(), anyBoolean(),
-                any());
         verify(mMockCallback, never()).onBootstrappingVerificationConfirmed(anyInt(), anyBoolean(),
                 anyInt(), any());
     }
@@ -257,9 +260,11 @@ public class WifiAwareDiscoverySessionStateTest extends WifiBaseTest {
                 null);
         verify(mMockAutoPairingManager, times(2)).onPairingConfirmReceived(peerId, false);
 
+        // Verify that the session callbacks are called.
+        verify(mMockCallback, times(2)).onPairingSetupConfirmed(eq(peerId), eq(false), isNull());
+
         // Verify that the session callbacks are never called.
         verify(mMockCallback, never()).onPairingSetupRequestReceived(anyInt(), anyInt());
-        verify(mMockCallback, never()).onPairingSetupConfirmed(anyInt(), anyBoolean(), any());
         verify(mMockCallback, never()).onPairingVerificationConfirmed(anyInt(), anyBoolean(),
                 any());
         verify(mMockCallback, never()).onBootstrappingVerificationConfirmed(anyInt(), anyBoolean(),

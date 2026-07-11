@@ -21,6 +21,7 @@ package android.system.wifi.mainline_supplicant;
  */
 @Backing(type="int")
 enum NanBandIndex {
+    NAN_BAND_UNKNOWN = -1,
     NAN_BAND_24GHZ = 0,
     NAN_BAND_5GHZ,
     /**

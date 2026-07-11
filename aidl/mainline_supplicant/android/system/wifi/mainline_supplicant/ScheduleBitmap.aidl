@@ -16,6 +16,8 @@
 
 package android.system.wifi.mainline_supplicant;
 
+import android.system.wifi.mainline_supplicant.NanBandIndex;
+
 /**
  * Interface used to represent Wifi Aware NDL schedule
  * See Wi-Fi Aware Specification 4.0 section 5.1
@@ -43,9 +45,8 @@ parcelable ScheduleBitmap {
 
     /**
      * The band of the potential schedule.
-     * @see NanBandIndex
      */
-    int band;
+    NanBandIndex band;
 
     /**
      * The preference of the potential schedule. 3 is the highest, and 0 is the lowest
