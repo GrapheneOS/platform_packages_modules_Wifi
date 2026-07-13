@@ -617,14 +617,15 @@ public class SupplicantWifiRttControllerAidlImplTest {
         verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_RECEIVED_RTT_TERMINATE);
 
+        cmdId++;
         // 5. PR Range Neg Failed
         mHalCallback.onContinuousRangingTerminated(cmdId,
                 ContinuousRangingTerminateReasonCode.PR_RANGE_NEG_FAILED);
         verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
-                ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
+                ContinuousRangingResultCallback.FAILURE_REASON_RTT_PD_NEGOTIATION_FAILED);
 
         cmdId++;
-        // 5. Unknown/Default
+        // 6. Unknown/Default
         mHalCallback.onContinuousRangingTerminated(cmdId, -1);
         verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
