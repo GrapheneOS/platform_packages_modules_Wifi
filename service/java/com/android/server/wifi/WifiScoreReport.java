@@ -256,6 +256,7 @@ public class WifiScoreReport {
                             .setScorerName(EXTERNAL_SCORER_NAME)
                             .setIsUsed(true)
                             .build());
+            mWifiInfo.setScore(mLegacyIntScore);
             logLinkMetrics(mClock.getWallClockMillis(), getCurrentNetId(),
                     mConnectedScoreResultsMap);
 
@@ -428,13 +429,8 @@ public class WifiScoreReport {
             boolean isUsable) {
         boolean isUsableChanged = isUsable != mWifiInfo.isUsable();
         mWifiInfo.setUsable(isUsable);
-        if (adjustedScore == mWifiInfo.getScore() && !isUsableChanged) {
+        if (!isUsableChanged) {
             return;
-        } else {
-            if (mVerboseLoggingEnabled) {
-                Log.d(TAG, "report new wifi score " + adjustedScore);
-            }
-            mWifiInfo.setScore(adjustedScore);
         }
         // only send network score if not lingering. If lingering, would have already sent score at
         // start of lingering.
@@ -726,6 +722,7 @@ public class WifiScoreReport {
                         : WifiMetrics.WifiUsabilityState.UNUSABLE);
         scoreResult = scoreResult.toBuilder().setIsUsed(true).build();
         mConnectedScoreResultsMap.put(scoreResult.scorerName(), scoreResult);
+        mWifiInfo.setScore(scoreResult.adjustedScore());
 
         if (mAdaptiveConnectivityEnabledSettingObserver.get()
                 && mWifiSettingsStore.isWifiScoringEnabled()) {
