@@ -23,10 +23,6 @@ import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_
 import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
 import static com.android.server.wifi.ml_connected_scorer.Flags.HYSTERESIS_NETWORK_STATUS_CHANGE_MILLIS;
 import static com.android.server.wifi.ml_connected_scorer.Flags.MIN_TIME_TO_WAIT_BEFORE_BLOCK_BSSID_MILLIS;
-import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX;
-import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP;
-import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH;
-import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_UNKNOWN;
@@ -38,6 +34,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.net.wifi.WifiInfo;
@@ -87,6 +84,8 @@ public final class MlConnectedScorerTest {
                 any(WifiUsabilityStatsEntry.class))).thenReturn(false);
         when(mMockHelper.isSameBssidAndFreq(any(), anyInt(), any(WifiInfo.class)))
                 .thenReturn(true);
+        when(mMockHelper.isLegacyDataStall(anyInt())).thenReturn(false);
+        when(mMockHelper.isVoipDataStall(anyInt())).thenReturn(false);
     }
 
     @Test
@@ -102,24 +101,29 @@ public final class MlConnectedScorerTest {
     }
 
     @Test
-    public void generateScoreResult_dataStallBadTx_wifiUnusable() {
+    public void generateScoreResult_legacyDataStall_wifiUnusable() {
         when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_DATA_STALL_BAD_TX);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(true);
+
         ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS, true);
+
         assertEquals(0, result.adjustedScore());
         assertFalse(result.isWifiUsable());
         assertTrue(result.shouldTriggerScan());
+        verify(mMockHelper).isLegacyDataStall(stats.getStatusDataStall());
     }
 
     @Test
-    public void generateScoreResult_continuousDataStallBadTx_wifiAlwaysUnusable() {
+    public void generateScoreResult_continuousLegacyDataStall_wifiAlwaysUnusable() {
         when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(true);
+
         for (int i = 0; i < 20; i++) {
-            WifiUsabilityStatsEntry stats =
-                    getUsabilityStats(TIME_STAMP_MS, TYPE_DATA_STALL_BAD_TX);
             ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
-                    stats, TIME_STAMP_MS, true);
+                    stats, TIME_STAMP_MS + i * THREE_SECONDS_MS, true);
             assertEquals(0, result.adjustedScore());
             assertFalse(result.isWifiUsable());
             assertTrue(result.shouldTriggerScan());
@@ -127,9 +131,10 @@ public final class MlConnectedScorerTest {
     }
 
     @Test
-    public void generateScoreResult_dataStallBadTx_wifiUnusable_notRecover() {
+    public void generateScoreResult_legacyDataStall_wifiUnusable_notRecover() {
         when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_DATA_STALL_BAD_TX);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(true);
         ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS, true);
         assertEquals(0, result.adjustedScore());
@@ -140,8 +145,8 @@ public final class MlConnectedScorerTest {
                 .thenReturn(EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS - 1);
         when(mMockWifiInfo.getCalculatedRxKbps())
                 .thenReturn(EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS - 1);
+        when(mMockHelper.isVoipDataStall(stats.getStatusDataStall())).thenReturn(false);
         for (int i = 0; i < 20; i++) {
-            stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
             result = mScorer.generateScoreResult(mMockWifiInfo,
                     stats, TIME_STAMP_MS + i * THREE_SECONDS_MS, true);
             assertEquals("i=" + i, 0, result.adjustedScore());
@@ -151,9 +156,10 @@ public final class MlConnectedScorerTest {
     }
 
     @Test
-    public void generateScoreResult_dataStallBadTx_wifiUnusable_thenRecover() {
+    public void generateScoreResult_legacyDataStall_wifiUnusable_thenRecover() {
         when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_DATA_STALL_BAD_TX);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(true);
         ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS, true);
         assertEquals(0, result.adjustedScore());
@@ -162,15 +168,14 @@ public final class MlConnectedScorerTest {
 
         when(mMockWifiInfo.getCalculatedTxKbps()).thenReturn(EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
         when(mMockWifiInfo.getCalculatedRxKbps()).thenReturn(EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(false);
         for (int i = 0; i < EXIT_DATA_STALL_COUNT - 1; i++) {
-            stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
             result = mScorer.generateScoreResult(mMockWifiInfo,
                     stats, TIME_STAMP_MS + i * THREE_SECONDS_MS, true);
             assertEquals("i=" + i, 0, result.adjustedScore());
             assertFalse(result.isWifiUsable());
             assertTrue(result.shouldTriggerScan());
         }
-        stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
         result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS + 2 * THREE_SECONDS_MS, true);
         assertNotEquals(0, result.adjustedScore());
@@ -181,8 +186,9 @@ public final class MlConnectedScorerTest {
     @Test
     public void generateScoreResult_dataStallVoip_wifiUnusable_thenRecoverWithDoubleThreshold() {
         when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS,
-                TYPE_DATA_STALL_BAD_TX_VOIP);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(true);
+        when(mMockHelper.isVoipDataStall(stats.getStatusDataStall())).thenReturn(true);
         ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS, true);
         assertEquals(0, result.adjustedScore());
@@ -194,7 +200,8 @@ public final class MlConnectedScorerTest {
                 .thenReturn(EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
         when(mMockWifiInfo.getCalculatedRxKbps())
                 .thenReturn(EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
-        stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(false);
+        when(mMockHelper.isVoipDataStall(stats.getStatusDataStall())).thenReturn(false);
         result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS + THREE_SECONDS_MS, true);
         assertEquals(0, result.adjustedScore());
@@ -206,13 +213,11 @@ public final class MlConnectedScorerTest {
         when(mMockWifiInfo.getCalculatedRxKbps())
                 .thenReturn(2 * EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS);
         for (int i = 0; i < EXIT_DATA_STALL_COUNT - 1; i++) {
-            stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
             result = mScorer.generateScoreResult(mMockWifiInfo,
                     stats, TIME_STAMP_MS + (i + 2) * THREE_SECONDS_MS, true);
             assertEquals("i=" + i, 0, result.adjustedScore());
             assertFalse(result.isWifiUsable());
         }
-        stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
         result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS + (EXIT_DATA_STALL_COUNT + 2) * THREE_SECONDS_MS, true);
         assertNotEquals(0, result.adjustedScore());
@@ -220,42 +225,10 @@ public final class MlConnectedScorerTest {
     }
 
     @Test
-    public void generateScoreResult_dataStallBadTx_wifiAlwaysUnusable() {
+    public void generateScoreResult_legacyDataStall_wifiUnusableThenUsable() {
         when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_DATA_STALL_BAD_TX);
-        ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
-                stats, TIME_STAMP_MS, true);
-        assertEquals(0, result.adjustedScore());
-        assertFalse(result.isWifiUsable());
-        assertTrue(result.shouldTriggerScan());
-
-        for (int i = 1; i < 20; i++) {
-            stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
-            result = mScorer.generateScoreResult(mMockWifiInfo,
-                    stats, TIME_STAMP_MS + i * THREE_SECONDS_MS, true);
-            assertEquals("i=" + i, 0, result.adjustedScore());
-            assertFalse(result.isWifiUsable());
-            assertTrue(result.shouldTriggerScan());
-        }
-    }
-
-    @Test
-    public void generateScoreResult_dataStallTxWithoutRx_wifiUnusable() {
-        when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS,
-                TYPE_DATA_STALL_TX_WITHOUT_RX);
-        ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
-                stats, TIME_STAMP_MS, true);
-        assertEquals(0, result.adjustedScore());
-        assertFalse(result.isWifiUsable());
-        assertTrue(result.shouldTriggerScan());
-    }
-
-    @Test
-    public void generateScoreResult_dataStallTxWithoutRx_wifiUnusableThenUsable() {
-        when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS,
-                TYPE_DATA_STALL_TX_WITHOUT_RX);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(true);
         ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS, true);
         assertEquals(0, result.adjustedScore());
@@ -264,45 +237,12 @@ public final class MlConnectedScorerTest {
         // Test that the WiFi is usable after a data stall if it is not the same BSSID and frequency
         when(mMockHelper.isSameBssidAndFreq(any(), anyInt(), any(WifiInfo.class)))
                 .thenReturn(false);
-        stats = getUsabilityStats(TIME_STAMP_MS, TYPE_UNKNOWN);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(false);
         result = mScorer.generateScoreResult(mMockWifiInfo,
                 stats, TIME_STAMP_MS + THREE_SECONDS_MS, true);
         assertNotEquals(0, result.adjustedScore());
         assertTrue(result.isWifiUsable());
         assertFalse(result.shouldTriggerScan());
-    }
-
-    @Test
-    public void generateScoreResult_dataStallBoth_wifiUnusable() {
-        when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_DATA_STALL_BOTH);
-        ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
-                stats, TIME_STAMP_MS, true);
-        assertEquals(0, result.adjustedScore());
-        assertFalse(result.isWifiUsable());
-        assertTrue(result.shouldTriggerScan());
-    }
-
-    @Test
-    public void generateScoreResult_firmwareAlert_wifiUnusable() {
-        when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_FIRMWARE_ALERT);
-        ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
-                stats, TIME_STAMP_MS, true);
-        assertEquals(0, result.adjustedScore());
-        assertFalse(result.isWifiUsable());
-        assertTrue(result.shouldTriggerScan());
-    }
-
-    @Test
-    public void generateScoreResult_ipReachabilityLost_wifiUnusable() {
-        when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_IP_REACHABILITY_LOST);
-        ConnectedScoreResult result = mScorer.generateScoreResult(mMockWifiInfo,
-                stats, TIME_STAMP_MS, true);
-        assertEquals(0, result.adjustedScore());
-        assertFalse(result.isWifiUsable());
-        assertTrue(result.shouldTriggerScan());
     }
 
     @Test
@@ -613,14 +553,11 @@ public final class MlConnectedScorerTest {
         assertThat(mScorer.mBlockCurrentBssid).isFalse();
     }
 
-    private WifiUsabilityStatsEntry getUsabilityStats(long timeStampMs) {
-        return getUsabilityStats(timeStampMs, TYPE_UNKNOWN);
-    }
-
     @Test
     public void generateScoreResult_blockBssid_onlyOncePerConnection() {
         when(mMockFeatureFlags.handleL2DataStallInMlScorer()).thenReturn(true);
-        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS, TYPE_DATA_STALL_BAD_TX);
+        WifiUsabilityStatsEntry stats = getUsabilityStats(TIME_STAMP_MS);
+        when(mMockHelper.isLegacyDataStall(stats.getStatusDataStall())).thenReturn(true);
 
         // First data stall evaluation: shouldBlockBssid is true
         ConnectedScoreResult result1 = mScorer.generateScoreResult(mMockWifiInfo,
@@ -641,7 +578,7 @@ public final class MlConnectedScorerTest {
         assertTrue(result3.shouldBlockBssid());
     }
 
-    private WifiUsabilityStatsEntry getUsabilityStats(long timeStampMs, int statusDataStall) {
+    private WifiUsabilityStatsEntry getUsabilityStats(long timeStampMs) {
         return new WifiUsabilityStatsEntry(
                 timeStampMs, // long timeStampMillis
                 TEST_RSSI, // int rssi
@@ -696,7 +633,7 @@ public final class MlConnectedScorerTest {
                 0, //int maxSupportedRxLinkSpeed,
                 0, // int voipMode,
                 0, // int threadDeviceRole,
-                statusDataStall, // int statusDataStall,
+                TYPE_UNKNOWN, // int statusDataStall,
                 0, //int internalScore,
                 0); // int internalScorerType
     }

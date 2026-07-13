@@ -628,6 +628,74 @@ public class WifiDataStallTest extends WifiBaseTest {
     }
 
     @Test
+    public void checkDataStallAndThroughputSufficiency_twoLowThroughputDataStall_returnLowThroughput()
+            throws Exception {
+        when(mMockFeatureFlags.newMlScorer()).thenReturn(true);
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.isLowThroughput()).thenReturn(true);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Third poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS * 2);
+        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(2)).updateWifiIsUnusableLinkLayerStats(any());
+    }
+
+    @Test
+    public void checkDataStallAndThroughputSufficiency_twoHighRetryDataStall_returnHighRetry()
+            throws Exception {
+        when(mMockFeatureFlags.newMlScorer()).thenReturn(true);
+        when(mMockDeltas.isInvalid()).thenReturn(false);
+        when(mMockDeltas.isTxTrafficHigh()).thenReturn(true);
+        when(mMockDeltas.isRxTrafficHigh()).thenReturn(true);
+        when(mMockTxThroughput.isHighRetry()).thenReturn(true);
+
+        // First poll after new association.
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN,
+                mWifiDataStall.checkDataStallAndThroughputSufficiency(
+                        TEST_IFACE_NAME, mCapabilities, mOldLlStats, mWifiInfo, mTxBytes,
+                        mRxBytes));
+        assertEquals(mOldLlStats, mWifiDataStall.mOldStats);
+        verify(mWifiMetrics, never()).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Second poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS);
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(1)).updateWifiIsUnusableLinkLayerStats(any());
+
+        // Third poll after new association.
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(
+                TEST_ELAPSED_TIME_MS + DeviceConfigFacade.DEFAULT_DATA_STALL_DURATION_MS * 2);
+        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY, mWifiDataStall
+                .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
+                        mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
+        verify(mWifiMetrics, times(2)).updateWifiIsUnusableLinkLayerStats(any());
+    }
+
+    @Test
     public void checkDataStallAndThroughputSufficiency_twoTxDataStallVoip_returnBadTxVoip()
             throws Exception {
         assumeTrue(SdkLevel.isAtLeastV());
