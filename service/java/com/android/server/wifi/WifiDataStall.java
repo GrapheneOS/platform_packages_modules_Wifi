@@ -85,9 +85,12 @@ public class WifiDataStall {
     private int mLastFrequency = -1;
     private String mLastBssid;
     private long mDataStallStartTimeMs = -1;
+    private long mNewDataStallStartTimeMs = -1;
     private Clock mClock;
     private boolean mDataStallTx = false;
     private boolean mDataStallRx = false;
+    private boolean mDataStallLowThroughput = false;
+    private boolean mDataStallHighRetry = false;
     private long mLastTxBytes;
     private long mLastRxBytes;
     private boolean mIsThroughputSufficient = true;
@@ -225,8 +228,11 @@ public class WifiDataStall {
         mLastFrequency = -1;
         mLastBssid = null;
         mDataStallStartTimeMs = -1;
+        mNewDataStallStartTimeMs = -1;
         mDataStallTx = false;
         mDataStallRx = false;
+        mDataStallLowThroughput = false;
+        mDataStallHighRetry = false;
         mIsThroughputSufficient = true;
         mTxTputKbps = INVALID_THROUGHPUT;
         mRxTputKbps = INVALID_THROUGHPUT;
@@ -542,6 +548,17 @@ public class WifiDataStall {
                     || mChannelUtilization >= mDeviceConfigFacade.getChannelUtilizationThr()
                     || mFrr >= mDeviceConfigFacade.getDataStallTxFrrThr();
         }
+
+        boolean isLowThroughput() {
+            return mTputKbps < 4000; // 4Mbps
+        }
+
+        boolean isHighRetry() {
+            if (mFrr == INVALID_FRAME_RETRY_RATE) { // Rx, no retry rate information
+                return false;
+            }
+            return (mFrr > 73) || (mTputKbps < 13700); // 13.7Mbps
+        }
     }
 
     /**
@@ -647,6 +664,8 @@ public class WifiDataStall {
 
         boolean dataStallTx = false;
         boolean dataStallRx = false;
+        boolean dataStallLowThroughput = false;
+        boolean dataStallHighRetry = false;
         boolean isTxTrafficHigh = deltas.isTxTrafficHigh();
         boolean isRxTrafficHigh = deltas.isRxTrafficHigh();
         boolean isWifiVoipOn = SdkLevel.isAtLeastV()
@@ -660,6 +679,8 @@ public class WifiDataStall {
         wifiInfo.setCalculatedTxKbps(mTxTputKbps);
         if (isTxTrafficHigh) {
             dataStallTx = txThroughput.getDataStall(isWifiVoipOn);
+            dataStallLowThroughput = txThroughput.isLowThroughput();
+            dataStallHighRetry = txThroughput.isHighRetry();
         }
 
         Throughput rxThroughput =
@@ -668,6 +689,7 @@ public class WifiDataStall {
         wifiInfo.setCalculatedRxKbps(mRxTputKbps);
         if (isRxTrafficHigh) {
             dataStallRx = rxThroughput.getDataStall(isWifiVoipOn);
+            dataStallLowThroughput = dataStallLowThroughput || rxThroughput.isLowThroughput();
         }
         mWifiMetrics.incrementThroughputKbpsCount(mTxTputKbps, mRxTputKbps, currFrequency);
 
@@ -693,13 +715,28 @@ public class WifiDataStall {
             resetDataStallVariables();
             return WifiIsUnusableEvent.TYPE_UNKNOWN;
         }
-        return detectConsecutiveTwoDataStalls(ifaceName, dataStallTx, dataStallRx, isWifiVoipOn);
+        int result = detectConsecutiveTwoDataStalls(ifaceName, dataStallTx, dataStallRx,
+                isWifiVoipOn);
+        if (mFeatureFlags.newMlScorer()) {
+            int newResult = detectConsecutiveTwoNewDataStalls(ifaceName, dataStallLowThroughput,
+                    dataStallHighRetry);
+            if (result == WifiIsUnusableEvent.TYPE_UNKNOWN) {
+                result = newResult;
+            }
+        }
+        return result;
     }
 
     private void resetDataStallVariables() {
         mDataStallStartTimeMs = -1;
         mDataStallTx = false;
         mDataStallRx = false;
+    }
+
+    private void resetNewDataStallVariables() {
+        mNewDataStallStartTimeMs = -1;
+        mDataStallLowThroughput = false;
+        mDataStallHighRetry = false;
     }
 
     // Data stall event is triggered if there are consecutive Tx and/or Rx data stalls
@@ -725,6 +762,33 @@ public class WifiDataStall {
                         isWifiVoipOn);
             } // otherwise, just reset the data stall state.
             resetDataStallVariables();
+        }
+        return result;
+    }
+
+    private int detectConsecutiveTwoNewDataStalls(String ifaceName, boolean dataStallLowThroughput,
+            boolean dataStallHighRetry) {
+        int result = WifiIsUnusableEvent.TYPE_UNKNOWN;
+        if (!dataStallLowThroughput && !dataStallHighRetry) {
+            resetNewDataStallVariables();
+            return result;
+        }
+        mDataStallLowThroughput = mDataStallLowThroughput || dataStallLowThroughput;
+        mDataStallHighRetry = mDataStallHighRetry || dataStallHighRetry;
+        if (mNewDataStallStartTimeMs == -1) {
+            mNewDataStallStartTimeMs = mClock.getElapsedSinceBootMillis();
+            return result;
+        } else {
+            long elapsedTimeMs = mClock.getElapsedSinceBootMillis() - mNewDataStallStartTimeMs;
+            if (elapsedTimeMs <= VALIDITY_PERIOD_OF_DATA_STALL_START_MS) {
+                if (mDataStallLowThroughput) {
+                    return WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT;
+                }
+                if (mDataStallHighRetry) {
+                    return WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY;
+                }
+            } // otherwise, just reset the data stall state.
+            resetNewDataStallVariables();
         }
         return result;
     }

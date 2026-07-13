@@ -39,6 +39,7 @@ import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESUL
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__SPEED_SUFFICIENT_THROUGHPUT_PREDICTOR_US__TRUE;
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FIRMWARE_ALERT;
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_DATA_STALL;
+import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_NEW_DATA_STALL;
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_IP_REACHABILITY_LOST;
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_NONE;
 import static com.android.server.wifi.proto.WifiStatsLog.SCORER_PREDICTION_RESULT_REPORTED__WIFI_FRAMEWORK_STATE__FRAMEWORK_STATE_AWAKENING;
@@ -7640,6 +7641,8 @@ public class WifiMetrics {
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY:
                 // Have a time-based throttle for generating WifiIsUnusableEvent from data stalls
                 if (currentBootTime < mLastDataStallTime + MIN_DATA_STALL_WAIT_MS) {
                     return;
@@ -7714,6 +7717,10 @@ public class WifiMetrics {
                 return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP;
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
                 return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_BOTH_VOIP;
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT:
+                return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_LOW_THROUGHPUT;
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY:
+                return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_DATA_STALL_HIGH_RETRY;
             case WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT:
                 return WifiStatsLog.WIFI_IS_UNUSABLE_REPORTED__TYPE__TYPE_FIRMWARE_ALERT;
             case WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST:
@@ -10022,6 +10029,9 @@ public class WifiMetrics {
             case WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP:
             case WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP:
                 return SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_DATA_STALL;
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT:
+            case WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY:
+                return SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_NEW_DATA_STALL;
             case WifiIsUnusableEvent.TYPE_FIRMWARE_ALERT:
                 return SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FIRMWARE_ALERT;
             case WifiIsUnusableEvent.TYPE_IP_REACHABILITY_LOST:
