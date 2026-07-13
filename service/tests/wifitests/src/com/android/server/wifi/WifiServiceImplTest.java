@@ -700,7 +700,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
         when(mActiveModeWarden.getClientModeManagersInRoles(
                 ROLE_CLIENT_LOCAL_ONLY, ROLE_CLIENT_SECONDARY_LONG_LIVED))
                 .thenReturn(Collections.emptyList());
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(anyInt()))
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(anyInt()))
                 .thenReturn(true);
         // Defaulting apps to target SDK level that's prior to T. This is needed to test for
         // backward compatibility of API changes.
@@ -10217,7 +10217,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
      */
     @Test(expected = SecurityException.class)
     public void testAddSuggestionUserApprovalStatusListenerFromBackgroundUser() {
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(anyInt()))
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(anyInt()))
                 .thenReturn(false);
         mWifiServiceImpl.addSuggestionUserApprovalStatusListener(
                 mSuggestionUserApprovalStatusListener, TEST_PACKAGE_NAME);

@@ -341,7 +341,7 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         when(mWifiPermissionsUtil.isDeviceOwner(eq(TEST_DO_UID), any())).thenReturn(true);
         when(mWifiPermissionsUtil.isProfileOwner(anyInt(), any())).thenReturn(false);
         when(mWifiPermissionsUtil.isProfileOwner(eq(TEST_PO_UID), any())).thenReturn(true);
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(anyInt()))
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(anyInt()))
                 .thenReturn(true);
         when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_DO_UID), any())).thenReturn(true);
         when(mWifiPermissionsUtil.canManageNetwork(eq(TEST_PO_UID), any())).thenReturn(true);
@@ -4283,7 +4283,7 @@ public class WifiConfigManagerTest extends WifiBaseTest {
         int creatorUid = UserHandle.getUid(user2, 674);
 
         when(mWifiPermissionsUtil.checkNetworkSettingsPermission(creatorUid)).thenReturn(false);
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(creatorUid))
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(creatorUid))
                 .thenReturn(false);
 
         // Create a network for user2 try adding it. This should be rejected.
@@ -6850,8 +6850,8 @@ public class WifiConfigManagerTest extends WifiBaseTest {
 
         when(mWifiPermissionsUtil.checkNetworkSettingsPermission(TEST_OTHER_USER_UID))
                 .thenReturn(false);
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(TEST_OTHER_USER_UID))
-                .thenReturn(false);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(
+                TEST_OTHER_USER_UID)).thenReturn(false);
 
         NetworkUpdateResult result =
                 mWifiConfigManager.updateBeforeSaveNetwork(config, TEST_OTHER_USER_UID,
