@@ -521,6 +521,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
     @Mock WifiDialogManager mWifiDialogManager;
     @Mock SsidTranslator mSsidTranslator;
     @Mock InterfaceConflictManager mInterfaceConflictManager;
+    @Mock WrongPasswordNotifier mWrongPasswordNotifier;
     @Mock WifiKeyStore mWifiKeyStore;
     @Mock WifiPulledAtomLogger mWifiPulledAtomLogger;
     @Mock ScoringParams mScoringParams;
@@ -732,6 +733,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
         when(mWifiInjector.getWifiDialogManager()).thenReturn(mWifiDialogManager);
         when(mWifiInjector.getSsidTranslator()).thenReturn(mSsidTranslator);
         when(mWifiInjector.getInterfaceConflictManager()).thenReturn(mInterfaceConflictManager);
+        when(mWifiInjector.getWrongPasswordNotifier()).thenReturn(mWrongPasswordNotifier);
         when(mWifiInjector.getWifiKeyStore()).thenReturn(mWifiKeyStore);
         when(mWifiInjector.getScoringParams()).thenReturn(mScoringParams);
         when(mWifiInjector.getApplicationQosPolicyRequestHandler())
@@ -974,6 +976,24 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 Binder.getCallingUid());
         verify(mLastCallerInfoManager).put(eq(WifiManager.API_WIFI_ENABLED), anyInt(),
                 anyInt(), anyInt(), anyString(), eq(false));
+    }
+
+    /**
+     * Verify that WrongPasswordNotifier.reset() is called when Wi-Fi is disabled to
+     * dismiss any stale wrong password notification.
+     */
+    @Test
+    public void testDisableWifiResetsWrongPasswordNotifier() throws Exception {
+        when(mContext.checkPermission(eq(android.Manifest.permission.NETWORK_SETTINGS),
+                anyInt(), anyInt())).thenReturn(PackageManager.PERMISSION_GRANTED);
+        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(true);
+        when(mSettingsStore.handleWifiToggled(anyBoolean())).thenReturn(true);
+        when(mSettingsStore.isAirplaneModeOn()).thenReturn(false);
+        when(mWakeupController.isUsable()).thenReturn(false);
+
+        assertTrue(mWifiServiceImpl.setWifiEnabled(TEST_PACKAGE_NAME, false));
+        mLooper.dispatchAll();
+        verify(mWrongPasswordNotifier).reset();
     }
 
     /**

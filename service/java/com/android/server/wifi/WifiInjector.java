@@ -268,6 +268,7 @@ public class WifiInjector {
     private final WifiP2pConnection mWifiP2pConnection;
     private final WifiGlobals mWifiGlobals;
     private final SimRequiredNotifier mSimRequiredNotifier;
+    private final WrongPasswordNotifier mWrongPasswordNotifier;
     private final DefaultClientModeManager mDefaultClientModeManager;
     private final AdaptiveConnectivityEnabledSettingObserver
             mAdaptiveConnectivityEnabledSettingObserver;
@@ -688,6 +689,8 @@ public class WifiInjector {
 
         mSimRequiredNotifier = new SimRequiredNotifier(mContext, mFrameworkFacade,
                 mWifiNotificationManager);
+        mWrongPasswordNotifier = new WrongPasswordNotifier(mContext, mFrameworkFacade,
+                mWifiNotificationManager);
         mWifiPulledAtomLogger = new WifiPulledAtomLogger(
                 mContext.getSystemService(StatsManager.class), mWifiHandler,
                 mContext, this);
@@ -911,6 +914,10 @@ public class WifiInjector {
         return mDppManager;
     }
 
+    public WrongPasswordNotifier getWrongPasswordNotifier() {
+        return mWrongPasswordNotifier;
+    }
+
     /**
      * Create a WifiShellCommand.
      *
@@ -976,8 +983,7 @@ public class WifiInjector {
                 mUntrustedWifiNetworkFactory, mOemWifiNetworkFactory, mRestrictedWifiNetworkFactory,
                 mMultiInternetManager, mWifiLastResortWatchdog, mWakeupController,
                 mLockManager, mFrameworkFacade, mWifiHandlerThread.getLooper(),
-                mWifiNative, new WrongPasswordNotifier(mContext, mFrameworkFacade,
-                mWifiNotificationManager),
+                mWifiNative, mWrongPasswordNotifier,
                 mWifiTrafficPoller, mClock.getElapsedSinceBootMillis(),
                 mBatteryStats, supplicantStateTracker, mMboOceController, mWifiCarrierInfoManager,
                 mWifiPseudonymManager,

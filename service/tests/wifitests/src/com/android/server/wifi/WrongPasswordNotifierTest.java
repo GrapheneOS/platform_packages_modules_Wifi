@@ -119,29 +119,29 @@ public class WrongPasswordNotifierTest extends WifiBaseTest {
     }
 
     /**
-     * Verify that we will attempt to dismiss the wrong password notification when starting a new
-     * connection attempt with the previous connection resulting in a wrong password error.
+     * Verify that reset() dismisses the wrong password notification when called after a wrong
+     * password error was detected.
      *
      * @throws Exception
      */
     @Test
-    public void onNewConnectionAttemptWithPreviousWrongPasswordError() throws Exception {
+    public void resetWithPreviousWrongPasswordError() throws Exception {
         onWrongPasswordError();
         reset(mWifiNotificationManager);
 
-        mWrongPassNotifier.onNewConnectionAttempt();
+        mWrongPassNotifier.reset();
         verify(mWifiNotificationManager).cancel(eq(WrongPasswordNotifier.NOTIFICATION_ID));
     }
 
     /**
-     * Verify that we don't attempt to dismiss the wrong password notification when starting a new
-     * connection attempt with the previous connection not resulting in a wrong password error.
+     * Verify that reset() does not attempt to dismiss the notification when no wrong password
+     * error was previously detected (e.g. Wi-Fi disabled without a prior failure).
      *
      * @throws Exception
      */
     @Test
-    public void onNewConnectionAttemptWithoutPreviousWrongPasswordError() throws Exception {
-        mWrongPassNotifier.onNewConnectionAttempt();
+    public void resetWithoutPreviousWrongPasswordError() throws Exception {
+        mWrongPassNotifier.reset();
         verify(mWifiNotificationManager, never()).cancel(anyInt());
     }
 }

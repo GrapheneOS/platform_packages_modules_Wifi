@@ -67,9 +67,11 @@ public class WrongPasswordNotifier {
     }
 
     /**
-     * Invoked when attempting a new Wi-Fi network connection.
+     * Reset the wrong password notification state. Dismisses any active notification and
+     * clears the wrong password detected flag. Should be called when a new connection
+     * attempt begins or when Wi-Fi is disabled.
      */
-    public void onNewConnectionAttempt() {
+    public void reset() {
         if (mWrongPasswordDetected) {
             dismissNotification();
             mWrongPasswordDetected = false;
