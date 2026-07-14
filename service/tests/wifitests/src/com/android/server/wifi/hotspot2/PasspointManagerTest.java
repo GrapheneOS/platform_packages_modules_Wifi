@@ -283,7 +283,7 @@ public class PasspointManagerTest extends WifiBaseTest {
         when(mContext.getSystemService(ActivityManager.class)).thenReturn(mActivityManager);
         when(mWifiInjector.getWifiNetworkSuggestionsManager())
                 .thenReturn(mWifiNetworkSuggestionsManager);
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(anyInt()))
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(anyInt()))
                 .thenReturn(true);
         // Update mConfigSettingsPasspointEnabled when WifiSettingsStore#handleWifiPasspointEnabled
         // is called.
@@ -650,7 +650,7 @@ public class PasspointManagerTest extends WifiBaseTest {
      */
     @Test
     public void addProviderWithBackgroundUser() throws Exception {
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(anyInt()))
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(anyInt()))
                 .thenReturn(false);
 
         PasspointConfiguration config = createTestConfigWithUserCredential(TEST_FQDN,
@@ -2112,7 +2112,7 @@ public class PasspointManagerTest extends WifiBaseTest {
         verify(mWifiMetrics).incrementNumPasspointProviderInstallation();
         verify(mWifiMetrics).incrementNumPasspointProviderInstallSuccess();
 
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(anyInt()))
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(anyInt()))
                 .thenReturn(false);
         assertFalse(mManager.removeProvider(TEST_CREATOR_UID, false, null, TEST_FQDN));
     }
@@ -3253,10 +3253,10 @@ public class PasspointManagerTest extends WifiBaseTest {
         when(provider1.getPackageName()).thenReturn(TEST_PACKAGE1);
         providers.add(provider1);
 
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(TEST_CREATOR_UID))
-                .thenReturn(true);
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(TEST_CREATOR_UID1))
-                .thenReturn(false);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(
+                TEST_CREATOR_UID)).thenReturn(true);
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(
+                TEST_CREATOR_UID1)).thenReturn(false);
 
         mUserDataSource.setProviders(providers);
 

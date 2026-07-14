@@ -1015,6 +1015,27 @@ public class WifiPermissionsUtil {
     /**
      * Returns {@code true} if the calling {@code uid} is the device owner.
      */
+    /**
+     * Returns true if the calling |uid| is a device controller.
+     */
+    public boolean isDeviceController(int uid) {
+        if (!Flags.managedWifiForMum()) return false;
+        // TODO(b/452883875): Implement this.
+        return false;
+    }
+
+    /**
+     * Returns true if the calling |uid| is a user controller.
+     */
+    public boolean isUserController(int uid) {
+        if (!Flags.managedWifiForMum()) return false;
+        // TODO(b/452892816): Implement this.
+        return false;
+    }
+
+    /**
+     * Returns true if the calling |uid| is the device owner.
+     */
     public boolean isDeviceOwner(int uid) {
         Pair<UserHandle, ComponentName> deviceOwner = getDeviceOwner();
 
@@ -1105,14 +1126,15 @@ public class WifiPermissionsUtil {
      * // TODO: b/454116188 - We will add UC or DC role in future.
      */
     public boolean canManageNetwork(int uid, @Nullable String packageName) {
-        return isDeviceOwner(uid, packageName) || isProfileOwner(uid, packageName);
+        return isDeviceOwner(uid, packageName) || isProfileOwner(uid, packageName)
+                || isUserController(uid) || isDeviceController(uid);
     }
 
     /**
      * Returns {@code true} if the calling {@code uid} is the profile owner of
      * an organization owned device.
      */
-    public boolean isProfileOwnerOfOrganizationOwnedDevice(int uid) {
+    private boolean isProfileOwnerOfOrganizationOwnedDevice(int uid) {
         DevicePolicyManager devicePolicyManager =
                 retrieveDevicePolicyManagerFromUserContext(uid);
         if (devicePolicyManager == null) return false;
@@ -1133,6 +1155,14 @@ public class WifiPermissionsUtil {
         return false;
     }
 
+
+    /**
+     * Returns true if the calling |uid|/|packageName| can override network.
+     */
+    public boolean canOverrideNetwork(int uid, @Nullable String packageName) {
+        return isOrganizationOwnedDeviceAdmin(uid, packageName) || isUserController(uid);
+    }
+
     /**
      * Returns {@code true} if the calling {@code uid} and {@code packageName} is the device owner
      * or the profile owner of an organization owned device.
@@ -1140,7 +1170,8 @@ public class WifiPermissionsUtil {
     public boolean isOrganizationOwnedDeviceAdmin(int uid, @Nullable String packageName) {
         boolean isDeviceOwner =
                 packageName == null ? isDeviceOwner(uid) : isDeviceOwner(uid, packageName);
-        return isDeviceOwner || isProfileOwnerOfOrganizationOwnedDevice(uid);
+        return isDeviceOwner || isProfileOwnerOfOrganizationOwnedDevice(uid)
+                || isDeviceController(uid);
     }
 
     /** Helper method to check if the entity initiating the binder call is a system app. */
@@ -1179,7 +1210,7 @@ public class WifiPermissionsUtil {
      * @return true if the given UID belongs to the current foreground user,
      *         otherwise false.
      */
-    public boolean doesUidBelongToCurrentUserOrDeviceOwner(int uid) {
+    public boolean doesUidBelongToCurrentUserOrDeviceOwnerOrController(int uid) {
         boolean isCurrentProfile = doesUidBelongToUser(
                 uid, mWifiPermissionsWrapper.getCurrentUser());
         if (!isCurrentProfile) {
@@ -1187,7 +1218,7 @@ public class WifiPermissionsUtil {
             EventLog.writeEvent(0x534e4554, "174749461", -1,
                     "Non foreground user trying to modify wifi configuration");
         }
-        return isCurrentProfile || isDeviceOwner(uid);
+        return isCurrentProfile || isDeviceOwner(uid) || isDeviceController(uid);
     }
 
     /**
@@ -1282,7 +1313,7 @@ public class WifiPermissionsUtil {
         boolean isOemPrivilegedAdmin = (SdkLevel.isAtLeastT()) ? isOemPrivilegedAdmin(uid) : false;
 
         return isDeviceOwner(uid, packageName) || isProfileOwner(uid, packageName)
-                || isOemPrivilegedAdmin;
+                || isOemPrivilegedAdmin || isDeviceController(uid) || isUserController(uid);
     }
 
     /**

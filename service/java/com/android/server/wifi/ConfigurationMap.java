@@ -62,7 +62,7 @@ public class ConfigurationMap {
     public WifiConfiguration put(WifiConfiguration config) {
         final WifiConfiguration current = mPerID.put(config.networkId, config);
         if (config.shared || mWifiPermissionsUtil
-                .doesUidBelongToCurrentUserOrDeviceOwner(config.creatorUid)) {
+                .doesUidBelongToCurrentUserOrDeviceOwnerOrController(config.creatorUid)) {
             mPerIDForCurrentUser.put(config.networkId, config);
             // TODO (b/142035508): Add a more generic fix. This cache should only hold saved
             // networks.
