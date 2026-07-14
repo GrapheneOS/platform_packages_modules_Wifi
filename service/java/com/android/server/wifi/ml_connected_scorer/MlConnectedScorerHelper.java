@@ -25,6 +25,13 @@ import static com.android.server.wifi.ml_connected_scorer.Flags.SCORE_BREACHING_
 import static com.android.server.wifi.ml_connected_scorer.Flags.SCORE_LOW_RSSI_THR_DBM;
 import static com.android.server.wifi.ml_connected_scorer.Flags.SCORE_LOW_TX_BAD_THR;
 import static com.android.server.wifi.ml_connected_scorer.Flags.SCORE_LOW_TX_SUCCESS_TO_BAD_RATIO_THR;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX;
+import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP;
+
 
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiUsabilityStatsEntry;
@@ -116,6 +123,31 @@ public class MlConnectedScorerHelper {
     public boolean isWifiVoipOn(WifiVoipDetector wifiVoipDetector) {
         return wifiVoipDetector != null && SdkLevel.isAtLeastV()
                 && wifiVoipDetector.isWifiVoipOn();
+    }
+
+    /**
+     * Return true if the data stall is a legacy data stall.
+     *
+     * @param statusDataStall The data stall status.
+     */
+    public boolean isLegacyDataStall(int statusDataStall) {
+        return statusDataStall == TYPE_DATA_STALL_BAD_TX
+                || statusDataStall == TYPE_DATA_STALL_TX_WITHOUT_RX
+                || statusDataStall == TYPE_DATA_STALL_BOTH
+                || statusDataStall == TYPE_DATA_STALL_BAD_TX_VOIP
+                || statusDataStall == TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP
+                || statusDataStall == TYPE_DATA_STALL_BOTH_VOIP;
+    }
+
+    /**
+     * Return true if the data stall is a VOIP data stall.
+     *
+     * @param statusDataStall The data stall status.
+     */
+    public boolean isVoipDataStall(int statusDataStall) {
+        return statusDataStall == TYPE_DATA_STALL_BAD_TX_VOIP
+                || statusDataStall == TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP
+                || statusDataStall == TYPE_DATA_STALL_BOTH_VOIP;
     }
 
     /**

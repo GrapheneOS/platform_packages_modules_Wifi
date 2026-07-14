@@ -2499,6 +2499,12 @@ message WifiIsUnusableEvent {
 
     // There is a data stall from both tx and rx failures when VOIP is on
     TYPE_DATA_STALL_BOTH_VOIP = 8;
+
+    // TX or RX throughtput is below 4Mbps for two consecutive stats polls
+    TYPE_DATA_STALL_LOW_THROUGHPUT = 9;
+
+    // Effective TX link_speed < 13.7Mbps or frame_retry_rate > 0.727
+    TYPE_DATA_STALL_HIGH_RETRY = 10;
   }
 
   // What event triggered WifiIsUnusableEvent.

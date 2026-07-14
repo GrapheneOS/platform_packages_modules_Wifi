@@ -221,7 +221,7 @@ public class PasspointManager {
         public void setProviders(List<PasspointProvider> providers) {
             mProviders.clear();
             for (PasspointProvider provider : providers) {
-                if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(
+                if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(
                         provider.getCreatorUid())) {
                     Log.w(TAG, "Skipping provider: " + provider.getProviderId()
                             + " from a removed profile: " + provider.getCreatorUid());
@@ -509,7 +509,7 @@ public class PasspointManager {
             Log.e(TAG, "Passpoint from suggestion should not have ServiceFriendlyNames");
             return false;
         }
-        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(uid)) {
+        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
             Log.e(TAG, "UID " + uid + " not visible to the current user");
             return false;
         }
@@ -628,7 +628,7 @@ public class PasspointManager {
                     + provider.getCreatorUid());
             return false;
         }
-        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(callingUid)) {
+        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(callingUid)) {
             Log.e(TAG, "UID " + callingUid + " not visible to the current user");
             return false;
         }

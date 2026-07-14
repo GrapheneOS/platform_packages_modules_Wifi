@@ -469,13 +469,14 @@ public class WifiScoreReportTest extends WifiBaseTest {
 
         verify(mMockWifiUsabilityStatsEntry).setInternalScore(not(eq(-1)));
         // called again after calculateAndReportScore()
-        verifySentAnyNetworkScore(times(2));
+        verifySentAnyNetworkScore(); // not called because the isWifiUsable is still true.
         Map<String, ConnectedScoreResult> map = mWifiScoreReport.getConnectedScoreResultsMap();
         assertEquals(1, map.size());
         assertTrue(map.containsKey(VelocityBasedConnectedScorer.TAG));
         assertEquals(scoreResult, map.get(VelocityBasedConnectedScorer.TAG));
         assertTrue(scoreResult.isWifiUsable());
         assertEquals(ADJUSTED_SCORE, mWifiScoreReport.mLegacyIntScore);
+        assertEquals(ADJUSTED_SCORE, mWifiInfo.getScore());
     }
 
     @Test
@@ -495,7 +496,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
 
         // Connect the network and calculate the first score
         mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
-        verifySentAnyNetworkScore(times(2));
+        verifySentAnyNetworkScore();
 
         // Calculate a second score where the integer score remains identical, but usability changes
         ConnectedScoreResult scoreResult2 = ConnectedScoreResult.builder()
@@ -510,7 +511,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
 
         // Verify that usability change (true -> false) triggers score report
-        verifySentAnyNetworkScore(times(3));
+        verifySentAnyNetworkScore(times(2));
     }
 
     @Test
@@ -845,6 +846,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
         assertTrue(scoreResultsMap.containsKey(MlConnectedScorer.TAG));
         assertTrue(scoreResultsMap.containsKey(MlConnectedScorer2.TAG));
         assertTrue(scoreResultsMap.get(MlConnectedScorer.TAG).isUsed());
+        assertEquals(scoreResultsMap.get(MlConnectedScorer.TAG).adjustedScore(),
+                mWifiInfo.getScore());
         assertFalse(scoreResultsMap.get(MlConnectedScorer2.TAG).isUsed());
     }
 
@@ -930,7 +933,7 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
         // Some non-lingering score is sent
         // capture most recent invocation
-        verify(mNetworkAgent, times(6)).sendNetworkScore(networkScoreCaptor.capture());
+        verify(mNetworkAgent, times(5)).sendNetworkScore(networkScoreCaptor.capture());
         {
             NetworkScore networkScore = networkScoreCaptor.getValue();
             assertNotEquals(WifiScoreReport.LINGERING_SCORE, networkScore.getLegacyInt());
@@ -1554,9 +1557,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
 
         ArgumentCaptor<NetworkScore> scoreCaptor = ArgumentCaptor.forClass(NetworkScore.class);
-        verify(mNetworkAgent, times(2)).sendNetworkScore(scoreCaptor.capture());
+        verify(mNetworkAgent).sendNetworkScore(scoreCaptor.capture());
         NetworkScore ns = scoreCaptor.getValue();
-        assertEquals(51, ns.getLegacyInt());
         assertFalse(ns.isExiting());
         if (mIsPrimary) assertTrue(ns.isTransportPrimary());
     }
@@ -1595,9 +1597,8 @@ public class WifiScoreReportTest extends WifiBaseTest {
         mWifiScoreReport.calculateAndReportScore(mMockWifiUsabilityStatsEntry);
 
         ArgumentCaptor<NetworkScore> scoreCaptor = ArgumentCaptor.forClass(NetworkScore.class);
-        verify(mNetworkAgent, times(2)).sendNetworkScore(scoreCaptor.capture());
+        verify(mNetworkAgent).sendNetworkScore(scoreCaptor.capture());
         NetworkScore ns = scoreCaptor.getValue();
-        assertEquals(51, ns.getLegacyInt());
         assertFalse(ns.isExiting());
         if (mIsPrimary) assertTrue(ns.isTransportPrimary());
     }

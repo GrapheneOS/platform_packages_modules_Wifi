@@ -1066,6 +1066,32 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
         when(mDevicePolicyManager.isProfileOwnerApp(TEST_PACKAGE_NAME)).thenReturn(false);
         assertFalse(wifiPermissionsUtil.canManageNetwork(
                 MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
+
+        // 4. isUserController and isDeviceController are hardcoded to false
+        assertFalse(wifiPermissionsUtil.isUserController(MANAGED_PROFILE_UID));
+        assertFalse(wifiPermissionsUtil.isDeviceController(MANAGED_PROFILE_UID));
+    }
+
+    @Test
+    public void testCanOverrideNetwork() throws Exception {
+        setupMocks();
+        WifiPermissionsUtil wifiPermissionsUtil = new WifiPermissionsUtil(mMockPermissionsWrapper,
+                mMockContext, mMockUserManager, mWifiInjector);
+        wifiPermissionsUtil.enableVerboseLogging(true);
+
+        when(mMockContext.createPackageContextAsUser(
+                TEST_WIFI_STACK_APK_NAME, 0, UserHandle.getUserHandleForUid(MANAGED_PROFILE_UID)))
+                .thenReturn(mMockContext);
+        when(mMockContext.getSystemService(DevicePolicyManager.class))
+                .thenReturn(mDevicePolicyManager);
+
+        // Caller is DO -> should return true.
+        when(mDevicePolicyManager.getDeviceOwnerComponentOnAnyUser())
+                .thenReturn(new ComponentName(TEST_PACKAGE_NAME, ""));
+        when(mDevicePolicyManager.getDeviceOwnerUser())
+                .thenReturn(UserHandle.getUserHandleForUid(MANAGED_PROFILE_UID));
+        assertTrue(wifiPermissionsUtil.canOverrideNetwork(
+                MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
     }
 
     @Test
@@ -1111,7 +1137,7 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
      * of an organization owned device.
      */
     @Test
-    public void testIsProfileOwnerOfOrganizationOwnedDevice() throws Exception {
+    public void testIsOrganizationOwnedDeviceAdmin() throws Exception {
         setupMocks();
         WifiPermissionsUtil wifiPermissionsUtil = new WifiPermissionsUtil(mMockPermissionsWrapper,
                 mMockContext, mMockUserManager, mWifiInjector);
@@ -1130,27 +1156,27 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
                 .thenReturn(packageNames);
 
         when(mDevicePolicyManager.isProfileOwnerApp(TEST_PACKAGE_NAME)).thenReturn(true);
-        assertTrue(wifiPermissionsUtil.isProfileOwnerOfOrganizationOwnedDevice(
-                MANAGED_PROFILE_UID));
+        assertTrue(wifiPermissionsUtil.isOrganizationOwnedDeviceAdmin(
+                MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
 
         when(mDevicePolicyManager.isProfileOwnerApp(TEST_PACKAGE_NAME)).thenReturn(false);
-        assertFalse(wifiPermissionsUtil.isProfileOwnerOfOrganizationOwnedDevice(
-                MANAGED_PROFILE_UID));
+        assertFalse(wifiPermissionsUtil.isOrganizationOwnedDeviceAdmin(
+                MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
         when(mDevicePolicyManager.isProfileOwnerApp(TEST_PACKAGE_NAME)).thenReturn(true);
 
         // Package does not exist for uid.
         when(mMockContext.getPackageManager().getPackagesForUid(MANAGED_PROFILE_UID))
                 .thenReturn(null);
-        assertFalse(wifiPermissionsUtil.isProfileOwnerOfOrganizationOwnedDevice(
-                MANAGED_PROFILE_UID));
+        assertFalse(wifiPermissionsUtil.isOrganizationOwnedDeviceAdmin(
+                MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
         when(mMockContext.getPackageManager().getPackagesForUid(MANAGED_PROFILE_UID))
                 .thenReturn(packageNames);
 
         // DevicePolicyManager does not exist.
         when(mMockContext.getSystemService(DevicePolicyManager.class))
                 .thenReturn(null);
-        assertFalse(wifiPermissionsUtil.isProfileOwnerOfOrganizationOwnedDevice(
-                MANAGED_PROFILE_UID));
+        assertFalse(wifiPermissionsUtil.isOrganizationOwnedDeviceAdmin(
+                MANAGED_PROFILE_UID, TEST_PACKAGE_NAME));
     }
 
     /**

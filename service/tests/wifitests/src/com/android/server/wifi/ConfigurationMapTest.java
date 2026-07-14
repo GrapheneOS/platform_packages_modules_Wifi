@@ -118,7 +118,7 @@ public class ConfigurationMapTest extends WifiBaseTest {
         when(mWifiGlobals.isWpa3SaeUpgradeEnabled()).thenReturn(true);
         when(mWifiGlobals.isOweUpgradeEnabled()).thenReturn(true);
 
-        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(anyInt()))
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(anyInt()))
                 .thenAnswer((Answer<Boolean>) invocation -> {
                     Object[] args = invocation.getArguments();
                     int userId = UserHandle.getUserId((int) args[0]);
@@ -188,7 +188,7 @@ public class ConfigurationMapTest extends WifiBaseTest {
         // configurations, irrespective of their visibility to the current user.
         for (WifiConfiguration config : configs) {
             if (config.shared || mWifiPermissionsUtil
-                    .doesUidBelongToCurrentUserOrDeviceOwner(config.creatorUid)) {
+                    .doesUidBelongToCurrentUserOrDeviceOwnerOrController(config.creatorUid)) {
                 configsForCurrentUser.add(config);
                 if (config.status != WifiConfiguration.Status.DISABLED) {
                     enabledConfigsForCurrentUser.add(config);

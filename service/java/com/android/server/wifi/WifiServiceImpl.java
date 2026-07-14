@@ -6544,12 +6544,15 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                             return;
                         }
                         String pkgName = uri.getSchemeSpecificPart();
-                        PackageManager pm = context.getPackageManager();
+                        UserHandle userHandle = UserHandle.getUserHandleForUid(uid);
+                        Context userContext = context.createContextAsUser(userHandle, 0);
+                        PackageManager pm = userContext.getPackageManager();
                         PackageInfo packageInfo = null;
                         try {
                             packageInfo = pm.getPackageInfo(pkgName, 0);
                         } catch (PackageManager.NameNotFoundException e) {
-                            Log.w(TAG, "Couldn't get PackageInfo for package:" + pkgName);
+                            Log.w(TAG, "Couldn't get PackageInfo for package:" + pkgName
+                                    + " for user " + userHandle.getIdentifier());
                         }
                         // If app is updating or replacing, just ignore
                         if (Intent.ACTION_PACKAGE_REMOVED.equals(action)
@@ -8330,7 +8333,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         enforceAccessPermission();
         long callingIdentity = Binder.clearCallingIdentity();
         try {
-            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(uid)) {
+            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
                 Log.e(TAG, "UID " + uid + " not visible to the current user");
                 throw new SecurityException("UID " + uid + " not visible to the current user");
             }
@@ -8383,7 +8386,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         }
         long callingIdentity = Binder.clearCallingIdentity();
         try {
-            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(uid)) {
+            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
                 Log.e(TAG, "UID " + uid + " not visible to the current user");
                 throw new SecurityException("UID " + uid + " not visible to the current user");
             }
@@ -8719,7 +8722,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mWifiPermissionsUtil.checkPackage(uid, packageName);
         long callingIdentity = Binder.clearCallingIdentity();
         try {
-            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwner(uid)) {
+            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
                 Log.e(TAG, "UID " + uid + " not visible to the current user");
                 throw new SecurityException("UID " + uid + " not visible to the current user");
             }
