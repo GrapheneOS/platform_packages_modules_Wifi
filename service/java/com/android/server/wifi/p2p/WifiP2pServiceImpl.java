@@ -962,7 +962,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             WifiP2pGroup.P2pGroupClientEapolIpAddressData p2pClientEapolIpInfo) {
         stopIpClient();
         mIpClientStartIndex++;
-        IpClientUtil.makeIpClient(mContext, ifname, new IpClientCallbacksImpl(
+        mFrameworkFacade.makeIpClient(mContext, ifname, new IpClientCallbacksImpl(
                 mIpClientStartIndex, smHandler, groupClientIpProvisioningMode,
                 p2pClientEapolIpInfo));
     }
