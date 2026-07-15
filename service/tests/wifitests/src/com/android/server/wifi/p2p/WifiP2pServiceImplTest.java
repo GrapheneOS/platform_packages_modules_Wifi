@@ -10955,4 +10955,74 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         verify(binder, never()).unlinkToDeath(any(), anyInt());
     }
+
+    private boolean hasP2pStateMachineMessages(int what) throws Exception {
+        java.lang.reflect.Field smField =
+                WifiP2pServiceImpl.class.getDeclaredField("mP2pStateMachine");
+        smField.setAccessible(true);
+        StateMachine sm = (StateMachine) smField.get(mWifiP2pServiceImpl);
+        return sm.getHandler().hasMessages(what);
+    }
+
+    @Test
+    public void testHandleGroupCreationFailureSkipDiscoverPeersForFastConnection()
+            throws Exception {
+        setTargetSdkGreaterThanT();
+        forceP2pEnabled(mClient1);
+        when(mWifiNative.p2pGroupAdd(any(), eq(true))).thenReturn(true);
+
+        sendConnectMsg(mClientMessenger, mTestWifiP2pFastConnectionConfig);
+
+        Message msg = Message.obtain();
+        msg.what = WifiP2pMonitor.P2P_GROUP_REMOVED_EVENT;
+        mP2pStateMachineMessenger.send(Message.obtain(msg));
+        // Use dispatchNext() to process only the failure event and verify whether
+        // DISCOVER_PEERS was enqueued on the handler without consuming it.
+        mLooper.dispatchNext();
+
+        assertFalse(hasP2pStateMachineMessages(WifiP2pManager.DISCOVER_PEERS));
+    }
+
+    @Test
+    public void testHandleGroupCreationFailureSkipDiscoverPeersForV2Connection()
+            throws Exception {
+        assumeTrue(Environment.isSdkAtLeastB());
+        forceP2pEnabled(mClient1);
+        mockEnterProvisionDiscoveryStateForV2Connection(
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_OPPORTUNISTIC,
+                "", false);
+
+        WifiP2pProvDiscEvent pdEvent = createWifiP2pProvDiscEventForV2Connection(
+                WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_RSP, false);
+        Message msg = Message.obtain();
+        msg.what = WifiP2pMonitor.P2P_PROV_DISC_FAILURE_EVENT;
+        msg.arg1 = WifiP2pMonitor.PROV_DISC_STATUS_UNKNOWN;
+        msg.obj = pdEvent;
+        mP2pStateMachineMessenger.send(Message.obtain(msg));
+        // Use dispatchNext() to process only the failure event and verify whether
+        // DISCOVER_PEERS was enqueued on the handler without consuming it.
+        mLooper.dispatchNext();
+
+        assertFalse(hasP2pStateMachineMessages(WifiP2pManager.DISCOVER_PEERS));
+    }
+
+    @Test
+    public void testHandleGroupCreationFailureSendsDiscoverPeersForLegacyConnection()
+            throws Exception {
+        forceP2pEnabled(mClient1);
+        mockEnterProvisionDiscoveryState();
+
+        WifiP2pProvDiscEvent pdEvent = new WifiP2pProvDiscEvent();
+        pdEvent.device = mTestWifiP2pDevice;
+
+        Message msg = Message.obtain();
+        msg.what = WifiP2pMonitor.P2P_PROV_DISC_FAILURE_EVENT;
+        msg.obj = pdEvent;
+        mP2pStateMachineMessenger.send(Message.obtain(msg));
+        // Use dispatchNext() to process only the failure event and verify whether
+        // DISCOVER_PEERS was enqueued on the handler without consuming it.
+        mLooper.dispatchNext();
+
+        assertTrue(hasP2pStateMachineMessages(WifiP2pManager.DISCOVER_PEERS));
+    }
 }
