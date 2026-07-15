@@ -3906,6 +3906,62 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verify the GROUP_CREATING_TIMED_OUT is removed from the message queue
+     * after a group is successfully created.
+     */
+    @Test
+    public void testGroupCreatingTimeoutRemovedAfterGroupCreated() throws Exception {
+        forceP2pEnabled(mClient1);
+        when(mWifiNative.p2pGroupAdd(anyBoolean(), anyBoolean())).thenReturn(true);
+
+        mockEnterGroupNegotiationState();
+        mLooper.dispatchAll();
+
+        verify(mWifiP2pMetrics, never()).endConnectionEvent(anyInt());
+
+        // Successfully create group and transition to GroupCreatedState
+        // Use a properly initialized group to avoid NPE in GroupNegotiationState
+        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
+        simulateTetherReady();
+        mLooper.dispatchAll();
+
+        // Advance time past the 120s group creating timeout limit
+        mLooper.moveTimeForward(120 * 1000 * 2);
+        mLooper.dispatchAll();
+
+        // Verify the timeout logic was NOT executed after group was created
+        verify(mWifiP2pMetrics, never()).endConnectionEvent(
+                eq(P2pConnectionEvent.CLF_TIMEOUT));
+    }
+
+    /**
+     * Verify the GROUP_CREATING_TIMED_OUT is removed from the message queue
+     * after a group creation fails.
+     */
+    @Test
+    public void testGroupCreatingTimeoutRemovedAfterGroupCreationFailed() throws Exception {
+        forceP2pEnabled(mClient1);
+        when(mWifiNative.p2pGroupAdd(anyBoolean(), anyBoolean())).thenReturn(true);
+
+        mockEnterGroupNegotiationState();
+        mLooper.dispatchAll();
+
+        verify(mWifiP2pMetrics, never()).endConnectionEvent(anyInt());
+
+        // Trigger a failure that transitions back to InactiveState
+        sendSimpleMsg(null, WifiP2pMonitor.P2P_GROUP_REMOVED_EVENT);
+        mLooper.dispatchAll();
+
+        // Advance time past the 120s group creating timeout limit
+        mLooper.moveTimeForward(120 * 1000 * 2);
+        mLooper.dispatchAll();
+
+        // Verify the timeout logic was NOT executed after group creation failed
+        verify(mWifiP2pMetrics, never()).endConnectionEvent(
+                eq(P2pConnectionEvent.CLF_TIMEOUT));
+    }
+
+    /**
      * Verify accepting the frequency conflict dialog will send a disconnect wifi request.
      */
     @Test
