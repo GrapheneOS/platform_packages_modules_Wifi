@@ -20,7 +20,9 @@ import static com.android.dx.mockito.inline.extended.ExtendedMockito.mockitoSess
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -114,7 +116,8 @@ public class MainlineSupplicantAidlManagerTest extends WifiBaseTest {
         when(BuildProperties.getInstance()).thenReturn(mBuildProperties);
         when(mIMainlineSupplicant.asBinder()).thenReturn(mMainlineSupplicantBinder);
         when(mIMainlineSupplicant.getVendorSupplicant()).thenReturn(mISupplicant);
-        when(mIMainlineSupplicant.addNanInterface("aware0")).thenReturn(mISupplicantNanIface);
+        when(mIMainlineSupplicant.addNanInterface(eq("aware0"), any(byte[].class)))
+                .thenReturn(mISupplicantNanIface);
 
         mDut = new MainlineSupplicantAidlManagerSpy(mWifiInjector);
     }
@@ -217,7 +220,7 @@ public class MainlineSupplicantAidlManagerTest extends WifiBaseTest {
     public void testGetWifiNanIface() throws Exception {
         testStartDaemon();
         AwareIfaceAidlSupplicantImpl iface = mDut.getWifiNanIface("aware0");
-        verify(mIMainlineSupplicant).addNanInterface("aware0");
+        verify(mIMainlineSupplicant).addNanInterface(eq("aware0"), any(byte[].class));
         iface.getName();
         verify(mISupplicantNanIface).getName();
     }
