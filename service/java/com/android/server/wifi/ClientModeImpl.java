@@ -4226,7 +4226,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         mWifiDiagnostics.reportConnectionEvent(WifiDiagnostics.CONNECTION_EVENT_STARTED,
                 mClientModeManager);
         if (isPrimary()) {
-            mWrongPasswordNotifier.onNewConnectionAttempt();
+            mWrongPasswordNotifier.reset();
         }
     }
 

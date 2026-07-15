@@ -8386,6 +8386,8 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         }
         mLooper.dispatchAll();
 
+        verify(mFrameworkFacade).makeIpClient(eq(mContext), eq(IFACE_NAME_P2P), any());
+
         if (expectAgent) {
             final ArgumentCaptor<NetworkCapabilities> ncCaptor =
                     ArgumentCaptor.forClass(NetworkCapabilities.class);
