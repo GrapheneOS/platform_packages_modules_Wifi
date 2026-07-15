@@ -124,6 +124,7 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mInOrder.verify(mHalDeviceManager).initialize();
         mInOrder.verify(mHalDeviceManager).registerStatusListener(
                 mManagerStatusListenerCaptor.capture(), any());
+        mInOrder.verify(mWifiAwareStateManagerMock).isD2dAllowedWhenStaDisabled();
         mWifiNativeNanIfaceMock.iface = mWifiNanIfaceMock;
         mWifiNativeNanIfaceMock.name = IFACE_NAME;
     }
