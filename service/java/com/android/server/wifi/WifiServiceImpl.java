@@ -79,8 +79,8 @@ import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.app.compat.CompatChanges;
 import android.bluetooth.BluetoothAdapter;
 import android.content.AttributionSource;
@@ -10489,7 +10489,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
     }
 
     private void onWifiSelectionPolicyChange(@NonNull Integer newPolicy) {
-        if (newPolicy == PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY) {
+        if (newPolicy == Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY) {
             for (ClientModeManager cmm : mActiveModeWarden.getClientModeManagers()) {
                 WifiInfo wifiInfo = cmm.getConnectionInfo();
                 if (wifiInfo == null) continue;

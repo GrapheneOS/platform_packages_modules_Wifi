@@ -19,19 +19,19 @@ package com.android.server.wifi;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.Context;
 import android.net.MacAddress;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
 import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiConfiguration;
-import com.android.wifi.flags.Flags;
 import android.util.ArrayMap;
 import android.util.Log;
 
 import com.android.internal.util.Preconditions;
 import com.android.server.wifi.proto.WifiScoreCardProto;
+import com.android.wifi.flags.Flags;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -856,9 +856,9 @@ public class WifiCandidates {
         }
 
         switch (policy) {
-            case PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY:
+            case Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY:
                 return managedCandidates;
-            case PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE:
+            case Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE:
                 if (!managedCandidates.isEmpty()) {
                     return managedCandidates;
                 }

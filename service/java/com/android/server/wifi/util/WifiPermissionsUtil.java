@@ -33,6 +33,7 @@ import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.AttributionSource;
 import android.content.ComponentName;
 import android.content.Context;
@@ -1469,17 +1470,16 @@ public class WifiPermissionsUtil {
                 || !Flags.managedWifiForMum()
                 || !android.app.admin.flags.Flags.policyStreamlining()
                 || !android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection()) {
-            return PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+            return Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
         }
         DevicePolicyManager dpm = retrieveDevicePolicyManagerFromContext(mContext);
         if (dpm != null) {
-            Integer policy = dpm.getResolvedDeviceWidePolicy(
-                    PolicyIdentifier.WIFI_NETWORK_SELECTION);
+            Integer policy = dpm.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION);
             if (policy != null) {
                 return policy;
             }
         }
-        return PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+        return Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     }
 
     /**
@@ -1500,17 +1500,15 @@ public class WifiPermissionsUtil {
             return false;
         }
         for (PolicyIdentifier policy : policies) {
-            if (PolicyIdentifier.WIFI_NETWORK_SELECTION.equals(policy)) {
+            if (Wifi.WIFI_NETWORK_SELECTION.equals(policy)) {
                 // Managed networks are not restricted by Wi-Fi network selection
                 // policy.
                 if (config != null && config.isManaged()) {
                     continue;
                 }
                 int wifiNetworkSelectionPolicy = getWifiNetworkSelectionPolicy();
-                if (wifiNetworkSelectionPolicy
-                                == PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE
-                        || wifiNetworkSelectionPolicy
-                                == PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY) {
+                if (wifiNetworkSelectionPolicy == Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE
+                        || wifiNetworkSelectionPolicy == Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY) {
                     return true;
                 }
             } else {
@@ -1531,6 +1529,6 @@ public class WifiPermissionsUtil {
                 || !android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection()) {
             return false;
         }
-        return isPolicyRestrictedNetwork(config, Set.of(PolicyIdentifier.WIFI_NETWORK_SELECTION));
+        return isPolicyRestrictedNetwork(config, Set.of(Wifi.WIFI_NETWORK_SELECTION));
     }
 }

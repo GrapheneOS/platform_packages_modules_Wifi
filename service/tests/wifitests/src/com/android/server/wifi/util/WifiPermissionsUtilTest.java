@@ -50,6 +50,7 @@ import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.AttributionSource;
 import android.content.ComponentName;
 import android.content.ContentResolver;
@@ -2217,7 +2218,7 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
         WifiConfiguration managedConfig = mock(WifiConfiguration.class);
         when(managedConfig.isManaged()).thenReturn(true);
 
-        Set<PolicyIdentifier> policySet = Set.of(PolicyIdentifier.WIFI_NETWORK_SELECTION);
+        Set<PolicyIdentifier> policySet = Set.of(Wifi.WIFI_NETWORK_SELECTION);
 
         // Scenario 1: Flags enabled, policy set to MANAGED_ONLY -> unmanaged
         // configs are restricted
@@ -2225,35 +2226,31 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
         when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
         when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
                 .thenReturn(true);
-        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         assertTrue(codeUnderTest.isPolicyRestrictedNetwork(unmanagedConfig, policySet));
         assertTrue(codeUnderTest.isPolicyRestrictedNetwork(null, policySet));
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(managedConfig, policySet));
 
         // Scenario 2: Flags enabled, policy set to MANAGED_WHEN_AVAILABLE ->
         // unmanaged configs are restricted
-        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
         assertTrue(codeUnderTest.isPolicyRestrictedNetwork(unmanagedConfig, policySet));
         assertTrue(codeUnderTest.isPolicyRestrictedNetwork(null, policySet));
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(managedConfig, policySet));
 
         // Scenario 3: Flags enabled, policy set to NO_RESTRICTION
-        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(unmanagedConfig, policySet));
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(null, policySet));
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(managedConfig, policySet));
 
         // Scenario 4: Flag managedWifiForMum disabled
         when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(false);
-        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(unmanagedConfig, policySet));
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(null, policySet));
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(managedConfig, policySet));
@@ -2261,9 +2258,8 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
         // Scenario 5: Policy is MANAGED_ONLY, but policies Set does not contain
         // WIFI_NETWORK_SELECTION
         when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
-        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         assertFalse(
                 codeUnderTest.isPolicyRestrictedNetwork(unmanagedConfig, Collections.emptySet()));
         assertFalse(codeUnderTest.isPolicyRestrictedNetwork(null, Collections.emptySet()));
@@ -2300,26 +2296,23 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
         when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
         when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
                 .thenReturn(true);
-        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         assertTrue(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(unmanagedConfig));
         assertTrue(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(null));
         assertFalse(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(managedConfig));
 
         // Scenario 2: Flags enabled, policy set to NO_RESTRICTION
-        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
         assertFalse(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(unmanagedConfig));
         assertFalse(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(null));
         assertFalse(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(managedConfig));
 
         // Scenario 3: Flag managedWifiForMum disabled
         when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(false);
-        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         assertFalse(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(unmanagedConfig));
         assertFalse(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(null));
         assertFalse(codeUnderTest.isWifiNetworkSelectionPolicyRestricted(managedConfig));
@@ -2367,11 +2360,11 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
 
         DevicePolicyManager dpm = mock(DevicePolicyManager.class);
         when(mMockContext.getSystemService(DevicePolicyManager.class)).thenReturn(dpm);
-        when(dpm.getResolvedDeviceWidePolicy(PolicyIdentifier.WIFI_NETWORK_SELECTION))
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(dpm.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION))
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
 
         assertEquals(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY,
+                Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY,
                 codeUnderTest.getWifiNetworkSelectionPolicy());
     }
 
@@ -2399,7 +2392,7 @@ public class WifiPermissionsUtilTest extends WifiBaseTest {
                         mMockPermissionsWrapper, mMockContext, mMockUserManager, mWifiInjector);
 
         assertEquals(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION,
+                Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION,
                 codeUnderTest.getWifiNetworkSelectionPolicy());
     }
 
