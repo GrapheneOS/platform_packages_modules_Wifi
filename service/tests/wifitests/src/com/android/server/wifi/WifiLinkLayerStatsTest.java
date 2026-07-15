@@ -257,4 +257,44 @@ public class WifiLinkLayerStatsTest extends WifiBaseTest {
         // No exception
         mWifiLinkLayerStats.aggregateLinkLayerStats();
     }
+
+    /**
+     * Check that changing the link set resets the rates to 0
+     */
+    @Test
+    public void afterLinkSetChangeTheRatesShouldGetReset() throws Exception {
+        setupLinkStats(); // Configures 2 links: ID 1 and 2
+        setupMloLinks();
+
+        // 1. Initial update (baseline)
+        mWifiLinkLayerStats.timeStampInMs = 1000;
+        mWifiInfo.updatePacketRates(mWifiLinkLayerStats, mWifiLinkLayerStats.timeStampInMs);
+        assertEquals(0.0, mWifiInfo.getSuccessfulTxPacketsPerSecond(), 0.0001);
+
+        // 2. Normal update (rates converge)
+        bumpCounters(mWifiLinkLayerStats, 100, 0, 0, 100);
+        mWifiLinkLayerStats.timeStampInMs += 1000;
+        mWifiInfo.updatePacketRates(mWifiLinkLayerStats, mWifiLinkLayerStats.timeStampInMs);
+        assertTrue(mWifiInfo.getSuccessfulTxPacketsPerSecond() > 0.0);
+
+        // 3. Add a link (change set: [1, 2] -> [1, 2, 3])
+        WifiLinkLayerStats.LinkSpecificStats[] oldLinks = mWifiLinkLayerStats.links;
+        mWifiLinkLayerStats.links = new WifiLinkLayerStats.LinkSpecificStats[3];
+        System.arraycopy(oldLinks, 0, mWifiLinkLayerStats.links, 0, 2);
+        mWifiLinkLayerStats.links[2] = new WifiLinkLayerStats.LinkSpecificStats();
+        mWifiLinkLayerStats.links[2].link_id = 3;
+        mWifiLinkLayerStats.links[2].frequencyMhz = 5825;
+        // Bump counters of existing links, and set new link counter high (simulation of new link)
+        bumpCounters(mWifiLinkLayerStats, 10, 0, 0, 10); // bumps old links
+        mWifiLinkLayerStats.links[2].txmpdu_be = 5000; // new link starts high
+
+        // Aggregate stats manually to reflect changes
+        mWifiLinkLayerStats.aggregateLinkLayerStats();
+
+        mWifiLinkLayerStats.timeStampInMs += 1000;
+        mWifiInfo.updatePacketRates(mWifiLinkLayerStats, mWifiLinkLayerStats.timeStampInMs);
+
+        // Rates should reset to 0 due to link set change, ignoring the 5000 jump
+        assertEquals(0.0, mWifiInfo.getSuccessfulTxPacketsPerSecond(), 0.0001);
+    }
 }
