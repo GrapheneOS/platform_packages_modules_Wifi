@@ -18,6 +18,7 @@ package com.android.server.wifi.aware;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.*;
 
@@ -39,6 +40,7 @@ import com.android.server.wifi.WifiInjector;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.quality.Strictness;
@@ -77,7 +79,11 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         when(mWifiDialogManagerMock.createAwarePairingDisplayDialog(
                  nullable(String.class), nullable(String.class)))
                 .thenReturn(mDialogHandleMock);
-        when(mWifiDialogManagerMock.createAwarePairingKeypadDialog(
+        when(mWifiDialogManagerMock.createAwarePairingKeypadPinDialog(
+                anyInt(), anyInt(), anyInt(), anyInt(), nullable(String.class),
+                nullable(String.class)))
+                .thenReturn(mDialogHandleMock);
+        when(mWifiDialogManagerMock.createAwarePairingKeypadPassphraseDialog(
                 anyInt(), anyInt(), anyInt(), anyInt(), nullable(String.class),
                 nullable(String.class)))
                 .thenReturn(mDialogHandleMock);
@@ -301,7 +307,7 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
     }
 
     @Test
-    public void testOnBootStrappingConfirmReceived_displayMethod() {
+    public void testOnBootStrappingConfirmReceived_displayMethod_pin() {
         mDut.setServiceSpecificInfo(mSelfSsi);
         assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
         assertEquals(mPeerSsi, mDut.getMatchedSsi(TEST_PEER_ID));
@@ -312,9 +318,38 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY));
 
-        verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(anyString(),
+        ArgumentCaptor<String> passwordCaptor = ArgumentCaptor.forClass(String.class);
+        verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(passwordCaptor.capture(),
                 eq("Pixel-5678"));
         verify(mDialogHandleMock).launchDialog();
+
+        String password = passwordCaptor.getValue();
+        assertNotNull(password);
+        assertEquals(6, password.length());
+        assertTrue(password.matches("^[0-9]+$"));
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_displayMethod_passphrase() {
+        mDut.setServiceSpecificInfo(mSelfSsi);
+        assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
+        assertEquals(mPeerSsi, mDut.getMatchedSsi(TEST_PEER_ID));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY));
+
+        // duplicate call is no-op and returns false
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+
+        ArgumentCaptor<String> passwordCaptor = ArgumentCaptor.forClass(String.class);
+        verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(passwordCaptor.capture(),
+                eq("Pixel-5678"));
+        verify(mDialogHandleMock).launchDialog();
+
+        String password = passwordCaptor.getValue();
+        assertNotNull(password);
+        assertEquals(8, password.length());
+        assertTrue(password.matches("^[a-z0-9]+$"));
     }
 
     @Test
@@ -345,7 +380,7 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
     }
 
     @Test
-    public void testOnBootStrappingConfirmReceived_keypadMethod() {
+    public void testOnBootStrappingConfirmReceived_keypadMethod_pin() {
         setupValidMatch();
         assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
         assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
@@ -354,7 +389,22 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD));
 
-        verify(mWifiDialogManagerMock).createAwarePairingKeypadDialog(
+        verify(mWifiDialogManagerMock).createAwarePairingKeypadPinDialog(
+                eq(1), eq(2), eq(TEST_PEER_ID), anyInt(), eq("Pixel-1234"), eq("Pixel-5678"));
+        verify(mDialogHandleMock).launchDialog();
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_keypadMethod_passphrase() {
+        setupValidMatch();
+        assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
+        assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD));
+        // duplicate call is no-op and returns false
+        assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD));
+
+        verify(mWifiDialogManagerMock).createAwarePairingKeypadPassphraseDialog(
                 eq(1), eq(2), eq(TEST_PEER_ID), anyInt(), eq("Pixel-1234"), eq("Pixel-5678"));
         verify(mDialogHandleMock).launchDialog();
     }

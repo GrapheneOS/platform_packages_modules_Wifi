@@ -551,6 +551,9 @@
           <item type="string" name="wifi_aware_keypad_pin_instructions_peer" />
           <item type="string" name="wifi_aware_display_pin_instructions_peer" />
           <item type="string" name="wifi_aware_pin_input_content_description" />
+          <item type="string" name="wifi_aware_keypad_passphrase_instructions" />
+          <item type="string" name="wifi_aware_keypad_passphrase_instructions_peer" />
+          <item type="string" name="wifi_aware_passphrase_input_hint" />
           <!-- Params from strings.xml that can be overlayed -->
 
           <!-- Params from styles.xml that can be overlayed -->
@@ -606,6 +609,7 @@
           <item type="layout" name="wifi_p2p_dialog_row" />
           <item type="layout" name="wifi_aware_pairing_display_dialog" />
           <item type="layout" name="wifi_aware_pairing_keypad_dialog" />
+          <item type="layout" name="wifi_aware_pairing_keypad_passphrase_dialog" />
           <!-- Params from layout/ that can be overlayed -->
 
           <!-- Params from id/ that can be overlaid -->
@@ -619,6 +623,7 @@
           <item type="id" name="box5" />
           <item type="id" name="box6" />
           <item type="id" name="wifi_aware_pin_input" />
+          <item type="id" name="wifi_aware_passphrase_input" />
           <!-- Params from id/ that can be overlaid -->
 
         </policy>

@@ -12397,10 +12397,10 @@ public class WifiManager {
     public static final int DIALOG_TYPE_P2P_INVITATION_RECEIVED = 3;
 
     /**
-     * DialogType for a Wi-Fi Aware Pairing Keypad dialog.
+     * DialogType for a Wi-Fi Aware Pairing Keypad PIN dialog.
      */
     @Hide
-    public static final int DIALOG_TYPE_AWARE_PAIRING_KEYPAD = 4;
+    public static final int DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PIN = 4;
 
     /**
      * DialogType for a Wi-Fi Aware Pairing Display dialog.
@@ -12408,14 +12408,21 @@ public class WifiManager {
     @Hide
     public static final int DIALOG_TYPE_AWARE_PAIRING_DISPLAY = 5;
 
+    /**
+     * DialogType for a Wi-Fi Aware Pairing Keypad Passphrase dialog.
+     */
+    @Hide
+    public static final int DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PASSPHRASE = 6;
+
     @Hide
     @IntDef(prefix = { "DIALOG_TYPE_" }, value = {
             DIALOG_TYPE_UNKNOWN,
             DIALOG_TYPE_SIMPLE,
             DIALOG_TYPE_P2P_INVITATION_SENT,
             DIALOG_TYPE_P2P_INVITATION_RECEIVED,
-            DIALOG_TYPE_AWARE_PAIRING_KEYPAD,
+            DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PIN,
             DIALOG_TYPE_AWARE_PAIRING_DISPLAY,
+            DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PASSPHRASE,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface DialogType {}

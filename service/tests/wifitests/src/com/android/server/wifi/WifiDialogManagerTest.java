@@ -1155,15 +1155,37 @@ public class WifiDialogManagerTest extends WifiBaseTest {
     }
 
     @Test
-    public void testAwarePairingKeypadDialog_launchAndDismiss() {
-        DialogHandle dialogHandle = mDialogManager.createAwarePairingKeypadDialog(
+    public void testAwarePairingKeypadPinDialog_launchAndDismiss() {
+        DialogHandle dialogHandle = mDialogManager.createAwarePairingKeypadPinDialog(
                 1, 2, 3, 4, "alias", "peerAlias");
         launchDialogSynchronous(dialogHandle, mWifiThreadRunner);
         Intent intent = verifyStartActivityAsUser(1, mWifiContext);
         assertThat(intent.getAction()).isEqualTo(WifiManager.ACTION_LAUNCH_DIALOG);
         assertThat(intent.getIntExtra(WifiManager.EXTRA_DIALOG_TYPE,
                        WifiManager.DIALOG_TYPE_UNKNOWN))
-                .isEqualTo(WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD);
+                .isEqualTo(WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PIN);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, 0)).isEqualTo(1);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_SESSION_ID, 0)).isEqualTo(2);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_PEER_ID, 0)).isEqualTo(3);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_CIPHER_SUITE, 0)).isEqualTo(4);
+        assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_PAIRING_ALIAS)).isEqualTo("alias");
+        assertThat(intent.getStringExtra(WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS))
+                .isEqualTo("peerAlias");
+
+        dismissDialogSynchronous(dialogHandle, mWifiThreadRunner);
+        verifyDismissIntent(verifyStartActivityAsUser(2, mWifiContext));
+    }
+
+    @Test
+    public void testAwarePairingKeypadPassphraseDialog_launchAndDismiss() {
+        DialogHandle dialogHandle = mDialogManager.createAwarePairingKeypadPassphraseDialog(
+                1, 2, 3, 4, "alias", "peerAlias");
+        launchDialogSynchronous(dialogHandle, mWifiThreadRunner);
+        Intent intent = verifyStartActivityAsUser(1, mWifiContext);
+        assertThat(intent.getAction()).isEqualTo(WifiManager.ACTION_LAUNCH_DIALOG);
+        assertThat(intent.getIntExtra(WifiManager.EXTRA_DIALOG_TYPE,
+                       WifiManager.DIALOG_TYPE_UNKNOWN))
+                .isEqualTo(WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PASSPHRASE);
         assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, 0)).isEqualTo(1);
         assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_SESSION_ID, 0)).isEqualTo(2);
         assertThat(intent.getIntExtra(WifiManager.EXTRA_AWARE_PEER_ID, 0)).isEqualTo(3);
