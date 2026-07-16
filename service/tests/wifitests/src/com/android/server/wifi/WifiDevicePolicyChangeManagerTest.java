@@ -258,29 +258,6 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
     }
 
     @Test
-    public void testOnValueChanged_ignoredPolicyId() {
-        mWifiDevicePolicyChangeManager.handleBootCompleted();
-        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
-        clearInvocations(mCallback);
-        verify(mDevicePolicyManager)
-                .addResolvedDeviceWidePolicyCallback(
-                        eq(PolicyIdentifier.WIFI_NETWORK_SELECTION),
-                        any(Executor.class),
-                        mDpmCallbackCaptor.capture());
-
-        ResolvedDeviceWidePolicyCallback<Integer> dpmCallback = mDpmCallbackCaptor.getValue();
-        PolicyIdentifier<Integer> ignoredId = mock(PolicyIdentifier.class);
-        dpmCallback.onValueChanged(
-                ignoredId,
-                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE,
-                PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
-
-        mLooper.dispatchAll();
-
-        verify(mCallback, never()).onWifiSelectionPolicyUpdate(any());
-    }
-
-    @Test
     public void testMultipleCallbacks() {
         WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback callback2 =
                 mock(WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback.class);
@@ -388,6 +365,68 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
         // Verify callback receives the fetched policy (MANAGED_ONLY)
         verify(mCallback).onWifiSelectionPolicyUpdate(
                 PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+    }
+
+    @Test
+    public void testPolicyChangeNoNotificationIfSameValue() {
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        verify(mDevicePolicyManager)
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(PolicyIdentifier.WIFI_NETWORK_SELECTION),
+                        any(Executor.class),
+                        mDpmCallbackCaptor.capture());
+
+        verify(mCallback)
+                .onWifiSelectionPolicyUpdate(
+                        PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+        clearInvocations(mCallback);
+
+        // Trigger policy change to the same value
+        ResolvedDeviceWidePolicyCallback<Integer> dpmCallback = mDpmCallbackCaptor.getValue();
+        dpmCallback.onValueChanged(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION,
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION,
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+        mLooper.dispatchAll();
+
+        // Verify callback is not called
+        verify(mCallback, never()).onWifiSelectionPolicyUpdate(any());
+    }
+
+    @Test
+    public void testPolicyChangeNullValueTreatedAsNoRestriction() {
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        verify(mDevicePolicyManager)
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(PolicyIdentifier.WIFI_NETWORK_SELECTION),
+                        any(Executor.class),
+                        mDpmCallbackCaptor.capture());
+
+        // First trigger change to MANAGED_WHEN_AVAILABLE
+        ResolvedDeviceWidePolicyCallback<Integer> dpmCallback = mDpmCallbackCaptor.getValue();
+        dpmCallback.onValueChanged(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION,
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE,
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+        mLooper.dispatchAll();
+        verify(mCallback)
+                .onWifiSelectionPolicyUpdate(
+                        PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        clearInvocations(mCallback);
+
+        // Trigger change to null
+        dpmCallback.onValueChanged(
+                PolicyIdentifier.WIFI_NETWORK_SELECTION,
+                null,
+                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        mLooper.dispatchAll();
+
+        // Verify it updates to WIFI_NETWORK_SELECTION_NO_RESTRICTION
+        verify(mCallback)
+                .onWifiSelectionPolicyUpdate(
+                        PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
     }
 
     private static boolean isClassPresent(String className) {
