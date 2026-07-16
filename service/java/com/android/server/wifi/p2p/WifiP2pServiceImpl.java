@@ -4549,7 +4549,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
             @Override
             public void exitImpl() {
-
+                removeMessages(GROUP_CREATING_TIMED_OUT);
             }
 
             @Override
@@ -8238,13 +8238,16 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             mPeersLostDuringConnection.clear();
             mServiceDiscoveryInfo.invalidate();
 
-            Bundle extras = new Bundle();
-            extras.putBoolean(WifiP2pManager.EXTRA_PARAM_KEY_INTERNAL_MESSAGE, true);
-            Message msg = Message.obtain();
-            msg.sendingUid = Process.myUid();
-            msg.what = WifiP2pManager.DISCOVER_PEERS;
-            msg.getData().putBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE, extras);
-            sendMessage(msg);
+            if (!isConfigValidAsGroup(mSavedPeerConfig)
+                    && !isConfigForV2Connection(mSavedPeerConfig)) {
+                Bundle extras = new Bundle();
+                extras.putBoolean(WifiP2pManager.EXTRA_PARAM_KEY_INTERNAL_MESSAGE, true);
+                Message msg = Message.obtain();
+                msg.sendingUid = Process.myUid();
+                msg.what = WifiP2pManager.DISCOVER_PEERS;
+                msg.getData().putBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE, extras);
+                sendMessage(msg);
+            }
 
             sendDisconnectWifiRequest(false);
         }

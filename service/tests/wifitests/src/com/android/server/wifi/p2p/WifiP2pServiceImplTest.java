@@ -3906,6 +3906,62 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verify the GROUP_CREATING_TIMED_OUT is removed from the message queue
+     * after a group is successfully created.
+     */
+    @Test
+    public void testGroupCreatingTimeoutRemovedAfterGroupCreated() throws Exception {
+        forceP2pEnabled(mClient1);
+        when(mWifiNative.p2pGroupAdd(anyBoolean(), anyBoolean())).thenReturn(true);
+
+        mockEnterGroupNegotiationState();
+        mLooper.dispatchAll();
+
+        verify(mWifiP2pMetrics, never()).endConnectionEvent(anyInt());
+
+        // Successfully create group and transition to GroupCreatedState
+        // Use a properly initialized group to avoid NPE in GroupNegotiationState
+        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
+        simulateTetherReady();
+        mLooper.dispatchAll();
+
+        // Advance time past the 120s group creating timeout limit
+        mLooper.moveTimeForward(120 * 1000 * 2);
+        mLooper.dispatchAll();
+
+        // Verify the timeout logic was NOT executed after group was created
+        verify(mWifiP2pMetrics, never()).endConnectionEvent(
+                eq(P2pConnectionEvent.CLF_TIMEOUT));
+    }
+
+    /**
+     * Verify the GROUP_CREATING_TIMED_OUT is removed from the message queue
+     * after a group creation fails.
+     */
+    @Test
+    public void testGroupCreatingTimeoutRemovedAfterGroupCreationFailed() throws Exception {
+        forceP2pEnabled(mClient1);
+        when(mWifiNative.p2pGroupAdd(anyBoolean(), anyBoolean())).thenReturn(true);
+
+        mockEnterGroupNegotiationState();
+        mLooper.dispatchAll();
+
+        verify(mWifiP2pMetrics, never()).endConnectionEvent(anyInt());
+
+        // Trigger a failure that transitions back to InactiveState
+        sendSimpleMsg(null, WifiP2pMonitor.P2P_GROUP_REMOVED_EVENT);
+        mLooper.dispatchAll();
+
+        // Advance time past the 120s group creating timeout limit
+        mLooper.moveTimeForward(120 * 1000 * 2);
+        mLooper.dispatchAll();
+
+        // Verify the timeout logic was NOT executed after group creation failed
+        verify(mWifiP2pMetrics, never()).endConnectionEvent(
+                eq(P2pConnectionEvent.CLF_TIMEOUT));
+    }
+
+    /**
      * Verify accepting the frequency conflict dialog will send a disconnect wifi request.
      */
     @Test
@@ -10954,5 +11010,75 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         deathRecipient.binderDied();
 
         verify(binder, never()).unlinkToDeath(any(), anyInt());
+    }
+
+    private boolean hasP2pStateMachineMessages(int what) throws Exception {
+        java.lang.reflect.Field smField =
+                WifiP2pServiceImpl.class.getDeclaredField("mP2pStateMachine");
+        smField.setAccessible(true);
+        StateMachine sm = (StateMachine) smField.get(mWifiP2pServiceImpl);
+        return sm.getHandler().hasMessages(what);
+    }
+
+    @Test
+    public void testHandleGroupCreationFailureSkipDiscoverPeersForFastConnection()
+            throws Exception {
+        setTargetSdkGreaterThanT();
+        forceP2pEnabled(mClient1);
+        when(mWifiNative.p2pGroupAdd(any(), eq(true))).thenReturn(true);
+
+        sendConnectMsg(mClientMessenger, mTestWifiP2pFastConnectionConfig);
+
+        Message msg = Message.obtain();
+        msg.what = WifiP2pMonitor.P2P_GROUP_REMOVED_EVENT;
+        mP2pStateMachineMessenger.send(Message.obtain(msg));
+        // Use dispatchNext() to process only the failure event and verify whether
+        // DISCOVER_PEERS was enqueued on the handler without consuming it.
+        mLooper.dispatchNext();
+
+        assertFalse(hasP2pStateMachineMessages(WifiP2pManager.DISCOVER_PEERS));
+    }
+
+    @Test
+    public void testHandleGroupCreationFailureSkipDiscoverPeersForV2Connection()
+            throws Exception {
+        assumeTrue(Environment.isSdkAtLeastB());
+        forceP2pEnabled(mClient1);
+        mockEnterProvisionDiscoveryStateForV2Connection(
+                WifiP2pPairingBootstrappingConfig.PAIRING_BOOTSTRAPPING_METHOD_OPPORTUNISTIC,
+                "", false);
+
+        WifiP2pProvDiscEvent pdEvent = createWifiP2pProvDiscEventForV2Connection(
+                WifiP2pProvDiscEvent.PAIRING_BOOTSTRAPPING_OPPORTUNISTIC_RSP, false);
+        Message msg = Message.obtain();
+        msg.what = WifiP2pMonitor.P2P_PROV_DISC_FAILURE_EVENT;
+        msg.arg1 = WifiP2pMonitor.PROV_DISC_STATUS_UNKNOWN;
+        msg.obj = pdEvent;
+        mP2pStateMachineMessenger.send(Message.obtain(msg));
+        // Use dispatchNext() to process only the failure event and verify whether
+        // DISCOVER_PEERS was enqueued on the handler without consuming it.
+        mLooper.dispatchNext();
+
+        assertFalse(hasP2pStateMachineMessages(WifiP2pManager.DISCOVER_PEERS));
+    }
+
+    @Test
+    public void testHandleGroupCreationFailureSendsDiscoverPeersForLegacyConnection()
+            throws Exception {
+        forceP2pEnabled(mClient1);
+        mockEnterProvisionDiscoveryState();
+
+        WifiP2pProvDiscEvent pdEvent = new WifiP2pProvDiscEvent();
+        pdEvent.device = mTestWifiP2pDevice;
+
+        Message msg = Message.obtain();
+        msg.what = WifiP2pMonitor.P2P_PROV_DISC_FAILURE_EVENT;
+        msg.obj = pdEvent;
+        mP2pStateMachineMessenger.send(Message.obtain(msg));
+        // Use dispatchNext() to process only the failure event and verify whether
+        // DISCOVER_PEERS was enqueued on the handler without consuming it.
+        mLooper.dispatchNext();
+
+        assertTrue(hasP2pStateMachineMessages(WifiP2pManager.DISCOVER_PEERS));
     }
 }
