@@ -144,7 +144,8 @@ public class WifiAwareNativeManager {
                         }
                     }
                 }, mHandler);
-        if (mHalDeviceManager.isStarted() && !mSelfRecovery.isRecoveryInProgress()) {
+        if ((mHalDeviceManager.isStarted() || mWifiAwareStateManager.isD2dAllowedWhenStaDisabled())
+                && !mSelfRecovery.isRecoveryInProgress()) {
             mWifiAwareStateManager.tryToGetAwareCapability();
         }
     }
