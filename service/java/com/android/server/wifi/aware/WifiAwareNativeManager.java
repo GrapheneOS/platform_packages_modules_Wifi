@@ -190,10 +190,11 @@ public class WifiAwareNativeManager {
             return;
         }
         if (mVerboseLoggingEnabled) Log.v(TAG, "Obtained a WifiNanIface");
+        boolean configWifiAwareUseSupplicant = mContext.getResources().getBoolean(
+                com.android.wifi.resources.R.bool.config_wifiAwareUseSupplicant);
+        Log.d(TAG, "config_wifiAwareUseSupplicant: " + configWifiAwareUseSupplicant);
         boolean useSupplicant = mMainlineSupplicant.isServiceAvailableMockable(mContext)
-                && (MainlineSupplicantAidlManager.hasPcFeature(mContext)
-                || mContext.getResources().getBoolean(
-                        com.android.wifi.resources.R.bool.config_wifiAwareUseSupplicant));
+                && configWifiAwareUseSupplicant;
         if (useSupplicant) {
             String parentIfaceName = null;
             int hyphenIndex = mWifiNativeNanIface.name.lastIndexOf('-');
