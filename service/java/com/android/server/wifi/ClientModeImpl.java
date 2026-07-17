@@ -1329,7 +1329,12 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         @Override
         public void onNetworkRemoved(WifiConfiguration config) {
             // The current connected or connecting network has been removed, trigger a disconnect.
-            if (config.networkId == mTargetNetworkId || config.networkId == mLastNetworkId) {
+            // When there is a new connection in progress (mTargetNetworkId != -1), deleting the
+            // old network profile is normal cleanup and should NOT trigger a disconnect that
+            // would kill the OWN scan of the new connection.
+            if (config.networkId == mTargetNetworkId
+                    || (config.networkId == mLastNetworkId
+                        && !isNewConnectionInProgress(config.SSID))) {
                 // Disconnect and let autojoin reselect a new network
                 mFrameworkDisconnectReasonOverride = WifiStatsLog.WIFI_DISCONNECT_REPORTED__FAILURE_CODE__DISCONNECT_NETWORK_REMOVED;
                 sendMessageAtFrontOfQueue(CMD_DISCONNECT, StaEvent.DISCONNECT_NETWORK_REMOVED);
