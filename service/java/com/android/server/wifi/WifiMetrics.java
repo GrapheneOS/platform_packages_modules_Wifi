@@ -2126,7 +2126,6 @@ public class WifiMetrics {
      * Report the Wi-Fi chip power stats.
      * @param event The event for which to report the Wi-Fi chip power stats.
      */
-    @VisibleForTesting
     public void reportWifiPowerStats(int event) {
         if (!SdkLevel.isAtLeastT()) {
             return;
