@@ -10933,6 +10933,10 @@ public class WifiMetrics {
         if (startResult == SoftApManager.START_RESULT_SUCCESS) {
             WifiStatsLog.write(WifiStatsLog.SOFT_AP_STATE_CHANGED,
                     WifiStatsLog.SOFT_AP_STATE_CHANGED__HOTSPOT_ON__STATE_ON);
+            // Cache power stats for Soft AP started event.
+            updateWifiRole(WIFI_ROLE_SAP_ENABLED, true);
+            cacheWifiPowerStats(
+                    WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_SAP_ON);
         }
     }
 
@@ -11120,6 +11124,10 @@ public class WifiMetrics {
                 getSoftApStoppedUpstreamType(upstreamCaps));
         WifiStatsLog.write(WifiStatsLog.SOFT_AP_STATE_CHANGED,
                 WifiStatsLog.SOFT_AP_STATE_CHANGED__HOTSPOT_ON__STATE_OFF);
+        // Report power stats for Soft AP stopped event.
+        reportWifiPowerStats(
+                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_SAP_OFF);
+        updateWifiRole(WIFI_ROLE_SAP_ENABLED, false);
     }
 
     /**
