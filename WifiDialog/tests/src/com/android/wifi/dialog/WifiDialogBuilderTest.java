@@ -95,6 +95,7 @@ public class WifiDialogBuilderTest {
     private final int mBox5Id = 1010;
     private final int mBox6Id = 1011;
     private final int mWifiAwareDisplayPinId = 1012;
+    private final int mWifiAwarePassphraseInputId = 1013;
 
     @Before
     public void setUp() throws Exception {
@@ -108,6 +109,7 @@ public class WifiDialogBuilderTest {
         // Stub findViewById for views in layout
         when(mView.findViewById(eq(mInfoId))).thenReturn(mViewGroup);
         when(mView.findViewById(eq(mWifiAwarePinInputId))).thenReturn(mEditText);
+        when(mView.findViewById(eq(mWifiAwarePassphraseInputId))).thenReturn(mEditText);
         when(mView.findViewById(eq(mEnterPinSectionId))).thenReturn(mView);
         when(mView.findViewById(eq(mPairingInstructionsId))).thenReturn(mInstructionsView);
         when(mView.findViewById(eq(mBoxesContainerId))).thenReturn(mBoxesContainer);
@@ -130,6 +132,7 @@ public class WifiDialogBuilderTest {
             String type = invocation.getArgument(1);
             if ("info".equals(name)) return mInfoId;
             if ("wifi_aware_pin_input".equals(name)) return mWifiAwarePinInputId;
+            if ("wifi_aware_passphrase_input".equals(name)) return mWifiAwarePassphraseInputId;
             if ("enter_pin_section".equals(name)) return mEnterPinSectionId;
             if ("pairing_instructions".equals(name)) return mPairingInstructionsId;
             if ("boxes_container".equals(name)) return mBoxesContainerId;
@@ -180,7 +183,7 @@ public class WifiDialogBuilderTest {
     }
 
     @Test
-    public void testCreateAwarePairingKeypadDialog_Accept() throws Exception {
+    public void testCreateAwarePairingKeypadPinDialog_Accept() throws Exception {
         int stringId = "wifi_aware_keypad_pin_instructions_peer_string".hashCode();
         when(mResources.getString(eq(stringId), any())).thenAnswer(invocation -> {
             Object arg = invocation.getArgument(1);
@@ -189,7 +192,7 @@ public class WifiDialogBuilderTest {
         when(mEditText.getText()).thenReturn(new SpannableStringBuilder("123456"));
         when(mEditText.length()).thenReturn(6);
 
-        AlertDialog dialog = mBuilder.createAwarePairingKeypadDialog(
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadPinDialog(
                 1, 10, 20, 30, 1, "my_alias", "peer_alias");
 
         assertNotNull(dialog);
@@ -215,11 +218,11 @@ public class WifiDialogBuilderTest {
     }
 
     @Test
-    public void testCreateAwarePairingKeypadDialog_Decline() throws Exception {
+    public void testCreateAwarePairingKeypadPinDialog_Decline() throws Exception {
         when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
         when(mEditText.length()).thenReturn(0);
 
-        AlertDialog dialog = mBuilder.createAwarePairingKeypadDialog(
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadPinDialog(
                 1, 10, 20, 30, 1, "my_alias", "peer_alias");
 
         assertNotNull(dialog);
@@ -237,20 +240,20 @@ public class WifiDialogBuilderTest {
                 eq(10),
                 eq(20),
                 eq(new PeerHandle(30)),
-                eq("000000"),
+                eq("INVALID_PASSPHRASE"),
                 eq("my_alias"),
                 eq(1)
         );
     }
 
     @Test
-    public void testCreateAwarePairingKeypadDialog_NoPeerAlias() throws Exception {
+    public void testCreateAwarePairingKeypadPinDialog_NoPeerAlias() throws Exception {
         int stringId = "wifi_aware_keypad_pin_instructions_string".hashCode();
         when(mResources.getString(eq(stringId))).thenReturn("Enter PIN");
         when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
         when(mEditText.length()).thenReturn(0);
 
-        AlertDialog dialog = mBuilder.createAwarePairingKeypadDialog(
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadPinDialog(
                 1, 10, 20, 30, 1, "my_alias", "");
 
         assertNotNull(dialog);
@@ -258,11 +261,11 @@ public class WifiDialogBuilderTest {
     }
 
     @Test
-    public void testCreateAwarePairingKeypadDialog_TextWatcher() throws Exception {
+    public void testCreateAwarePairingKeypadPinDialog_TextWatcher() throws Exception {
         when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
         when(mEditText.length()).thenReturn(0);
 
-        AlertDialog dialog = mBuilder.createAwarePairingKeypadDialog(
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadPinDialog(
                 1, 10, 20, 30, 1, "my_alias", "peer_alias");
 
         assertNotNull(dialog);
@@ -309,6 +312,122 @@ public class WifiDialogBuilderTest {
         verify(mBox6).setText("6");
 
         // Verify positive button enabled
+        verify(mPositiveButton).setEnabled(true);
+    }
+
+    @Test
+    public void testCreateAwarePairingKeypadPassphraseDialog_Accept() throws Exception {
+        int stringId = "wifi_aware_keypad_passphrase_instructions_peer_string".hashCode();
+        when(mResources.getString(eq(stringId), any())).thenAnswer(invocation -> {
+            Object arg = invocation.getArgument(1);
+            return "Enter Passphrase on " + arg;
+        });
+        when(mEditText.getText()).thenReturn(new SpannableStringBuilder("password123"));
+        when(mEditText.length()).thenReturn(11);
+
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadPassphraseDialog(
+                1, 10, 20, 30, 1, "my_alias", "peer_alias");
+
+        assertNotNull(dialog);
+        verify(mInstructionsView).setText("Enter Passphrase on peer_alias");
+
+        // Capture positive button click listener
+        ArgumentCaptor<DialogInterface.OnClickListener> listenerCaptor =
+                ArgumentCaptor.forClass(DialogInterface.OnClickListener.class);
+        verify(mMockBuilder).setPositiveButton(any(), listenerCaptor.capture());
+
+        // Trigger positive button click
+        listenerCaptor.getValue().onClick(mAlertDialog, DialogInterface.BUTTON_POSITIVE);
+
+        // Verify API is triggered with correct arguments
+        verify(mWifiAwareManager).initiateNanPairingSetupRequestInternal(
+                eq(10),
+                eq(20),
+                eq(new PeerHandle(30)),
+                eq("password123"),
+                eq("my_alias"),
+                eq(1)
+        );
+    }
+
+    @Test
+    public void testCreateAwarePairingKeypadPassphraseDialog_Decline() throws Exception {
+        when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
+        when(mEditText.length()).thenReturn(0);
+
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadPassphraseDialog(
+                1, 10, 20, 30, 1, "my_alias", "peer_alias");
+
+        assertNotNull(dialog);
+
+        // Capture negative button click listener
+        ArgumentCaptor<DialogInterface.OnClickListener> listenerCaptor =
+                ArgumentCaptor.forClass(DialogInterface.OnClickListener.class);
+        verify(mMockBuilder).setNegativeButton(any(), listenerCaptor.capture());
+
+        // Trigger negative button click (Decline)
+        listenerCaptor.getValue().onClick(mAlertDialog, DialogInterface.BUTTON_NEGATIVE);
+
+        // Verify API is triggered with fallback Passphrase (8 chars)
+        verify(mWifiAwareManager).initiateNanPairingSetupRequestInternal(
+                eq(10),
+                eq(20),
+                eq(new PeerHandle(30)),
+                eq("INVALID_PASSPHRASE"),
+                eq("my_alias"),
+                eq(1)
+        );
+    }
+
+    @Test
+    public void testCreateAwarePairingKeypadPassphraseDialog_NoPeerAlias() throws Exception {
+        int stringId = "wifi_aware_keypad_passphrase_instructions_string".hashCode();
+        when(mResources.getString(eq(stringId))).thenReturn("Enter Passphrase");
+        when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
+        when(mEditText.length()).thenReturn(0);
+
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadPassphraseDialog(
+                1, 10, 20, 30, 1, "my_alias", "");
+
+        assertNotNull(dialog);
+        verify(mInstructionsView).setText("Enter Passphrase");
+    }
+
+    @Test
+    public void testCreateAwarePairingKeypadPassphraseDialog_TextWatcher() throws Exception {
+        when(mEditText.getText()).thenReturn(new SpannableStringBuilder(""));
+        when(mEditText.length()).thenReturn(0);
+
+        AlertDialog dialog = mBuilder.createAwarePairingKeypadPassphraseDialog(
+                1, 10, 20, 30, 1, "my_alias", "peer_alias");
+
+        assertNotNull(dialog);
+
+        // Capture TextWatcher
+        ArgumentCaptor<TextWatcher> textWatcherCaptor =
+                ArgumentCaptor.forClass(TextWatcher.class);
+        verify(mEditText).addTextChangedListener(textWatcherCaptor.capture());
+        TextWatcher textWatcher = textWatcherCaptor.getValue();
+
+        // Capture positive button from dialog show listener
+        ArgumentCaptor<DialogInterface.OnShowListener> showListenerCaptor =
+                ArgumentCaptor.forClass(DialogInterface.OnShowListener.class);
+        verify(mAlertDialog).setOnShowListener(showListenerCaptor.capture());
+
+        // Trigger show to initialize positive button
+        showListenerCaptor.getValue().onShow(mAlertDialog);
+
+        // Verify initial state of positive button (disabled because length is 0)
+        verify(mPositiveButton).setEnabled(false);
+
+        // Simulate typing 7 characters (still disabled, needs >= 8)
+        SpannableStringBuilder ssb = new SpannableStringBuilder("1234567");
+        textWatcher.afterTextChanged(ssb);
+        verify(mPositiveButton, times(2)).setEnabled(false);
+
+        // Simulate typing 8 characters (should be enabled)
+        ssb = new SpannableStringBuilder("12345678");
+        textWatcher.afterTextChanged(ssb);
         verify(mPositiveButton).setEnabled(true);
     }
 

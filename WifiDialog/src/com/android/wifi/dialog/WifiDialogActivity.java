@@ -374,14 +374,32 @@ public class WifiDialogActivity extends Activity  {
                         intent.getStringExtra(WifiManager.EXTRA_P2P_DISPLAY_PASSWORD),
                         intent.getIntExtra(WifiManager.EXTRA_DIALOG_TIMEOUT_MS, 0));
                 break;
-            case WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD:
+            case WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PIN:
                 dialog =
                         new WifiDialogBuilder(
                                         this,
                                         getWifiContext(),
                                         getWifiLayoutInflater(),
                                         mIsVerboseLoggingEnabled)
-                                .createAwarePairingKeypadDialog(
+                                .createAwarePairingKeypadPinDialog(
+                                        dialogId,
+                                        intent.getIntExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, 0),
+                                        intent.getIntExtra(WifiManager.EXTRA_AWARE_SESSION_ID, 0),
+                                        intent.getIntExtra(WifiManager.EXTRA_AWARE_PEER_ID, 0),
+                                        intent.getIntExtra(WifiManager.EXTRA_AWARE_CIPHER_SUITE, 0),
+                                        intent.getStringExtra(
+                                            WifiManager.EXTRA_AWARE_PAIRING_ALIAS),
+                                        intent.getStringExtra(
+                                            WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS));
+                break;
+            case WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PASSPHRASE:
+                dialog =
+                        new WifiDialogBuilder(
+                                        this,
+                                        getWifiContext(),
+                                        getWifiLayoutInflater(),
+                                        mIsVerboseLoggingEnabled)
+                                .createAwarePairingKeypadPassphraseDialog(
                                         dialogId,
                                         intent.getIntExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, 0),
                                         intent.getIntExtra(WifiManager.EXTRA_AWARE_SESSION_ID, 0),

@@ -58,7 +58,7 @@ public final class WifiAwareAutoPairingManager {
         void initiateBootStrappingSetupRequest(int clientId, int sessionId, int peerId, int method,
                 long comeBackDelayMills, byte[] cookie, byte[] serviceSpecificInfo);
         void responseNanPairingSetupRequest(int clientId, int sessionId, int peerId,
-                int requestId, String password, String pairingDeviceAlias, boolean accept,
+                int requestId, String passphrase, String pairingDeviceAlias, boolean accept,
                 int cipherSuite);
     }
 
@@ -88,7 +88,7 @@ public final class WifiAwareAutoPairingManager {
         // callback to trigger the next step of the auto-pairing session.
         public AutoPairingCallback callback;
         // The PIN or passphrase for the auto-pairing session, cached by the publisher.
-        public String cachedPinPassword;
+        public String cachedPinPassphrase;
         // The state of the auto-pairing session.
         public int state = STATE_UNKNOWN;
         // The dialog handle for the auto-pairing session.
@@ -121,7 +121,7 @@ public final class WifiAwareAutoPairingManager {
             return "AutoPairingSession{"
                     + "isPublisher=" + isPublisher
                     + ", state=" + state
-                    + ", cachedPinPassword=" + cachedPinPassword
+                    + ", cachedPinPassphrase=" + cachedPinPassphrase
                     + ", sessionStartTime=" + formatTime(sessionStartTime)
                     + ", sessionEndTime=" + formatTime(sessionEndTime)
                     + ", sessionEndReason=" + sessionEndReason
@@ -396,20 +396,36 @@ public final class WifiAwareAutoPairingManager {
 
         if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY
                 || method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY) {
-            String pin = String.format("%06d", new Random().nextInt(1000000));
-            session.cachedPinPassword = pin;
+            String passphrase;
+            if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY) {
+                passphrase = generateRandomAlphaNumericString(8);
+            } else {
+                passphrase = String.format("%06d", new Random().nextInt(1000000));
+            }
+            session.cachedPinPassphrase = passphrase;
             Log.i(TAG, "Creating AwarePairingDisplayDialog for peerId: " + peerId
-                    + ", pin: " + pin);
+                    + ", passphrase: " + passphrase);
             session.state = STATE_WAITING_FOR_PAIRING_REQUEST;
             session.dialogHandle = dialogManager.createAwarePairingDisplayDialog(
-                    pin, peerPairingAlias);
+                    passphrase, peerPairingAlias);
             session.dialogHandle.launchDialog();
             return true;
-        } else if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD
-                || method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD) {
-            Log.i(TAG, "Creating AwarePairingKeypadDialog for peerId: " + peerId);
+        } else if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD) {
+            Log.i(TAG, "Creating AwarePairingKeypadPinDialog for peerId: " + peerId);
             session.state = STATE_WAITING_FOR_PAIRING_RESULT;
-            session.dialogHandle = dialogManager.createAwarePairingKeypadDialog(
+            session.dialogHandle = dialogManager.createAwarePairingKeypadPinDialog(
+                    clientId,
+                    sessionId,
+                    peerId,
+                    Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128,
+                    mSelfPairingAlias,
+                    peerPairingAlias);
+            session.dialogHandle.launchDialog();
+            return true;
+        } else if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD) {
+            Log.i(TAG, "Creating AwarePairingKeypadPassphraseDialog for peerId: " + peerId);
+            session.state = STATE_WAITING_FOR_PAIRING_RESULT;
+            session.dialogHandle = dialogManager.createAwarePairingKeypadPassphraseDialog(
                     clientId,
                     sessionId,
                     peerId,
@@ -421,6 +437,16 @@ public final class WifiAwareAutoPairingManager {
         }
         endSession(peerId, "Unsupported bootstrapping method");
         return false;
+    }
+
+    private String generateRandomAlphaNumericString(int length) {
+        String chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+        StringBuilder sb = new StringBuilder();
+        Random random = new Random();
+        for (int i = 0; i < length; i++) {
+            sb.append(chars.charAt(random.nextInt(chars.length())));
+        }
+        return sb.toString();
     }
 
     /**
@@ -449,10 +475,10 @@ public final class WifiAwareAutoPairingManager {
             endSession(peerId, "Failed to get AutoPairingCallback");
             return false;
         }
-        String password = session.cachedPinPassword;
-        if (password == null) {
-            Log.e(TAG, "Failed to get cached password for peerId: " + peerId);
-            endSession(peerId, "Failed to get cached password");
+        String passphrase = session.cachedPinPassphrase;
+        if (passphrase == null) {
+            Log.e(TAG, "Failed to get cached passphrase for peerId: " + peerId);
+            endSession(peerId, "Failed to get cached passphrase");
             return false;
         }
         session.state = STATE_WAITING_FOR_PAIRING_RESULT;
@@ -461,7 +487,7 @@ public final class WifiAwareAutoPairingManager {
                 sessionId,
                 peerId,
                 requestId,
-                password,
+                passphrase,
                 mSelfPairingAlias,
                 true,
                 Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_128);

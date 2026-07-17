@@ -105,9 +105,9 @@ public class WifiDialogBuilder {
     }
 
     /**
-     * Creates a keypad dialog for Wi-Fi Aware Pairing.
+     * Creates a keypad PIN dialog for Wi-Fi Aware Pairing.
      */
-    public @NonNull AlertDialog createAwarePairingKeypadDialog(
+    public @NonNull AlertDialog createAwarePairingKeypadPinDialog(
             final int dialogId,
             final int clientId,
             final int sessionId,
@@ -169,7 +169,7 @@ public class WifiDialogBuilder {
                                     if (mIsVerboseLoggingEnabled) {
                                         Log.v(
                                                 TAG,
-                                                "Aware Pairing Keypad Dialog id="
+                                                "Aware Pairing Keypad PIN Dialog id="
                                                         + dialogId
                                                         + " accepted with pin="
                                                         + pin);
@@ -192,7 +192,7 @@ public class WifiDialogBuilder {
                                     if (mIsVerboseLoggingEnabled) {
                                         Log.v(
                                                 TAG,
-                                                "Aware Pairing Keypad Dialog id="
+                                                "Aware Pairing Keypad PIN Dialog id="
                                                         + dialogId
                                                         + " declined");
                                     }
@@ -203,7 +203,8 @@ public class WifiDialogBuilder {
                                                 clientId,
                                                 sessionId,
                                                 new PeerHandle(peerId),
-                                                "000000", // Use dummy password to trigger failure.
+                                                // Use dummy passphrase to trigger failure.
+                                                "INVALID_PASSPHRASE",
                                                 pairingAlias,
                                                 cipherSuite);
                                     }
@@ -213,7 +214,7 @@ public class WifiDialogBuilder {
                                     if (mIsVerboseLoggingEnabled) {
                                         Log.v(
                                                 TAG,
-                                                "Aware Pairing Keypad Dialog id="
+                                                "Aware Pairing Keypad PIN Dialog id="
                                                         + dialogId
                                                         + " canceled");
                                     }
@@ -224,7 +225,8 @@ public class WifiDialogBuilder {
                                                 clientId,
                                                 sessionId,
                                                 new PeerHandle(peerId),
-                                                "000000", // Use dummy password to trigger failure.
+                                                // Use dummy passphrase to trigger failure.
+                                                "INVALID_PASSPHRASE",
                                                 pairingAlias,
                                                 cipherSuite);
                                     }
@@ -281,6 +283,164 @@ public class WifiDialogBuilder {
                         Button positiveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
                         if (positiveButton != null) {
                             positiveButton.setEnabled(pinEditText.length() == 6);
+                        }
+                    }
+                });
+        return dialog;
+    }
+
+    /**
+     * Creates a keypad passphrase dialog for Wi-Fi Aware Pairing.
+     */
+    public @NonNull AlertDialog createAwarePairingKeypadPassphraseDialog(
+            final int dialogId,
+            final int clientId,
+            final int sessionId,
+            final int peerId,
+            final int cipherSuite,
+            final String pairingAlias,
+            final String peerPairingAlias) {
+        final View textEntryView =
+                getWifiLayoutInflater()
+                        .inflate(
+                                getWifiLayoutId(
+                                        "wifi_aware_pairing_keypad_passphrase_dialog"),
+                                null);
+
+        TextView instructionsView =
+                textEntryView.findViewById(getWifiViewId("pairing_instructions"));
+        if (instructionsView != null) {
+            if (!TextUtils.isEmpty(peerPairingAlias)) {
+                instructionsView.setText(
+                        getWifiString(
+                                "wifi_aware_keypad_passphrase_instructions_peer",
+                                peerPairingAlias));
+            } else {
+                instructionsView.setText(
+                        getWifiString("wifi_aware_keypad_passphrase_instructions"));
+            }
+        }
+
+        final EditText passphraseEditText =
+                textEntryView.findViewById(getWifiViewId("wifi_aware_passphrase_input"));
+
+        AlertDialog dialog =
+                getWifiAlertDialogBuilder("wifi_aware_pairing_keypad_dialog")
+                        .setTitle(getWifiString("wifi_aware_pairing_title"))
+                        .setView(textEntryView)
+                        .setPositiveButton(
+                                getWifiString("accept"),
+                                (dialogPositive, which) -> {
+                                    String passphrase =
+                                            passphraseEditText != null
+                                                    ? passphraseEditText.getText().toString()
+                                                    : "";
+                                    if (mIsVerboseLoggingEnabled) {
+                                        Log.v(
+                                                TAG,
+                                                "Aware Pairing Keypad Passphrase Dialog id="
+                                                        + dialogId
+                                                        + " accepted");
+                                    }
+                                    WifiAwareManager awareManager =
+                                            mContext.getSystemService(WifiAwareManager.class);
+                                    if (awareManager != null) {
+                                        awareManager.initiateNanPairingSetupRequestInternal(
+                                                clientId,
+                                                sessionId,
+                                                new PeerHandle(peerId),
+                                                passphrase,
+                                                pairingAlias,
+                                                cipherSuite);
+                                    }
+                                })
+                        .setNegativeButton(
+                                getWifiString("decline"),
+                                (dialogNegative, which) -> {
+                                    if (mIsVerboseLoggingEnabled) {
+                                        Log.v(
+                                                TAG,
+                                                "Aware Pairing Keypad Passphrase Dialog id="
+                                                        + dialogId
+                                                        + " declined");
+                                    }
+                                    WifiAwareManager awareManager =
+                                            mContext.getSystemService(WifiAwareManager.class);
+                                    if (awareManager != null) {
+                                        awareManager.initiateNanPairingSetupRequestInternal(
+                                                clientId,
+                                                sessionId,
+                                                new PeerHandle(peerId),
+                                                // Use dummy passphrase to trigger failure.
+                                                "INVALID_PASSPHRASE",
+                                                pairingAlias,
+                                                cipherSuite);
+                                    }
+                                })
+                        .setOnCancelListener(
+                                (dialogCancel) -> {
+                                    if (mIsVerboseLoggingEnabled) {
+                                        Log.v(
+                                                TAG,
+                                                "Aware Pairing Keypad Passphrase Dialog id="
+                                                        + dialogId
+                                                        + " canceled");
+                                    }
+                                    WifiAwareManager awareManager =
+                                            mContext.getSystemService(WifiAwareManager.class);
+                                    if (awareManager != null) {
+                                        awareManager.initiateNanPairingSetupRequestInternal(
+                                                clientId,
+                                                sessionId,
+                                                new PeerHandle(peerId),
+                                                // Use dummy passphrase to trigger failure.
+                                                "INVALID_PASSPHRASE",
+                                                pairingAlias,
+                                                cipherSuite);
+                                    }
+                                })
+                        .create();
+
+        if (passphraseEditText != null) {
+            passphraseEditText.addTextChangedListener(
+                    new TextWatcher() {
+                        @Override
+                        public void beforeTextChanged(
+                                CharSequence s, int start, int count, int after) {}
+
+                        @Override
+                        public void onTextChanged(
+                                CharSequence s, int start, int before, int count) {}
+
+                        @Override
+                        public void afterTextChanged(Editable s) {
+                            Button positiveButton =
+                                    dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+                            if (positiveButton != null) {
+                                positiveButton.setEnabled(s.length() >= 8);
+                            }
+                        }
+                    });
+        }
+
+        dialog.getWindow()
+                .setSoftInputMode(
+                        WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+        dialog.setOnShowListener(
+                dialogShow -> {
+                    if (passphraseEditText != null) {
+                        if (mContext.getResources().getConfiguration().orientation
+                                        == Configuration.ORIENTATION_PORTRAIT
+                                || (mContext.getResources().getConfiguration().screenLayout
+                                                & Configuration.SCREENLAYOUT_SIZE_MASK)
+                                        >= Configuration.SCREENLAYOUT_SIZE_LARGE) {
+                            passphraseEditText.requestFocus();
+                            passphraseEditText.setSelection(passphraseEditText.getText().length());
+                        }
+                        Button positiveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+                        if (positiveButton != null) {
+                            positiveButton.setEnabled(passphraseEditText.length() >= 8);
                         }
                     }
                 });
