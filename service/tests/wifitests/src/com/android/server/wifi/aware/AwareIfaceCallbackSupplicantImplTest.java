@@ -474,6 +474,7 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         capabilities.supportsPairing = true;
         capabilities.supportsSuspension = true;
         capabilities.supportsPeriodicRanging = true;
+        capabilities.supportsRanging = true;
 
         mDut.notifyCapabilitiesResponse(id, status, capabilities);
 
@@ -498,6 +499,7 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         assertTrue(frameworkCapabilities.isNanPairingSupported);
         assertTrue(frameworkCapabilities.isSuspensionSupported);
         assertTrue(frameworkCapabilities.isPeriodicRangingSupported);
+        assertTrue(frameworkCapabilities.isRangingSupported);
     }
 
     @Test

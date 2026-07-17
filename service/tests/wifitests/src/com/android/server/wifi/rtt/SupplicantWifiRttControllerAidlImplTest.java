@@ -615,9 +615,8 @@ public class SupplicantWifiRttControllerAidlImplTest {
                 SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.HE));
         assertEquals(ResponderConfig.PREAMBLE_EHT,
                 SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.EHT));
-        assertThrows(IllegalArgumentException.class, () -> {
-            SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(-1);
-        });
+        assertEquals(ResponderConfig.PREAMBLE_LEGACY,
+                SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(-1));
     }
 
     @Test

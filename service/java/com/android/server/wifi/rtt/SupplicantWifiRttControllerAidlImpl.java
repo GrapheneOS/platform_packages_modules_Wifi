@@ -503,16 +503,17 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
     /**
      * Converts the supplicant HAL's Preamble to the framework's equivalent.
      */
-    public static byte halToFrameworkPreamble(@RttPreamble int preamble)
-            throws IllegalArgumentException {
+    public static byte halToFrameworkPreamble(@RttPreamble int preamble) {
         return switch (preamble) {
             case RttPreamble.LEGACY -> ResponderConfig.PREAMBLE_LEGACY;
             case RttPreamble.HT -> ResponderConfig.PREAMBLE_HT;
             case RttPreamble.VHT -> ResponderConfig.PREAMBLE_VHT;
             case RttPreamble.HE -> ResponderConfig.PREAMBLE_HE;
             case RttPreamble.EHT -> ResponderConfig.PREAMBLE_EHT;
-            default -> throw new IllegalArgumentException(
-                    "halToFrameworkPreamble: bad " + preamble);
+            default -> {
+                Log.w(TAG, "halToFrameworkPreamble: bad " + preamble + ", defaulting to LEGACY");
+                yield ResponderConfig.PREAMBLE_LEGACY;
+            }
         };
     }
 
