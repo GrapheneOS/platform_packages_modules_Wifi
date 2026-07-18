@@ -1108,11 +1108,11 @@ public class WifiDialogManager {
                 displayPassword));
     }
 
-    private class AwarePairingKeypadDialogHandle extends DialogHandleInternal {
-        AwarePairingKeypadDialogHandle(
+    private class AwarePairingKeypadPinDialogHandle extends DialogHandleInternal {
+        AwarePairingKeypadPinDialogHandle(
                 int clientId, int sessionId, int peerId, int cipherSuite, String pairingAlias,
                 String peerPairingAlias) {
-            Intent intent = getBaseLaunchIntent(WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD);
+            Intent intent = getBaseLaunchIntent(WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PIN);
             if (intent != null) {
                 intent.putExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, clientId)
                         .putExtra(WifiManager.EXTRA_AWARE_SESSION_ID, sessionId)
@@ -1125,14 +1125,43 @@ public class WifiDialogManager {
         }
     }
 
-    /** Creates a Wi-Fi Aware Pairing Keypad dialog. */
+    /** Creates a Wi-Fi Aware Pairing Keypad PIN dialog. */
     @AnyThread
     @NonNull
-    public DialogHandle createAwarePairingKeypadDialog(
+    public DialogHandle createAwarePairingKeypadPinDialog(
             int clientId, int sessionId, int peerId, int cipherSuite, String pairingAlias,
             String peerPairingAlias) {
         return new DialogHandle(
-                new AwarePairingKeypadDialogHandle(
+                new AwarePairingKeypadPinDialogHandle(
+                        clientId, sessionId, peerId, cipherSuite, pairingAlias, peerPairingAlias));
+    }
+
+    private class AwarePairingKeypadPassphraseDialogHandle extends DialogHandleInternal {
+        AwarePairingKeypadPassphraseDialogHandle(
+                int clientId, int sessionId, int peerId, int cipherSuite, String pairingAlias,
+                String peerPairingAlias) {
+            Intent intent = getBaseLaunchIntent(
+                    WifiManager.DIALOG_TYPE_AWARE_PAIRING_KEYPAD_PASSPHRASE);
+            if (intent != null) {
+                intent.putExtra(WifiManager.EXTRA_AWARE_CLIENT_ID, clientId)
+                        .putExtra(WifiManager.EXTRA_AWARE_SESSION_ID, sessionId)
+                        .putExtra(WifiManager.EXTRA_AWARE_PEER_ID, peerId)
+                        .putExtra(WifiManager.EXTRA_AWARE_CIPHER_SUITE, cipherSuite)
+                        .putExtra(WifiManager.EXTRA_AWARE_PAIRING_ALIAS, pairingAlias)
+                        .putExtra(WifiManager.EXTRA_AWARE_PEER_PAIRING_ALIAS, peerPairingAlias);
+                setIntent(intent);
+            }
+        }
+    }
+
+    /** Creates a Wi-Fi Aware Pairing Keypad Passphrase dialog. */
+    @AnyThread
+    @NonNull
+    public DialogHandle createAwarePairingKeypadPassphraseDialog(
+            int clientId, int sessionId, int peerId, int cipherSuite, String pairingAlias,
+            String peerPairingAlias) {
+        return new DialogHandle(
+                new AwarePairingKeypadPassphraseDialogHandle(
                         clientId, sessionId, peerId, cipherSuite, pairingAlias, peerPairingAlias));
     }
 
