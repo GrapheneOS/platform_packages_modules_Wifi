@@ -18,7 +18,6 @@ package com.android.server.wifi.ml_connected_scorer2;
 
 import static com.android.server.wifi.ml_connected_scorer2.Flags.ENABLE_DEFAULT_MEAN_CCA_BUSY_RATIO;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.ENABLE_MODEL_WITH_RX_LINK_SPEED_BEACON_RX;
-import static com.android.server.wifi.ml_connected_scorer2.Flags.ENABLE_SUBTRACT_RX_TIME_FROM_CCA_BUSY_TIME;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.RX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.SUCCESS_PKT_COUNT_VERY_HIGH_THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.TX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD;
@@ -212,10 +211,7 @@ final class WifiUsabilityStatsEntryWrapper {
                     || (totalRadioOnFreqTimeMsDiff <= Constants.MIN_DURATION_UPDATING_CCA_MS)) {
                 this.totalCcaBusyFreqTimeRatio = Double.NaN;
             } else {
-                double ccaBusyRatio = ENABLE_SUBTRACT_RX_TIME_FROM_CCA_BUSY_TIME
-                        ? (totalCcaBusyFreqTimeMsDiff - totalRadioRxTimeMsDiff)
-                                / totalRadioOnFreqTimeMsDiff
-                        : totalCcaBusyFreqTimeMsDiff / totalRadioOnFreqTimeMsDiff;
+                double ccaBusyRatio = totalCcaBusyFreqTimeMsDiff / totalRadioOnFreqTimeMsDiff;
                 this.totalCcaBusyFreqTimeRatio =
                         (ccaBusyRatio >= 0 && ccaBusyRatio <= 1) ? ccaBusyRatio : Double.NaN;
             }

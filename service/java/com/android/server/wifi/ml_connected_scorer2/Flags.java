@@ -30,7 +30,6 @@ public final class Flags {
     public static final float THRESHOLD = 10.0f;
     public static final float THRESHOLD_HYSTERESIS = 70.0f;
     public static final boolean ENABLE_DEFAULT_MEAN_CCA_BUSY_RATIO = true;
-    public static final boolean ENABLE_SUBTRACT_RX_TIME_FROM_CCA_BUSY_TIME = false;
     public static final int RX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD = 3;
     public static final int SUCCESS_PKT_COUNT_VERY_HIGH_THRESHOLD = 45;
     public static final int TX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD = 3;
