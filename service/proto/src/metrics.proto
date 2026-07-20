@@ -3470,6 +3470,9 @@ message P2pConnectionEvent {
 
   // The Attribution tag to identify the caller
   optional string attribution_tag = 14;
+
+  // If the connection is using Wi-Fi Direct R2 features
+  optional bool is_wifi_direct_r2_connection = 15;
 }
 
 // GroupEvent tracking group information from GroupStarted to GroupRemoved.
