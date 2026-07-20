@@ -182,13 +182,11 @@ cc_prebuilt_binary {
             srcs: select(release_flag("RELEASE_WIFI_MAINLINE_SUPPLICANT_VERSION"), {
                 "": [],
                 "202605-0": ["prebuilts/version_202605-0/arm64/wpa_supplicant_mainline"],
-                "202608-0": ["prebuilts/version_202608-0/arm64/wpa_supplicant_mainline"],
                 default: [],
             }),
             enabled: select(release_flag("RELEASE_WIFI_MAINLINE_SUPPLICANT_VERSION"), {
                 "": false,
                 "202605-0": true,
-                "202608-0": true,
                 default: false,
             }),
         },
