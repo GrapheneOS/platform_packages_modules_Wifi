@@ -2128,6 +2128,19 @@ public class WifiConfiguration implements Parcelable {
     }
 
     /**
+     * Helper method to clear DPP credentials and private keys.
+     */
+    @Hide
+    public void clearDppKeys() {
+        mDppPrivateEcKey = new byte[0];
+        mDppConnector = new byte[0];
+        mDppCSignKey = new byte[0];
+        mDppNetAccessKey = new byte[0];
+        mIsDppConfigurator = false;
+    }
+
+
+    /**
      * Boost given to RSSI on a home network for the purpose of calculating the score
      * This adds stickiness to home networks, as defined by:
      * - less than 4 known BSSIDs
