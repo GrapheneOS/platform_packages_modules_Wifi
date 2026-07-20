@@ -1086,6 +1086,55 @@ public class InsecureEapNetworkHandlerTest extends WifiBaseTest {
 
         mInsecureEapNetworkHandler.startUserApprovalIfNecessary(isUserSelected);
         verify(mCallbacks, never()).onError(any());
+
+        ArgumentCaptor<List<Pair<String, String>>> dialogListCaptor =
+                ArgumentCaptor.forClass(List.class);
+        verify(mWifiDialogManager).createSimpleDialogBuilder();
+        verify(mDialogBuilder).setListItems(dialogListCaptor.capture());
+        assertEquals(InsecureEapNetworkHandler.createTofuDialogCertInfoList(mContext,
+                mockSelfSignedCert.getCert()), dialogListCaptor.getValue());
+    }
+
+    @Test
+    public void testPendingCertificateVariablesAreClearedOnPrepareConnection() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastT());
+        boolean isAtLeastT = true, isTrustOnFirstUseSupported = true, isUserSelected = true;
+
+        WifiConfiguration config = prepareWifiConfiguration(isAtLeastT);
+        setupTest(config, isAtLeastT, isTrustOnFirstUseSupported);
+
+        CertificateEventInfo attempt1CaCert = generateMockCertEventInfo(TEST_GEN_CA2_CERT);
+        CertificateEventInfo attempt1ServerCert =
+                generateMockCertEventInfo(TEST_GEN_SELF_SIGNED_CERT);
+        mInsecureEapNetworkHandler.addPendingCertificate(config.networkId, 1, attempt1CaCert);
+        mInsecureEapNetworkHandler.addPendingCertificate(config.networkId, 0, attempt1ServerCert);
+
+        mInsecureEapNetworkHandler.prepareConnection(config);
+
+        CertificateEventInfo attempt2CaCert = generateMockCertEventInfo(TEST_GEN_CA_CERT);
+        CertificateEventInfo attempt2ServerCert = generateMockCertEventInfo(TEST_GEN_SERVER_CERT);
+        mInsecureEapNetworkHandler.addPendingCertificate(config.networkId, 1, attempt2CaCert);
+        mInsecureEapNetworkHandler.addPendingCertificate(config.networkId, 0, attempt2ServerCert);
+
+        mInsecureEapNetworkHandler.startUserApprovalIfNecessary(isUserSelected);
+        verify(mCallbacks, never()).onError(any());
+
+        ArgumentCaptor<WifiDialogManager.SimpleDialogCallback> dialogCallbackCaptor =
+                ArgumentCaptor.forClass(WifiDialogManager.SimpleDialogCallback.class);
+        ArgumentCaptor<List<Pair<String, String>>> dialogListCaptor =
+                ArgumentCaptor.forClass(List.class);
+        verify(mWifiDialogManager).createSimpleDialogBuilder();
+        verify(mDialogBuilder).setListItems(dialogListCaptor.capture());
+        verify(mDialogBuilder).setCallback(dialogCallbackCaptor.capture(), any());
+
+        assertEquals(InsecureEapNetworkHandler.createTofuDialogCertInfoList(mContext,
+                attempt2ServerCert.getCert()), dialogListCaptor.getValue());
+
+        dialogCallbackCaptor.getValue().onPositiveButtonClicked();
+        X509Certificate expectedCaCert = attempt2CaCert.getCert();
+        X509Certificate expectedServerCert = attempt2ServerCert.getCert();
+        verify(mWifiConfigManager).updateCaCertificate(eq(config.networkId),
+                eq(expectedCaCert), eq(expectedServerCert), any(), anyBoolean());
     }
 
     @Test
