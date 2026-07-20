@@ -2331,8 +2331,8 @@ public class WifiNative {
             NetworkDetail networkDetail;
             try {
                 networkDetail = new NetworkDetail(bssid, ies, null, result.getFrequencyMhz());
-            } catch (IllegalArgumentException e) {
-                Log.e(TAG, "Illegal argument for scan result with bssid: " + bssid, e);
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Failed to parse scan result with bssid: " + bssid, e);
                 continue;
             }
 

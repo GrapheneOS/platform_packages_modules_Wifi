@@ -28,6 +28,8 @@ import android.os.ServiceSpecificException;
 import android.system.wifi.mainline_supplicant.IMainlineSupplicant;
 import android.util.Log;
 
+import static com.android.net.module.util.MacAddressUtils.createRandomUnicastAddress;
+
 import com.android.server.wifi.WifiNative.SupplicantDeathEventHandler;
 import com.android.server.wifi.aware.AwareIfaceAidlSupplicantImpl;
 import com.android.server.wifi.mainline_supplicant.ServiceManagerWrapper;
@@ -301,8 +303,9 @@ public class MainlineSupplicantAidlManager {
                     if (!checkSupplicantAndLogFailure(methodStr)) {
                         return null;
                     }
+                    byte[] mac = createRandomUnicastAddress().toByteArray();
                     mWifiNanIface = new AwareIfaceAidlSupplicantImpl(mIMainlineSupplicant
-                            .addNanInterface(interfaceName));
+                            .addNanInterface(interfaceName, mac));
                 } catch (RemoteException e) {
                     handleRemoteException(e, methodStr);
                 } catch (ServiceSpecificException e) {
