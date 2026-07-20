@@ -53,20 +53,7 @@ final class FeatureUtils {
             features[i + numFeaturesPerArray] = means[i];
             features[i + 2 * numFeaturesPerArray] = stds[i];
         }
-        // Normalize all features.
-        return normalize(features);
-    }
-
-    /** Normalizes each feature by scaling according to normalization mean and std. */
-    private static double[] normalize(double[] data) {
-        double[] normMeans = getNormMeans();
-        double[] normStds = getNormStds();
-
-        double[] normalizedData = new double[data.length];
-        for (int i = 0; i < data.length; i++) {
-            normalizedData[i] = (data[i] - normMeans[i]) / normStds[i];
-        }
-        return normalizedData;
+        return features;
     }
 
     /**
