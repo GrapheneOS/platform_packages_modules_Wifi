@@ -282,7 +282,7 @@ final class WifiUsabilityStatsEntryWrapper {
             this.totalTxRetriesDiffPerTxAttempt = normMeans[16];
             this.totalTxSuccessDiffPerTxAttempt = normMeans[17];
         }
-        // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model.pb.txt)
+        // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
     }
 
     public double[] getFeaturesAsArray() {
@@ -327,7 +327,7 @@ final class WifiUsabilityStatsEntryWrapper {
             features[16] = totalTxRetriesDiffPerTxAttempt;
             features[17] = totalTxSuccessDiffPerTxAttempt;
         }
-        // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model.pb.txt)
+        // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
 
         return features;
     }

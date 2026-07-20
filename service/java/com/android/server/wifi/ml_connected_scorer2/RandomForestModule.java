@@ -30,7 +30,7 @@ public class RandomForestModule {
     private static final String TAG = "RandomForestModule";
 
     @Nullable RandomForestModel getRandomForestParams(WifiContext wifiContext) {
-        return loadModel(wifiContext, R.raw.ml_prebuilt_rf_model);
+        return loadModel(wifiContext, R.raw.ml_prebuilt_rf_model2);
     }
 
     private static @Nullable RandomForestModel parsePrebuiltModel(WifiContext wifiContext,
