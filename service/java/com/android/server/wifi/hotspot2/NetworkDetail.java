@@ -414,7 +414,8 @@ public class NetworkDetail {
                     channelWidth = heOperation.getChannelWidth();
                     centerFreq0 = heOperation.getCenterFreq0();
                     centerFreq1 = heOperation.getCenterFreq1();
-                } else if (heOperation.isVhtInfoPresent()) {
+                } else if (heOperation.isVhtInfoPresent()
+                        && heOperation.getVhtInfoElement() != null) {
                     // VHT Operation Info could be included inside the HE Operation IE
                     vhtOperation.from(heOperation.getVhtInfoElement());
                 }
