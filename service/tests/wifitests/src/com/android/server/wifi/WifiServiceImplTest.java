@@ -196,6 +196,7 @@ import android.net.wifi.IWifiConnectedNetworkScorer;
 import android.net.wifi.IWifiLowLatencyLockListener;
 import android.net.wifi.IWifiNetworkSelectionConfigListener;
 import android.net.wifi.IWifiNetworkStateChangedListener;
+import android.net.wifi.IWifiScanResultInterceptor;
 import android.net.wifi.IWifiStateChangedListener;
 import android.net.wifi.IWifiVerboseLoggingStatusChangedListener;
 import android.net.wifi.MscsParams;
@@ -429,6 +430,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
     @Mock Resources mResources;
     @Mock FrameworkFacade mFrameworkFacade;
     @Mock WifiLockManager mLockManager;
+    @Mock IWifiScanResultInterceptor mScanResultInterceptor;
     @Mock WifiMulticastLockManager mWifiMulticastLockManager;
     @Mock WifiLastResortWatchdog mWifiLastResortWatchdog;
     @Mock WifiBackupRestore mWifiBackupRestore;
@@ -15508,5 +15510,62 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
         mLooper.dispatchAll();
         verify(primaryCmm, never()).disconnect();
+    }
+
+    /**
+     * Verify that registerScanResultInterceptor throws a SecurityException if the caller lacks
+     * NETWORK_SETTINGS permission, and succeeds when the permission is granted.
+     */
+    @Test
+    public void testRegisterScanResultInterceptorPermissionEnforcement() {
+        // 1. Without permission: should throw SecurityException.
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(android.Manifest.permission.NETWORK_SETTINGS), any());
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.registerScanResultInterceptor(mScanResultInterceptor));
+
+        // 2. With permission: should succeed and enforce the permission.
+        doNothing().when(mContext).enforceCallingOrSelfPermission(
+                eq(android.Manifest.permission.NETWORK_SETTINGS), any());
+        mWifiServiceImpl.registerScanResultInterceptor(mScanResultInterceptor);
+        verify(mContext, times(2)).enforceCallingOrSelfPermission(
+                eq(android.Manifest.permission.NETWORK_SETTINGS), any());
+    }
+
+    /**
+     * Verify that unregisterScanResultInterceptor throws a SecurityException if the caller lacks
+     * NETWORK_SETTINGS permission, and succeeds when the permission is granted.
+     */
+    @Test
+    public void testUnregisterScanResultInterceptorPermissionEnforcement() {
+        // 1. Without permission: should throw SecurityException.
+        doThrow(new SecurityException()).when(mContext).enforceCallingOrSelfPermission(
+                eq(android.Manifest.permission.NETWORK_SETTINGS), any());
+        assertThrows(SecurityException.class,
+                () -> mWifiServiceImpl.unregisterScanResultInterceptor(mScanResultInterceptor));
+
+        // 2. With permission: should succeed and enforce the permission.
+        doNothing().when(mContext).enforceCallingOrSelfPermission(
+                eq(android.Manifest.permission.NETWORK_SETTINGS), any());
+        mWifiServiceImpl.unregisterScanResultInterceptor(mScanResultInterceptor);
+        verify(mContext, times(2)).enforceCallingOrSelfPermission(
+                eq(android.Manifest.permission.NETWORK_SETTINGS), any());
+    }
+
+    /**
+     * Verify that registering and unregistering a scan result interceptor sets/unsets it in
+     * WifiInjector.
+     */
+    @Test
+    public void testRegisterUnregisterScanResultInterceptorLifecycle() throws Exception {
+        when(mScanResultInterceptor.asBinder()).thenReturn(mAppBinder);
+        mWifiServiceImpl.registerScanResultInterceptor(mScanResultInterceptor);
+        mLooper.dispatchAll();
+        verify(mWifiInjector).setScanResultInterceptor(mScanResultInterceptor);
+
+        when(mWifiInjector.getScanResultInterceptor()).thenReturn(mScanResultInterceptor);
+        mWifiServiceImpl.unregisterScanResultInterceptor(mScanResultInterceptor);
+        mLooper.dispatchAll();
+        verify(mWifiInjector).setScanResultInterceptor(null);
     }
 }

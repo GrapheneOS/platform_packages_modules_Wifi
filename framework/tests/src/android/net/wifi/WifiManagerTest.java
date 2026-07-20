@@ -231,6 +231,7 @@ public class WifiManagerTest {
     @Mock SuggestionUserApprovalStatusListener mSuggestionUserApprovalStatusListener;
     @Mock ActiveCountryCodeChangedCallback mActiveCountryCodeChangedCallback;
     @Mock IScoreUpdateObserver mMockIScoreUpdateObserver;
+    @Mock WifiScanResultInterceptor mScanResultInterceptor;
 
     private Handler mHandler;
     private TestLooper mLooper;
@@ -5297,5 +5298,18 @@ public class WifiManagerTest {
             }
         }
         assertTrue(isDisableInSecureWifiAutojoinSupported);
+    }
+
+    @Test
+    public void testRegisterScanResultInterceptor() throws Exception {
+        mWifiManager.registerScanResultInterceptor(mScanResultInterceptor);
+        verify(mWifiService).registerScanResultInterceptor(any(IWifiScanResultInterceptor.class));
+    }
+
+    @Test
+    public void testUnregisterScanResultInterceptor() throws Exception {
+        mWifiManager.registerScanResultInterceptor(mScanResultInterceptor);
+        mWifiManager.unregisterScanResultInterceptor(mScanResultInterceptor);
+        verify(mWifiService).unregisterScanResultInterceptor(any(IWifiScanResultInterceptor.class));
     }
 }

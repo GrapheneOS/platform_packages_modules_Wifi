@@ -858,6 +858,7 @@ package android.net.wifi {
     method @RequiresPermission(android.Manifest.permission.WIFI_ACCESS_COEX_UNSAFE_CHANNELS) public void registerCoexCallback(@NonNull java.util.concurrent.Executor, @NonNull android.net.wifi.WifiManager.CoexCallback);
     method @RequiresPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) public void registerLocalOnlyHotspotSoftApCallback(@NonNull java.util.concurrent.Executor, @NonNull android.net.wifi.WifiManager.SoftApCallback);
     method @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS) public void registerNetworkRequestMatchCallback(@NonNull java.util.concurrent.Executor, @NonNull android.net.wifi.WifiManager.NetworkRequestMatchCallback);
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS) public void registerScanResultInterceptor(@NonNull android.net.wifi.WifiScanResultInterceptor);
     method @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.net.NetworkStack.PERMISSION_MAINLINE_NETWORK_STACK, android.Manifest.permission.OVERRIDE_WIFI_CONFIG}) public void registerSoftApCallback(@NonNull java.util.concurrent.Executor, @NonNull android.net.wifi.WifiManager.SoftApCallback);
     method @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS) public void registerTrafficStateCallback(@NonNull java.util.concurrent.Executor, @NonNull android.net.wifi.WifiManager.TrafficStateCallback);
     method @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.MANAGE_WIFI_NETWORK_SELECTION}) public void removeAllQosPolicies();
@@ -928,6 +929,7 @@ package android.net.wifi {
     method @RequiresPermission(android.Manifest.permission.WIFI_ACCESS_COEX_UNSAFE_CHANNELS) public void unregisterCoexCallback(@NonNull android.net.wifi.WifiManager.CoexCallback);
     method @RequiresPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES) public void unregisterLocalOnlyHotspotSoftApCallback(@NonNull android.net.wifi.WifiManager.SoftApCallback);
     method @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS) public void unregisterNetworkRequestMatchCallback(@NonNull android.net.wifi.WifiManager.NetworkRequestMatchCallback);
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS) public void unregisterScanResultInterceptor(@NonNull android.net.wifi.WifiScanResultInterceptor);
     method @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.net.NetworkStack.PERMISSION_MAINLINE_NETWORK_STACK, android.Manifest.permission.OVERRIDE_WIFI_CONFIG}) public void unregisterSoftApCallback(@NonNull android.net.wifi.WifiManager.SoftApCallback);
     method @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS) public void unregisterTrafficStateCallback(@NonNull android.net.wifi.WifiManager.TrafficStateCallback);
     method @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_STACK, android.net.NetworkStack.PERMISSION_MAINLINE_NETWORK_STACK}) public void updateInterfaceIpState(@Nullable String, int);
@@ -1266,6 +1268,14 @@ package android.net.wifi {
     method @NonNull @RequiresPermission(android.Manifest.permission.NETWORK_CARRIER_PROVISIONING) public android.net.wifi.WifiNetworkSuggestion.Builder setCarrierId(int);
     method @NonNull public android.net.wifi.WifiNetworkSuggestion.Builder setOemPaid(boolean);
     method @NonNull public android.net.wifi.WifiNetworkSuggestion.Builder setOemPrivate(boolean);
+  }
+
+  @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public interface WifiScanResultInterceptor {
+    method @NonNull public java.util.List<android.net.wifi.nl80211.NativeScanResult> interceptScanResults(@NonNull java.util.List<android.net.wifi.nl80211.NativeScanResult>, @NonNull android.os.Bundle);
+    field public static final String EXTRA_PNO_SETTINGS = "android.net.wifi.extra.PNO_SETTINGS";
+    field public static final String EXTRA_SCANNING_PARAM_FREQUENCIES = "android.net.wifi.extra.SCANNING_PARAM_FREQUENCIES";
+    field public static final String EXTRA_SCANNING_PARAM_HIDDEN_SSIDS = "android.net.wifi.extra.SCANNING_PARAM_HIDDEN_SSIDS";
+    field public static final String EXTRA_SCANNING_PARAM_SCAN_TYPE = "android.net.wifi.extra.SCANNING_PARAM_SCAN_TYPE";
   }
 
   public class WifiScanner {
