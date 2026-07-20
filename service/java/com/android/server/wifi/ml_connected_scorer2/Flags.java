@@ -18,7 +18,6 @@ package com.android.server.wifi.ml_connected_scorer2;
 
 /** Defines flags used in the scorer. */
 public final class Flags {
-    public static final boolean ENABLE_MODEL_WITH_RX_LINK_SPEED_BEACON_RX = false;
     public static final int HYSTERESIS_NETWORK_STATUS_CHANGE_MILLIS = 5000;
     public static final int MIN_TIME_TO_WAIT_BEFORE_BLOCK_BSSID_MILLIS = 29000;
     public static final int RSSI_THRESHOLD_NO_HYSTERESIS_NETWORK_STATUS_CHANGE_DBM = -81;

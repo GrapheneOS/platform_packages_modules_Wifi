@@ -17,7 +17,6 @@
 package com.android.server.wifi.ml_connected_scorer2;
 
 import static com.android.server.wifi.ml_connected_scorer2.Flags.ENABLE_DEFAULT_MEAN_CCA_BUSY_RATIO;
-import static com.android.server.wifi.ml_connected_scorer2.Flags.ENABLE_MODEL_WITH_RX_LINK_SPEED_BEACON_RX;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.RX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.SUCCESS_PKT_COUNT_VERY_HIGH_THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.TX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD;
@@ -242,42 +241,21 @@ final class WifiUsabilityStatsEntryWrapper {
         // Keep order of features in sync with training!
         // Feature names should be in alphabetical order.
         // LINT.IfChange
-        if (!ENABLE_MODEL_WITH_RX_LINK_SPEED_BEACON_RX) {
-            this.estTxTput = normMeans[0];
-            this.linkSpeedMbps = normMeans[1];
-            this.rssi = normMeans[2];
-            this.totalCcaBusyFreqTimeRatio = normMeans[3];
-            this.totalRadioOnFreqTimeMsDiff = normMeans[4];
-            this.totalRadioOnTimeDiffPerAttempt = normMeans[5];
-            this.totalRadioRxTimeMsDiffPerRxSuccess = normMeans[6];
-            this.totalRadioTxTimeMsDiffPerTxAttempt = normMeans[7];
-            this.totalRoamScanTimeMsDiff = normMeans[8];
-            this.totalRxSuccessDiff = normMeans[9];
-            this.totalScanTimeMsDiff = normMeans[10];
-            this.totalTxAttempts = normMeans[11];
-            this.totalTxBad = normMeans[12];
-            this.totalTxRetriesDiffPerTxAttempt = normMeans[13];
-            this.totalTxSuccessDiffPerTxAttempt = normMeans[14];
-        } else {
-            this.estRxTput = normMeans[0];
-            this.estTxTput = normMeans[1];
-            this.linkSpeedMbps = normMeans[2];
-            this.rssi = normMeans[3];
-            this.rxLinkSpeedMbps = normMeans[4];
-            this.totalBeaconRx = normMeans[5];
-            this.totalCcaBusyFreqTimeRatio = normMeans[6];
-            this.totalRadioOnFreqTimeMsDiff = normMeans[7];
-            this.totalRadioOnTimeDiffPerAttempt = normMeans[8];
-            this.totalRadioRxTimeMsDiffPerRxSuccess = normMeans[9];
-            this.totalRadioTxTimeMsDiffPerTxAttempt = normMeans[10];
-            this.totalRoamScanTimeMsDiff = normMeans[11];
-            this.totalRxSuccessDiff = normMeans[12];
-            this.totalScanTimeMsDiff = normMeans[13];
-            this.totalTxAttempts = normMeans[14];
-            this.totalTxBad = normMeans[15];
-            this.totalTxRetriesDiffPerTxAttempt = normMeans[16];
-            this.totalTxSuccessDiffPerTxAttempt = normMeans[17];
-        }
+        this.estTxTput = normMeans[0];
+        this.linkSpeedMbps = normMeans[1];
+        this.rssi = normMeans[2];
+        this.totalCcaBusyFreqTimeRatio = normMeans[3];
+        this.totalRadioOnFreqTimeMsDiff = normMeans[4];
+        this.totalRadioOnTimeDiffPerAttempt = normMeans[5];
+        this.totalRadioRxTimeMsDiffPerRxSuccess = normMeans[6];
+        this.totalRadioTxTimeMsDiffPerTxAttempt = normMeans[7];
+        this.totalRoamScanTimeMsDiff = normMeans[8];
+        this.totalRxSuccessDiff = normMeans[9];
+        this.totalScanTimeMsDiff = normMeans[10];
+        this.totalTxAttempts = normMeans[11];
+        this.totalTxBad = normMeans[12];
+        this.totalTxRetriesDiffPerTxAttempt = normMeans[13];
+        this.totalTxSuccessDiffPerTxAttempt = normMeans[14];
         // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
     }
 
@@ -287,42 +265,21 @@ final class WifiUsabilityStatsEntryWrapper {
         // Keep order of features in sync with training!
         // Feature names should be in alphabetical order.
         // LINT.IfChange
-        if (!ENABLE_MODEL_WITH_RX_LINK_SPEED_BEACON_RX) {
-            features[0] = estTxTput;
-            features[1] = linkSpeedMbps;
-            features[2] = rssi;
-            features[3] = totalCcaBusyFreqTimeRatio;
-            features[4] = totalRadioOnFreqTimeMsDiff;
-            features[5] = totalRadioOnTimeDiffPerAttempt;
-            features[6] = totalRadioRxTimeMsDiffPerRxSuccess;
-            features[7] = totalRadioTxTimeMsDiffPerTxAttempt;
-            features[8] = totalRoamScanTimeMsDiff;
-            features[9] = totalRxSuccessDiff;
-            features[10] = totalScanTimeMsDiff;
-            features[11] = totalTxAttempts;
-            features[12] = totalTxBad;
-            features[13] = totalTxRetriesDiffPerTxAttempt;
-            features[14] = totalTxSuccessDiffPerTxAttempt;
-        } else {
-            features[0] = estRxTput;
-            features[1] = estTxTput;
-            features[2] = linkSpeedMbps;
-            features[3] = rssi;
-            features[4] = rxLinkSpeedMbps;
-            features[5] = totalBeaconRx;
-            features[6] = totalCcaBusyFreqTimeRatio;
-            features[7] = totalRadioOnFreqTimeMsDiff;
-            features[8] = totalRadioOnTimeDiffPerAttempt;
-            features[9] = totalRadioRxTimeMsDiffPerRxSuccess;
-            features[10] = totalRadioTxTimeMsDiffPerTxAttempt;
-            features[11] = totalRoamScanTimeMsDiff;
-            features[12] = totalRxSuccessDiff;
-            features[13] = totalScanTimeMsDiff;
-            features[14] = totalTxAttempts;
-            features[15] = totalTxBad;
-            features[16] = totalTxRetriesDiffPerTxAttempt;
-            features[17] = totalTxSuccessDiffPerTxAttempt;
-        }
+        features[0] = estTxTput;
+        features[1] = linkSpeedMbps;
+        features[2] = rssi;
+        features[3] = totalCcaBusyFreqTimeRatio;
+        features[4] = totalRadioOnFreqTimeMsDiff;
+        features[5] = totalRadioOnTimeDiffPerAttempt;
+        features[6] = totalRadioRxTimeMsDiffPerRxSuccess;
+        features[7] = totalRadioTxTimeMsDiffPerTxAttempt;
+        features[8] = totalRoamScanTimeMsDiff;
+        features[9] = totalRxSuccessDiff;
+        features[10] = totalScanTimeMsDiff;
+        features[11] = totalTxAttempts;
+        features[12] = totalTxBad;
+        features[13] = totalTxRetriesDiffPerTxAttempt;
+        features[14] = totalTxSuccessDiffPerTxAttempt;
         // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
 
         return features;
