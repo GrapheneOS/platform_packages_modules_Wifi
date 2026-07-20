@@ -38,6 +38,7 @@ interface IMainlineSupplicant {
      * Registers a wireless NANinterface in supplicant.
      *
      * @param ifaceName Name of the interface (e.g aware0).
+     * @param macAddr MAC address of the interface.
      * @return AIDL interface object representing the interface if
      *         successful, null otherwise.
      * @throws ServiceSpecificException with one of the following values:
@@ -45,7 +46,7 @@ interface IMainlineSupplicant {
      *         |SupplicantStatusCode.FAILURE_UNKNOWN|,
      *         |SupplicantStatusCode.FAILURE_IFACE_EXISTS|
      */
-    @PropagateAllowBlocking ISupplicantNanIface addNanInterface(in String ifaceName);
+    @PropagateAllowBlocking ISupplicantNanIface addNanInterface(in String ifaceName, in byte[6] macAddr);
 
     /**
      * Removes a wireless NAN interface from supplicant.
