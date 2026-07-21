@@ -27,6 +27,8 @@ import static android.Manifest.permission.READ_WIFI_CREDENTIAL;
 import static android.Manifest.permission.REQUEST_COMPANION_PROFILE_AUTOMOTIVE_PROJECTION;
 import static android.annotation.RestrictedForEnvironment.ENVIRONMENT_SDK_RUNTIME;
 
+import static com.android.wifi.flags.Flags.FLAG_WIFICOND_REPLACEMENT_APIS;
+
 import android.Manifest;
 import android.annotation.CallbackExecutor;
 import android.annotation.FlaggedApi;
@@ -68,6 +70,7 @@ import android.net.wifi.hotspot2.IProvisioningCallback;
 import android.net.wifi.hotspot2.OsuProvider;
 import android.net.wifi.hotspot2.PasspointConfiguration;
 import android.net.wifi.hotspot2.ProvisioningCallback;
+import android.net.wifi.nl80211.NativeScanResult;
 import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pDiscoveryConfig;
 import android.net.wifi.p2p.WifiP2pManager;
@@ -2121,6 +2124,95 @@ public class WifiManager {
     IWifiManager mService;
     private final int mTargetSdkVersion;
 
+    /**
+     * Register a {@link WifiScanResultInterceptor} to intercept scan results.
+     *
+     * Only one interceptor can be registered globally at a time. Registering a new interceptor
+     * will automatically replace the previously registered one.
+     *
+     * @param interceptor Interceptor to register.
+     */
+    @SystemApi
+    @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)
+    @FlaggedApi(FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void registerScanResultInterceptor(
+            @NonNull WifiScanResultInterceptor interceptor) {
+        Objects.requireNonNull(interceptor, "interceptor cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "registerScanResultInterceptor: interceptor=" + interceptor);
+        }
+        final int interceptorIdentifier = System.identityHashCode(interceptor);
+        synchronized (sScanResultInterceptorMap) {
+            try {
+                if (sScanResultInterceptorMap.contains(interceptorIdentifier)) {
+                    Log.w(TAG, "Same interceptor already registered");
+                    return;
+                }
+                IWifiScanResultInterceptor.Stub interceptorProxy =
+                        new WifiScanResultInterceptorProxy(interceptor);
+                sScanResultInterceptorMap.put(interceptorIdentifier, interceptorProxy);
+                mService.registerScanResultInterceptor(interceptorProxy);
+            } catch (RemoteException e) {
+                sScanResultInterceptorMap.remove(interceptorIdentifier);
+                throw e.rethrowFromSystemServer();
+            }
+        }
+    }
+
+    /**
+     * Unregister a {@link WifiScanResultInterceptor}.
+     *
+     * @param interceptor Interceptor to unregister.
+     */
+    @SystemApi
+    @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS)
+    @FlaggedApi(FLAG_WIFICOND_REPLACEMENT_APIS)
+    public void unregisterScanResultInterceptor(@NonNull WifiScanResultInterceptor interceptor) {
+        Objects.requireNonNull(interceptor, "interceptor cannot be null");
+        if (sVerboseLoggingEnabled) {
+            Log.d(TAG, "unregisterScanResultInterceptor: interceptor=" + interceptor);
+        }
+        final int interceptorIdentifier = System.identityHashCode(interceptor);
+        synchronized (sScanResultInterceptorMap) {
+            try {
+                if (!sScanResultInterceptorMap.contains(interceptorIdentifier)) {
+                    Log.w(TAG, "Unknown interceptor " + interceptorIdentifier);
+                    return;
+                }
+                mService.unregisterScanResultInterceptor(
+                        sScanResultInterceptorMap.get(interceptorIdentifier));
+            } catch (RemoteException e) {
+                throw e.rethrowFromSystemServer();
+            } finally {
+                sScanResultInterceptorMap.remove(interceptorIdentifier);
+            }
+        }
+    }
+
+    /**
+     * Proxy for WifiScanResultInterceptor objects.
+     */
+    private static class WifiScanResultInterceptorProxy extends IWifiScanResultInterceptor.Stub {
+        private WifiScanResultInterceptor mInterceptor;
+
+        WifiScanResultInterceptorProxy(@NonNull WifiScanResultInterceptor interceptor) {
+            Objects.requireNonNull(interceptor);
+            mInterceptor = interceptor;
+        }
+
+        @Override
+        @RequiresNoPermission
+        public List<NativeScanResult> interceptScanResults(
+                List<NativeScanResult> scanResults, Bundle scanParameters) {
+            try {
+                return mInterceptor.interceptScanResults(scanResults, scanParameters);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to intercept scan results", e);
+                return scanResults;
+            }
+        }
+    }
+
     private Looper mLooper;
     private static boolean sVerboseLoggingEnabled = false;
 
@@ -2159,6 +2251,8 @@ public class WifiManager {
             sWifiStateChangedListenerMap = new SparseArray<>();
     private static final SparseArray<IRestrictAutoJoinToSubIdCallback>
             sRestrictAutoJoinToSubscriptionIdCallbackMap = new SparseArray<>();
+    private static final SparseArray<IWifiScanResultInterceptor>
+            sScanResultInterceptorMap = new SparseArray<>();
 
     /**
      * Multi-link operation (MLO) will allow Wi-Fi devices to operate on multiple links at the same

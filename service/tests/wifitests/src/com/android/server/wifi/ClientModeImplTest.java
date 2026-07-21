@@ -7595,6 +7595,45 @@ public class ClientModeImplTest extends WifiBaseTest {
     }
 
     /**
+     * Verifies that when onNetworkRemoved is triggered for the old network while a new connection
+     * is in progress, we do NOT trigger a disconnect.
+     */
+    @Test
+    public void testOnNetworkRemovedWhileConnectingToAnotherNetwork() throws Exception {
+        // Connect to network A (mConnectedNetwork)
+        connect();
+
+        // Start connection to network B
+        WifiConfiguration configB = WifiConfigurationTestUtil.createOpenNetwork("\"SSID_B\"");
+        configB.networkId = FRAMEWORK_NETWORK_ID + 1;
+
+        when(mWifiConfigManager.getConfiguredNetwork(eq(configB.networkId)))
+                .thenReturn(configB);
+        when(mWifiConfigManager.getConfiguredNetworkWithoutMasking(
+                eq(configB.networkId))).thenReturn(configB);
+
+        mCmi.connectNetwork(
+                new NetworkUpdateResult(configB.networkId),
+                new ActionListenerWrapper(mock(IActionListener.class)),
+                Binder.getCallingUid(), OP_PACKAGE_NAME, mAttributionTagForConnect);
+        mLooper.dispatchAll();
+
+        // Verify we are connecting to B
+        assertEquals(configB.networkId, mCmi.getConnectingWifiConfiguration().networkId);
+
+        // Trigger onNetworkRemoved for network A
+        for (WifiConfigManager.OnNetworkUpdateListener listener : mConfigUpdateListenerCaptor
+                .getAllValues()) {
+            listener.onNetworkRemoved(mConnectedNetwork);
+        }
+        mLooper.dispatchAll();
+
+        // Verify that we did NOT trigger disconnect
+        verify(mWifiNative).removeNetworkCachedData(mConnectedNetwork.networkId);
+        verify(mWifiNative, never()).disconnect(any());
+    }
+
+    /**
      * Verifies that we trigger a disconnect when the {@link WifiConfigManager
      * .OnNetworkUpdateListener#onNetworkPermanentlyDisabled(WifiConfiguration, int)} is invoked.
      */

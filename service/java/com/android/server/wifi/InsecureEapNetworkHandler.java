@@ -236,8 +236,9 @@ public class InsecureEapNetworkHandler {
                 config.enterpriseConfig.setCaPath(WifiConfigurationUtil.getSystemTrustStorePath());
             }
         }
-        mCurrentTofuConfig = config;
         mServerCertChain.clear();
+        clearInternalData();
+        mCurrentTofuConfig = config;
         dismissDialogAndNotification();
         registerCertificateNotificationReceiver();
 

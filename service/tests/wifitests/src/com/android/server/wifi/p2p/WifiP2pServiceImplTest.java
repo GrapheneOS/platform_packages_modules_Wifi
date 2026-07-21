@@ -3736,9 +3736,46 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         group.setInterface(IFACE_NAME_P2P);
         sendGroupStartedMsg(group);
         simulateTetherReady();
+        verify(mWifiP2pMetrics).setIsWifiDirectR2Connection(eq(false));
         verify(mWifiP2pMetrics).endConnectionEvent(
                 eq(P2pConnectionEvent.CLF_NONE));
     }
+
+    /**
+     * Verify the connection event sets isR2Connection true when group is WPA3_SAE.
+     */
+    @Test
+    public void testEndConnectionEventWhenGroupFormedWithWpa3SaeGroup() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastB());
+
+        forceP2pEnabled(mClient1);
+
+        mTestWifiP2pNewPersistentGoGroup.setSecurityType(WifiP2pGroup.SECURITY_TYPE_WPA3_SAE);
+        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
+        simulateTetherReady();
+        verify(mWifiP2pMetrics).setIsWifiDirectR2Connection(eq(true));
+        verify(mWifiP2pMetrics).endConnectionEvent(
+                eq(P2pConnectionEvent.CLF_NONE));
+    }
+
+    /**
+     * Verify the connection event sets isR2Connection true when group is WPA3_COMPATIBILITY.
+     */
+    @Test
+    public void testEndConnectionEventWhenGroupFormedWithWpa3CompatibilityGroup() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastB());
+
+        forceP2pEnabled(mClient1);
+
+        mTestWifiP2pNewPersistentGoGroup.setSecurityType(
+                WifiP2pGroup.SECURITY_TYPE_WPA3_COMPATIBILITY);
+        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
+        simulateTetherReady();
+        verify(mWifiP2pMetrics).setIsWifiDirectR2Connection(eq(true));
+        verify(mWifiP2pMetrics).endConnectionEvent(
+                eq(P2pConnectionEvent.CLF_NONE));
+    }
+
 
     @Test
     public void testOnClientsChangedOnApStaConnection() throws Exception {

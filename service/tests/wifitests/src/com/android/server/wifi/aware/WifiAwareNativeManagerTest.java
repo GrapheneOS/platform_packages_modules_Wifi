@@ -44,8 +44,10 @@ import com.android.server.wifi.MainlineSupplicantAidlManager;
 import com.android.server.wifi.SelfRecovery;
 import com.android.server.wifi.WifiBaseTest;
 import com.android.server.wifi.WifiInjector;
+import com.android.server.wifi.WifiMetrics;
 import com.android.server.wifi.WifiNative;
 import com.android.server.wifi.hal.WifiNanIface;
+import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.wifi.flags.FeatureFlags;
 
 import org.junit.Before;
@@ -80,6 +82,7 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
     @Mock private PackageManager mPackageManager;
     @Mock private SelfRecovery mSelfRecovery;
     @Mock private android.content.res.Resources mResources;
+    @Mock private WifiMetrics mWifiMetrics;
     private ArgumentCaptor<HalDeviceManager.ManagerStatusListener> mManagerStatusListenerCaptor =
             ArgumentCaptor.forClass(HalDeviceManager.ManagerStatusListener.class);
     private ArgumentCaptor<HalDeviceManager.InterfaceDestroyedListener>
@@ -112,13 +115,15 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         when(mFeatureFlags.wifiAwareSupplicantSolution()).thenReturn(false);
         when(mSelfRecovery.isRecoveryInProgress()).thenReturn(false);
         when(mSupplicantNanIface.registerFrameworkCallback(any())).thenReturn(true);
+        when(mWifiInjector.getWifiMetrics()).thenReturn(mWifiMetrics);
         mDut = new WifiAwareNativeManager(mWifiAwareStateManagerMock, mHalDeviceManager,
                 mWifiAwareNativeCallback, mWifiNative, mFeatureFlags, mWifiInjector);
         mDut.enableVerboseLogging(true, true);
         mDut.start(mHandlerMock);
 
         mInOrder = inOrder(mWifiAwareStateManagerMock, mHalDeviceManager,
-                mWifiNanIfaceMock, mWifiNative, mMainlineSupplicant, mSupplicantNanIface);
+                mWifiNanIfaceMock, mWifiNative, mMainlineSupplicant, mSupplicantNanIface,
+                mWifiMetrics);
 
         // validate (and capture) that register manage status callback
         mInOrder.verify(mHalDeviceManager).initialize();
@@ -188,6 +193,9 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mInOrder.verify(mWifiNative).createNanIface(mDestroyedListenerCaptor.capture(),
                 any(), eq(TEST_WS));
         mInOrder.verify(mWifiNanIfaceMock).registerFrameworkCallback(any());
+        mInOrder.verify(mWifiMetrics).updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, true);
+        mInOrder.verify(mWifiMetrics).cacheWifiPowerStats(
+                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_ON);
         mInOrder.verify(mWifiNanIfaceMock).enableVerboseLogging(anyBoolean());
         assertEquals("Interface mismatch", mWifiNanIfaceMock, mDut.getWifiNanIface());
 
@@ -195,6 +203,9 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mDut.releaseAware();
         mInOrder.verify(mHalDeviceManager).removeIface(mWifiNanIfaceMock);
         mInOrder.verify(mWifiNative).teardownNanIface(anyInt());
+        mInOrder.verify(mWifiMetrics).reportWifiPowerStats(
+                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_OFF);
+        mInOrder.verify(mWifiMetrics).updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, false);
         assertNull("Interface non-null!", mDut.getWifiNanIface());
 
         mDestroyedListenerCaptor.getValue().onDestroyed("nan0");
@@ -204,6 +215,9 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mInOrder.verify(mWifiNative).createNanIface(mDestroyedListenerCaptor.capture(),
                 any(), eq(TEST_WS));
         mInOrder.verify(mWifiNanIfaceMock).registerFrameworkCallback(any());
+        mInOrder.verify(mWifiMetrics).updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, true);
+        mInOrder.verify(mWifiMetrics).cacheWifiPowerStats(
+                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_ON);
         mInOrder.verify(mWifiNanIfaceMock).enableVerboseLogging(anyBoolean());
         assertEquals("Interface mismatch", mWifiNanIfaceMock, mDut.getWifiNanIface());
 
@@ -476,18 +490,64 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
     }
 
     @Test
-    public void testReleaseAware_clearsPendingParentIfaceWhenDeferred() throws Exception {
+    public void testReleaseAware_deferredFlowFullLifecycle() throws Exception {
+        // 1. Setup deferral
         setupDeferralWhenParentNotReady();
 
         ArgumentCaptor<WifiNative.SupplicantIfaceListener> listenerCaptor =
                 ArgumentCaptor.forClass(WifiNative.SupplicantIfaceListener.class);
-        mInOrder.verify(mWifiNative).registerSupplicantIfaceListener(listenerCaptor.capture());
 
-        // Simulate releaseAware called while deferral is pending
+        // Verify deferral calls in order
+        mInOrder.verify(mWifiNative).createNanIface(mDestroyedListenerCaptor.capture(),
+                any(), eq(TEST_WS));
+        mInOrder.verify(mWifiNative).isStaIfaceSetupInSupplicant("wlan0");
+        mInOrder.verify(mWifiNative).registerSupplicantIfaceListener(listenerCaptor.capture());
+        mInOrder.verify(mHalDeviceManager).removeIface(mWifiNanIfaceMock);
+        mInOrder.verify(mWifiNative).teardownNanIface(anyInt());
+
+        // 2. Simulate releaseAware called (e.g. from capability query cleanup)
+        mDut.releaseAware();
+        mInOrder.verify(mWifiNative, never()).unregisterSupplicantIfaceListener(any());
+        mInOrder.verify(mHalDeviceManager, never()).removeIface(any());
+
+        // 3. Parent interface becomes ready
+        listenerCaptor.getValue().onIfaceStateChanged("wlan0", true);
+        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(mHandlerMock).post(runnableCaptor.capture());
+        runnableCaptor.getValue().run();
+
+        // Verify listener is unregistered and retry triggered
+        mInOrder.verify(mWifiNative).unregisterSupplicantIfaceListener(listenerCaptor.getValue());
+        mInOrder.verify(mWifiAwareStateManagerMock).tryToGetAwareCapability();
+
+        // 4. StateMachine retries tryToGetAware (now parent is ready)
+        // Setup mock for successful creation
+        when(mMainlineSupplicant.isServiceAvailableMockable(any())).thenReturn(true);
+        when(mWifiNative.isStaIfaceSetupInSupplicant("wlan0")).thenReturn(true);
+        mWifiNativeNanIfaceMock.name = "wifi_nan-wlan0";
+        when(mHalDeviceManager.isStarted()).thenReturn(true);
+        when(mWifiNative.createNanIface(any(), any(), any()))
+                .thenReturn(mWifiNativeNanIfaceMock);
+        when(mMainlineSupplicant.isInitializationComplete()).thenReturn(true);
+        when(mMainlineSupplicant.getWifiNanIface(anyString())).thenReturn(mSupplicantNanIface);
+        when(mSupplicantNanIface.registerFrameworkCallback(any())).thenReturn(true);
+
+        mDut.tryToGetAware(TEST_WS);
+
+        // Verify retry success calls in order
+        mInOrder.verify(mWifiNative).createNanIface(any(), any(), any());
+        mInOrder.verify(mWifiNative).isStaIfaceSetupInSupplicant("wlan0");
+        mInOrder.verify(mMainlineSupplicant).getWifiNanIface(anyString());
+        mInOrder.verify(mSupplicantNanIface).registerFrameworkCallback(any());
+
+        // 5. Release Aware (e.g. after capability query completes)
         mDut.releaseAware();
 
-        // Verify listener is unregistered immediately
+        // Verify interface is torn down and listener is unregistered (again)
         mInOrder.verify(mWifiNative).unregisterSupplicantIfaceListener(listenerCaptor.getValue());
+        mInOrder.verify(mMainlineSupplicant).removeWifiNanIface(anyString());
+        mInOrder.verify(mHalDeviceManager).removeIface(mWifiNanIfaceMock);
+        mInOrder.verify(mWifiNative).teardownNanIface(anyInt());
     }
 }
 

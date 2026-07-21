@@ -68,19 +68,20 @@ import android.annotation.AnyThread;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.MacAddress;
+import android.net.wifi.IWifiScanResultInterceptor;
 import android.net.wifi.MloLink;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SoftApInfo;
 import android.net.wifi.TxPacketCounters;
 import android.net.wifi.WifiAnnotations;
 import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiScanResultInterceptor;
 import android.net.wifi.WifiScanner;
 import android.net.wifi.WifiSsid;
-import android.net.wifi.flags.Flags;
 import android.net.wifi.nl80211.NativeWifiClient;
 import android.net.wifi.nl80211.WifiNl80211Manager;
-import android.net.wifi.nl80211.WifiScanResultInterceptor;
 import android.os.Bundle;
+import android.os.RemoteException;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.Log;
@@ -91,6 +92,7 @@ import com.android.server.wifi.SelfRecovery;
 import com.android.server.wifi.WifiChipStats;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.util.NetdWrapper;
+import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
 
 import java.io.PrintWriter;
@@ -185,8 +187,6 @@ public class Nl80211Native {
     private final boolean mUseWificond;
     private boolean mUseNl80211Override;
     private boolean mIsInitialized;
-    private volatile boolean mScanInterceptorSupported = true;
-    private volatile boolean mPnoScanInterceptorSupported = true;
     private final @NonNull ArrayMap<String, Integer> mActiveIfaceToWiphyIndex = new ArrayMap<>();
     private final @NonNull SparseIntArray mBandToWiphyIndex = new SparseIntArray();
     private final @NonNull ArrayMap<String, ClientInterfaceInfo> mClientInterfaceInfos =
@@ -2518,19 +2518,12 @@ public class Nl80211Native {
             @NonNull String ifaceName,
             int scanType,
             @NonNull List<NativeScanResult> results) {
-        if (!Flags.wifiScanResultInterceptor()) {
+        if (!Flags.wificondReplacementApis()) {
             return results;
         }
 
-        if (!mWifiInjector.getContext().getResources().getBoolean(
-                R.bool.config_wifiScanResultInterceptorEnabled)) {
-            return results;
-        }
-
-        boolean supported = (scanType == SCAN_TYPE_PNO_SCAN)
-                ? mPnoScanInterceptorSupported
-                : mScanInterceptorSupported;
-        if (!supported) {
+        IWifiScanResultInterceptor interceptor = mWifiInjector.getScanResultInterceptor();
+        if (interceptor == null) {
             return results;
         }
 
@@ -2549,6 +2542,10 @@ public class Nl80211Native {
             return results;
         }
 
+        Bundle interceptorParams = new Bundle(params);
+        interceptorParams.putInt(
+                WifiScanResultInterceptor.EXTRA_SCANNING_PARAM_SCAN_TYPE, scanType);
+
         // Convert internal to wificond
         List<android.net.wifi.nl80211.NativeScanResult> wificondResults = new ArrayList<>();
         for (NativeScanResult internalResult : results) {
@@ -2557,23 +2554,13 @@ public class Nl80211Native {
 
         List<android.net.wifi.nl80211.NativeScanResult> interceptedWificondResults;
         try {
-            if (scanType == SCAN_TYPE_PNO_SCAN) {
-                interceptedWificondResults = WifiScanResultInterceptor.interceptPnoScanResults(
-                        wificondResults, params);
-            } else {
-                interceptedWificondResults = WifiScanResultInterceptor.interceptScanResults(
-                        wificondResults, params);
-            }
-        } catch (UnsupportedOperationException e) {
-            Log.e(TAG, "WifiScanResultInterceptor not implemented, using original results");
-            if (scanType == SCAN_TYPE_PNO_SCAN) {
-                mPnoScanInterceptorSupported = false;
-            } else {
-                mScanInterceptorSupported = false;
-            }
+            interceptedWificondResults =
+                    interceptor.interceptScanResults(wificondResults, interceptorParams);
+        } catch (RemoteException e) {
+            Log.e(TAG, "Failed to call interceptor", e);
             return results;
         } catch (Exception e) {
-            Log.e(TAG, "Error calling WifiScanResultInterceptor", e);
+            Log.e(TAG, "Error during interception", e);
             return results;
         }
 
@@ -2608,9 +2595,13 @@ public class Nl80211Native {
                     new ArrayList<>(freqs));
         }
         if (hiddenNetworkSSIDs != null) {
-            scanParameters.putSerializable(
+            List<WifiSsid> wifiSsids = new ArrayList<>();
+            for (byte[] ssid : hiddenNetworkSSIDs) {
+                wifiSsids.add(WifiSsid.fromBytes(ssid));
+            }
+            scanParameters.putParcelableArrayList(
                     WifiScanResultInterceptor.EXTRA_SCANNING_PARAM_HIDDEN_SSIDS,
-                    new ArrayList<>(hiddenNetworkSSIDs));
+                    new ArrayList<>(wifiSsids));
         }
         return scanParameters;
     }
