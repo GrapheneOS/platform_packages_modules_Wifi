@@ -27,8 +27,10 @@ import com.android.server.wifi.HalDeviceManager;
 import com.android.server.wifi.MainlineSupplicantAidlManager;
 import com.android.server.wifi.SelfRecovery;
 import com.android.server.wifi.WifiInjector;
+import com.android.server.wifi.WifiMetrics;
 import com.android.server.wifi.WifiNative;
 import com.android.server.wifi.hal.WifiNanIface;
+import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.wifi.flags.FeatureFlags;
 
 import java.io.FileDescriptor;
@@ -55,6 +57,7 @@ public class WifiAwareNativeManager {
     private final WifiContext mContext;
     private InterfaceDestroyedListener mInterfaceDestroyedListener;
     private final SupplicantDeathHandler mSupplicantDeathHandler = new SupplicantDeathHandler();
+    private final WifiMetrics mWifiMetrics;
     private int mReferenceCount = 0;
     // All accesses to mPendingParentIface must occur on the Aware handler thread (mHandler)
     // to ensure visibility and prevent race conditions without requiring volatile or locks.
@@ -93,6 +96,7 @@ public class WifiAwareNativeManager {
         mMainlineSupplicant = wifiInjector.getMainlineSupplicantAidlManager();
         mContext = wifiInjector.getContext();
         mSelfRecovery = wifiInjector.getSelfRecovery();
+        mWifiMetrics = wifiInjector.getWifiMetrics();
     }
 
     /**
@@ -257,6 +261,11 @@ public class WifiAwareNativeManager {
             return;
         }
         mReferenceCount = 1;
+        if (mWifiMetrics != null) {
+            mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, true);
+            mWifiMetrics.cacheWifiPowerStats(
+                    WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_ON);
+        }
         mVendorHalNanIface.enableVerboseLogging(mVerboseLoggingEnabled);
     }
 
@@ -306,6 +315,11 @@ public class WifiAwareNativeManager {
             mWifiNative.teardownNanIface(nanIfaceId);
         }
         mVendorHalNanIface = null;
+        if (mWifiMetrics != null) {
+            mWifiMetrics.reportWifiPowerStats(
+                    WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_OFF);
+            mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, false);
+        }
         mWifiAwareNativeCallback.resetChannelInfo();
     }
 
@@ -361,6 +375,11 @@ public class WifiAwareNativeManager {
         mMainlineSupplicant.unregisterDeathHandler(mSupplicantDeathHandler);
         mVendorHalNanIface = null;
         mReferenceCount = 0;
+        if (mWifiMetrics != null) {
+            mWifiMetrics.reportWifiPowerStats(
+                    WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_OFF);
+            mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, false);
+        }
         mWifiAwareStateManager.disableUsage(markAsAvailable);
     }
 

@@ -44,8 +44,10 @@ import com.android.server.wifi.MainlineSupplicantAidlManager;
 import com.android.server.wifi.SelfRecovery;
 import com.android.server.wifi.WifiBaseTest;
 import com.android.server.wifi.WifiInjector;
+import com.android.server.wifi.WifiMetrics;
 import com.android.server.wifi.WifiNative;
 import com.android.server.wifi.hal.WifiNanIface;
+import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.wifi.flags.FeatureFlags;
 
 import org.junit.Before;
@@ -80,6 +82,7 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
     @Mock private PackageManager mPackageManager;
     @Mock private SelfRecovery mSelfRecovery;
     @Mock private android.content.res.Resources mResources;
+    @Mock private WifiMetrics mWifiMetrics;
     private ArgumentCaptor<HalDeviceManager.ManagerStatusListener> mManagerStatusListenerCaptor =
             ArgumentCaptor.forClass(HalDeviceManager.ManagerStatusListener.class);
     private ArgumentCaptor<HalDeviceManager.InterfaceDestroyedListener>
@@ -112,13 +115,15 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         when(mFeatureFlags.wifiAwareSupplicantSolution()).thenReturn(false);
         when(mSelfRecovery.isRecoveryInProgress()).thenReturn(false);
         when(mSupplicantNanIface.registerFrameworkCallback(any())).thenReturn(true);
+        when(mWifiInjector.getWifiMetrics()).thenReturn(mWifiMetrics);
         mDut = new WifiAwareNativeManager(mWifiAwareStateManagerMock, mHalDeviceManager,
                 mWifiAwareNativeCallback, mWifiNative, mFeatureFlags, mWifiInjector);
         mDut.enableVerboseLogging(true, true);
         mDut.start(mHandlerMock);
 
         mInOrder = inOrder(mWifiAwareStateManagerMock, mHalDeviceManager,
-                mWifiNanIfaceMock, mWifiNative, mMainlineSupplicant, mSupplicantNanIface);
+                mWifiNanIfaceMock, mWifiNative, mMainlineSupplicant, mSupplicantNanIface,
+                mWifiMetrics);
 
         // validate (and capture) that register manage status callback
         mInOrder.verify(mHalDeviceManager).initialize();
@@ -188,6 +193,9 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mInOrder.verify(mWifiNative).createNanIface(mDestroyedListenerCaptor.capture(),
                 any(), eq(TEST_WS));
         mInOrder.verify(mWifiNanIfaceMock).registerFrameworkCallback(any());
+        mInOrder.verify(mWifiMetrics).updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, true);
+        mInOrder.verify(mWifiMetrics).cacheWifiPowerStats(
+                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_ON);
         mInOrder.verify(mWifiNanIfaceMock).enableVerboseLogging(anyBoolean());
         assertEquals("Interface mismatch", mWifiNanIfaceMock, mDut.getWifiNanIface());
 
@@ -195,6 +203,9 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mDut.releaseAware();
         mInOrder.verify(mHalDeviceManager).removeIface(mWifiNanIfaceMock);
         mInOrder.verify(mWifiNative).teardownNanIface(anyInt());
+        mInOrder.verify(mWifiMetrics).reportWifiPowerStats(
+                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_OFF);
+        mInOrder.verify(mWifiMetrics).updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, false);
         assertNull("Interface non-null!", mDut.getWifiNanIface());
 
         mDestroyedListenerCaptor.getValue().onDestroyed("nan0");
@@ -204,6 +215,9 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mInOrder.verify(mWifiNative).createNanIface(mDestroyedListenerCaptor.capture(),
                 any(), eq(TEST_WS));
         mInOrder.verify(mWifiNanIfaceMock).registerFrameworkCallback(any());
+        mInOrder.verify(mWifiMetrics).updateWifiRole(WifiMetrics.WIFI_ROLE_AWARE_ENABLED, true);
+        mInOrder.verify(mWifiMetrics).cacheWifiPowerStats(
+                WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_AWARE_ON);
         mInOrder.verify(mWifiNanIfaceMock).enableVerboseLogging(anyBoolean());
         assertEquals("Interface mismatch", mWifiNanIfaceMock, mDut.getWifiNanIface());
 
