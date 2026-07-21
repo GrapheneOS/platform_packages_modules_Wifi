@@ -1049,6 +1049,10 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
      */
     public void requestMacAddresses(int uid, int[] peerIds,
             IWifiAwareMacAddressProvider callback) {
+        if (callback == null) {
+            Log.e(TAG, "requestMacAddresses: callback is null");
+            return;
+        }
         mSm.getHandler().post(() -> {
             if (mVdbg) {
                 Log.v(TAG, "requestMacAddresses: uid=" + uid + ", peerIds="
@@ -1090,8 +1094,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     Log.v(TAG, "requestMacAddresses: peerIdToMacList end");
                 }
                 callback.macAddress(peerIdToMacList);
-            } catch (RemoteException e) {
-                Log.e(TAG, "requestMacAddress (sync): exception on callback -- " + e);
+            } catch (Exception e) {
+                Log.e(TAG, "requestMacAddress: exception on callback -- " + e);
             }
         });
     }

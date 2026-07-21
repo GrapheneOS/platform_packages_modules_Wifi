@@ -2953,6 +2953,40 @@ public class RttServiceImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testRegisterProximityDetectionMacAddressCallback_SecurityException()
+            throws Exception {
+        setupRttServiceForProximityRanging();
+        IProximityDetectionMacAddressCallback callback =
+                mock(IProximityDetectionMacAddressCallback.class);
+        IBinder binder = mock(IBinder.class);
+        when(callback.asBinder()).thenReturn(binder);
+        doThrow(new SecurityException("Binder invocation to an incorrect interface"))
+                .when(callback).onResult(any());
+
+        mDut.registerProximityDetectionMacAddressCallback(callback);
+        mMockLooper.dispatchAll();
+    }
+
+    @Test
+    public void testUpdateProximityRangingMacAddressAndNotify_SecurityException()
+            throws Exception {
+        setupRttServiceForProximityRanging();
+        IProximityDetectionMacAddressCallback callback =
+                mock(IProximityDetectionMacAddressCallback.class);
+        IBinder binder = mock(IBinder.class);
+        when(callback.asBinder()).thenReturn(binder);
+        mDut.registerProximityDetectionMacAddressCallback(callback);
+        mMockLooper.dispatchAll();
+
+        doThrow(new SecurityException("Binder invocation to an incorrect interface"))
+                .when(callback).onResult(any());
+
+        mPrimaryCmmChangedCallbackCaptor.getValue().onChange(null, mMockConcreteClientModeManager);
+        mMockLooper.dispatchAll();
+    }
+
+
+    @Test
     public void testContinuousRangingSuccess() throws Exception {
         setupRttServiceForProximityRanging();
         IContinuousRangingResultCallback callback = mock(IContinuousRangingResultCallback.class);
