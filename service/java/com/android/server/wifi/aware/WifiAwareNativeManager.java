@@ -274,10 +274,6 @@ public class WifiAwareNativeManager {
                     + mReferenceCount);
         }
 
-        // Clear mPendingParentIface and unregister mSupplicantIfaceListener, as the Aware has been
-        // released.
-        clearPendingParentIfaceAndListener();
-
         if (mVendorHalNanIface == null) {
             return;
         }
@@ -290,6 +286,9 @@ public class WifiAwareNativeManager {
         if (mReferenceCount != 0) {
             return;
         }
+        // Clear mPendingParentIface and unregister mSupplicantIfaceListener, as the Aware has been
+        // released.
+        clearPendingParentIfaceAndListener();
         // Remove the NAN interface from the supplicant first before vendor HAL clean the interface
         // name.
         if (mSupplicantNanIface != null) {
