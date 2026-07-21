@@ -233,6 +233,8 @@ public class WifiP2pMetrics {
                 sb.append(event.uid);
                 sb.append(", attributionTag=");
                 sb.append(event.attributionTag);
+                sb.append(", isWifiDirectR2Connection=");
+                sb.append(event.isWifiDirectR2Connection);
                 sb.append(", connectivityLevelFailureCode=").append(
                         getConnectivityLevelFailureCodeToString(
                                 event.connectivityLevelFailureCode));
@@ -510,7 +512,8 @@ public class WifiP2pMetrics {
                     mIsCountryCodeWorldMode,
                     mCurrentConnectionEvent.fallbackToNegotiationOnInviteStatusInfoUnavailable,
                     mCurrentConnectionEvent.tryCount,
-                    mCurrentConnectionEvent.attributionTag);
+                    mCurrentConnectionEvent.attributionTag,
+                    mCurrentConnectionEvent.isWifiDirectR2Connection);
             mCurrentConnectionEvent = null;
             if (P2pConnectionEvent.CLF_NONE == failure) {
                 mLastConnectionTryCount = 0;
@@ -532,6 +535,14 @@ public class WifiP2pMetrics {
    /** Sets if the Country Code is in world mode */
     public void setIsCountryCodeWorldMode(boolean isCountryCodeWorldMode) {
         mIsCountryCodeWorldMode = isCountryCodeWorldMode;
+    }
+
+    /** Sets if the connection is using WFD R2 */
+    public void setIsWifiDirectR2Connection(boolean isWifiDirectR2Connection) {
+        if (mCurrentConnectionEvent == null) {
+              return;
+          }
+        mCurrentConnectionEvent.isWifiDirectR2Connection = isWifiDirectR2Connection;
     }
 
     private int convertConnectionType(int connectionType) {

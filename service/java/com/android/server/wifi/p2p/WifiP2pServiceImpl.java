@@ -5578,7 +5578,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                     onGroupCreated(new WifiP2pInfo(mWifiP2pInfo), eraseOwnDeviceAddress(mGroup));
                     sendP2pConnectionChangedBroadcast();
                 }
-
+                boolean isR2 = mGroup != null && SdkLevel.isAtLeastB() &&
+                        (mGroup.getSecurityType() == WifiP2pGroup.SECURITY_TYPE_WPA3_SAE
+                        || mGroup.getSecurityType()
+                                == WifiP2pGroup.SECURITY_TYPE_WPA3_COMPATIBILITY);
+                mWifiP2pMetrics.setIsWifiDirectR2Connection(isR2);
                 mWifiP2pMetrics.endConnectionEvent(
                         P2pConnectionEvent.CLF_NONE);
                 mWifiP2pMetrics.startGroupEvent(mGroup);
