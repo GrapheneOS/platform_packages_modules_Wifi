@@ -1699,4 +1699,23 @@ public class WifiConfigurationTest {
         WifiConfiguration copyConfig = new WifiConfiguration(config);
         assertEquals(12345, copyConfig.managedUid);
     }
+
+    /**
+     * Verifies that clearDppKeys clears all DPP keys and resets configurator status.
+     */
+    @Test
+    public void testClearDppKeys() {
+        WifiConfiguration config = new WifiConfiguration();
+        config.setDppConnectionKeys(new byte[]{1, 2, 3}, new byte[]{4, 5, 6}, new byte[]{7, 8, 9});
+        config.setDppConfigurator(new byte[]{10, 11, 12});
+        assertTrue(config.isDppConfigurator());
+
+        config.clearDppKeys();
+
+        assertEquals(0, config.getDppConnector().length);
+        assertEquals(0, config.getDppCSignKey().length);
+        assertEquals(0, config.getDppNetAccessKey().length);
+        assertEquals(0, config.getDppPrivateEcKey().length);
+        assertFalse(config.isDppConfigurator());
+    }
 }

@@ -785,6 +785,7 @@ public class WifiConfigManager {
                 configuration.enterpriseConfig.getPassword())) {
             configuration.enterpriseConfig.setPassword(PASSWORD_MASK);
         }
+        configuration.clearDppKeys();
     }
 
     /**

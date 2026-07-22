@@ -1458,6 +1458,37 @@ public class WifiConfigManagerTest extends WifiBaseTest {
     }
 
     /**
+     * Verifies that masking passwords in WifiConfiguration clears DPP keys.
+     */
+    @Test
+    public void testMaskPasswordsInWifiConfiguration_clearsDppKeys() {
+        when(mPrimaryClientModeManager.getSupportedFeaturesBitSet()).thenReturn(
+                createCapabilityBitset(
+                        WifiManager.WIFI_FEATURE_WPA3_SAE, WifiManager.WIFI_FEATURE_OWE,
+                        WifiManager.WIFI_FEATURE_DPP_AKM));
+
+        WifiConfiguration config = new WifiConfiguration();
+        config.SSID = "\"TestDppNetwork\"";
+        config.creatorUid = TEST_CREATOR_UID;
+        config.setSecurityParams(WifiConfiguration.SECURITY_TYPE_DPP);
+        config.setDppConnectionKeys(new byte[]{1, 2, 3}, new byte[]{4, 5, 6}, new byte[]{7, 8, 9});
+        config.setDppConfigurator(new byte[]{10, 11, 12});
+
+        verifyAddNetworkToWifiConfigManager(config);
+
+        List<WifiConfiguration> retrievedSavedNetworks = mWifiConfigManager.getSavedNetworks(
+                Process.WIFI_UID);
+        assertEquals(1, retrievedSavedNetworks.size());
+        WifiConfiguration externalConfig = retrievedSavedNetworks.get(0);
+
+        assertEquals(0, externalConfig.getDppConnector().length);
+        assertEquals(0, externalConfig.getDppCSignKey().length);
+        assertEquals(0, externalConfig.getDppNetAccessKey().length);
+        assertEquals(0, externalConfig.getDppPrivateEcKey().length);
+        assertFalse(externalConfig.isDppConfigurator());
+    }
+
+    /**
      * Verifies the modification of an IpConfiguration using
      * {@link WifiConfigManager#addOrUpdateNetwork(WifiConfiguration, int)}
      */
