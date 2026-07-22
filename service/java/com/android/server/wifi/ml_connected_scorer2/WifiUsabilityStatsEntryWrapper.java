@@ -16,7 +16,6 @@
 
 package com.android.server.wifi.ml_connected_scorer2;
 
-import static com.android.server.wifi.ml_connected_scorer2.Flags.ENABLE_DEFAULT_MEAN_CCA_BUSY_RATIO;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.RX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.SUCCESS_PKT_COUNT_VERY_HIGH_THRESHOLD;
 import static com.android.server.wifi.ml_connected_scorer2.Flags.TX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD;
@@ -227,22 +226,16 @@ final class WifiUsabilityStatsEntryWrapper {
         }
 
         // Normalize CCA
-        if (ENABLE_DEFAULT_MEAN_CCA_BUSY_RATIO) {
-            this.channelUtilization =
-                    FeatureUtils.getMeanChannelUtilization();
+        if (Double.isNaN(ccaBusyFreqTimeMs)
+                || Double.isNaN(radioOnFreqTimeMs)
+                || Double.isNaN(radioRxTimeMs)
+                || (radioOnFreqTimeMs <= Constants.MIN_DURATION_UPDATING_CCA_MS)) {
+            this.channelUtilization = Double.NaN;
         } else {
-            if (Double.isNaN(ccaBusyFreqTimeMs)
-                    || Double.isNaN(radioOnFreqTimeMs)
-                    || Double.isNaN(radioRxTimeMs)
-                    || (radioOnFreqTimeMs <= Constants.MIN_DURATION_UPDATING_CCA_MS)) {
-                this.channelUtilization = Double.NaN;
-            } else {
-                double ccaBusyRatio = ccaBusyFreqTimeMs / radioOnFreqTimeMs;
-                this.channelUtilization =
-                        (ccaBusyRatio >= 0 && ccaBusyRatio <= 1) ? ccaBusyRatio : Double.NaN;
-            }
+            double ccaBusyRatio = ccaBusyFreqTimeMs / radioOnFreqTimeMs;
+            this.channelUtilization =
+                    (ccaBusyRatio >= 0 && ccaBusyRatio <= 1) ? ccaBusyRatio : Double.NaN;
         }
-
         // Derive estTxTput
         if (!Double.isNaN(channelUtilization)
                 && !Double.isNaN(txRetriesPerTxAttempt)
