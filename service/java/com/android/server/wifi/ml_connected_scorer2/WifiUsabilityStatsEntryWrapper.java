@@ -23,38 +23,64 @@ import static com.android.server.wifi.ml_connected_scorer2.Flags.TX_PKT_COUNT_FO
 
 import android.net.wifi.WifiUsabilityStatsEntry;
 
+import com.android.internal.annotations.VisibleForTesting;
+
 /** Wrapper around android.net.wifi.WifiUsabilityStatsEntry. */
 final class WifiUsabilityStatsEntryWrapper {
 
     // Diffed cumulative features.
-    public double totalRadioOnTimeDiff = 0;
-    public double totalTxSuccessDiff = 0;
-    public double totalRxSuccessDiff = 0;
-    public double totalTxRetriesDiff = 0;
-    public double totalRadioRxTimeMsDiff = 0;
-    public double totalRadioTxTimeMsDiff = 0;
-    public double totalScanTimeMsDiff = 0;
-    public double totalRoamScanTimeMsDiff = 0;
-    public double totalRadioOnFreqTimeMsDiff = 0;
-    public double totalCcaBusyFreqTimeMsDiff = 0;
-    public double totalTxBad = 0;
-    public double totalBeaconRx = 0;
+    @VisibleForTesting
+    double radioOnTime = 0;
+    @VisibleForTesting
+    double txSuccess = 0;
+    @VisibleForTesting
+    double rxSuccess = 0;
+    @VisibleForTesting
+    double txRetries = 0;
+    @VisibleForTesting
+    double radioRxTimeMs = 0;
+    @VisibleForTesting
+    double radioTxTimeMs = 0;
+    @VisibleForTesting
+    double scanTimeMs = 0;
+    @VisibleForTesting
+    double roamScanTimeMs = 0;
+    @VisibleForTesting
+    double radioOnFreqTimeMs = 0;
+    @VisibleForTesting
+    double ccaBusyFreqTimeMs = 0;
+    @VisibleForTesting
+    double txBad = 0;
+    @VisibleForTesting
+    double beaconRx = 0;
 
     // Non-diffed features.
-    public double linkSpeedMbps = 0;
-    public double rxLinkSpeedMbps = 0;
-    public double rssi = 0;
+    @VisibleForTesting
+    double linkSpeedMbps = 0;
+    @VisibleForTesting
+    double rxLinkSpeedMbps = 0;
+    @VisibleForTesting
+    double rssi = 0;
 
     // Derived features.
-    public double totalRadioOnTimeDiffPerAttempt = 0;
-    public double totalTxSuccessDiffPerTxAttempt = 0;
-    public double totalTxRetriesDiffPerTxAttempt = 0;
-    public double totalRadioTxTimeMsDiffPerTxAttempt = 0;
-    public double totalRadioRxTimeMsDiffPerRxSuccess = 0;
-    public double totalCcaBusyFreqTimeRatio = 0;
-    public double totalTxAttempts = 0;
-    public double estTxTput = 0;
-    public double estRxTput = 0;
+    @VisibleForTesting
+    double radioOnTimePerAttempt = 0;
+    @VisibleForTesting
+    double txSuccessPerTxAttempt = 0;
+    @VisibleForTesting
+    double txRetriesPerTxAttempt = 0;
+    @VisibleForTesting
+    double radioTxTimeMsPerTxAttempt = 0;
+    @VisibleForTesting
+    double radioRxTimeMsPerRxSuccess = 0;
+    @VisibleForTesting
+    double ccaBusyFreqTimeRatio = 0;
+    @VisibleForTesting
+    double txAttempts = 0;
+    @VisibleForTesting
+    double estTxTput = 0;
+    @VisibleForTesting
+    double estRxTput = 0;
 
     private final WifiUsabilityStatsEntry mStats;
 
@@ -67,89 +93,89 @@ final class WifiUsabilityStatsEntryWrapper {
     }
 
     public void setDiffs(WifiUsabilityStatsEntry previous) {
-        this.totalRadioOnTimeDiff =
+        this.radioOnTime =
                 mStats.getTotalRadioOnTimeMillis() - previous.getTotalRadioOnTimeMillis();
-        this.totalTxSuccessDiff = mStats.getTotalTxSuccess() - previous.getTotalTxSuccess();
-        this.totalRxSuccessDiff = mStats.getTotalRxSuccess() - previous.getTotalRxSuccess();
-        this.totalTxRetriesDiff = mStats.getTotalTxRetries() - previous.getTotalTxRetries();
-        this.totalRadioRxTimeMsDiff =
+        this.txSuccess = mStats.getTotalTxSuccess() - previous.getTotalTxSuccess();
+        this.rxSuccess = mStats.getTotalRxSuccess() - previous.getTotalRxSuccess();
+        this.txRetries = mStats.getTotalTxRetries() - previous.getTotalTxRetries();
+        this.radioRxTimeMs =
                 mStats.getTotalRadioRxTimeMillis() - previous.getTotalRadioRxTimeMillis();
-        this.totalRadioTxTimeMsDiff =
+        this.radioTxTimeMs =
                 mStats.getTotalRadioTxTimeMillis() - previous.getTotalRadioTxTimeMillis();
-        this.totalScanTimeMsDiff = mStats.getTotalScanTimeMillis()
+        this.scanTimeMs = mStats.getTotalScanTimeMillis()
                 - previous.getTotalScanTimeMillis();
-        this.totalRoamScanTimeMsDiff =
+        this.roamScanTimeMs =
                 mStats.getTotalRoamScanTimeMillis() - previous.getTotalRoamScanTimeMillis();
-        this.totalRadioOnFreqTimeMsDiff =
+        this.radioOnFreqTimeMs =
                 mStats.getTotalRadioOnFreqTimeMillis() - previous.getTotalRadioOnFreqTimeMillis();
-        this.totalCcaBusyFreqTimeMsDiff =
+        this.ccaBusyFreqTimeMs =
                 mStats.getTotalCcaBusyFreqTimeMillis() - previous.getTotalCcaBusyFreqTimeMillis();
-        this.totalTxBad = mStats.getTotalTxBad() - previous.getTotalTxBad();
-        this.totalBeaconRx = mStats.getTotalBeaconRx() - previous.getTotalBeaconRx();
+        this.txBad = mStats.getTotalTxBad() - previous.getTotalTxBad();
+        this.beaconRx = mStats.getTotalBeaconRx() - previous.getTotalBeaconRx();
 
         boolean isTrafficVeryHigh =
-                this.totalTxSuccessDiff >= SUCCESS_PKT_COUNT_VERY_HIGH_THRESHOLD
-                        || this.totalRxSuccessDiff >= SUCCESS_PKT_COUNT_VERY_HIGH_THRESHOLD;
+                this.txSuccess >= SUCCESS_PKT_COUNT_VERY_HIGH_THRESHOLD
+                        || this.rxSuccess >= SUCCESS_PKT_COUNT_VERY_HIGH_THRESHOLD;
 
         // Sanitize all features.
-        if (this.totalRadioOnTimeDiff < 0) {
-            this.totalRadioOnTimeDiff = Double.NaN;
+        if (this.radioOnTime < 0) {
+            this.radioOnTime = Double.NaN;
         }
-        if (this.totalTxSuccessDiff < 0) {
-            this.totalTxSuccessDiff = Double.NaN;
+        if (this.txSuccess < 0) {
+            this.txSuccess = Double.NaN;
         }
-        if (this.totalRxSuccessDiff < 0) {
-            this.totalRxSuccessDiff = Double.NaN;
+        if (this.rxSuccess < 0) {
+            this.rxSuccess = Double.NaN;
         }
-        if (this.totalTxRetriesDiff < 0) {
-            this.totalTxRetriesDiff = Double.NaN;
+        if (this.txRetries < 0) {
+            this.txRetries = Double.NaN;
         }
-        if (this.totalRadioRxTimeMsDiff < 0) {
-            this.totalRadioRxTimeMsDiff = Double.NaN;
+        if (this.radioRxTimeMs < 0) {
+            this.radioRxTimeMs = Double.NaN;
         }
-        if (this.totalRadioTxTimeMsDiff < 0) {
-            this.totalRadioTxTimeMsDiff = Double.NaN;
+        if (this.radioTxTimeMs < 0) {
+            this.radioTxTimeMs = Double.NaN;
         }
-        if (this.totalScanTimeMsDiff < 0) {
-            this.totalScanTimeMsDiff = Double.NaN;
+        if (this.scanTimeMs < 0) {
+            this.scanTimeMs = Double.NaN;
         }
-        if (this.totalRoamScanTimeMsDiff < 0) {
-            this.totalRoamScanTimeMsDiff = Double.NaN;
+        if (this.roamScanTimeMs < 0) {
+            this.roamScanTimeMs = Double.NaN;
         }
-        if (this.totalRadioOnFreqTimeMsDiff < 0) {
-            this.totalRadioOnFreqTimeMsDiff = Double.NaN;
+        if (this.radioOnFreqTimeMs < 0) {
+            this.radioOnFreqTimeMs = Double.NaN;
         }
-        if (this.totalCcaBusyFreqTimeMsDiff < 0) {
-            this.totalCcaBusyFreqTimeMsDiff = Double.NaN;
+        if (this.ccaBusyFreqTimeMs < 0) {
+            this.ccaBusyFreqTimeMs = Double.NaN;
         }
-        if (this.totalTxBad < 0) {
-            this.totalTxBad = Double.NaN;
+        if (this.txBad < 0) {
+            this.txBad = Double.NaN;
         }
-        if (this.totalBeaconRx < 0) {
-            this.totalBeaconRx = Double.NaN;
+        if (this.beaconRx < 0) {
+            this.beaconRx = Double.NaN;
         }
 
         // Derived ratios. Keep in sync with feature processing in
         // google3/learning/deepmind/applications/zebedee/connectivity/utils.py.
         // Normalize Tx
-        if (Double.isNaN(totalTxSuccessDiff) || Double.isNaN(totalTxRetriesDiff)) {
-            this.totalTxSuccessDiffPerTxAttempt = Double.NaN;
-            this.totalTxRetriesDiffPerTxAttempt = Double.NaN;
-            this.totalTxAttempts = Double.NaN;
+        if (Double.isNaN(txSuccess) || Double.isNaN(txRetries)) {
+            this.txSuccessPerTxAttempt = Double.NaN;
+            this.txRetriesPerTxAttempt = Double.NaN;
+            this.txAttempts = Double.NaN;
         } else {
-            this.totalTxAttempts = totalTxSuccessDiff + totalTxRetriesDiff;
-            if (totalTxAttempts == 0
-                    || (totalTxAttempts <= TX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD
-                            && totalTxSuccessDiff == 0)
+            this.txAttempts = txSuccess + txRetries;
+            if (txAttempts == 0
+                    || (txAttempts <= TX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD
+                            && txSuccess == 0)
                     || isTrafficVeryHigh) {
-                this.totalTxSuccessDiffPerTxAttempt = Double.NaN;
-                this.totalTxRetriesDiffPerTxAttempt = Double.NaN;
+                this.txSuccessPerTxAttempt = Double.NaN;
+                this.txRetriesPerTxAttempt = Double.NaN;
             } else {
-                this.totalTxSuccessDiffPerTxAttempt = totalTxSuccessDiff / totalTxAttempts;
-                this.totalTxRetriesDiffPerTxAttempt = totalTxRetriesDiff / totalTxAttempts;
-                if (!Double.isNaN(totalRadioTxTimeMsDiffPerTxAttempt)) {
-                    this.totalRadioTxTimeMsDiffPerTxAttempt =
-                            totalRadioTxTimeMsDiff / totalTxAttempts;
+                this.txSuccessPerTxAttempt = txSuccess / txAttempts;
+                this.txRetriesPerTxAttempt = txRetries / txAttempts;
+                if (!Double.isNaN(radioTxTimeMsPerTxAttempt)) {
+                    this.radioTxTimeMsPerTxAttempt =
+                            radioTxTimeMs / txAttempts;
                 }
             }
         }
@@ -157,79 +183,79 @@ final class WifiUsabilityStatsEntryWrapper {
         // Tx/Rx link speed and RSSI
         this.linkSpeedMbps =
             (mStats.getLinkSpeedMbps() < 0
-                    || totalTxAttempts <= TX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD
+                    || txAttempts <= TX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD
                     || isTrafficVeryHigh)
                 ? Double.NaN
                 : mStats.getLinkSpeedMbps();
         this.rxLinkSpeedMbps =
             (mStats.getRxLinkSpeedMbps() < 0
-                    || totalRxSuccessDiff <= RX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD
+                    || rxSuccess <= RX_PKT_COUNT_FOR_UPDATE_STATS_THRESHOLD
                     || isTrafficVeryHigh)
                 ? Double.NaN
                 : mStats.getRxLinkSpeedMbps();
         this.rssi = mStats.getRssi();
 
         // Normalize Rx
-        if (Double.isNaN(totalRxSuccessDiff) || Double.isNaN(totalRadioRxTimeMsDiff)) {
-            this.totalRadioRxTimeMsDiffPerRxSuccess = Double.NaN;
+        if (Double.isNaN(rxSuccess) || Double.isNaN(radioRxTimeMs)) {
+            this.radioRxTimeMsPerRxSuccess = Double.NaN;
         } else {
-            if (totalRxSuccessDiff == 0 || totalRadioRxTimeMsDiff == 0) {
-                this.totalRadioRxTimeMsDiffPerRxSuccess = Double.NaN;
+            if (rxSuccess == 0 || radioRxTimeMs == 0) {
+                this.radioRxTimeMsPerRxSuccess = Double.NaN;
             } else {
-                this.totalRadioRxTimeMsDiffPerRxSuccess =
-                        totalRadioRxTimeMsDiff / totalRxSuccessDiff;
+                this.radioRxTimeMsPerRxSuccess =
+                        radioRxTimeMs / rxSuccess;
             }
         }
 
         // Normalize radio on time
-        if (Double.isNaN(totalTxSuccessDiff)
-                || Double.isNaN(totalRxSuccessDiff)
-                || Double.isNaN(totalTxRetriesDiff)) {
-            this.totalRadioOnTimeDiffPerAttempt = Double.NaN;
+        if (Double.isNaN(txSuccess)
+                || Double.isNaN(rxSuccess)
+                || Double.isNaN(txRetries)) {
+            this.radioOnTimePerAttempt = Double.NaN;
         } else {
-            double attempts = totalTxSuccessDiff + totalRxSuccessDiff + totalTxRetriesDiff;
-            double radioTime = totalRadioOnTimeDiff - totalScanTimeMsDiff;
+            double attempts = txSuccess + rxSuccess + txRetries;
+            double radioTime = radioOnTime - scanTimeMs;
             if (attempts == 0) {
-                this.totalRadioOnTimeDiffPerAttempt = Double.NaN;
+                this.radioOnTimePerAttempt = Double.NaN;
             } else {
-                if (Double.isNaN(totalRadioOnTimeDiff) || Double.isNaN(totalScanTimeMsDiff)) {
-                    this.totalRadioOnTimeDiffPerAttempt = Double.NaN;
+                if (Double.isNaN(radioOnTime) || Double.isNaN(scanTimeMs)) {
+                    this.radioOnTimePerAttempt = Double.NaN;
                 } else {
-                    this.totalRadioOnTimeDiffPerAttempt = radioTime / attempts;
+                    this.radioOnTimePerAttempt = radioTime / attempts;
                 }
             }
         }
 
         // Normalize CCA
         if (ENABLE_DEFAULT_MEAN_CCA_BUSY_RATIO) {
-            this.totalCcaBusyFreqTimeRatio = FeatureUtils.getMeanCcaBusyRatio();
+            this.ccaBusyFreqTimeRatio = FeatureUtils.getMeanCcaBusyRatio();
         } else {
-            if (Double.isNaN(totalCcaBusyFreqTimeMsDiff)
-                    || Double.isNaN(totalRadioOnFreqTimeMsDiff)
-                    || Double.isNaN(totalRadioRxTimeMsDiff)
-                    || (totalRadioOnFreqTimeMsDiff <= Constants.MIN_DURATION_UPDATING_CCA_MS)) {
-                this.totalCcaBusyFreqTimeRatio = Double.NaN;
+            if (Double.isNaN(ccaBusyFreqTimeMs)
+                    || Double.isNaN(radioOnFreqTimeMs)
+                    || Double.isNaN(radioRxTimeMs)
+                    || (radioOnFreqTimeMs <= Constants.MIN_DURATION_UPDATING_CCA_MS)) {
+                this.ccaBusyFreqTimeRatio = Double.NaN;
             } else {
-                double ccaBusyRatio = totalCcaBusyFreqTimeMsDiff / totalRadioOnFreqTimeMsDiff;
-                this.totalCcaBusyFreqTimeRatio =
+                double ccaBusyRatio = ccaBusyFreqTimeMs / radioOnFreqTimeMs;
+                this.ccaBusyFreqTimeRatio =
                         (ccaBusyRatio >= 0 && ccaBusyRatio <= 1) ? ccaBusyRatio : Double.NaN;
             }
         }
 
         // Derive estTxTput
-        if (!Double.isNaN(totalCcaBusyFreqTimeRatio)
-                && !Double.isNaN(totalTxRetriesDiffPerTxAttempt)
+        if (!Double.isNaN(ccaBusyFreqTimeRatio)
+                && !Double.isNaN(txRetriesPerTxAttempt)
                 && !Double.isNaN(linkSpeedMbps)) {
             this.estTxTput =
-                    linkSpeedMbps * (1 - totalTxRetriesDiffPerTxAttempt)
-                            * (1 - totalCcaBusyFreqTimeRatio);
+                    linkSpeedMbps * (1 - txRetriesPerTxAttempt)
+                            * (1 - ccaBusyFreqTimeRatio);
         } else {
             this.estTxTput = Double.NaN;
         }
 
         // Derive estRxTput
-        if (!Double.isNaN(totalCcaBusyFreqTimeRatio) && !Double.isNaN(rxLinkSpeedMbps)) {
-            this.estRxTput = rxLinkSpeedMbps * (1 - totalCcaBusyFreqTimeRatio);
+        if (!Double.isNaN(ccaBusyFreqTimeRatio) && !Double.isNaN(rxLinkSpeedMbps)) {
+            this.estRxTput = rxLinkSpeedMbps * (1 - ccaBusyFreqTimeRatio);
         } else {
             this.estRxTput = Double.NaN;
         }
@@ -244,18 +270,18 @@ final class WifiUsabilityStatsEntryWrapper {
         this.estTxTput = normMeans[0];
         this.linkSpeedMbps = normMeans[1];
         this.rssi = normMeans[2];
-        this.totalCcaBusyFreqTimeRatio = normMeans[3];
-        this.totalRadioOnFreqTimeMsDiff = normMeans[4];
-        this.totalRadioOnTimeDiffPerAttempt = normMeans[5];
-        this.totalRadioRxTimeMsDiffPerRxSuccess = normMeans[6];
-        this.totalRadioTxTimeMsDiffPerTxAttempt = normMeans[7];
-        this.totalRoamScanTimeMsDiff = normMeans[8];
-        this.totalRxSuccessDiff = normMeans[9];
-        this.totalScanTimeMsDiff = normMeans[10];
-        this.totalTxAttempts = normMeans[11];
-        this.totalTxBad = normMeans[12];
-        this.totalTxRetriesDiffPerTxAttempt = normMeans[13];
-        this.totalTxSuccessDiffPerTxAttempt = normMeans[14];
+        this.ccaBusyFreqTimeRatio = normMeans[3];
+        this.radioOnFreqTimeMs = normMeans[4];
+        this.radioOnTimePerAttempt = normMeans[5];
+        this.radioRxTimeMsPerRxSuccess = normMeans[6];
+        this.radioTxTimeMsPerTxAttempt = normMeans[7];
+        this.roamScanTimeMs = normMeans[8];
+        this.rxSuccess = normMeans[9];
+        this.scanTimeMs = normMeans[10];
+        this.txAttempts = normMeans[11];
+        this.txBad = normMeans[12];
+        this.txRetriesPerTxAttempt = normMeans[13];
+        this.txSuccessPerTxAttempt = normMeans[14];
         // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
     }
 
@@ -268,18 +294,18 @@ final class WifiUsabilityStatsEntryWrapper {
         features[0] = estTxTput;
         features[1] = linkSpeedMbps;
         features[2] = rssi;
-        features[3] = totalCcaBusyFreqTimeRatio;
-        features[4] = totalRadioOnFreqTimeMsDiff;
-        features[5] = totalRadioOnTimeDiffPerAttempt;
-        features[6] = totalRadioRxTimeMsDiffPerRxSuccess;
-        features[7] = totalRadioTxTimeMsDiffPerTxAttempt;
-        features[8] = totalRoamScanTimeMsDiff;
-        features[9] = totalRxSuccessDiff;
-        features[10] = totalScanTimeMsDiff;
-        features[11] = totalTxAttempts;
-        features[12] = totalTxBad;
-        features[13] = totalTxRetriesDiffPerTxAttempt;
-        features[14] = totalTxSuccessDiffPerTxAttempt;
+        features[3] = ccaBusyFreqTimeRatio;
+        features[4] = radioOnFreqTimeMs;
+        features[5] = radioOnTimePerAttempt;
+        features[6] = radioRxTimeMsPerRxSuccess;
+        features[7] = radioTxTimeMsPerTxAttempt;
+        features[8] = roamScanTimeMs;
+        features[9] = rxSuccess;
+        features[10] = scanTimeMs;
+        features[11] = txAttempts;
+        features[12] = txBad;
+        features[13] = txRetriesPerTxAttempt;
+        features[14] = txSuccessPerTxAttempt;
         // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
 
         return features;
