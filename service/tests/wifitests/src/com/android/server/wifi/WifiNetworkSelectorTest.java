@@ -21,6 +21,7 @@ import static android.net.wifi.WifiManager.WIFI_FEATURE_WPA3_SAE;
 
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_PRIMARY;
 import static com.android.server.wifi.ActiveModeManager.ROLE_CLIENT_SECONDARY_LONG_LIVED;
+import static com.android.server.wifi.TestUtil.createCapabilityBitset;
 import static com.android.server.wifi.WifiConfigurationTestUtil.SECURITY_EAP;
 import static com.android.server.wifi.WifiConfigurationTestUtil.SECURITY_NONE;
 import static com.android.server.wifi.WifiConfigurationTestUtil.SECURITY_OWE;
@@ -28,7 +29,6 @@ import static com.android.server.wifi.WifiConfigurationTestUtil.SECURITY_PSK;
 import static com.android.server.wifi.WifiConfigurationTestUtil.SECURITY_SAE;
 import static com.android.server.wifi.WifiConfigurationTestUtil.SECURITY_WEP;
 import static com.android.server.wifi.WifiNetworkSelector.experimentIdFromIdentifier;
-import static com.android.server.wifi.TestUtil.createCapabilityBitset;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.Assert.*;
@@ -37,8 +37,8 @@ import static org.mockito.Mockito.*;
 
 import android.annotation.NonNull;
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.net.MacAddress;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SecurityParams;
@@ -129,7 +129,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(WifiInjector.getInstance()).thenReturn(mWifiInjector);
         when(mWifiInjector.getWifiPermissionsUtil()).thenReturn(mWifiPermissionsUtil);
         when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
         when(mWifiInjector.getPasspointNetworkNominateHelper())
                 .thenReturn(mPasspointNetworkNominateHelper);
         when(Flags.multiUserWifiEnhancement()).thenReturn(false);
@@ -4118,7 +4118,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         // Mock resolved policy to MANAGED_ONLY
         when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
 
         List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
                 scanDetails, new HashSet<>(),
@@ -4153,7 +4153,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         // Mock resolved policy to MANAGED_ONLY
         when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
 
         List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
                 scanDetails, new HashSet<>(),
@@ -4189,7 +4189,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         // Mock resolved policy to WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE
         when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
 
         List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
                 scanDetails, new HashSet<>(),
@@ -4225,7 +4225,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         // Mock resolved policy to MANAGED_WHEN_AVAILABLE
         when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
 
         List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
                 scanDetails, new HashSet<>(),
@@ -4259,7 +4259,7 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
 
         // Mock resolved policy to WIFI_NETWORK_SELECTION_NO_RESTRICTION
         when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
-                .thenReturn(PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
 
         List<WifiCandidates.Candidate> candidates = mWifiNetworkSelector.getCandidatesFromScan(
                 scanDetails, new HashSet<>(),
@@ -4316,8 +4316,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
 
         when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
-        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
-                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
 
         assertFalse(mWifiNetworkSelector.isNetworkSufficient(mWifiInfo));
     }
@@ -4330,8 +4330,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
 
         when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
-        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
-                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
 
         assertTrue(mWifiNetworkSelector.isNetworkSufficient(mWifiInfo));
     }
@@ -4344,8 +4344,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
 
         when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(false);
-        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
-                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
 
         assertTrue(mWifiNetworkSelector.isNetworkSufficient(mWifiInfo));
     }
@@ -4377,8 +4377,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
 
         when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
-        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
-                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
 
         mWifiNetworkSelector.getCandidatesFromScan(
                 scanDetails, new HashSet<>(),
@@ -4416,8 +4416,8 @@ public class WifiNetworkSelectorTest extends WifiBaseTest {
         when(mWifiInfo.getSupplicantState()).thenReturn(SupplicantState.COMPLETED);
 
         when(com.android.wifi.flags.Flags.managedWifiForMum()).thenReturn(true);
-        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()).thenReturn(
-                android.app.admin.PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        when(mWifiPermissionsUtil.getWifiNetworkSelectionPolicy())
+                .thenReturn(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
 
         mWifiNetworkSelector.getCandidatesFromScan(
                 scanDetails, new HashSet<>(),

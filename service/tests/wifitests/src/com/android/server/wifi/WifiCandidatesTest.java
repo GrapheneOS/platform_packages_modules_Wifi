@@ -36,7 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
-import android.app.admin.PolicyIdentifier;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.Context;
 import android.net.MacAddress;
 import android.net.wifi.ScanResult;
@@ -527,8 +527,12 @@ public class WifiCandidatesTest extends WifiBaseTest {
         mScanResult2.BSSID = "00:00:00:00:00:02";
         assertTrue(mWifiCandidates.add(mScanDetail2, mConfig2, 2, 0.0, false, 120));
 
-        assertEquals(2, mWifiCandidates.getManagedCandidatesOrAllCandidates(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION).size());
+        assertEquals(
+                2,
+                mWifiCandidates
+                        .getManagedCandidatesOrAllCandidates(
+                                Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION)
+                        .size());
     }
 
     /**
@@ -544,9 +548,9 @@ public class WifiCandidatesTest extends WifiBaseTest {
         mScanResult2.BSSID = "00:00:00:00:00:02";
         assertTrue(mWifiCandidates.add(mScanDetail2, mConfig2, 2, 0.0, false, 120));
 
-        List<WifiCandidates.Candidate> managedOnly = mWifiCandidates
-                .getManagedCandidatesOrAllCandidates(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        List<WifiCandidates.Candidate> managedOnly =
+                mWifiCandidates.getManagedCandidatesOrAllCandidates(
+                        Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         assertEquals(1, managedOnly.size());
         assertTrue(managedOnly.get(0).isManaged());
     }
@@ -564,9 +568,9 @@ public class WifiCandidatesTest extends WifiBaseTest {
         mScanResult2.BSSID = "00:00:00:00:00:02";
         assertTrue(mWifiCandidates.add(mScanDetail2, mConfig2, 2, 0.0, false, 120));
 
-        List<WifiCandidates.Candidate> managedWhenAvailable = mWifiCandidates
-                .getManagedCandidatesOrAllCandidates(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        List<WifiCandidates.Candidate> managedWhenAvailable =
+                mWifiCandidates.getManagedCandidatesOrAllCandidates(
+                        Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
         assertEquals(1, managedWhenAvailable.size());
         assertTrue(managedWhenAvailable.get(0).isManaged());
     }
@@ -582,16 +586,16 @@ public class WifiCandidatesTest extends WifiBaseTest {
         assertTrue(mWifiCandidates.add(mScanDetail1, mConfig1, 2, 0.0, false, 100));
 
         // Under MANAGED_WHEN_AVAILABLE, falls back to all candidates (returns non-managed)
-        List<WifiCandidates.Candidate> fallbackList = mWifiCandidates
-                .getManagedCandidatesOrAllCandidates(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        List<WifiCandidates.Candidate> fallbackList =
+                mWifiCandidates.getManagedCandidatesOrAllCandidates(
+                        Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
         assertEquals(1, fallbackList.size());
         assertFalse(fallbackList.get(0).isManaged());
 
         // Under MANAGED_ONLY, returns empty list
-        List<WifiCandidates.Candidate> emptyManagedList = mWifiCandidates
-                .getManagedCandidatesOrAllCandidates(
-                        PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        List<WifiCandidates.Candidate> emptyManagedList =
+                mWifiCandidates.getManagedCandidatesOrAllCandidates(
+                        Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         assertTrue(emptyManagedList.isEmpty());
     }
 
