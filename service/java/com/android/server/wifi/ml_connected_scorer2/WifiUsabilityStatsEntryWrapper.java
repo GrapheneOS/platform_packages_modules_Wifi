@@ -79,7 +79,17 @@ final class WifiUsabilityStatsEntryWrapper {
     @VisibleForTesting
     double estTxTput = 0;
     @VisibleForTesting
-    double estRxTput = 0;
+    double effectiveRxLinkSpeedMbps = 0;
+    @VisibleForTesting
+    double effectiveRxLinkSpeedPercentage = 0;
+    @VisibleForTesting
+    double effectiveRxThroughput = 0;
+    @VisibleForTesting
+    double effectiveTxLinkSpeedMbps = 0;
+    @VisibleForTesting
+    double effectiveTxLinkSpeedPercentage = 0;
+    @VisibleForTesting
+    double effectiveTxThroughput = 0;
 
     private final WifiUsabilityStatsEntry mStats;
 
@@ -157,6 +167,7 @@ final class WifiUsabilityStatsEntryWrapper {
         // Derived ratios. Keep in sync with feature processing in
         // google3/learning/deepmind/applications/zebedee/connectivity/utils.py.
         // Normalize Tx
+        double per = Double.NaN; //PER is Packets Error Rate
         if (Double.isNaN(txSuccess) || Double.isNaN(txRetries)) {
             this.txSuccessPerTxAttempt = Double.NaN;
             this.txRetriesPerTxAttempt = Double.NaN;
@@ -176,6 +187,12 @@ final class WifiUsabilityStatsEntryWrapper {
                     this.radioTxTimeMsPerTxAttempt =
                             radioTxTimeMs / txAttempts;
                 }
+            }
+            double txSuccessAndBad = txSuccess + txBad;
+            if (Double.isNaN(txSuccess) || Double.isNaN(txBad) || txSuccessAndBad <= 0) {
+                per = Double.NaN;
+            } else {
+                per = txBad / txSuccessAndBad;
             }
         }
 
@@ -247,11 +264,44 @@ final class WifiUsabilityStatsEntryWrapper {
             this.estTxTput = Double.NaN;
         }
 
-        // Derive estRxTput
-        if (!Double.isNaN(channelUtilization) && !Double.isNaN(rxLinkSpeedMbps)) {
-            this.estRxTput = rxLinkSpeedMbps * (1 - channelUtilization);
+        // Derive TX effective link speeds and throughputs.
+        if (Double.isNaN(linkSpeedMbps) || Double.isNaN(channelUtilization)) {
+            this.effectiveTxLinkSpeedMbps = Double.NaN;
+            this.effectiveTxLinkSpeedPercentage = Double.NaN;
+            this.effectiveTxThroughput = Double.NaN;
         } else {
-            this.estRxTput = Double.NaN;
+            this.effectiveTxLinkSpeedMbps = linkSpeedMbps * (1 - channelUtilization);
+            if (mStats.getMaxSupportedTxLinkSpeed() > 0) {
+                this.effectiveTxLinkSpeedPercentage =
+                        linkSpeedMbps / mStats.getMaxSupportedTxLinkSpeed();
+            } else {
+                this.effectiveTxLinkSpeedPercentage = Double.NaN;
+            }
+            if (Double.isNaN(per)) {
+                this.effectiveTxThroughput = Double.NaN;
+            } else {
+                this.effectiveTxThroughput = this.effectiveTxLinkSpeedMbps * (1 - per);
+            }
+        }
+
+        // Derive RX effective link speeds and throughputs.
+        if (Double.isNaN(rxLinkSpeedMbps) || Double.isNaN(channelUtilization)) {
+            this.effectiveRxLinkSpeedMbps = Double.NaN;
+            this.effectiveRxLinkSpeedPercentage = Double.NaN;
+            this.effectiveRxThroughput = Double.NaN;
+        } else {
+            this.effectiveRxLinkSpeedMbps = rxLinkSpeedMbps * (1 - channelUtilization);
+            if (mStats.getMaxSupportedRxLinkSpeed() > 0) {
+                this.effectiveRxLinkSpeedPercentage =
+                        this.effectiveRxLinkSpeedMbps / mStats.getMaxSupportedRxLinkSpeed();
+            } else {
+                this.effectiveRxLinkSpeedPercentage = Double.NaN;
+            }
+            if (Double.isNaN(per)) {
+                this.effectiveRxThroughput = Double.NaN;
+            } else {
+                this.effectiveRxThroughput = this.effectiveRxLinkSpeedMbps * (1 - per);
+            }
         }
     }
 
@@ -259,7 +309,6 @@ final class WifiUsabilityStatsEntryWrapper {
         double[] normMeans = FeatureUtils.getNormMeans();
 
         // Keep order of features in sync with training!
-        // Feature names should be in alphabetical order.
         // LINT.IfChange
         this.estTxTput = normMeans[0];
         this.linkSpeedMbps = normMeans[1];
@@ -276,6 +325,14 @@ final class WifiUsabilityStatsEntryWrapper {
         this.txBad = normMeans[12];
         this.txRetriesPerTxAttempt = normMeans[13];
         this.txSuccessPerTxAttempt = normMeans[14];
+        // New features for the new model.
+        this.effectiveRxLinkSpeedMbps = normMeans[15];
+        this.effectiveRxLinkSpeedPercentage = normMeans[16];
+        this.effectiveRxThroughput = normMeans[17];
+        this.effectiveTxLinkSpeedMbps = normMeans[18];
+        this.effectiveTxLinkSpeedPercentage = normMeans[19];
+        this.effectiveTxThroughput = normMeans[20];
+        this.rxLinkSpeedMbps = normMeans[21];
         // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
     }
 
@@ -300,6 +357,14 @@ final class WifiUsabilityStatsEntryWrapper {
         features[12] = txBad;
         features[13] = txRetriesPerTxAttempt;
         features[14] = txSuccessPerTxAttempt;
+        // New features for the new model.
+        features[15] = effectiveRxLinkSpeedMbps;
+        features[16] = effectiveRxLinkSpeedPercentage;
+        features[17] = effectiveRxThroughput;
+        features[18] = effectiveTxLinkSpeedMbps;
+        features[19] = effectiveTxLinkSpeedPercentage;
+        features[20] = effectiveTxThroughput;
+        features[21] = rxLinkSpeedMbps;
         // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
 
         return features;

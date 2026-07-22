@@ -22,7 +22,7 @@ import java.util.List;
 /** Utils class with helper methods to extract features from the signal. */
 final class FeatureUtils {
 
-    public static final int NUM_FEATURES_PER_ENTRY = 15;
+    public static final int NUM_FEATURES_PER_ENTRY = 22;
     private static final double[] FEATURE_NORM_MEANS = new double[3 * NUM_FEATURES_PER_ENTRY];
     private static final double[] FEATURE_NORM_STDS = new double[3 * NUM_FEATURES_PER_ENTRY];
 
