@@ -28,8 +28,8 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.Context;
 import android.net.MacAddress;
 import android.net.wifi.ScanResult;
@@ -470,12 +470,12 @@ public class WifiNetworkSelector {
         }
 
         switch (mWifiPermissionsUtil.getWifiNetworkSelectionPolicy()) {
-            case PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY:
+            case Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY:
                 // The current network is unmanaged, policy restricts, so the current network is
                 // insufficient. In normal cases, this should not happen.
                 return true;
 
-            case PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE:
+            case Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE:
                 // If the current network is unmanaged, check if there is any managed network
                 // available.
                 for (ScanDetail scanDetail : mFilteredNetworks) {
@@ -488,7 +488,7 @@ public class WifiNetworkSelector {
                 // If no managed network is available, unmanaged networks are sufficient.
                 return false;
 
-            case PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION:
+            case Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION:
             default:
                 return false;
         }
@@ -1334,7 +1334,7 @@ public class WifiNetworkSelector {
         updateMultiLinkCandidatesThroughput(wifiCandidates);
 
         int wifiNetworkSelectionPolicy = mWifiPermissionsUtil.getWifiNetworkSelectionPolicy();
-        if (wifiNetworkSelectionPolicy > PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION) {
+        if (wifiNetworkSelectionPolicy > Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION) {
             List<WifiCandidates.Candidate> filteredCandidates =
                     wifiCandidates.getManagedCandidatesOrAllCandidates(wifiNetworkSelectionPolicy);
             localLog("WIFI_NETWORK_SELECTION policy is set to "

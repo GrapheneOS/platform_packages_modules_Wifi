@@ -126,8 +126,8 @@ import android.Manifest;
 import android.app.ActivityManager;
 import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
-import android.app.admin.PolicyIdentifier;
 import android.app.admin.WifiSsidPolicy;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.app.compat.CompatChanges;
 import android.app.test.MockAnswerUtil.AnswerWithArguments;
 import android.bluetooth.BluetoothAdapter;
@@ -15419,8 +15419,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
         unmanagedConfig.setManaged(false);
         when(mWifiConfigManager.getConfiguredNetwork(1)).thenReturn(unmanagedConfig);
 
-        callback.onWifiSelectionPolicyUpdate(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        callback.onWifiSelectionPolicyUpdate(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         mLooper.dispatchAll();
 
         verify(primaryCmm).disconnect();
@@ -15456,8 +15455,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
         managedConfig.setManaged(true);
         when(mWifiConfigManager.getConfiguredNetwork(1)).thenReturn(managedConfig);
 
-        callback.onWifiSelectionPolicyUpdate(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
+        callback.onWifiSelectionPolicyUpdate(Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY);
         mLooper.dispatchAll();
 
         verify(primaryCmm, never()).disconnect();
@@ -15506,8 +15504,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
         unmanagedConfig.setManaged(false);
         when(mWifiConfigManager.getConfiguredNetwork(1)).thenReturn(unmanagedConfig);
 
-        callback.onWifiSelectionPolicyUpdate(
-                PolicyIdentifier.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
+        callback.onWifiSelectionPolicyUpdate(Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE);
         mLooper.dispatchAll();
         verify(primaryCmm, never()).disconnect();
     }

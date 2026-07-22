@@ -22,6 +22,7 @@ import android.app.admin.DevicePolicyManager;
 import android.app.admin.PolicyIdentifier;
 import android.app.admin.ResolvedDeviceWidePolicyCallback;
 import android.app.admin.flags.Flags;
+import android.app.admin.policy.DeviceConnectivityManagement.Wifi;
 import android.content.Context;
 import android.util.Log;
 
@@ -43,7 +44,7 @@ public class WifiDevicePolicyChangeManager {
     private final FeatureFlags mFeatureFlags;
 
     private final Set<DevicePolicyUpdateCallback> mCallbacks = new CopyOnWriteArraySet<>();
-    private Integer mWifiSelectionPolicy = PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+    private Integer mWifiSelectionPolicy = Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
     private boolean mIsWifiServiceStarted = false;
 
 
@@ -53,9 +54,9 @@ public class WifiDevicePolicyChangeManager {
          * Called when the Wifi network selection policy changes.
          *
          * @param newPolicy The new policy value, one of {@link
-         *     PolicyIdentifier#WIFI_NETWORK_SELECTION_NO_RESTRICTION}, {@link
-         *     PolicyIdentifier#WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE}, or {@link
-         *     PolicyIdentifier#WIFI_NETWORK_SELECTION_MANAGED_ONLY}.
+         *     Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION}, {@link
+         *     Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE}, or {@link
+         *     Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY}.
          */
         default void onWifiSelectionPolicyUpdate(@NonNull Integer newPolicy) {}
     }
@@ -86,7 +87,7 @@ public class WifiDevicePolicyChangeManager {
                 && Flags.policyStreamlining()
                 && Flags.policyStreamliningWifiNetworkSelection()) {
             dpm.addResolvedDeviceWidePolicyCallback(
-                    PolicyIdentifier.WIFI_NETWORK_SELECTION,
+                    Wifi.WIFI_NETWORK_SELECTION,
                     new HandlerExecutor(mRunner.getHandler()),
                     new ResolvedDeviceWidePolicyCallback<Integer>() {
                         @Override
@@ -94,19 +95,19 @@ public class WifiDevicePolicyChangeManager {
                                 @NonNull PolicyIdentifier<Integer> id,
                                 @Nullable Integer newValue,
                                 @Nullable Integer oldValue) {
-                            mRunner.post(() -> {
-                                Log.i(
-                                        TAG,
-                                        "Wifi selection policy changed from "
-                                                + oldValue
-                                                + " to "
-                                                + newValue);
-                                handleWifiSelectionPolicyChange(newValue);
-                            });
+                            mRunner.post(
+                                    () -> {
+                                        Log.i(
+                                                TAG,
+                                                "Wifi selection policy changed from "
+                                                        + oldValue
+                                                        + " to "
+                                                        + newValue);
+                                        handleWifiSelectionPolicyChange(newValue);
+                                    });
                         }
                     });
-            Integer policyValue =
-                    dpm.getResolvedDeviceWidePolicy(PolicyIdentifier.WIFI_NETWORK_SELECTION);
+            Integer policyValue = dpm.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION);
             if (policyValue != null) {
                 handleWifiSelectionPolicyChange(policyValue);
             }
@@ -137,9 +138,7 @@ public class WifiDevicePolicyChangeManager {
     private void handleWifiSelectionPolicyChange(@Nullable Integer newValue) {
         Log.i(TAG, "handleWifiSelectionPolicyChange: newValue=" + newValue);
         int newPolicyValue =
-                newValue != null
-                        ? newValue
-                        : PolicyIdentifier.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+                newValue != null ? newValue : Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
         if (mWifiSelectionPolicy == newPolicyValue) {
             return;
         }
