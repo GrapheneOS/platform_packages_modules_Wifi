@@ -124,8 +124,8 @@ final class FeatureUtils {
         return FEATURE_NORM_STDS;
     }
 
-    /** Get default CCA level. */
-    public static double getMeanCcaBusyRatio() {
+    /** Get default channel utilization. */
+    public static double getMeanChannelUtilization() {
         return FEATURE_NORM_MEANS[3];
     }
 

@@ -74,7 +74,7 @@ final class WifiUsabilityStatsEntryWrapper {
     @VisibleForTesting
     double radioRxTimeMsPerRxSuccess = 0;
     @VisibleForTesting
-    double ccaBusyFreqTimeRatio = 0;
+    double channelUtilization = 0;
     @VisibleForTesting
     double txAttempts = 0;
     @VisibleForTesting
@@ -228,34 +228,35 @@ final class WifiUsabilityStatsEntryWrapper {
 
         // Normalize CCA
         if (ENABLE_DEFAULT_MEAN_CCA_BUSY_RATIO) {
-            this.ccaBusyFreqTimeRatio = FeatureUtils.getMeanCcaBusyRatio();
+            this.channelUtilization =
+                    FeatureUtils.getMeanChannelUtilization();
         } else {
             if (Double.isNaN(ccaBusyFreqTimeMs)
                     || Double.isNaN(radioOnFreqTimeMs)
                     || Double.isNaN(radioRxTimeMs)
                     || (radioOnFreqTimeMs <= Constants.MIN_DURATION_UPDATING_CCA_MS)) {
-                this.ccaBusyFreqTimeRatio = Double.NaN;
+                this.channelUtilization = Double.NaN;
             } else {
                 double ccaBusyRatio = ccaBusyFreqTimeMs / radioOnFreqTimeMs;
-                this.ccaBusyFreqTimeRatio =
+                this.channelUtilization =
                         (ccaBusyRatio >= 0 && ccaBusyRatio <= 1) ? ccaBusyRatio : Double.NaN;
             }
         }
 
         // Derive estTxTput
-        if (!Double.isNaN(ccaBusyFreqTimeRatio)
+        if (!Double.isNaN(channelUtilization)
                 && !Double.isNaN(txRetriesPerTxAttempt)
                 && !Double.isNaN(linkSpeedMbps)) {
             this.estTxTput =
                     linkSpeedMbps * (1 - txRetriesPerTxAttempt)
-                            * (1 - ccaBusyFreqTimeRatio);
+                            * (1 - channelUtilization);
         } else {
             this.estTxTput = Double.NaN;
         }
 
         // Derive estRxTput
-        if (!Double.isNaN(ccaBusyFreqTimeRatio) && !Double.isNaN(rxLinkSpeedMbps)) {
-            this.estRxTput = rxLinkSpeedMbps * (1 - ccaBusyFreqTimeRatio);
+        if (!Double.isNaN(channelUtilization) && !Double.isNaN(rxLinkSpeedMbps)) {
+            this.estRxTput = rxLinkSpeedMbps * (1 - channelUtilization);
         } else {
             this.estRxTput = Double.NaN;
         }
@@ -270,7 +271,7 @@ final class WifiUsabilityStatsEntryWrapper {
         this.estTxTput = normMeans[0];
         this.linkSpeedMbps = normMeans[1];
         this.rssi = normMeans[2];
-        this.ccaBusyFreqTimeRatio = normMeans[3];
+        this.channelUtilization = normMeans[3];
         this.radioOnFreqTimeMs = normMeans[4];
         this.radioOnTimePerAttempt = normMeans[5];
         this.radioRxTimeMsPerRxSuccess = normMeans[6];
@@ -294,7 +295,7 @@ final class WifiUsabilityStatsEntryWrapper {
         features[0] = estTxTput;
         features[1] = linkSpeedMbps;
         features[2] = rssi;
-        features[3] = ccaBusyFreqTimeRatio;
+        features[3] = channelUtilization;
         features[4] = radioOnFreqTimeMs;
         features[5] = radioOnTimePerAttempt;
         features[6] = radioRxTimeMsPerRxSuccess;
