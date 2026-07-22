@@ -616,6 +616,15 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         assertEquals("Results[peerId2]", peerMac2, responseMapping2.macAddress);
     }
 
+    @Test
+    public void testRequestMacAddressesNullCallback() throws Exception {
+        int uid = 1000;
+        int[] request = new int[]{1, 2};
+        mDut.requestMacAddresses(uid, request, null);
+        mMockLooper.dispatchAll();
+    }
+
+
     /**
      * Validate that Aware data-path interfaces are brought up and down correctly.
      */
