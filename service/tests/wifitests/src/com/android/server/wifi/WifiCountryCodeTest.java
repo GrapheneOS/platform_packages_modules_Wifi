@@ -835,4 +835,24 @@ public class WifiCountryCodeTest extends WifiBaseTest {
         verify(mClientModeManager).setCountryCode(mTelephonyCountryCode);
         assertEquals(mTelephonyCountryCode, mWifiCountryCode.getCurrentDriverCountryCode());
     }
+
+    @Test
+    public void testOnDriverCountryCodeChangedWithSameCountryCode() throws Exception {
+        mDriverSupportedNl80211RegChangedEvent = true;
+        createWifiCountryCode();
+        mWifiCountryCode.registerListener(mExternalChangeListener);
+
+        // Trigger onDriverCountryCodeChanged for the first time
+        mChangeListenerCaptor.getValue().onDriverCountryCodeChanged(TEST_COUNTRY_CODE);
+        assertEquals(TEST_COUNTRY_CODE, mWifiCountryCode.getCurrentDriverCountryCode());
+
+        // Clear invocations before testing duplicate event
+        reset(mExternalChangeListener);
+
+        // Trigger onDriverCountryCodeChanged with the same CC
+        mChangeListenerCaptor.getValue().onDriverCountryCodeChanged(TEST_COUNTRY_CODE);
+
+        // Verify handleCountryCodeChanged is not executed by ensuring no further notification
+        verify(mExternalChangeListener, never()).onDriverCountryCodeChanged(anyString());
+    }
 }

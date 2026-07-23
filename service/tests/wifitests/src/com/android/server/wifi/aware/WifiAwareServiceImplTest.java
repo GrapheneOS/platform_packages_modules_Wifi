@@ -1148,6 +1148,17 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
         verify(mAwareStateManagerMock).requestMacAddresses(uid, peerIdArray, callback);
     }
 
+    @Test
+    public void testRequestMacAddressesNullCallback() {
+        int uid = 1005;
+        int[] peerIdArray = new int[]{1, 2, 3};
+
+        mDut.requestMacAddresses(uid, peerIdArray, null);
+
+        verify(mAwareStateManagerMock, never()).requestMacAddresses(anyInt(), any(), any());
+    }
+
+
     @Test(expected = SecurityException.class)
     public void testRequestMacAddressWithoutPermission() {
         doThrow(new SecurityException()).when(mContextMock).enforceCallingOrSelfPermission(

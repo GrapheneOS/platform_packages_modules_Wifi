@@ -79,6 +79,25 @@ package android.net.wifi {
     field @FlaggedApi("com.android.wifi.flags.softap_disconnect_reason") public static final int REASON_UNSUPPORTED_RSN_IE_VERSION = 21; // 0x15
   }
 
+  @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public final class DeviceWiphyCapabilities implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getMaxNumberAkms();
+    method public int getMaxNumberRxSpatialStreams();
+    method public int getMaxNumberTxSpatialStreams();
+    method @NonNull public int[] getSupportedChannelWidths();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.net.wifi.DeviceWiphyCapabilities> CREATOR;
+  }
+
+  @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") public static final class DeviceWiphyCapabilities.Builder {
+    ctor public DeviceWiphyCapabilities.Builder();
+    method @NonNull public android.net.wifi.DeviceWiphyCapabilities build();
+    method @NonNull public android.net.wifi.DeviceWiphyCapabilities.Builder setMaxNumberAkms(int);
+    method @NonNull public android.net.wifi.DeviceWiphyCapabilities.Builder setMaxNumberRxSpatialStreams(int);
+    method @NonNull public android.net.wifi.DeviceWiphyCapabilities.Builder setMaxNumberTxSpatialStreams(int);
+    method @NonNull public android.net.wifi.DeviceWiphyCapabilities.Builder setSupportedChannelWidths(@NonNull int[]);
+  }
+
   public abstract class EasyConnectStatusCallback {
     ctor public EasyConnectStatusCallback();
     method public void onBootstrapUriGenerated(@NonNull android.net.Uri);
@@ -843,12 +862,9 @@ package android.net.wifi {
     method public boolean isWifiScannerSupported();
     method @RequiresPermission(android.Manifest.permission.MANAGE_DEVICE_ADMINS) public void notifyMinimumRequiredWifiSecurityLevelChanged(int);
     method @RequiresPermission(android.Manifest.permission.MANAGE_DEVICE_ADMINS) public void notifyWifiSsidPolicyChanged(@NonNull android.app.admin.WifiSsidPolicy);
-    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.NETWORK_SETUP_WIZARD}) public void queryChannelWidthSupported(int, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Boolean, Exception>);
     method @FlaggedApi("com.android.wifi.flags.android_v_wifi_api") public void queryD2dAllowedWhenInfraStaDisabled(@NonNull java.util.concurrent.Executor, @NonNull java.util.function.Consumer<Boolean>);
+    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.NETWORK_SETUP_WIZARD}) public void queryDeviceWiphyCapabilities(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<android.net.wifi.DeviceWiphyCapabilities, Exception>);
     method @Nullable @RequiresPermission(android.Manifest.permission.NETWORK_SETTINGS) public void queryLastConfiguredTetheredApPassphraseSinceBoot(@NonNull java.util.concurrent.Executor, @NonNull java.util.function.Consumer<String>);
-    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.NETWORK_SETUP_WIZARD}) public void queryMaxNumberAkms(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Integer, Exception>);
-    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.NETWORK_SETUP_WIZARD}) public void queryMaxNumberRxSpatialStreams(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Integer, Exception>);
-    method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.NETWORK_SETUP_WIZARD}) public void queryMaxNumberTxSpatialStreams(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Integer, Exception>);
     method @FlaggedApi("com.android.wifi.flags.get_config_empty_reason") @RequiresPermission(allOf={android.Manifest.permission.NEARBY_WIFI_DEVICES, android.Manifest.permission.READ_WIFI_CREDENTIAL}) public void queryPrivilegedConfiguredNetworks(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<java.util.List<android.net.wifi.WifiConfiguration>, Exception>);
     method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.NETWORK_SETUP_WIZARD}) public void querySignalPoll(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<android.net.wifi.WifiSignalPollResults, Exception>);
     method @FlaggedApi("com.android.wifi.flags.wificond_replacement_apis") @RequiresPermission(anyOf={android.Manifest.permission.NETWORK_SETTINGS, android.Manifest.permission.NETWORK_SETUP_WIZARD}) public void queryTxPacketCounters(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<android.net.wifi.TxPacketCounters, Exception>);

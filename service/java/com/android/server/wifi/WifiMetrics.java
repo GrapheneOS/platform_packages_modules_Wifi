@@ -109,6 +109,7 @@ import android.util.SparseBooleanArray;
 import android.util.SparseIntArray;
 
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.util.Protocol;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.SupplicantStaIfaceHal.StaIfaceReasonCode;
 import com.android.server.wifi.SupplicantStaIfaceHal.StaIfaceStatusCode;
@@ -695,7 +696,15 @@ public class WifiMetrics {
     public static final int WIFI_ROLE_P2P_GC_CREATED = 4;
     public static final int WIFI_ROLE_P2P_GO_CREATED = 5;
 
-    private int mWifiRole = 0;
+    private static final int BASE = Protocol.BASE_WIFI_LOGGER;
+    public static final int P2P_ENABLE_EVENT = BASE + 1;
+    public static final int P2P_DISABLE_EVENT = BASE + 2;
+    public static final int P2P_GO_CREATED_EVENT = BASE + 3;
+    public static final int P2P_GO_REMOVED_EVENT = BASE + 4;
+    public static final int P2P_GC_CREATED_EVENT = BASE + 5;
+    public static final int P2P_GC_REMOVED_EVENT = BASE + 6;
+
+    @VisibleForTesting int mWifiRole = 0;
     @VisibleForTesting
     final Map<Integer, WifiPowerStatsData> mPreviousPowerDataPerEvent =
             new HashMap<>();
@@ -1824,6 +1833,9 @@ public class WifiMetrics {
         mRttMetrics = rttMetrics;
         mWifiPowerMetrics = wifiPowerMetrics;
         mWifiP2pMetrics = wifiP2pMetrics;
+        if (mWifiP2pMetrics != null) {
+            mWifiP2pMetrics.setWifiMetrics(this);
+        }
         mDppMetrics = dppMetrics;
         mWifiMonitor = wifiMonitor;
         mHandler = new Handler(looper) {
@@ -1961,10 +1973,13 @@ public class WifiMetrics {
     }
 
     public void updateWifiRole(int wifiRole, boolean enabled) {
-        if (enabled) {
-            mWifiRole = mWifiRole | (1 << wifiRole);
-        } else {
-            mWifiRole = mWifiRole & ~(1 << wifiRole);
+        // Todo: Remove using synchronized lock by using wifi handler thread.
+      synchronized (mLock) {
+            if (enabled) {
+                mWifiRole = mWifiRole | (1 << wifiRole);
+            } else {
+                mWifiRole = mWifiRole & ~(1 << wifiRole);
+            }
         }
     }
 
@@ -6818,6 +6833,15 @@ public class WifiMetrics {
     }
 
     /**
+     * Send message to WifiMetrics handler.
+     */
+    public void sendMessage(int what) {
+        if (mHandler != null) {
+            mHandler.sendMessage(mHandler.obtainMessage(what));
+        }
+    }
+
+    /**
      * Message handler for interesting WifiMonitor messages. Generates StaEvents
      */
     private void processMessage(Message msg) {
@@ -6873,6 +6897,38 @@ public class WifiMetrics {
             case WifiMonitor.TARGET_BSSID_EVENT:
                 event.type = StaEvent.TYPE_CMD_TARGET_BSSID;
                 break;
+            case P2P_ENABLE_EVENT:
+                updateWifiRole(WIFI_ROLE_P2P_ENABLED, true);
+                cacheWifiPowerStats(
+                        WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_P2P_ON);
+                return;
+            case P2P_DISABLE_EVENT:
+                reportWifiPowerStats(
+                        WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_P2P_OFF);
+                updateWifiRole(WIFI_ROLE_P2P_ENABLED, false);
+                updateWifiRole(WIFI_ROLE_P2P_GO_CREATED, false);
+                updateWifiRole(WIFI_ROLE_P2P_GC_CREATED, false);
+                return;
+            case P2P_GO_CREATED_EVENT:
+                updateWifiRole(WIFI_ROLE_P2P_GO_CREATED, true);
+                cacheWifiPowerStats(
+                        WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_P2P_GO_CREATED);
+                return;
+            case P2P_GO_REMOVED_EVENT:
+                reportWifiPowerStats(
+                        WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_P2P_GO_REMOVED);
+                updateWifiRole(WIFI_ROLE_P2P_GO_CREATED, false);
+                return;
+            case P2P_GC_CREATED_EVENT:
+                updateWifiRole(WIFI_ROLE_P2P_GC_CREATED, true);
+                cacheWifiPowerStats(
+                        WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_P2P_GC_CREATED);
+                return;
+            case P2P_GC_REMOVED_EVENT:
+                reportWifiPowerStats(
+                        WifiStatsLog.WIFI_POWER_STATS_REPORTED__REPORTING_EVENT__EVENT_P2P_GC_REMOVED);
+                updateWifiRole(WIFI_ROLE_P2P_GC_CREATED, false);
+                return;
             default:
                 return;
         }

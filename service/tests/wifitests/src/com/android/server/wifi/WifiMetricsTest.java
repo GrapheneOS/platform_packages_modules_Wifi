@@ -8306,19 +8306,17 @@ public class WifiMetricsTest extends WifiBaseTest {
 
     @Test
     public void testUpdateWifiRole() throws Exception {
-        java.lang.reflect.Field field = WifiMetrics.class.getDeclaredField("mWifiRole");
-        field.setAccessible(true);
-        field.setInt(mWifiMetrics, 0);
+        mWifiMetrics.mWifiRole = 0;
 
         mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_STA_CONNECTED, true);
-        assertEquals(1 << WifiMetrics.WIFI_ROLE_STA_CONNECTED, field.getInt(mWifiMetrics));
+        assertEquals(1 << WifiMetrics.WIFI_ROLE_STA_CONNECTED, mWifiMetrics.mWifiRole);
 
         mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_SAP_ENABLED, true);
         assertEquals((1 << WifiMetrics.WIFI_ROLE_STA_CONNECTED)
-                | (1 << WifiMetrics.WIFI_ROLE_SAP_ENABLED), field.getInt(mWifiMetrics));
+                | (1 << WifiMetrics.WIFI_ROLE_SAP_ENABLED), mWifiMetrics.mWifiRole);
 
         mWifiMetrics.updateWifiRole(WifiMetrics.WIFI_ROLE_STA_CONNECTED, false);
-        assertEquals(1 << WifiMetrics.WIFI_ROLE_SAP_ENABLED, field.getInt(mWifiMetrics));
+        assertEquals(1 << WifiMetrics.WIFI_ROLE_SAP_ENABLED, mWifiMetrics.mWifiRole);
     }
 
     @Test
@@ -8583,5 +8581,38 @@ public class WifiMetricsTest extends WifiBaseTest {
                         WifiChipStats.STATS_SOURCE_NEW_POWER_STATS));
         assertEquals(WIFI_POWER_STATS_REPORTED__STATS_SOURCE__STATS_SOURCE_UNKNOWN,
                 mWifiMetrics.convertWifiChipStatsDataSourceToProto(-1));
+    }
+
+    @Test
+    public void testProcessMessageForP2pEvents() throws Exception {
+        mWifiMetrics.mWifiRole = 0;
+
+        mWifiMetrics.sendMessage(WifiMetrics.P2P_ENABLE_EVENT);
+        mTestLooper.dispatchAll();
+        assertEquals(1 << WifiMetrics.WIFI_ROLE_P2P_ENABLED, mWifiMetrics.mWifiRole);
+
+        mWifiMetrics.sendMessage(WifiMetrics.P2P_GO_CREATED_EVENT);
+        mTestLooper.dispatchAll();
+        assertEquals((1 << WifiMetrics.WIFI_ROLE_P2P_ENABLED)
+                        | (1 << WifiMetrics.WIFI_ROLE_P2P_GO_CREATED),
+                mWifiMetrics.mWifiRole);
+
+        mWifiMetrics.sendMessage(WifiMetrics.P2P_GO_REMOVED_EVENT);
+        mTestLooper.dispatchAll();
+        assertEquals(1 << WifiMetrics.WIFI_ROLE_P2P_ENABLED, mWifiMetrics.mWifiRole);
+
+        mWifiMetrics.sendMessage(WifiMetrics.P2P_GC_CREATED_EVENT);
+        mTestLooper.dispatchAll();
+        assertEquals((1 << WifiMetrics.WIFI_ROLE_P2P_ENABLED)
+                        | (1 << WifiMetrics.WIFI_ROLE_P2P_GC_CREATED),
+                mWifiMetrics.mWifiRole);
+
+        mWifiMetrics.sendMessage(WifiMetrics.P2P_GC_REMOVED_EVENT);
+        mTestLooper.dispatchAll();
+        assertEquals(1 << WifiMetrics.WIFI_ROLE_P2P_ENABLED, mWifiMetrics.mWifiRole);
+
+        mWifiMetrics.sendMessage(WifiMetrics.P2P_DISABLE_EVENT);
+        mTestLooper.dispatchAll();
+        assertEquals(0, mWifiMetrics.mWifiRole);
     }
 }

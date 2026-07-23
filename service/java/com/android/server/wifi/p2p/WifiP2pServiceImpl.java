@@ -3213,6 +3213,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             public void enterImpl() {
                 mWifiInjector.getWifiP2pConnection().setP2pInDisabledState(true);
                 mDetailedState = NetworkInfo.DetailedState.IDLE;
+                mWifiP2pMetrics.onP2pDisabled();
             }
 
             @Override
@@ -3373,6 +3374,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                     mTetheringManager.registerTetheringEventCallback(getHandler()::post,
                             mTetheringEventCallback);
                 }
+                mWifiP2pMetrics.onP2pEnabled();
             }
 
             @Override

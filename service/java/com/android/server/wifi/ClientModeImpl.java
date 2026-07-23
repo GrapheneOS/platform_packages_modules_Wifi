@@ -95,8 +95,7 @@ import android.net.shared.ProvisioningConfiguration.ScanResultInfo;
 import android.net.vcn.VcnManager;
 import android.net.vcn.VcnNetworkPolicyResult;
 import android.net.wifi.BlockingOption;
-import android.net.wifi.IBooleanListenerWithFailure;
-import android.net.wifi.IIntegerListenerWithFailure;
+import android.net.wifi.IDeviceWiphyCapabilitiesCallback;
 import android.net.wifi.ISignalPollCallback;
 import android.net.wifi.ITxPacketCountersCallback;
 import android.net.wifi.IWifiConnectedNetworkScorer;
@@ -2194,77 +2193,48 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         sendMessage(CMD_QUERY_TX_PACKET_COUNTERS, callback);
     }
 
-    @Override
-    public void queryChannelWidthSupported(int channelWidth,
-            @NonNull IBooleanListenerWithFailure callback) {
-        DeviceWiphyCapabilities capabilities = getDeviceWiphyCapabilities();
-        if (capabilities != null) {
-            try {
-                callback.onResult(capabilities.isChannelWidthSupported(channelWidth));
-            } catch (RemoteException e) {
-                loge("Failed to call queryChannelWidthSupported callback: " + e);
-            }
-        } else {
-            try {
-                callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
-            } catch (RemoteException e) {
-                loge("Failed to call queryChannelWidthSupported callback: " + e);
-            }
-        }
-    }
+    private static final int[] ALL_CHANNEL_WIDTHS = {
+        ScanResult.CHANNEL_WIDTH_20MHZ,
+        ScanResult.CHANNEL_WIDTH_40MHZ,
+        ScanResult.CHANNEL_WIDTH_80MHZ,
+        ScanResult.CHANNEL_WIDTH_160MHZ,
+        ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ,
+        ScanResult.CHANNEL_WIDTH_320MHZ
+    };
 
     @Override
-    public void queryMaxNumberTxSpatialStreams(
-            @NonNull IIntegerListenerWithFailure callback) {
-        DeviceWiphyCapabilities capabilities = getDeviceWiphyCapabilities();
-        if (capabilities != null) {
-            try {
-                callback.onResult(capabilities.getMaxNumberTxSpatialStreams());
-            } catch (RemoteException e) {
-                loge("Failed to call queryMaxNumberTxSpatialStreams callback: " + e);
+    public void queryDeviceWiphyCapabilities(@NonNull IDeviceWiphyCapabilitiesCallback callback) {
+        com.android.server.wifi.nl80211.DeviceWiphyCapabilities internalCapabilities =
+                getDeviceWiphyCapabilities();
+        if (internalCapabilities != null) {
+            int[] supportedChannelWidths = new int[ALL_CHANNEL_WIDTHS.length];
+            int count = 0;
+            for (int width : ALL_CHANNEL_WIDTHS) {
+                if (internalCapabilities.isChannelWidthSupported(width)) {
+                    supportedChannelWidths[count++] = width;
+                }
             }
-        } else {
-            try {
-                callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
-            } catch (RemoteException e) {
-                loge("Failed to call queryMaxNumberTxSpatialStreams callback: " + e);
-            }
-        }
-    }
+            supportedChannelWidths = Arrays.copyOf(supportedChannelWidths, count);
 
-    @Override
-    public void queryMaxNumberRxSpatialStreams(
-            @NonNull IIntegerListenerWithFailure callback) {
-        DeviceWiphyCapabilities capabilities = getDeviceWiphyCapabilities();
-        if (capabilities != null) {
+            android.net.wifi.DeviceWiphyCapabilities wiphyCapabilities =
+                    new android.net.wifi.DeviceWiphyCapabilities.Builder()
+                            .setSupportedChannelWidths(supportedChannelWidths)
+                            .setMaxNumberAkms(internalCapabilities.getMaxNumberAkms())
+                            .setMaxNumberRxSpatialStreams(
+                                    internalCapabilities.getMaxNumberRxSpatialStreams())
+                            .setMaxNumberTxSpatialStreams(
+                                    internalCapabilities.getMaxNumberTxSpatialStreams())
+                            .build();
             try {
-                callback.onResult(capabilities.getMaxNumberRxSpatialStreams());
+                callback.onResult(wiphyCapabilities);
             } catch (RemoteException e) {
-                loge("Failed to call queryMaxNumberRxSpatialStreams callback: " + e);
+                loge("Failed to call queryDeviceWiphyCapabilities callback: " + e);
             }
         } else {
             try {
                 callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
             } catch (RemoteException e) {
-                loge("Failed to call queryMaxNumberRxSpatialStreams callback: " + e);
-            }
-        }
-    }
-
-    @Override
-    public void queryMaxNumberAkms(@NonNull IIntegerListenerWithFailure callback) {
-        DeviceWiphyCapabilities capabilities = getDeviceWiphyCapabilities();
-        if (capabilities != null) {
-            try {
-                callback.onResult(capabilities.getMaxNumberAkms());
-            } catch (RemoteException e) {
-                loge("Failed to call queryMaxNumberAkms callback: " + e);
-            }
-        } else {
-            try {
-                callback.onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
-            } catch (RemoteException e) {
-                loge("Failed to call queryMaxNumberAkms callback: " + e);
+                loge("Failed to call queryDeviceWiphyCapabilities callback: " + e);
             }
         }
     }
@@ -5077,7 +5047,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             }
         }
         if (config != null
-                && config.carrierId != TelephonyManager.UNKNOWN_CARRIER_ID
                 && config.enterpriseConfig != null
                 && config.enterpriseConfig.isAuthenticationSimBased()) {
             int resolvedSubId = mWifiCarrierInfoManager.getBestMatchSubscriptionId(config);

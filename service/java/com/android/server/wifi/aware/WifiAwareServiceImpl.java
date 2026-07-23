@@ -716,6 +716,10 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
     @Override
     public void requestMacAddresses(int uid, int[] peerIds, IWifiAwareMacAddressProvider callback) {
         enforceNetworkStackPermission();
+        if (callback == null) {
+            Log.e(TAG, "requestMacAddresses: callback is null, uid=" + uid);
+            return;
+        }
 
         mStateManager.requestMacAddresses(uid, peerIds, callback);
     }
