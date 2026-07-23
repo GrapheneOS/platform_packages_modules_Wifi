@@ -179,6 +179,10 @@ public class WifiCountryCode {
     private class CountryChangeListenerInternal implements ChangeListener {
         @Override
         public void onDriverCountryCodeChanged(String country) {
+            if (TextUtils.equals(country, mLastReceivedActiveDriverCountryCode)) {
+                Log.i(TAG, "Ignore onDriverCountryCodeChanged since country code is same");
+                return;
+            }
             Log.i(TAG, "Receive onDriverCountryCodeChanged " + country);
             mLastReceivedActiveDriverCountryCode = country;
             // Before T build, always handle country code changed.
