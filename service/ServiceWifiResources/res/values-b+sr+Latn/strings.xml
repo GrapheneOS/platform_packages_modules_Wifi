@@ -231,10 +231,7 @@
     <string name="wifi_aware_keypad_pin_instructions_peer" msgid="5371678920085347289">"Unesite PIN koji se prikazuje na uređaju <xliff:g id="DEVICE_NAME">%1$s</xliff:g>."</string>
     <string name="wifi_aware_display_pin_instructions_peer" msgid="2402345998522648854">"Da biste se povezali, unesite ovaj PIN na uređaju <xliff:g id="DEVICE_NAME">%1$s</xliff:g>."</string>
     <string name="wifi_aware_pin_input_content_description" msgid="3162090286362911825">"Unesite šestocifreni PIN"</string>
-    <!-- no translation found for wifi_aware_keypad_passphrase_instructions (3504670113095474512) -->
-    <skip />
-    <!-- no translation found for wifi_aware_keypad_passphrase_instructions_peer (967188854786678721) -->
-    <skip />
-    <!-- no translation found for wifi_aware_passphrase_input_hint (1331240346188459435) -->
-    <skip />
+    <string name="wifi_aware_keypad_passphrase_instructions" msgid="3504670113095474512">"Unesite pristupnu frazu koja se prikazuje na drugom uređaju."</string>
+    <string name="wifi_aware_keypad_passphrase_instructions_peer" msgid="967188854786678721">"Unesite pristupnu frazu koja se prikazuje na uređaju <xliff:g id="DEVICE_NAME">%1$s</xliff:g>."</string>
+    <string name="wifi_aware_passphrase_input_hint" msgid="1331240346188459435">"Unesite pristupnu frazu"</string>
 </resources>
