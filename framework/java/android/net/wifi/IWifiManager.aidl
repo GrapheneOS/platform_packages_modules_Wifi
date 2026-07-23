@@ -27,6 +27,7 @@ import android.net.wifi.IBooleanListener;
 import android.net.wifi.IBooleanListenerWithFailure;
 import android.net.wifi.IByteArrayListener;
 import android.net.wifi.ICoexCallback;
+import android.net.wifi.IDeviceWiphyCapabilitiesCallback;
 import android.net.wifi.IDppCallback;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IIntegerListenerWithFailure;
@@ -597,10 +598,7 @@ interface IWifiManager {
     void querySignalPoll(in ISignalPollCallback callback);
 
     void queryTxPacketCounters(in ITxPacketCountersCallback callback);
-    void queryChannelWidthSupported(int channelWidth, in IBooleanListenerWithFailure callback);
-    void queryMaxNumberTxSpatialStreams(in IIntegerListenerWithFailure callback);
-    void queryMaxNumberRxSpatialStreams(in IIntegerListenerWithFailure callback);
-    void queryMaxNumberAkms(in IIntegerListenerWithFailure callback);
+    void queryDeviceWiphyCapabilities(in IDeviceWiphyCapabilitiesCallback callback);
     void registerScanResultInterceptor(in IWifiScanResultInterceptor interceptor);
     void unregisterScanResultInterceptor(in IWifiScanResultInterceptor interceptor);
 }
