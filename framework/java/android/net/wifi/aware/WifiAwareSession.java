@@ -95,7 +95,6 @@ public class WifiAwareSession implements AutoCloseable {
         Reference.reachabilityFence(this);
     }
 
-    @Hide
     @Override
     protected void finalize() throws Throwable {
         try {

@@ -276,7 +276,6 @@ public class RttManager {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         @Override
         public int describeContents() {
             return 0;
@@ -285,7 +284,6 @@ public class RttManager {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         @Override
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(oneSidedRttSupported ? 1 : 0);
@@ -493,7 +491,6 @@ public class RttManager {
             bandwidth = RTT_BW_20_SUPPORT;
         }
 
-        @Hide
         public String toString() {
             StringBuilder sb = new StringBuilder();
             sb.append("deviceType=" + deviceType);
@@ -536,7 +533,6 @@ public class RttManager {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         @Override
         public int describeContents() {
             return 0;
@@ -545,7 +541,6 @@ public class RttManager {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         @Override
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(mParams.length);
@@ -784,7 +779,6 @@ public class RttManager {
             mResults = results;
         }
 
-        @Hide
         public String toString() {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < mResults.length; ++i) {
@@ -830,7 +824,6 @@ public class RttManager {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         @Override
         public int describeContents() {
             return 0;
@@ -839,7 +832,6 @@ public class RttManager {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         @Override
         public void writeToParcel(Parcel dest, int flags) {
             if (mResults != null) {

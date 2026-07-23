@@ -505,7 +505,6 @@ public final class QosCharacteristics implements Parcelable {
         return 0;
     }
 
-    @Hide
     @Override
     @FlaggedApi(Flags.FLAG_ANDROID_V_WIFI_API)
     public void writeToParcel(@NonNull Parcel dest, int flags) {

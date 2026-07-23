@@ -274,7 +274,6 @@ public class WifiP2pServiceInfo implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public int describeContents() {
         return 0;
     }
@@ -282,7 +281,6 @@ public class WifiP2pServiceInfo implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeStringList(mQueryList);
         if (Environment.isSdkAtLeastB() && Flags.wifiDirectR2()) {

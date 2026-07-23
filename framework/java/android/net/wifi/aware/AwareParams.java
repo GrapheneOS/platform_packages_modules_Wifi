@@ -282,7 +282,6 @@ public final class AwareParams implements Parcelable {
         dest.writeInt(mNdpSessionLimit);
     }
 
-    @Hide
     @Override
     public String toString() {
         StringBuffer sbf = new StringBuffer();

@@ -1494,7 +1494,6 @@ public final class RangingResult implements Parcelable {
                 }
             };
 
-    @Hide
     @Override
     public String toString() {
         return new StringBuilder("RangingResult: [status=").append(mStatus)

@@ -272,7 +272,6 @@ public final class RangingRequest implements Parcelable {
         }
     };
 
-    @Hide
     @Override
     public String toString() {
         StringJoiner sj = new StringJoiner(", ", "RangingRequest: mRttPeers=[", "]");

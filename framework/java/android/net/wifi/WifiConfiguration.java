@@ -4073,7 +4073,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public int describeContents() {
         return 0;
     }
@@ -4214,7 +4213,6 @@ public class WifiConfiguration implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(networkId);
