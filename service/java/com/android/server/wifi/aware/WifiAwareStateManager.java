@@ -3280,7 +3280,6 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     break;
                 }
                 case COMMAND_TYPE_DISABLE: {
-                    mAwareIsDisabling = false;
                     // Must trigger a state transition to execute the deferred connect command
                     if (!mWifiAwareNativeApi.disable(mCurrentTransactionId)) {
                         onDisableResponse(mCurrentTransactionId, WifiStatusCode.ERROR_UNKNOWN);
@@ -5120,6 +5119,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
     private void onDisableResponseLocal(Message command, int reason) {
         Log.d(TAG, "onDisableResponseLocal: command=" + command + ", reason=" + reason);
+        mAwareIsDisabling = false;
         /*
          * do nothing:
          * - success: was waiting so that don't enable while disabling
@@ -5927,6 +5927,13 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
     }
 
     private void onClusterChangeLocal(int clusterEventType, byte[] clusterId) {
+        if (mAwareIsDisabling) {
+            Log.d(TAG, "onClusterChange: Aware is disabling, ignore cluster change");
+            return;
+        }
+        Log.d(TAG, "onClusterChange: clusterEventType=" + clusterEventType + ", clusterId="
+                + String.valueOf(HexEncoding.encode(clusterId)));
+
         mClusterId = clusterId;
         mClusterEventType = clusterEventType;
 
