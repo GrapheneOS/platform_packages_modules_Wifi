@@ -170,10 +170,12 @@ import com.android.server.wifi.WifiDiagnostics;
 import com.android.server.wifi.WifiDialogManager;
 import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
+import com.android.server.wifi.WifiMetrics;
 import com.android.server.wifi.WifiNetworkAgent;
 import com.android.server.wifi.WifiP2pConnection;
 import com.android.server.wifi.WifiSettingsConfigStore;
 import com.android.server.wifi.coex.CoexManager;
+import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.server.wifi.proto.nano.WifiMetricsProto;
 import com.android.server.wifi.proto.nano.WifiMetricsProto.P2pConnectionEvent;
 import com.android.server.wifi.util.LastCallerInfoManager;
@@ -315,6 +317,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     @Mock WifiP2pServiceInfo mTestWifiP2pServiceInfo;
     @Mock WifiP2pServiceRequest mTestWifiP2pServiceRequest;
     @Mock UserManager mUserManager;
+    @Mock WifiMetrics mWifiMetrics;
     @Mock WifiP2pMetrics mWifiP2pMetrics;
     @Mock WifiManager mWifiManager;
     @Mock WifiInfo mWifiInfo;
@@ -1573,6 +1576,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         when(mResources.getConfiguration()).thenReturn(mConfiguration);
         when(mWifiInjector.getFrameworkFacade()).thenReturn(mFrameworkFacade);
         when(mWifiInjector.getUserManager()).thenReturn(mUserManager);
+        when(mWifiInjector.getWifiMetrics()).thenReturn(mWifiMetrics);
         when(mWifiInjector.getWifiP2pMetrics()).thenReturn(mWifiP2pMetrics);
         when(mWifiInjector.getWifiP2pMonitor()).thenReturn(mWifiMonitor);
         when(mWifiInjector.getWifiP2pNative()).thenReturn(mWifiNative);
@@ -11117,5 +11121,14 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         mLooper.dispatchNext();
 
         assertTrue(hasP2pStateMachineMessages(WifiP2pManager.DISCOVER_PEERS));
+    }
+
+    @Test
+    public void testP2pOnOffNotifiesMetrics() throws Exception {
+        forceP2pEnabled(mClient1);
+        verify(mWifiP2pMetrics).onP2pEnabled();
+
+        simulateWifiStateChange(false);
+        verify(mWifiP2pMetrics).onP2pDisabled();
     }
 }

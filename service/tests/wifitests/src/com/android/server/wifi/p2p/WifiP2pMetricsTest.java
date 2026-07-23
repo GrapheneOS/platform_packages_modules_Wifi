@@ -33,6 +33,7 @@ import androidx.test.filters.SmallTest;
 import com.android.dx.mockito.inline.extended.ExtendedMockito;
 import com.android.server.wifi.Clock;
 import com.android.server.wifi.WifiBaseTest;
+import com.android.server.wifi.WifiMetrics;
 import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.server.wifi.proto.nano.WifiMetricsProto.GroupEvent;
 import com.android.server.wifi.proto.nano.WifiMetricsProto.P2pConnectionEvent;
@@ -56,6 +57,7 @@ public class WifiP2pMetricsTest extends WifiBaseTest {
     @Mock Context mContext;
     @Mock WifiManager mWifiManager;
     @Mock WifiInfo mWifiInfo;
+    @Mock WifiMetrics mWifiMetrics;
     WifiP2pMetrics mWifiP2pMetrics;
     private MockitoSession mSession;
 
@@ -67,6 +69,7 @@ public class WifiP2pMetricsTest extends WifiBaseTest {
         when(mWifiManager.getConnectionInfo()).thenReturn(mWifiInfo);
         when(mWifiInfo.getFrequency()).thenReturn(0);
         mWifiP2pMetrics = new WifiP2pMetrics(mClock, mContext);
+        mWifiP2pMetrics.setWifiMetrics(mWifiMetrics);
         mSession = ExtendedMockito.mockitoSession()
                 .strictness(Strictness.LENIENT)
                 .mockStatic(WifiStatsLog.class)
@@ -443,6 +446,41 @@ public class WifiP2pMetricsTest extends WifiBaseTest {
                 WifiStatsLog.WIFI_P2P_CONNECTION_REPORTED__GROUP_ROLE__GROUP_OWNER,
                 WifiStatsLog.WIFI_P2P_CONNECTION_REPORTED__BAND__BAND_5G,
                 0, 0, 2000, true, false, 1, "nc", true));
+    }
+
+    @Test
+    public void testPowerStatsForP2pOnOff() {
+        mWifiP2pMetrics.onP2pEnabled();
+        ExtendedMockito.verify(mWifiMetrics).sendMessage(WifiMetrics.P2P_ENABLE_EVENT);
+
+        mWifiP2pMetrics.onP2pDisabled();
+        ExtendedMockito.verify(mWifiMetrics).sendMessage(WifiMetrics.P2P_DISABLE_EVENT);
+    }
+
+    @Test
+    public void testPowerStatsForGroupOwner() {
+        WifiP2pGroup group = new WifiP2pGroup();
+        group.setNetworkId(WifiP2pGroup.NETWORK_ID_PERSISTENT);
+        group.setIsGroupOwner(true);
+
+        mWifiP2pMetrics.startGroupEvent(group);
+        ExtendedMockito.verify(mWifiMetrics).sendMessage(WifiMetrics.P2P_GO_CREATED_EVENT);
+
+        mWifiP2pMetrics.endGroupEvent();
+        ExtendedMockito.verify(mWifiMetrics).sendMessage(WifiMetrics.P2P_GO_REMOVED_EVENT);
+    }
+
+    @Test
+    public void testPowerStatsForGroupClient() {
+        WifiP2pGroup group = new WifiP2pGroup();
+        group.setNetworkId(WifiP2pGroup.NETWORK_ID_PERSISTENT);
+        group.setIsGroupOwner(false);
+
+        mWifiP2pMetrics.startGroupEvent(group);
+        ExtendedMockito.verify(mWifiMetrics).sendMessage(WifiMetrics.P2P_GC_CREATED_EVENT);
+
+        mWifiP2pMetrics.endGroupEvent();
+        ExtendedMockito.verify(mWifiMetrics).sendMessage(WifiMetrics.P2P_GC_REMOVED_EVENT);
     }
 }
 
