@@ -597,11 +597,9 @@ public class AwareIfaceCallbackSupplicantImpl extends ISupplicantNanIfaceEventCa
             Log.v(TAG, "eventBootstrappingRequest: discoverySessionId="
                     + event.discoverySessionId + ", peerId=" + event.peerId);
         }
-        // TODO: b/495199550 - Need to pipe up serviceSpecificInfo. Currently it's null because it's
-        // not available in the aidl event.
         mFrameworkCallback.eventBootstrappingRequest(event.discoverySessionId,
                 event.peerId, event.peerDiscMacAddr, event.bootstrappingInstanceId,
-                event.requestBootstrappingMethod, null);
+                event.requestBootstrappingMethod, event.serviceSpecificInfo);
     }
 
     @Override
