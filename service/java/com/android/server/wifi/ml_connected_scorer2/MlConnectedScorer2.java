@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-package com.android.server.wifi.ml_connected_scorer;
+package com.android.server.wifi.ml_connected_scorer2;
 
 import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_ML;
-import static com.android.server.wifi.ml_connected_scorer.Flags.EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
+import static com.android.server.wifi.ml_connected_scorer2.Flags.EXIT_DATA_STALL_SPEED_THRESHOLD_KBPS;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP;
@@ -186,6 +186,14 @@ public class MlConnectedScorer2 extends ConnectedScorer {
         if (!isSameBssidAndFreq || isTimeGapTooLarge) {
             mBuffer.clear();
         }
+
+        WifiUsabilityClassifier classifier =
+                mFactory.getClassifier(Constants.RANDOM_FOREST_MODEL_ID);
+        if (classifier == null) {
+            Log.e(TAG, "Can't load the ML model!");
+            return Constants.UNCLASSIFIED_SCORE;
+        }
+
         if (!mBuffer.isEmpty()) {
             wrapper.setDiffs(mBuffer.peekLast().getStats());
         } else {
@@ -196,12 +204,8 @@ public class MlConnectedScorer2 extends ConnectedScorer {
             mBuffer.remove();
         }
         if (mBuffer.size() >= Constants.MIN_BUFFER_SIZE) {
-            WifiUsabilityClassifier classifier =
-                    mFactory.getClassifier(Constants.RANDOM_FOREST_MODEL_ID);
-            if (classifier == null) {
-                Log.e(TAG, "Can't load the ML model!");
-                return Constants.UNCLASSIFIED_SCORE;
-            }
+            // The value of MIN_BUFFER_SIZE is 1. So the IllegalArgumentException won't be thrown
+            // because of the size check.
             return classifier.calculateScore(mBuffer);
         }
         return Constants.UNCLASSIFIED_SCORE;

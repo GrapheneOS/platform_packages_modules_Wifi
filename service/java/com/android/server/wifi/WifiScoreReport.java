@@ -51,7 +51,7 @@ import androidx.annotation.RequiresApi;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.wifi.ActiveModeManager.ClientRole;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
-import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2;
+import com.android.server.wifi.ml_connected_scorer2.MlConnectedScorer2;
 import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.server.wifi.util.RssiUtil;
 import com.android.server.wifi.util.StringUtil;
