@@ -16,6 +16,8 @@
 
 package android.net.wifi;
 
+import android.annotation.SystemApi;
+
 import static android.net.wifi.ScanResult.UNSPECIFIED;
 
 import static com.android.internal.util.Preconditions.checkNotNull;
@@ -869,7 +871,7 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
                 .toString();
     }
 
-    @Hide
+    @SystemApi
     @Override
     public boolean canBeSatisfiedBy(NetworkSpecifier other) {
         if (other instanceof WifiNetworkAgentSpecifier) {
@@ -880,7 +882,7 @@ public final class WifiNetworkSpecifier extends NetworkSpecifier implements Parc
         return equals(other);
     }
 
-    @Hide
+    @SystemApi
     @Override
     @Nullable
     public NetworkSpecifier redact() {

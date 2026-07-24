@@ -16,6 +16,8 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.SystemApi;
+
 
 
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_SK_128;
@@ -306,7 +308,7 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
         dest.writeParcelable(mSecurityConfig, flags);
     }
 
-    @Hide
+    @SystemApi
     @Override
     public boolean canBeSatisfiedBy(NetworkSpecifier other) {
         // MatchAllNetworkSpecifier is taken care in NetworkCapabilities#satisfiedBySpecifier.
