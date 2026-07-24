@@ -16,12 +16,15 @@
 
 package com.android.server.wifi.ml_connected_scorer2;
 
+import android.util.Log;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 
 /** Utils class with helper methods to extract features from the signal. */
 final class FeatureUtils {
-
+    private static final String TAG = "FeatureUtils";
+    private static final boolean DBG = false;
     public static final int NUM_FEATURES_PER_ENTRY = 22;
     private static final double[] FEATURE_NORM_MEANS = new double[3 * NUM_FEATURES_PER_ENTRY];
     private static final double[] FEATURE_NORM_STDS = new double[3 * NUM_FEATURES_PER_ENTRY];
@@ -36,6 +39,9 @@ final class FeatureUtils {
         int entryIdx = 0;
         for (WifiUsabilityStatsEntryWrapper entry : data) {
             dataArray[entryIdx] = entry.getFeaturesAsArray();
+            if (DBG) {
+                Log.d(TAG, "dataArray[" + entryIdx + "]: " + Arrays.toString(dataArray[entryIdx]));
+            }
             entryIdx++;
         }
 
@@ -134,12 +140,18 @@ final class FeatureUtils {
         for (int idx = 0; idx < normMeans.size(); idx++) {
             FEATURE_NORM_MEANS[idx] = normMeans.get(idx);
         }
+        if (DBG) {
+            Log.d(TAG, "FEATURE_NORM_MEANS: " + Arrays.toString(FEATURE_NORM_MEANS));
+        }
     }
 
     /** Set the std of feature vector. */
     public static void setNormStds(List<Double> normStds) {
         for (int idx = 0; idx < normStds.size(); idx++) {
             FEATURE_NORM_STDS[idx] = normStds.get(idx);
+        }
+        if (DBG) {
+            Log.d(TAG, "FEATURE_NORM_STDS: " + Arrays.toString(FEATURE_NORM_STDS));
         }
     }
 

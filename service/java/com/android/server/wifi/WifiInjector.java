@@ -67,7 +67,7 @@ import com.android.server.wifi.hotspot2.PasspointManager;
 import com.android.server.wifi.hotspot2.PasspointNetworkNominateHelper;
 import com.android.server.wifi.hotspot2.PasspointObjectFactory;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer;
-import com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2;
+import com.android.server.wifi.ml_connected_scorer2.MlConnectedScorer2;
 import com.android.server.wifi.ml_connected_scorer.MlConnectedScorerHelper;
 import com.android.server.wifi.ml_connected_scorer.RandomForestModule;
 import com.android.server.wifi.ml_connected_scorer.WifiUsabilityClassifierFactory;
@@ -969,8 +969,15 @@ public class WifiInjector {
                 new MlConnectedScorerHelper(), mFeatureFlags);
         MlConnectedScorer2 mlConnectedScorer2 = null;
         if (mFeatureFlags.newMlScorer()) {
-            mlConnectedScorer2 = new MlConnectedScorer2(mWifiUsabilityClassifierFactory,
-                    new MlConnectedScorerHelper(), mScoringParams, mWifiVoipDetector, mWifiGlobals);
+            com.android.server.wifi.ml_connected_scorer2.MlConnectedScorerHelper helper =
+                    new com.android.server.wifi.ml_connected_scorer2.MlConnectedScorerHelper();
+            com.android.server.wifi.ml_connected_scorer2.RandomForestModule randomForestModule =
+                    new com.android.server.wifi.ml_connected_scorer2.RandomForestModule();
+            com.android.server.wifi.ml_connected_scorer2.WifiUsabilityClassifierFactory factory =
+                    new com.android.server.wifi.ml_connected_scorer2.WifiUsabilityClassifierFactory(
+                            mContext, randomForestModule);
+            mlConnectedScorer2 = new MlConnectedScorer2(factory,
+                    helper, mScoringParams, mWifiVoipDetector, mWifiGlobals);
         }
         return new ClientModeImpl(mContext, mWifiMetrics, mClock,
                 mWifiScoreCard, mWifiStateTracker, mWifiPermissionsUtil, mWifiConfigManager,

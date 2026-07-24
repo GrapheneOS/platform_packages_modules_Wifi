@@ -19,13 +19,16 @@ package com.android.server.wifi.ml_connected_scorer2;
 import com.android.server.wifi.ml_connected_scorer.MlModelParams.DecisionTreeModel;
 import com.android.server.wifi.ml_connected_scorer.MlModelParams.RandomForestModel;
 
+import android.util.Log;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 
 /** Random Forest Classifier implementation. */
 final class RandomForestClassifier implements WifiUsabilityClassifier {
-
+    private static final String TAG = "RandomForestClassifier";
+    private static final boolean DEBUG = false;
     private List<DecisionTreeClassifier> mTrees;
     private final int mModelId;
 
@@ -44,6 +47,9 @@ final class RandomForestClassifier implements WifiUsabilityClassifier {
     @Override
     public double calculateScore(Deque<WifiUsabilityStatsEntryWrapper> data) {
         double[] features = FeatureUtils.extractFeatures(data);
+        if (DEBUG) {
+            Log.d(TAG, "features: " + Arrays.toString(features));
+        }
         return 100 * (1.0f - predictProbability(features));
     }
 

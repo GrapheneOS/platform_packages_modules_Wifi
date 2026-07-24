@@ -22,10 +22,16 @@ import static com.android.server.wifi.ml_connected_scorer2.Flags.TX_PKT_COUNT_FO
 
 import android.net.wifi.WifiUsabilityStatsEntry;
 
+import android.util.Log;
+
 import com.android.internal.annotations.VisibleForTesting;
+
+import java.util.Arrays;
 
 /** Wrapper around android.net.wifi.WifiUsabilityStatsEntry. */
 final class WifiUsabilityStatsEntryWrapper {
+    private static final String TAG = "WifiUsabilityStatsEntryWrapper";
+    private static final boolean DBG = false;
 
     // Diffed cumulative features.
     @VisibleForTesting
@@ -307,6 +313,9 @@ final class WifiUsabilityStatsEntryWrapper {
 
     public void setDefaultValues() {
         double[] normMeans = FeatureUtils.getNormMeans();
+        if (DBG) {
+            Log.d(TAG, "setDefaultValues: " + Arrays.toString(normMeans));
+        }
 
         // Keep order of features in sync with training!
         // LINT.IfChange
