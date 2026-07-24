@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-package com.android.server.wifi.ml_connected_scorer;
+package com.android.server.wifi.ml_connected_scorer2;
 
 import static android.net.wifi.WifiUsabilityStatsEntry.SCORER_TYPE_ML;
 
 import static com.android.server.wifi.ConnectedScorer.WIFI_MAX_SCORE;
-import static com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2.EXIT_VOIP_DATA_STALL_THRESHOLD_KBPS;
-import static com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2.EXIT_SCORE;
-import static com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2.NUD_CHECK_SCORE;
-import static com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2.RECOVER_COUNT;
-import static com.android.server.wifi.ml_connected_scorer.MlConnectedScorer2.RECOVER_SCORE;
+import static com.android.server.wifi.ml_connected_scorer2.MlConnectedScorer2.EXIT_VOIP_DATA_STALL_THRESHOLD_KBPS;
+import static com.android.server.wifi.ml_connected_scorer2.MlConnectedScorer2.EXIT_SCORE;
+import static com.android.server.wifi.ml_connected_scorer2.MlConnectedScorer2.NUD_CHECK_SCORE;
+import static com.android.server.wifi.ml_connected_scorer2.MlConnectedScorer2.RECOVER_COUNT;
+import static com.android.server.wifi.ml_connected_scorer2.MlConnectedScorer2.RECOVER_SCORE;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BAD_TX_VOIP;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH_VOIP;
 import static com.android.server.wifi.proto.nano.WifiMetricsProto.WifiIsUnusableEvent.TYPE_DATA_STALL_TX_WITHOUT_RX_VOIP;
