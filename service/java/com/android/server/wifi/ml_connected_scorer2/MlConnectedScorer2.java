@@ -186,6 +186,14 @@ public class MlConnectedScorer2 extends ConnectedScorer {
         if (!isSameBssidAndFreq || isTimeGapTooLarge) {
             mBuffer.clear();
         }
+
+        WifiUsabilityClassifier classifier =
+                mFactory.getClassifier(Constants.RANDOM_FOREST_MODEL_ID);
+        if (classifier == null) {
+            Log.e(TAG, "Can't load the ML model!");
+            return Constants.UNCLASSIFIED_SCORE;
+        }
+
         if (!mBuffer.isEmpty()) {
             wrapper.setDiffs(mBuffer.peekLast().getStats());
         } else {
@@ -196,12 +204,6 @@ public class MlConnectedScorer2 extends ConnectedScorer {
             mBuffer.remove();
         }
         if (mBuffer.size() >= Constants.MIN_BUFFER_SIZE) {
-            WifiUsabilityClassifier classifier =
-                    mFactory.getClassifier(Constants.RANDOM_FOREST_MODEL_ID);
-            if (classifier == null) {
-                Log.e(TAG, "Can't load the ML model!");
-                return Constants.UNCLASSIFIED_SCORE;
-            }
             return classifier.calculateScore(mBuffer);
         }
         return Constants.UNCLASSIFIED_SCORE;
