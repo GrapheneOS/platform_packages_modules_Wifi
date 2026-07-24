@@ -203,7 +203,6 @@ public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
                 .toString();
     }
 
-    @Hide
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {
@@ -220,7 +219,6 @@ public final class WifiAwareNetworkInfo implements TransportInfo, Parcelable {
                 && mChannelInfos.equals(lhs.mChannelInfos);
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(mIpv6Addr, mPort, mTransportProtocol, mChannelInfos);

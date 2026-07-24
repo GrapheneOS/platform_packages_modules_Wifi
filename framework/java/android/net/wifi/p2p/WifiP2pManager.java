@@ -1931,7 +1931,6 @@ public class WifiP2pManager {
             Reference.reachabilityFence(this);
         }
 
-        @Hide
         @Override
         protected void finalize() throws Throwable {
             try {

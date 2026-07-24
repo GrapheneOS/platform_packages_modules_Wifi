@@ -1425,7 +1425,6 @@ public final class ScanResult implements Parcelable {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public int describeContents() {
             return 0;
         }
@@ -1433,7 +1432,6 @@ public final class ScanResult implements Parcelable {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(id);
             dest.writeInt(idExt);
@@ -1983,7 +1981,6 @@ public final class ScanResult implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public int describeContents() {
         return 0;
     }
@@ -1991,7 +1988,6 @@ public final class ScanResult implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         long start = dest.dataSize();
         if (wifiSsid != null) {
