@@ -133,7 +133,6 @@ public final class CoexUnsafeChannel implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     @Override
     public int describeContents() {
         return 0;
@@ -142,7 +141,6 @@ public final class CoexUnsafeChannel implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     @Override
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mBand);

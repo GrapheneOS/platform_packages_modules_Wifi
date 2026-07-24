@@ -347,7 +347,6 @@ public class WifiP2pServiceRequest implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public int describeContents() {
         return 0;
     }
@@ -355,7 +354,6 @@ public class WifiP2pServiceRequest implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mProtocolType);
         dest.writeInt(mLength);

@@ -814,7 +814,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public int describeContents() {
             return 0;
         }
@@ -822,7 +821,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(band);
             dest.writeInt(periodInMs);
@@ -1038,7 +1036,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public int describeContents() {
             return 0;
         }
@@ -1046,7 +1043,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(mId);
             dest.writeInt(mFlags);
@@ -1094,7 +1090,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public int describeContents() {
             return 0;
         }
@@ -1102,7 +1097,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             if (mResults != null) {
                 dest.writeInt(mResults.length);
@@ -1151,7 +1145,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public int describeContents() {
             return 0;
         }
@@ -1159,7 +1152,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             if (mResults != null) {
                 dest.writeInt(mResults.length);
@@ -1299,7 +1291,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public int describeContents() {
             return 0;
         }
@@ -1307,7 +1298,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public void writeToParcel(Parcel dest, int flags) {
             dest.writeInt(isConnected ? 1 : 0);
             dest.writeInt(min5GHzRssi);
@@ -1872,7 +1862,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public int describeContents() {
             return 0;
         }
@@ -1880,7 +1869,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public void writeToParcel(Parcel dest, int flags) {
         }
 
@@ -1990,7 +1978,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public int describeContents() {
             return 0;
         }
@@ -1998,7 +1985,6 @@ public class WifiScanner {
         /**
          * Implement the Parcelable interface
          */
-        @Hide
         public void writeToParcel(Parcel dest, int flags) {
         }
 

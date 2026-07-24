@@ -7836,4 +7836,55 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         assertTrue(bundle.getBoolean("is_from_auto_pairing"));
     }
+
+    /**
+     * Verify that cluster change notifications are ignored while Aware is disabling.
+     */
+    @Test
+    public void testClusterChangeIgnoredWhileDisabling() throws Exception {
+        final int clientId = 2005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        final byte[] someMac = HexEncoding.decode("000102030405".toCharArray());
+
+        ConfigRequest configRequest = new ConfigRequest.Builder().build();
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+
+        InOrder inOrder = inOrder(mMockNative, mockCallback);
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(), any(),
+                eq(true), eq(true), eq(false), eq(false), eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+
+        mMockLooper.dispatchAll();
+        inOrder.verify(mockCallback).onConnectSuccess(clientId);
+
+        // Initiate disableUsage (sets mAwareIsDisabling = true)
+        mDut.disableUsage(false);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).disable(transactionId.capture());
+
+        // Send cluster change notification while disabling
+        mDut.onClusterChangeNotification(IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED,
+                someMac);
+        mMockLooper.dispatchAll();
+
+        // Verify that cluster change callback was NOT dispatched while disabling
+        verify(mockCallback, never()).onClusterIdChanged(anyInt(), any());
+
+        // Complete disable response
+        mDut.onDisableResponse(transactionId.getValue(), NanStatusCode.SUCCESS);
+        mMockLooper.dispatchAll();
+    }
+
 }
+

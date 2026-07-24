@@ -1652,7 +1652,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public int describeContents() {
         return 0;
     }
@@ -1672,7 +1671,6 @@ public class WifiInfo implements TransportInfo, Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeInt(mNetworkId);
         dest.writeInt(mRssi);

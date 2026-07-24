@@ -585,7 +585,6 @@ public final class QosPolicyParams implements Parcelable {
                 + "qosCharacteristics=" + mQosCharacteristics + "}";
     }
 
-    @Hide
     @Override
     public int describeContents() {
         return 0;
@@ -600,7 +599,6 @@ public final class QosPolicyParams implements Parcelable {
         }
     }
 
-    @Hide
     @Override
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeInt(mPolicyId);

@@ -773,6 +773,7 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         int peerId = 2;
         int bootstrappingInstanceId = 3;
         int requestBootstrappingMethod = 4;
+        byte[] ssi = new byte[] {0x11, 0x22, 0x33};
 
         NanBootstrappingRequestInd event = new NanBootstrappingRequestInd();
         event.discoverySessionId = discoverySessionId;
@@ -780,12 +781,58 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         event.peerDiscMacAddr = MAC_ADDRESS;
         event.bootstrappingInstanceId = bootstrappingInstanceId;
         event.requestBootstrappingMethod = requestBootstrappingMethod;
+        event.serviceSpecificInfo = ssi;
+
+        mDut.eventBootstrappingRequest(event);
+
+        verify(mMockFrameworkCallback).eventBootstrappingRequest(discoverySessionId,
+                peerId, MAC_ADDRESS, bootstrappingInstanceId,
+                requestBootstrappingMethod, ssi);
+    }
+
+    @Test
+    public void testEventBootstrappingRequest_nullSsi() {
+        byte discoverySessionId = 1;
+        int peerId = 2;
+        int bootstrappingInstanceId = 3;
+        int requestBootstrappingMethod = 4;
+
+        NanBootstrappingRequestInd event = new NanBootstrappingRequestInd();
+        event.discoverySessionId = discoverySessionId;
+        event.peerId = peerId;
+        event.peerDiscMacAddr = MAC_ADDRESS;
+        event.bootstrappingInstanceId = bootstrappingInstanceId;
+        event.requestBootstrappingMethod = requestBootstrappingMethod;
+        event.serviceSpecificInfo = null;
 
         mDut.eventBootstrappingRequest(event);
 
         verify(mMockFrameworkCallback).eventBootstrappingRequest(discoverySessionId,
                 peerId, MAC_ADDRESS, bootstrappingInstanceId,
                 requestBootstrappingMethod, null);
+    }
+
+    @Test
+    public void testEventBootstrappingRequest_emptySsi() {
+        byte discoverySessionId = 1;
+        int peerId = 2;
+        int bootstrappingInstanceId = 3;
+        int requestBootstrappingMethod = 4;
+        byte[] emptySsi = new byte[0];
+
+        NanBootstrappingRequestInd event = new NanBootstrappingRequestInd();
+        event.discoverySessionId = discoverySessionId;
+        event.peerId = peerId;
+        event.peerDiscMacAddr = MAC_ADDRESS;
+        event.bootstrappingInstanceId = bootstrappingInstanceId;
+        event.requestBootstrappingMethod = requestBootstrappingMethod;
+        event.serviceSpecificInfo = emptySsi;
+
+        mDut.eventBootstrappingRequest(event);
+
+        verify(mMockFrameworkCallback).eventBootstrappingRequest(discoverySessionId,
+                peerId, MAC_ADDRESS, bootstrappingInstanceId,
+                requestBootstrappingMethod, emptySsi);
     }
 
     @Test

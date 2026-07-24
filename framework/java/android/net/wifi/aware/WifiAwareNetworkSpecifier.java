@@ -16,6 +16,10 @@
 
 package android.net.wifi.aware;
 
+import android.annotation.SystemApi;
+
+
+
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_SK_128;
 import static android.net.wifi.aware.WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_INITIATOR;
 
@@ -304,7 +308,7 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
         dest.writeParcelable(mSecurityConfig, flags);
     }
 
-    @Hide
+    @SystemApi
     @Override
     public boolean canBeSatisfiedBy(NetworkSpecifier other) {
         // MatchAllNetworkSpecifier is taken care in NetworkCapabilities#satisfiedBySpecifier.
@@ -314,14 +318,12 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
         return equals(other);
     }
 
-    @Hide
     @Override
     public int hashCode() {
         return Objects.hash(type, role, clientId, sessionId, peerId, Arrays.hashCode(peerMac),
                 port, transportProtocol, mChannelInMhz, mForcedChannel, mSecurityConfig);
     }
 
-    @Hide
     @Override
     public boolean equals(Object obj) {
         if (this == obj) {
@@ -347,7 +349,6 @@ public final class WifiAwareNetworkSpecifier extends NetworkSpecifier implements
                 && Objects.equals(mSecurityConfig, lhs.mSecurityConfig);
     }
 
-    @Hide
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder("WifiAwareNetworkSpecifier [");

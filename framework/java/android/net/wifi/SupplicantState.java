@@ -250,7 +250,6 @@ public enum SupplicantState implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public int describeContents() {
         return 0;
     }
@@ -258,7 +257,6 @@ public enum SupplicantState implements Parcelable {
     /**
      * Implement the Parcelable interface
      */
-    @Hide
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(name());
     }

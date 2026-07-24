@@ -141,7 +141,6 @@ public class DiscoverySession implements AutoCloseable {
         mCloseGuard.close();
     }
 
-    @Hide
     @Override
     protected void finalize() throws Throwable {
         try {
