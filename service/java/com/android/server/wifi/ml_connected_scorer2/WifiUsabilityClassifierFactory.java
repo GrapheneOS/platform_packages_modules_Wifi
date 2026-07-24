@@ -41,7 +41,7 @@ public class WifiUsabilityClassifierFactory {
      */
     public @Nullable WifiUsabilityClassifier getClassifier(int modelId) {
         switch (modelId) {
-            case Constants.RANDOM_FOREST_MODEL_ID:
+            case Constants.RANDOM_FOREST_MODEL_ID -> {
                 if (mRandomForestClassifier == null) {
                     RandomForestModel randomForestModel =
                             mRandomForestModule.getRandomForestParams(mWifiContext);
@@ -51,10 +51,11 @@ public class WifiUsabilityClassifierFactory {
                     }
                 }
                 return mRandomForestClassifier;
-            // fall through
-            default:
+            }
+            default -> {
                 Log.e(Constants.TAG, "Failed to find model id: " + modelId);
                 return null;
+            }
         }
     }
 }
