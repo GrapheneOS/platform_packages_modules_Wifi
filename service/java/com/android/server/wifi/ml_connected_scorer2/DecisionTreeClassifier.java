@@ -16,11 +16,13 @@
 
 package com.android.server.wifi.ml_connected_scorer2;
 
+import android.util.Log;
+
 import com.android.server.wifi.ml_connected_scorer.MlModelParams.DecisionTreeModel;
 
 /** Decision Tree Classifier implementation. */
 class DecisionTreeClassifier {
-
+    private static final String TAG = "DecisionTreeClassifier";
     private static final int ROOT_NODE = 0;
     private static final int NONEXISTENT_NODE = -1;
 
@@ -33,10 +35,18 @@ class DecisionTreeClassifier {
     public double predictProbability(double[] features) {
         DecisionTreeModel.Node curNode = mParams.getNodes(ROOT_NODE);
         while (true) {
+            if (curNode == null) {
+                return Constants.UNCLASSIFIED_SCORE;
+            }
             if (curNode.getLeftChild() == NONEXISTENT_NODE) {
                 return curNode.getPositiveProbability();
             }
-            if (features[curNode.getSplitFeature()] <= curNode.getSplitThreshold()) {
+            int splitFeature = curNode.getSplitFeature();
+            if (splitFeature < 0 || splitFeature >= features.length) {
+                Log.wtf(TAG, "Invalid split feature index: " + splitFeature);
+                return Constants.UNCLASSIFIED_SCORE;
+            }
+            if (features[splitFeature] <= curNode.getSplitThreshold()) {
                 curNode = mParams.getNodes(curNode.getLeftChild());
             } else {
                 curNode = mParams.getNodes(curNode.getRightChild());

@@ -373,6 +373,8 @@ final class WifiUsabilityStatsEntryWrapper {
         features[18] = effectiveTxLinkSpeedMbps;
         features[19] = effectiveTxLinkSpeedPercentage;
         features[20] = effectiveTxThroughput;
+        // The size of the features is 22(FeatureUtils.NUM_FEATURES_PER_ENTRY). Make sure that there
+        // is no IndexOutOfBoundsException when adding new features.
         features[21] = rxLinkSpeedMbps;
         // LINT.ThenChange(FeatureUtils.java, ml_prebuilt_rf_model2.pb.txt)
 

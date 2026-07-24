@@ -50,13 +50,22 @@ final class RandomForestClassifier implements WifiUsabilityClassifier {
         if (DEBUG) {
             Log.d(TAG, "features: " + Arrays.toString(features));
         }
-        return 100 * (1.0f - predictProbability(features));
+        double probability = predictProbability(features);
+        if (probability == Constants.UNCLASSIFIED_SCORE) {
+            return Constants.UNCLASSIFIED_SCORE;
+        }
+        return 100 * (1.0f - probability);
     }
 
     private double predictProbability(double[] features) {
         double sum = 0;
         for (DecisionTreeClassifier tree : mTrees) {
-            sum += tree.predictProbability(features);
+            double probability = tree.predictProbability(features);
+            if (probability == Constants.UNCLASSIFIED_SCORE) {
+                Log.e(TAG, "Invalid probability from decision tree.");
+                return Constants.UNCLASSIFIED_SCORE;
+            }
+            sum += probability;
         }
         return sum / mTrees.size();
     }

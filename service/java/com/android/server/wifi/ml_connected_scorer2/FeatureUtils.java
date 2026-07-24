@@ -26,12 +26,21 @@ final class FeatureUtils {
     private static final String TAG = "FeatureUtils";
     private static final boolean DBG = false;
     public static final int NUM_FEATURES_PER_ENTRY = 22;
-    private static final double[] FEATURE_NORM_MEANS = new double[3 * NUM_FEATURES_PER_ENTRY];
-    private static final double[] FEATURE_NORM_STDS = new double[3 * NUM_FEATURES_PER_ENTRY];
+    /*
+     * The size of the feature vector to the model is 3 times the number of features per entry.
+     * This feature vector consists of the last 1 entry's features, the means and the standard
+     * deviations of all entries' features.
+    */
+    public static final int SIZE_OF_FEATURE_VECTOR = 3 * NUM_FEATURES_PER_ENTRY;
+    private static final double[] FEATURE_NORM_MEANS = new double[SIZE_OF_FEATURE_VECTOR];
+    private static final double[] FEATURE_NORM_STDS = new double[SIZE_OF_FEATURE_VECTOR];
 
     /** Transforms a sequence of data points into the feature array. */
     public static double[] extractFeatures(Deque<WifiUsabilityStatsEntryWrapper> data) {
         int numEntries = data.size();
+        if (numEntries < 1) {
+            throw new IllegalArgumentException("At least one entry is required.");
+        }
         int numFeaturesPerArray = getNumFeaturesPerArray();
 
         double[][] dataArray = new double[numEntries][numFeaturesPerArray];
@@ -51,13 +60,13 @@ final class FeatureUtils {
         double[] stds = computeStds(dataArray, means);
 
         // Create single array containing all features.
-        double[] features = new double[3 * numFeaturesPerArray];
+        double[] features = new double[SIZE_OF_FEATURE_VECTOR];
         // First group of features are the stats from the last entry, followed by all means and all
         // standard deviations.
         for (int i = 0; i < numFeaturesPerArray; i++) {
-            features[i] = dataArray[numEntries - 1][i];
-            features[i + numFeaturesPerArray] = means[i];
-            features[i + 2 * numFeaturesPerArray] = stds[i];
+            features[i] = dataArray[numEntries - 1][i]; // Last entry's features.
+            features[i + numFeaturesPerArray] = means[i]; // Mean of each feature.
+            features[i + 2 * numFeaturesPerArray] = stds[i]; // Std of each feature.
         }
         return features;
     }
@@ -137,6 +146,9 @@ final class FeatureUtils {
 
     /** Set the mean of feature vector. */
     public static void setNormMeans(List<Double> normMeans) {
+        if (normMeans.size() != SIZE_OF_FEATURE_VECTOR) {
+            Log.wtf(TAG, "Norm means size must be equal to the size of feature vector.");
+        }
         for (int idx = 0; idx < normMeans.size(); idx++) {
             FEATURE_NORM_MEANS[idx] = normMeans.get(idx);
         }
@@ -147,6 +159,9 @@ final class FeatureUtils {
 
     /** Set the std of feature vector. */
     public static void setNormStds(List<Double> normStds) {
+        if (normStds.size() != SIZE_OF_FEATURE_VECTOR) {
+            Log.wtf(TAG, "Norm stds size must be equal to the size of feature vector.");
+        }
         for (int idx = 0; idx < normStds.size(); idx++) {
             FEATURE_NORM_STDS[idx] = normStds.get(idx);
         }

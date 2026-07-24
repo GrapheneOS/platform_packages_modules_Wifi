@@ -204,6 +204,8 @@ public class MlConnectedScorer2 extends ConnectedScorer {
             mBuffer.remove();
         }
         if (mBuffer.size() >= Constants.MIN_BUFFER_SIZE) {
+            // The value of MIN_BUFFER_SIZE is 1. So the IllegalArgumentException won't be thrown
+            // because of the size check.
             return classifier.calculateScore(mBuffer);
         }
         return Constants.UNCLASSIFIED_SCORE;
