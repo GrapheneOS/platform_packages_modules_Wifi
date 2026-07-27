@@ -1873,7 +1873,9 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             mWifiInjector.getInterfaceConflictManager().reset();
             mWifiNetworkFactory.onDisconnectionExpected(
                     WifiManager.STATUS_LOCAL_ONLY_DISCONNECTION_DISABLE_WIFI, isUserTriggered);
-            mWifiInjector.getWrongPasswordNotifier().reset();
+            mWifiThreadRunner.post(
+                    () -> mWifiInjector.getWrongPasswordNotifier().reset(),
+                    TAG + "#setWifiEnabledInternal$resetWrongPasswordNotifier");
         }
         mWifiMetrics.incrementNumWifiToggles(isPrivileged, enable);
         mWifiMetrics.reportWifiStateChanged(enable, mWifiInjector.getWakeupController().isUsable(),
