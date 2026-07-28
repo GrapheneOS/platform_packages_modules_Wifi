@@ -5727,6 +5727,8 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             break;
                         }
 
+                        boolean isRenewal = isP2pGcNetworkAgentEnabled() && mNetworkAgent != null;
+
                         if (mVerboseLoggingEnabled) {
                             logd("mDhcpResultsParcelable: " + mDhcpResultsParcelable);
                         }
@@ -5747,7 +5749,20 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             LinkProperties linkProperties =
                                     toLinkProperties(mDhcpResultsParcelable.baseConfiguration,
                                             iface);
-                            registerNetworkAgent(linkProperties);
+                            if (mNetworkAgent == null) {
+                                registerNetworkAgent(linkProperties);
+                            } else {
+                                mLinkProperties = linkProperties;
+                                ensureNoDefaultRoute(mLinkProperties);
+                                if (mExternalGatewayAddress != null && mGroup != null) {
+                                    mLinkProperties.addRoute(
+                                            new RouteInfo(new IpPrefix("0.0.0.0/0"),
+                                                    mExternalGatewayAddress,
+                                                    mGroup.getInterface(),
+                                                    RouteInfo.RTN_UNICAST));
+                                }
+                                mNetworkAgent.sendLinkProperties(mLinkProperties);
+                            }
                         }
                         if (!isP2pGcNetworkAgentEnabled() || mNetworkAgent == null) {
                             try {
@@ -5762,11 +5777,13 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                                 loge("Failed to add iface to local network " + e);
                             }
                         }
-                        onGroupCreated(new WifiP2pInfo(mWifiP2pInfo),
-                                eraseOwnDeviceAddress(mGroup));
-                        sendP2pConnectionChangedBroadcast();
-                        if (mNetworkAgent != null) {
-                            mNetworkAgent.markConnected();
+                        if (!isRenewal) {
+                            onGroupCreated(new WifiP2pInfo(mWifiP2pInfo),
+                                    eraseOwnDeviceAddress(mGroup));
+                            sendP2pConnectionChangedBroadcast();
+                            if (mNetworkAgent != null) {
+                                mNetworkAgent.markConnected();
+                            }
                         }
                         break;
                     case IPC_LINK_PROPERTIES_CHANGED:

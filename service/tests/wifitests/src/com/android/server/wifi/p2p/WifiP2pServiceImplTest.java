@@ -175,7 +175,6 @@ import com.android.server.wifi.WifiNetworkAgent;
 import com.android.server.wifi.WifiP2pConnection;
 import com.android.server.wifi.WifiSettingsConfigStore;
 import com.android.server.wifi.coex.CoexManager;
-import com.android.server.wifi.proto.WifiStatsLog;
 import com.android.server.wifi.proto.nano.WifiMetricsProto;
 import com.android.server.wifi.proto.nano.WifiMetricsProto.P2pConnectionEvent;
 import com.android.server.wifi.util.LastCallerInfoManager;
@@ -11130,5 +11129,25 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
 
         simulateWifiStateChange(false);
         verify(mWifiP2pMetrics).onP2pDisabled();
+    }
+
+    @Test
+    public void testP2pGcNetworkAgentDhcpRenewalDoesNotCrash() throws Exception {
+        assumeTrue(SdkLevel.isAtLeastC());
+        mockEnterGroupClientState();
+        clearInvocations(mWifiNetworkAgent);
+
+        // 2. DHCP Lease Renewal (second IPC_DHCP_RESULTS)
+        DhcpResultsParcelable dhcpResults2 = new DhcpResultsParcelable();
+        dhcpResults2.baseConfiguration = new StaticIpConfiguration();
+        dhcpResults2.baseConfiguration.ipAddress = new LinkAddress("192.168.49.100/24");
+        dhcpResults2.baseConfiguration.gateway = InetAddress.getByName("192.168.49.1");
+        sendSimpleMsg(null, WifiP2pServiceImpl.IPC_DHCP_RESULTS, dhcpResults2);
+        mLooper.dispatchAll();
+
+        // Verify sendLinkProperties was called on existing network agent without throwing
+        // IllegalStateException
+        verify(mWifiNetworkAgent).sendLinkProperties(any());
+        verify(mWifiNetworkAgent, never()).markConnected();
     }
 }
