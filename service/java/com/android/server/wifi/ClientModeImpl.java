@@ -5114,6 +5114,24 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         return mIpClientCallbacks.getCallbackIndex() == msg.arg1;
     }
 
+    private void handleTofuRejection(boolean disconnectRequired) {
+        // TOFU connections are not established until the user approves the certificate.
+        // If TOFU is not supported and the network is already connected, this will
+        // disconnect the network.
+        if (disconnectRequired) {
+            mFrameworkDisconnectReasonOverride = WifiStatsLog
+                    .WIFI_DISCONNECT_REPORTED__FAILURE_CODE__DISCONNECT_NETWORK_UNTRUSTED;
+            sendMessageAtFrontOfQueue(CMD_DISCONNECT,
+                    StaEvent.DISCONNECT_NETWORK_UNTRUSTED);
+        }
+        ClientRole role = mClientModeManager.getRole();
+        if (role == ROLE_CLIENT_SECONDARY_LONG_LIVED
+                || role == ROLE_CLIENT_SECONDARY_TRANSIENT) {
+            log("TOFU rejected/failed on secondary STA, stopping ClientModeManager");
+            mClientModeManager.stop();
+        }
+    }
+
     /********************************************************
      * HSM states
      *******************************************************/
@@ -5651,7 +5669,10 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                     logd("User accepted TOFU provided certificate");
                     startConnectToNetwork(message.arg1, Process.WIFI_UID, SUPPLICANT_BSSID_ANY);
                     break;
-                case CMD_REJECT_EAP_INSECURE_CONNECTION:
+                case CMD_REJECT_EAP_INSECURE_CONNECTION: {
+                    handleTofuRejection(false);
+                    break;
+                }
                 case CMD_START_ROAM:
                 case CMD_IP_CONFIGURATION_SUCCESSFUL:
                 case CMD_IP_CONFIGURATION_LOST:
@@ -6231,12 +6252,19 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             ClientRole role = mClientModeManager.getRole();
             if (role == ROLE_CLIENT_SECONDARY_LONG_LIVED
                     || role == ROLE_CLIENT_SECONDARY_TRANSIENT) {
-                if (mVerboseLoggingEnabled) {
+                if (mInsecureEapNetworkHandler != null
+                        && mInsecureEapNetworkHandler.isWaitingForUserApproval()) {
                     Log.d(getTag(), "Disconnected in ROLE_CLIENT_SECONDARY_*, "
-                            + "stop ClientModeManager=" + mClientModeManager);
+                            + "but TOFU user approval is pending. "
+                            + "Deferring ClientModeManager stop.");
+                } else {
+                    if (mVerboseLoggingEnabled) {
+                        Log.d(getTag(), "Disconnected in ROLE_CLIENT_SECONDARY_*, "
+                                + "stop ClientModeManager=" + mClientModeManager);
+                    }
+                    // stop owner ClientModeManager, which will in turn stop this ClientModeImpl
+                    mClientModeManager.stop();
                 }
-                // stop owner ClientModeManager, which will in turn stop this ClientModeImpl
-                mClientModeManager.stop();
             }
         }
 
@@ -6597,16 +6625,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                 }
                 case CMD_REJECT_EAP_INSECURE_CONNECTION: {
                     log("Received CMD_REJECT_EAP_INSECURE_CONNECTION event");
-                    boolean disconnectRequired = message.arg2 == 1;
-
-                    // TOFU connections are not established until the user approves the certificate.
-                    // If TOFU is not supported and the network is already connected, this will
-                    // disconnect the network.
-                    if (disconnectRequired) {
-                        mFrameworkDisconnectReasonOverride = WifiStatsLog.WIFI_DISCONNECT_REPORTED__FAILURE_CODE__DISCONNECT_NETWORK_UNTRUSTED;
-                        sendMessageAtFrontOfQueue(CMD_DISCONNECT,
-                                StaEvent.DISCONNECT_NETWORK_UNTRUSTED);
-                    }
+                    handleTofuRejection(message.arg2 == 1);
                     break;
                 }
                 default: {

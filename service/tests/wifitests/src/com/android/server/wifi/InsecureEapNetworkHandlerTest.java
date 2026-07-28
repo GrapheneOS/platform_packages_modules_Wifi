@@ -1377,4 +1377,25 @@ public class InsecureEapNetworkHandlerTest extends WifiBaseTest {
         mInsecureEapNetworkHandler.prepareConnection(config);
         return config;
     }
+
+    @Test
+    public void testIsWaitingForUserApproval_returnsTrueWhenDialogOrReceiverActive()
+            throws Exception {
+        assumeTrue(SdkLevel.isAtLeastT());
+        boolean isAtLeastT = true, isTrustOnFirstUseSupported = true, isUserSelected = true;
+
+        WifiConfiguration config = prepareWifiConfiguration(isAtLeastT);
+        setupTest(config, isAtLeastT, isTrustOnFirstUseSupported);
+
+        assertFalse(mInsecureEapNetworkHandler.isWaitingForUserApproval());
+
+        mInsecureEapNetworkHandler.addPendingCertificate(config.networkId, 0,
+                generateMockCertEventInfo(TEST_GEN_SERVER_CERT));
+        mInsecureEapNetworkHandler.startUserApprovalIfNecessary(isUserSelected);
+
+        assertTrue(mInsecureEapNetworkHandler.isWaitingForUserApproval());
+
+        mInsecureEapNetworkHandler.cleanup();
+        assertFalse(mInsecureEapNetworkHandler.isWaitingForUserApproval());
+    }
 }
