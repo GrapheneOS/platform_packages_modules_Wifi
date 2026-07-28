@@ -98,7 +98,6 @@ public class WifiTwtSession implements TwtSession {
                 return;
             }
             mgr.teardownTwtSession(mSessionId);
-            mMgr.clear();
             mCloseGuard.close();
         } finally {
             Reference.reachabilityFence(this);
