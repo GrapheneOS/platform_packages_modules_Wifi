@@ -13174,4 +13174,55 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         verify(callback).onFailure(WifiManager.CALLBACK_ERROR_UNKNOWN);
     }
+
+    @Test
+    public void testSecondaryStaNotStoppedDuringTofuUserApproval() throws Exception {
+        when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_SECONDARY_LONG_LIVED);
+        connect();
+
+        when(mInsecureEapNetworkHandler.isWaitingForUserApproval()).thenReturn(true);
+
+        mCmi.disconnect();
+        mLooper.dispatchAll();
+        mCmi.sendMessage(WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT, 0, 0,
+                new StateChangeResult(0, WifiSsid.fromUtf8Text(mConnectedNetwork.SSID),
+                        TEST_BSSID_STR, sFreq, SupplicantState.DISCONNECTED));
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager, never()).stop();
+    }
+
+    @Test
+    public void testSecondaryStaStoppedOnTofuUserRejection() throws Exception {
+        when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_SECONDARY_LONG_LIVED);
+        connect();
+
+        mCmi.sendMessage(ClientModeImpl.CMD_REJECT_EAP_INSECURE_CONNECTION, 0, 1);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).stop();
+    }
+
+    @Test
+    public void testSecondaryStaStoppedOnTofuUserRejectionWhenDisconnected() throws Exception {
+        when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_SECONDARY_LONG_LIVED);
+        connect();
+
+        when(mInsecureEapNetworkHandler.isWaitingForUserApproval()).thenReturn(true);
+
+        mCmi.disconnect();
+        mLooper.dispatchAll();
+        mCmi.sendMessage(WifiMonitor.SUPPLICANT_STATE_CHANGE_EVENT, 0, 0,
+                new StateChangeResult(0, WifiSsid.fromUtf8Text(mConnectedNetwork.SSID),
+                        TEST_BSSID_STR, sFreq, SupplicantState.DISCONNECTED));
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager, never()).stop();
+
+        when(mInsecureEapNetworkHandler.isWaitingForUserApproval()).thenReturn(false);
+        mCmi.sendMessage(ClientModeImpl.CMD_REJECT_EAP_INSECURE_CONNECTION, 0, 1);
+        mLooper.dispatchAll();
+
+        verify(mClientModeManager).stop();
+    }
 }
