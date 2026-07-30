@@ -108,7 +108,7 @@ public class SupplicantWifiRttControllerAidlImplTest {
     private static final int TEST_CONTINUOUS_RANGING_INTERVAL_MS = 500;
     private static final int TEST_EGRESS_DISTANCE_MM = 1000;
     private static final int TEST_INGRESS_DISTANCE_MM = 500;
-    private static final int DEFAULT_CONTINUOUS_RANGING_SESSION_TIME_MS = 120000;
+    private static final int DEFAULT_CONTINUOUS_RANGING_SESSION_TIME_MS = 0;
 
     @Mock
     private ISupplicantWifiRttController mMockHalRttController;
@@ -617,14 +617,15 @@ public class SupplicantWifiRttControllerAidlImplTest {
         verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_RECEIVED_RTT_TERMINATE);
 
+        cmdId++;
         // 5. PR Range Neg Failed
         mHalCallback.onContinuousRangingTerminated(cmdId,
                 ContinuousRangingTerminateReasonCode.PR_RANGE_NEG_FAILED);
         verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
-                ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
+                ContinuousRangingResultCallback.FAILURE_REASON_RTT_PD_NEGOTIATION_FAILED);
 
         cmdId++;
-        // 5. Unknown/Default
+        // 6. Unknown/Default
         mHalCallback.onContinuousRangingTerminated(cmdId, -1);
         verify(mFrameworkCallback).onContinuousRangingTerminated(cmdId,
                 ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN);
