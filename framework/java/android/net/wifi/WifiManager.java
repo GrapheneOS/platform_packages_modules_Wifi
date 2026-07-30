@@ -1756,7 +1756,12 @@ public class WifiManager {
     /**
      * Broadcast intent action indicating that the link configuration changed on wifi.
      * <br /> No permissions are required to listen to this broadcast.
+     *
+     * @deprecated Use {@link NetworkCallback#onLinkPropertiesChanged(Network, LinkProperties)} to
+     * get linkproperties update.
      */
+    @Deprecated
+    @FlaggedApi(Flags.FLAG_DEPRECATE_ACTION_LINK_CONFIGURATION_CHANGED)
     @SystemApi
     public static final String ACTION_LINK_CONFIGURATION_CHANGED =
             // should be android.net.wifi.action.LINK_CONFIGURATION_CHANGED, but due to
