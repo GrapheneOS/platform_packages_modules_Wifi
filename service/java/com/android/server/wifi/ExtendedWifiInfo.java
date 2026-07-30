@@ -39,6 +39,7 @@ public class ExtendedWifiInfo extends WifiInfo {
 
     private int mLastSource = SOURCE_UNKNOWN;
     private long mLastPacketCountUpdateTimeStamp = RESET_TIME_STAMP;
+    private int mLastLinkIdsMask = 0;
 
     ExtendedWifiInfo(WifiGlobals wifiGlobals, String ifaceName) {
         mWifiGlobals = wifiGlobals;
@@ -50,6 +51,7 @@ public class ExtendedWifiInfo extends WifiInfo {
         super.reset();
         mLastSource = SOURCE_UNKNOWN;
         mLastPacketCountUpdateTimeStamp = RESET_TIME_STAMP;
+        mLastLinkIdsMask = 0;
         if (mWifiGlobals.isConnectedMacRandomizationEnabled()) {
             setMacAddress(DEFAULT_MAC_ADDRESS);
         }
@@ -69,7 +71,17 @@ public class ExtendedWifiInfo extends WifiInfo {
         long txretries = stats.retries_be + stats.retries_bk + stats.retries_vi + stats.retries_vo;
         long txbad = stats.lostmpdu_be + stats.lostmpdu_bk + stats.lostmpdu_vi + stats.lostmpdu_vo;
         long rxgood = stats.rxmpdu_be + stats.rxmpdu_bk + stats.rxmpdu_vi + stats.rxmpdu_vo;
-        updateWifiInfoRates(SOURCE_LLSTATS, txgood, txretries, txbad, rxgood, timeStamp);
+
+        // Calculate current link IDs mask
+        int linkIdsMask = 0;
+        if (stats.links != null) {
+            for (WifiLinkLayerStats.LinkSpecificStats link : stats.links) {
+                linkIdsMask |= (1 << link.link_id);
+            }
+        }
+
+        updateWifiInfoRates(
+                SOURCE_LLSTATS, txgood, txretries, txbad, rxgood, timeStamp, linkIdsMask);
         // Process link stats if available.
         if (stats.links == null) return;
         for (WifiLinkLayerStats.LinkSpecificStats link : stats.links) {
@@ -89,7 +101,7 @@ public class ExtendedWifiInfo extends WifiInfo {
      * at the Wifi HAL
      */
     public void updatePacketRates(long txPackets, long rxPackets, long timeStamp) {
-        updateWifiInfoRates(SOURCE_TRAFFIC_COUNTERS, txPackets, 0, 0, rxPackets, timeStamp);
+        updateWifiInfoRates(SOURCE_TRAFFIC_COUNTERS, txPackets, 0, 0, rxPackets, timeStamp, 0);
     }
 
     private void updateMloRates(
@@ -143,10 +155,12 @@ public class ExtendedWifiInfo extends WifiInfo {
     }
 
     private void updateWifiInfoRates(
-            int source, long txgood, long txretries, long txbad, long rxgood, long timeStamp) {
+            int source, long txgood, long txretries, long txbad, long rxgood, long timeStamp,
+            int linkIdsMask) {
         if (source == mLastSource
                 && mLastPacketCountUpdateTimeStamp != RESET_TIME_STAMP
                 && mLastPacketCountUpdateTimeStamp < timeStamp
+                && linkIdsMask == mLastLinkIdsMask
                 && txBad <= txbad
                 && txSuccess <= txgood
                 && rxSuccess <= rxgood
@@ -179,6 +193,7 @@ public class ExtendedWifiInfo extends WifiInfo {
         rxSuccess = rxgood;
         txRetries = txretries;
         mLastPacketCountUpdateTimeStamp = timeStamp;
+        mLastLinkIdsMask = linkIdsMask;
     }
 
     private int mChannelUtilization = INVALID_CHANNEL_UTILIZATION;
