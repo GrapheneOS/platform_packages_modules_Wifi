@@ -162,7 +162,7 @@ public class RttServiceImplTest extends WifiBaseTest {
     private RttServiceImplSpy mDut;
     private TestLooper mMockLooper;
     private TestAlarmManager mAlarmManager;
-    private PowerManager mMockPowerManager;
+    @Mock private PowerManager mMockPowerManager;
     private BroadcastReceiver mPowerBcastReceiver;
     private BroadcastReceiver mLocationModeReceiver;
     private BroadcastReceiver mScanResultsBcastReceiver;
@@ -352,8 +352,6 @@ public class RttServiceImplTest extends WifiBaseTest {
         when(mockHalDeviceManager.isStarted()).thenReturn(true);
         when(mWifiSettingsConfigStore.get(eq(WIFI_VERBOSE_LOGGING_ENABLED))).thenReturn(true);
 
-        mMockPowerManager = new PowerManager(mockContext, mock(IPowerManager.class),
-                mock(IThermalService.class), new Handler(mMockLooper.getLooper()));
         when(mMockPowerManager.isDeviceIdleMode()).thenReturn(false);
         when(mockContext.getSystemServiceName(PowerManager.class)).thenReturn(
                 Context.POWER_SERVICE);
