@@ -660,7 +660,7 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
                 pdConfig.getPreferredRangingChannelFrequencyMhz();
         halRttConfig.pdConfig.continuousRangingIntervalMillis =
                 pdConfig.getContinuousRangingIntervalMillis();
-        halRttConfig.pdConfig.continuousRangingSessionTimeMillis = 120000;
+        halRttConfig.pdConfig.continuousRangingSessionTimeMillis = 0; // Infinite
         halRttConfig.pdConfig.advertiserRequiresRangeReport =
                 pdConfig.isAdvertiserRequireRangeResult();
 
@@ -867,8 +867,7 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
                 return ContinuousRangingResultCallback.TERMINATE_REASON_RECEIVED_RTT_TERMINATE;
             case ISupplicantWifiRttControllerEventCallback
                          .ContinuousRangingTerminateReasonCode.PR_RANGE_NEG_FAILED:
-                // Note: No direct mapping in framework, falling back to UNKNOWN.
-                // TODO call onRangingFailure(FAILURE_REASON_RTT_PD_NEGOTIATION_FAILED)
+                return ContinuousRangingResultCallback.FAILURE_REASON_RTT_PD_NEGOTIATION_FAILED;
             default:
                 return ContinuousRangingResultCallback.TERMINATE_REASON_UNKNOWN;
         }
