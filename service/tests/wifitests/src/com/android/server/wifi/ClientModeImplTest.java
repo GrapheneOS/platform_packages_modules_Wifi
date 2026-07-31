@@ -13225,4 +13225,56 @@ public class ClientModeImplTest extends WifiBaseTest {
 
         verify(mClientModeManager).stop();
     }
+
+    @Test
+    public void testLinkConfigurationChangedBroadcastSentOnlyWhenLinkPropertiesChanged()
+            throws Exception {
+        connect();
+
+        InetAddress addr = InetAddresses.parseNumericAddress("192.168.1.100");
+
+        LinkProperties lp1 = new LinkProperties();
+        lp1.setInterfaceName("wlan0");
+        LinkAddress la1 = new LinkAddress(addr, 24, 0, 0, 1000L, 2000L);
+        lp1.addLinkAddress(la1);
+
+        mIpClientCallback.onLinkPropertiesChange(lp1);
+        mLooper.dispatchAll();
+
+        verify(mContext, times(1)).sendBroadcastAsUser(
+                argThat(intent -> WifiManager.ACTION_LINK_CONFIGURATION_CHANGED.equals(
+                        intent.getAction())),
+                eq(UserHandle.ALL));
+
+        // lp2 contains the same LinkAddress with only lifetime changed
+        LinkProperties lp2 = new LinkProperties();
+        lp2.setInterfaceName("wlan0");
+        LinkAddress la2 = new LinkAddress(addr, 24, 0, 0, 3000L, 4000L);
+        lp2.addLinkAddress(la2);
+
+        mIpClientCallback.onLinkPropertiesChange(lp2);
+        mLooper.dispatchAll();
+
+        // Broadcast count should remain 1 (no new broadcast sent for lp2)
+        verify(mContext, times(1)).sendBroadcastAsUser(
+                argThat(intent -> WifiManager.ACTION_LINK_CONFIGURATION_CHANGED.equals(
+                        intent.getAction())),
+                eq(UserHandle.ALL));
+
+        // lp3 contains a different LinkAddress (different IP address)
+        LinkProperties lp3 = new LinkProperties();
+        lp3.setInterfaceName("wlan0");
+        LinkAddress la3 = new LinkAddress(
+                InetAddresses.parseNumericAddress("192.168.1.101"), 24, 0, 0, 3000L, 4000L);
+        lp3.addLinkAddress(la3);
+
+        mIpClientCallback.onLinkPropertiesChange(lp3);
+        mLooper.dispatchAll();
+
+        // Broadcast count should increment to 2
+        verify(mContext, times(2)).sendBroadcastAsUser(
+                argThat(intent -> WifiManager.ACTION_LINK_CONFIGURATION_CHANGED.equals(
+                        intent.getAction())),
+                eq(UserHandle.ALL));
+    }
 }

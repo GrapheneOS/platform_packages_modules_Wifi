@@ -3156,6 +3156,7 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
                     + " old: " + mLinkProperties + " new: " + newLp);
         }
         // We own this instance of LinkProperties because IpClient passes us a copy.
+        LinkProperties oldLp = mLinkProperties;
         mLinkProperties = newLp;
 
         if (mNetworkAgent != null) {
@@ -3165,7 +3166,14 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         if (mNetworkAgentState == DetailedState.CONNECTED) {
             // If anything has changed and we're already connected, send out a notification.
             // TODO: Update all callers to use NetworkCallbacks and delete this.
-            sendLinkConfigurationChangedBroadcast();
+            // IpClient will notify LinkProperties changes more frequently once address lifetime
+            // changes are handled. We don't want to send a broadcast if only the lifetime changed.
+            // Currently LinkProperties#equals ignores lifetime comparisons.
+            // Note: If LinkProperties#equals is updated in the future to compare lifetime,
+            // this check must be updated to use a method that excludes lifetime comparison.
+            if (!Objects.equals(oldLp, newLp)) {
+                sendLinkConfigurationChangedBroadcast();
+            }
         }
         if (mVerboseLoggingEnabled) {
             StringBuilder sb = new StringBuilder();
