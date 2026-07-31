@@ -39,6 +39,7 @@ import java.util.Arrays;
  */
 public final class WifiSsid implements Parcelable {
     private final byte[] mBytes;
+    private String mDecodedSsid;
 
     /**
      * Creates a WifiSsid from the raw bytes. If the byte array is null, creates an empty WifiSsid
@@ -127,11 +128,18 @@ public final class WifiSsid implements Parcelable {
     @Override
     @NonNull
     public String toString() {
-        String utf8String = decodeSsid(mBytes, StandardCharsets.UTF_8);
-        if (TextUtils.isEmpty(utf8String)) {
-            return HexEncoding.encodeToString(mBytes, false /* upperCase */);
+        if (mDecodedSsid != null) {
+            return mDecodedSsid;
         }
-        return "\"" + utf8String + "\"";
+        String utf8String = decodeSsid(mBytes, StandardCharsets.UTF_8);
+        String decoded;
+        if (TextUtils.isEmpty(utf8String)) {
+            decoded = HexEncoding.encodeToString(mBytes, false /* upperCase */);
+        } else {
+            decoded = "\"" + utf8String + "\"";
+        }
+        mDecodedSsid = decoded;
+        return decoded;
     }
 
     /**
