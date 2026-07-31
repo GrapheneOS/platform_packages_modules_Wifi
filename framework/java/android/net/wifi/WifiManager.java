@@ -954,7 +954,6 @@ public class WifiManager {
      * {@link WifiManager#getLastCallerInfoForApi(int, Executor, BiConsumer)}
      * Tracks usage of {@link WifiManager#setScreenOffScanSchedule(ScreenOffScanSchedule)}
      */
-    @FlaggedApi(Flags.FLAG_WIFI_PNO_SCAN_SCHEDULE_API)
     @SystemApi
     public static final int API_SET_PNO_SCAN_SCHEDULE = 38;
 
@@ -2596,7 +2595,6 @@ public class WifiManager {
     /**
      * To be used with {@link #setScreenOffScanSchedule(ScreenOffScanSchedule)}.
      */
-    @FlaggedApi(Flags.FLAG_WIFI_PNO_SCAN_SCHEDULE_API)
     @SystemApi
     public static class ScreenOffScanSchedule {
         private final Duration mMovingScanInterval;
@@ -2954,7 +2952,6 @@ public class WifiManager {
             android.Manifest.permission.NETWORK_SETTINGS,
             MANAGE_WIFI_NETWORK_SELECTION
     })
-    @FlaggedApi(Flags.FLAG_WIFI_PNO_SCAN_SCHEDULE_API)
     @SystemApi
     public void setScreenOffScanSchedule(@Nullable ScreenOffScanSchedule screenOffScanSchedule) {
         try {
