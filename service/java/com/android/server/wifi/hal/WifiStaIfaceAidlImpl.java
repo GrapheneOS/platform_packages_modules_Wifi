@@ -989,7 +989,7 @@ public class WifiStaIfaceAidlImpl implements IWifiStaIface {
         public void onTwtSessionCreate(int cmdId, TwtSession twtSession) {
             if (mFrameworkCallback == null || twtSession == null) return;
             mFrameworkCallback.onTwtSessionCreate(cmdId, twtSession.wakeDurationUs,
-                    twtSession.wakeDurationUs, twtSession.mloLinkId, twtSession.sessionId);
+                    twtSession.wakeIntervalUs, twtSession.mloLinkId, twtSession.sessionId);
         }
 
         @Override
