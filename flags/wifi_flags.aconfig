@@ -611,3 +611,12 @@ flag {
     description: "Suppress externally triggered scans during low latency D2D connections"
     bug: "475660638"
 }
+
+flag {
+    name: "deprecate_action_link_configuration_changed"
+    is_exported: true
+    namespace: "wifi"
+    description: "Deprecate ACTION_LINK_CONFIGURATION_CHANGED API"
+    bug: "509341540"
+}
+
