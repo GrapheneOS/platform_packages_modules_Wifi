@@ -989,7 +989,7 @@ public class WifiStaIfaceAidlImpl implements IWifiStaIface {
         public void onTwtSessionCreate(int cmdId, TwtSession twtSession) {
             if (mFrameworkCallback == null || twtSession == null) return;
             mFrameworkCallback.onTwtSessionCreate(cmdId, twtSession.wakeDurationUs,
-                    twtSession.wakeDurationUs, twtSession.mloLinkId, twtSession.sessionId);
+                    twtSession.wakeIntervalUs, twtSession.mloLinkId, twtSession.sessionId);
         }
 
         @Override
@@ -1049,7 +1049,7 @@ public class WifiStaIfaceAidlImpl implements IWifiStaIface {
                     android.net.wifi.twt.TwtSession.TWT_STATS_KEY_INT_AVERAGE_EOSP_DURATION_MICROS,
                     twtSessionStats.avgEospDurationUs);
             twtStats.putInt(
-                    android.net.wifi.twt.TwtSession.TWT_STATS_KEY_INT_AVERAGE_EOSP_DURATION_MICROS,
+                    android.net.wifi.twt.TwtSession.TWT_STATS_KEY_INT_EOSP_COUNT,
                     twtSessionStats.eospCount);
             mFrameworkCallback.onTwtSessionStats(cmdId, twtSessionId, twtStats);
         }
