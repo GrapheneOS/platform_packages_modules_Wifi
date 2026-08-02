@@ -60,6 +60,13 @@ interface ISupplicantWifiRttController {
     SupplicantWifiRttController.ProximityRangingCapabilities getProximityRangingCapabilities();
 
     /**
+     * Check if Aware ranging is supported by the hardware.
+     *
+     * @return true if supported, false otherwise.
+     */
+    boolean isAwareRangingSupported();
+
+    /**
      * Set the device name for Proximity Ranging.
      * User-friendly name of the Proximity Ranging device
      * (up to 32 bytes encoded in UTF-8).

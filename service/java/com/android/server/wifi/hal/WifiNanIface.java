@@ -882,7 +882,7 @@ public class WifiNanIface implements WifiHal.WifiInterface {
          * @param rangingResults Rtt results data.
          * @param sessionId ID of an active publish or subscribe discovery session.
          */
-        void notifyRangingResults(ArrayList<RangingResult> rangingResults, byte sessionId);
+        void notifyRangingResults(List<RangingResult> rangingResults, byte sessionId);
 
         /**
          * Indicates that the peer schedule has been updated.

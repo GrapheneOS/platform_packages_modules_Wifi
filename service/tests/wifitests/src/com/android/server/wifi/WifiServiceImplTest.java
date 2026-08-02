@@ -622,10 +622,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
         when(mContext.getSystemService(ActivityManager.class)).thenReturn(mActivityManager);
         when(mContext.getSystemService(Context.APP_OPS_SERVICE)).thenReturn(mAppOpsManager);
         when(mContext.getSystemService(LocationManager.class)).thenReturn(mLocationManager);
-        IPowerManager powerManagerService = mock(IPowerManager.class);
-        IThermalService thermalService = mock(IThermalService.class);
-        mPowerManager =
-                new PowerManager(mContext, powerManagerService, thermalService, new Handler());
+        mPowerManager = mock(PowerManager.class);
         when(mContext.getSystemServiceName(PowerManager.class)).thenReturn(Context.POWER_SERVICE);
         when(mContext.getSystemService(PowerManager.class)).thenReturn(mPowerManager);
         when(mContext.createContextAsUser(any(), anyInt()))
