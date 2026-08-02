@@ -16,6 +16,7 @@
 
 package android.system.wifi.mainline_supplicant;
 
+import android.hardware.wifi.supplicant.RttResult;
 import android.system.wifi.mainline_supplicant.NanBootstrappingConfirmInd;
 import android.system.wifi.mainline_supplicant.NanBootstrappingRequestInd;
 import android.system.wifi.mainline_supplicant.NanCapabilities;
@@ -453,4 +454,12 @@ oneway interface ISupplicantNanIfaceEventCallback {
      *        |NanStatusCode.INTERNAL_FAILURE|
      */
     void notifyScheduleUpdated(in char id, in NanStatus status);
+
+    /**
+     * Callback is invoked when ranging results are available.
+     *
+     * @param results RttResult data.
+     * @param discoverySessionId Discovery session ID.
+     */
+    void notifyRangingResults(in RttResult[] results, in byte discoverySessionId);
 }

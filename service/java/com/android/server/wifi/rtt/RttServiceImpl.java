@@ -322,8 +322,16 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
                         Log.d(TAG, "onRangingResults: cmdId=" + cmdId);
                     }
                     mRttServiceSynchronized.mHandler.post(
-                            () -> mRttServiceSynchronized.onContinuousRangingResults(cmdId,
-                                    rangingResults));
+                            () -> {
+                                if (mRttServiceSynchronized.mContinuousRangingSessions
+                                        .containsKey(cmdId)) {
+                                    // This is a continuous ranging result
+                                    mRttServiceSynchronized.onContinuousRangingResults(cmdId,
+                                            rangingResults);
+                                } else {
+                                    mRttServiceSynchronized.onRangingResults(cmdId, rangingResults);
+                                }
+                            });
                 }
                 @Override
                 public void onContinuousRangingStatusChanged(int cmdId, int code) {
@@ -703,6 +711,20 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
 
     private boolean isLocalDeviceBusy() {
         return isConnecting() || isScanning();
+    }
+
+    private boolean isAwareViaSupplicantSupported() {
+        return mWifiNative.isUsingAidlMainlineSupplicantService()
+                && (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC)
+                || mContext.getResources().getBoolean(
+                            R.bool.config_wifiAwareUseSupplicant));
+    }
+
+    private boolean isAwareRttViaSupplicantSupported() {
+        return isAwareViaSupplicantSupported()
+                && mWifiNative.isSupplicantAidlServiceVersionAtLeast(6)
+                && mSupplicantWifiRttController != null
+                && mSupplicantWifiRttController.isAwareRangingSupported();
     }
 
     /**
@@ -1633,7 +1655,14 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
                 macAddresses.add(peer.macAddress);
             }
 
-            if (mWifiRttController != null) {
+            int responderType = rri.request.mRttPeers.isEmpty()
+                    ? ResponderConfig.RESPONDER_STA
+                    : rri.request.mRttPeers.get(0).responderType;
+
+            if (responderType == ResponderConfig.RESPONDER_AWARE
+                    && mSupplicantWifiRttController != null && isAwareRttViaSupplicantSupported()) {
+                mSupplicantWifiRttController.rangeCancel(rri.cmdId, macAddresses);
+            } else if (mWifiRttController != null) {
                 mWifiRttController.rangeCancel(rri.cmdId, macAddresses);
             } else {
                 Log.e(TAG, "Could not call cancelRanging, rttControllerHal is null");
@@ -1994,27 +2023,53 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
 
             nextRequest.cmdId = mNextCommandId++;
             mLastRequestTimestamp = mClock.getWallClockMillis();
+            int responderType = nextRequest.request.mRttPeers.isEmpty()
+                    ? ResponderConfig.RESPONDER_STA
+                    : nextRequest.request.mRttPeers.get(0).responderType;
+            if (responderType == ResponderConfig.RESPONDER_AWARE
+                    && mSupplicantWifiRttController != null && isAwareRttViaSupplicantSupported()) {
+                if (mSupplicantWifiRttController.rangeRequest(
+                        nextRequest.cmdId, nextRequest.request)) {
+                    mRangingTimeoutMessage.schedule(
+                            mClock.getElapsedSinceBootMillis() + calculateRangeRequestTimeoutMs(
+                                    nextRequest.request.mRttPeers, mCapabilities));
+                    nextRequest.dispatchedToNative = true;
+                    return;
+                } else {
+                    Log.w(TAG, "RttServiceSynchronized.startRanging: "
+                            + "Supplicant rangeRequest failed, falling back to vendor HAL");
+                }
+            }
+
             if (mWifiRttController != null
-                    && mWifiRttController.rangeRequest(nextRequest.cmdId, nextRequest.request)) {
+                    && mWifiRttController.rangeRequest(
+                            nextRequest.cmdId, nextRequest.request)) {
                 mRangingTimeoutMessage.schedule(
                         mClock.getElapsedSinceBootMillis() + calculateRangeRequestTimeoutMs(
                                 nextRequest.request.mRttPeers, mCapabilities));
-            } else {
-                Log.w(TAG, "RttServiceSynchronized.startRanging: native rangeRequest call failed");
-                if (mWifiRttController == null) {
-                    Log.e(TAG, "mWifiRttController is null");
-                }
-                try {
-                    mRttMetrics.recordOverallStatus(
-                            WifiMetricsProto.WifiRttLog.OVERALL_HAL_FAILURE);
-                    nextRequest.callback.onRangingFailure(RangingResultCallback.STATUS_CODE_FAIL);
-                } catch (RemoteException e) {
-                    Log.e(TAG, "RttServiceSynchronized.startRanging: HAL request failed, callback "
-                            + "failed -- " + e);
-                }
-                executeNextRangingRequestIfPossible(true);
+                nextRequest.dispatchedToNative = true;
+                return;
             }
-            nextRequest.dispatchedToNative = true;
+
+            Log.w(TAG, "RttServiceSynchronized.startRanging: native rangeRequest call failed");
+            if (mWifiRttController == null) {
+                Log.e(TAG, "mWifiRttController is null");
+            }
+            if (mSupplicantWifiRttController == null && isAwareRttViaSupplicantSupported()) {
+                Log.e(TAG, "mSupplicantWifiRttController is null");
+            }
+            if (!isAwareRttViaSupplicantSupported()) {
+                Log.e(TAG, "isAwareRttViaSupplicantSupported is false");
+            }
+            try {
+                mRttMetrics.recordOverallStatus(
+                        WifiMetricsProto.WifiRttLog.OVERALL_HAL_FAILURE);
+                nextRequest.callback.onRangingFailure(RangingResultCallback.STATUS_CODE_FAIL);
+            } catch (RemoteException e) {
+                Log.e(TAG, "RttServiceSynchronized.startRanging: HAL request failed, callback "
+                        + "failed -- " + e);
+            }
+            executeNextRangingRequestIfPossible(true);
         }
 
         /**
