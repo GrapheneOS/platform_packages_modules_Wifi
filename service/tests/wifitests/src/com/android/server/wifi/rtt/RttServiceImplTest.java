@@ -257,8 +257,6 @@ public class RttServiceImplTest extends WifiBaseTest {
     WifiInjector mWifiInjector;
     @Mock
     UsdRequestManager mUsdRequestManager;
-    @Mock
-    PackageManager mPackageManager;
 
     /**
      * Using instead of spy to avoid native crash failures - possibly due to
@@ -328,8 +326,6 @@ public class RttServiceImplTest extends WifiBaseTest {
         when(mockContext.checkCallingOrSelfPermission(
                 android.Manifest.permission.LOCATION_HARDWARE)).thenReturn(
                 PackageManager.PERMISSION_GRANTED);
-        when(mockContext.getPackageManager()).thenReturn(mPackageManager);
-        when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC)).thenReturn(false);
 
         when(mockContext.getResources()).thenReturn(mMockResources);
         mMockResources.setInteger(
@@ -4208,128 +4204,6 @@ public class RttServiceImplTest extends WifiBaseTest {
         // 3. Verify onConnectionEnd posts executeNextRangingRequestIfPossible
         listener.onConnectionEnd(mMockConcreteClientModeManager);
         mMockLooper.dispatchAll();
-    }
-
-    private void setupAwareRttViaSupplicant(boolean supported) throws Exception {
-        setupRttServiceForProximityRanging();
-        when(mWifiNative.isUsingAidlMainlineSupplicantService()).thenReturn(supported);
-        when(mWifiNative.isSupplicantAidlServiceVersionAtLeast(6)).thenReturn(supported);
-        when(mMockSupplicantRttController.isAwareRangingSupported()).thenReturn(supported);
-        when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC)).thenReturn(supported);
-        mMockResources.setBoolean(R.bool.config_wifiAwareUseSupplicant, supported);
-    }
-
-    @Test
-    public void testAwareRangingRoutedToSupplicantWhenSupported() throws Exception {
-        setupAwareRttViaSupplicant(true);
-
-        RangingRequest request = new RangingRequest.Builder()
-                .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
-                .build();
-
-        when(mMockSupplicantRttController.rangeRequest(anyInt(), any(RangingRequest.class)))
-                .thenReturn(true);
-
-        mDut.startRanging(mockIbinder, mPackageName, mFeatureId, null, request,
-                mockCallback, mExtras);
-        mMockLooper.dispatchAll();
-
-        verify(mMockSupplicantRttController).rangeRequest(mIntCaptor.capture(), eq(request));
-        verify(mockRttControllerHal, never()).rangeRequest(anyInt(), any());
-        verifyWakeupSet(RttServiceImpl.HAL_AWARE_RANGING_TIMEOUT_MS, 0);
-
-        // Deliver results to clean up and trigger unlinkToDeath
-        int cmdId = mIntCaptor.getValue();
-        List<RangingResult> results = RttTestUtils.getDummyRangingResults(request).first;
-        mDut.mSupplicantRttEventCallback.onRangingResults(cmdId, results);
-        mMockLooper.dispatchAll();
-        verify(mockCallback).onRangingResults(results);
-        verifyWakeupCancelled();
-    }
-
-    @Test
-    public void testAwareRangingFallbackToVendorHalWhenSupplicantNotSupported()
-            throws Exception {
-        // We don't call setupAwareRttViaSupplicant, so mSupplicantWifiRttController remains null
-        // and isAwareRttViaSupplicantSupported() will be false.
-
-        RangingRequest request = new RangingRequest.Builder()
-                .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
-                .build();
-
-        when(mockRttControllerHal.rangeRequest(anyInt(), any(RangingRequest.class)))
-                .thenReturn(true);
-
-        mDut.startRanging(mockIbinder, mPackageName, mFeatureId, null, request,
-                mockCallback, mExtras);
-        mMockLooper.dispatchAll();
-
-        verify(mockRttControllerHal).rangeRequest(mIntCaptor.capture(), eq(request));
-        assertNull(mDut.mSupplicantWifiRttController);
-
-        // Deliver results to clean up and trigger unlinkToDeath
-        int cmdId = mIntCaptor.getValue();
-        List<RangingResult> results = RttTestUtils.getDummyRangingResults(request).second;
-        mRangingResultsCbCaptor.getValue().onRangingResults(cmdId, results);
-        mMockLooper.dispatchAll();
-        verify(mockCallback).onRangingResults(results);
-    }
-
-    @Test
-    public void testAwareRangingFallbackToVendorHalWhenSupplicantRequestFails()
-            throws Exception {
-        setupAwareRttViaSupplicant(true);
-
-        RangingRequest request = new RangingRequest.Builder()
-                .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
-                .build();
-
-        // Supplicant request fails
-        when(mMockSupplicantRttController.rangeRequest(anyInt(), any(RangingRequest.class)))
-                .thenReturn(false);
-        // Vendor HAL succeeds
-        when(mockRttControllerHal.rangeRequest(anyInt(), any(RangingRequest.class)))
-                .thenReturn(true);
-
-        mDut.startRanging(mockIbinder, mPackageName, mFeatureId, null, request,
-                mockCallback, mExtras);
-        mMockLooper.dispatchAll();
-
-        verify(mMockSupplicantRttController).rangeRequest(mIntCaptor.capture(), eq(request));
-        verify(mockRttControllerHal).rangeRequest(eq(mIntCaptor.getValue()), eq(request));
-
-        // Deliver results to clean up and trigger unlinkToDeath
-        int cmdId = mIntCaptor.getValue();
-        List<RangingResult> results = RttTestUtils.getDummyRangingResults(request).second;
-        mRangingResultsCbCaptor.getValue().onRangingResults(cmdId, results);
-        mMockLooper.dispatchAll();
-        verify(mockCallback).onRangingResults(results);
-    }
-
-    @Test
-    public void testSupplicantCallbackOnRangingResults_SingleShot() throws Exception {
-        setupAwareRttViaSupplicant(true);
-
-        RangingRequest request = new RangingRequest.Builder()
-                .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
-                .build();
-
-        when(mMockSupplicantRttController.rangeRequest(anyInt(), any(RangingRequest.class)))
-                .thenReturn(true);
-
-        mDut.startRanging(mockIbinder, mPackageName, mFeatureId, null, request,
-                mockCallback, mExtras);
-        mMockLooper.dispatchAll();
-
-        verify(mMockSupplicantRttController).rangeRequest(mIntCaptor.capture(), eq(request));
-        int cmdId = mIntCaptor.getValue();
-
-        // Deliver results via supplicant callback
-        List<RangingResult> results = RttTestUtils.getDummyRangingResults(request).first;
-        mDut.mSupplicantRttEventCallback.onRangingResults(cmdId, results);
-        mMockLooper.dispatchAll();
-
-        verify(mockCallback).onRangingResults(results);
     }
 }
 

@@ -50,7 +50,6 @@ public class Capabilities {
     public boolean is6gSupported;
     public boolean isHeSupported;
     public boolean isPeriodicRangingSupported;
-    public boolean isRangingSupported;
     public int maxSupportedRangingPktBandWidth;
     public int maxSupportedRxChains;
     public int supportedPeriodicRangingIntervals =
@@ -132,7 +131,6 @@ public class Capabilities {
         j.put("isNanPairingSupported", isNanPairingSupported);
         j.put("isSuspensionSupported", isSuspensionSupported);
         j.put("isPeriodicRangingSupported", isPeriodicRangingSupported);
-        j.put("isRangingSupported", isRangingSupported);
         j.put("maxSupportedRangingPktBandWidth", maxSupportedRangingPktBandWidth);
         j.put("maxSupportedRxChains", maxSupportedRxChains);
         return j;
@@ -186,8 +184,6 @@ public class Capabilities {
                 + isHeSupported
                 + ", isPeriodicRangingSupported="
                 + isPeriodicRangingSupported
-                + ", isRangingSupported="
-                + isRangingSupported
                 + ", maxSupportedRangingPktBandWidth="
                 + maxSupportedRangingPktBandWidth
                 + ",maxSupportedRxChains="

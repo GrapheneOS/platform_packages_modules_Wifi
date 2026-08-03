@@ -155,7 +155,7 @@ cc_prebuilt_binary {
     name: "wpa_supplicant_mainline",
 
     shared_libs: [
-        "android.hardware.wifi.supplicant-V6-ndk",
+        "android.hardware.wifi.supplicant-V5-ndk",
         "android.system.wifi.mainline_supplicant-ndk",
         "libbase",
         "libbinder_ndk",
