@@ -25,13 +25,9 @@ import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
-import android.hardware.wifi.supplicant.RttResult;
-import android.hardware.wifi.supplicant.RttType;
-import android.net.MacAddress;
 import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.Characteristics;
 import android.net.wifi.aware.WifiAwareChannelInfo;
-import android.net.wifi.rtt.RangingResult;
 import android.system.wifi.mainline_supplicant.NanBootstrappingConfirmInd;
 import android.system.wifi.mainline_supplicant.NanBootstrappingRequestInd;
 import android.system.wifi.mainline_supplicant.NanCapabilities;
@@ -1055,76 +1051,5 @@ public class AwareIfaceCallbackSupplicantImplTest extends WifiBaseTest {
         PairingConfigManager.PairingSecurityAssociationInfo info = captor.getValue();
         assertEquals(NAN_PAIRING_AKM_SAE, info.mAkm);
         assertEquals(Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_PK_PASN_256, info.mCipherSuite);
-    }
-
-    @Test
-    public void testNotifyRangingResults() throws Exception {
-        RttResult halResult = new RttResult();
-        halResult.addr = MAC_ADDRESS;
-        halResult.status = android.hardware.wifi.supplicant.RttResult.RttStatus.SUCCESS;
-        halResult.distanceMm = 1500;
-        halResult.distanceSdMm = 10;
-        halResult.rssi = 120; // 120 / -2 = -60 framework RSSI
-        halResult.numberPerBurstPeer = 8;
-        halResult.successNumber = 8;
-        halResult.timestampUs = 1234567890L;
-        halResult.type = RttType.TWO_SIDED_11MC;
-        halResult.lci = new android.hardware.wifi.supplicant.WifiInformationElement();
-        halResult.lci.data = new byte[0];
-        halResult.lcr = new android.hardware.wifi.supplicant.WifiInformationElement();
-        halResult.lcr.data = new byte[0];
-
-        RttResult[] halResults = new RttResult[]{halResult};
-        byte sessionId = 5;
-
-        mDut.notifyRangingResults(halResults, sessionId);
-
-        ArgumentCaptor<List<RangingResult>> captor =
-                ArgumentCaptor.forClass(List.class);
-        verify(mMockFrameworkCallback).notifyRangingResults(captor.capture(), eq(sessionId));
-
-        List<RangingResult> frameworkResults = captor.getValue();
-        assertEquals(1, frameworkResults.size());
-        RangingResult frameworkResult = frameworkResults.get(0);
-
-        assertEquals(MacAddress.fromBytes(MAC_ADDRESS), frameworkResult.getMacAddress());
-        assertEquals(RangingResult.STATUS_SUCCESS, frameworkResult.getStatus());
-        assertEquals(1500, frameworkResult.getDistanceMm());
-        assertEquals(10, frameworkResult.getDistanceStdDevMm());
-        assertEquals(-60, frameworkResult.getRssi());
-        assertEquals(8, frameworkResult.getNumAttemptedMeasurements());
-        assertEquals(8, frameworkResult.getNumSuccessfulMeasurements());
-        assertEquals(1234567, frameworkResult.getRangingTimestampMillis());
-        assertTrue(frameworkResult.is80211mcMeasurement());
-    }
-
-    @Test
-    public void testNotifyRangingResultsBusyTryLater() throws Exception {
-        RttResult halResult = new RttResult();
-        halResult.addr = MAC_ADDRESS;
-        halResult.status = android.hardware.wifi.supplicant.RttResult
-                .RttStatus.FAIL_BUSY_TRY_LATER;
-        halResult.lci = new android.hardware.wifi.supplicant.WifiInformationElement();
-        halResult.lci.data = new byte[0];
-        halResult.lcr = new android.hardware.wifi.supplicant.WifiInformationElement();
-        halResult.lcr.data = new byte[0];
-        halResult.retryAfterDuration = 2;
-
-        RttResult[] halResults = new RttResult[]{halResult};
-        byte sessionId = 5;
-
-        mDut.notifyRangingResults(halResults, sessionId);
-
-        ArgumentCaptor<List<RangingResult>> captor =
-                ArgumentCaptor.forClass(List.class);
-        verify(mMockFrameworkCallback).notifyRangingResults(captor.capture(), eq(sessionId));
-
-        List<RangingResult> frameworkResults = captor.getValue();
-        assertEquals(1, frameworkResults.size());
-        RangingResult frameworkResult = frameworkResults.get(0);
-
-        assertEquals(MacAddress.fromBytes(MAC_ADDRESS), frameworkResult.getMacAddress());
-        assertEquals(RangingResult.STATUS_BUSY_TRY_LATER, frameworkResult.getStatus());
-        assertEquals(256, frameworkResult.getRetryAfterDurationMillis());
     }
 }

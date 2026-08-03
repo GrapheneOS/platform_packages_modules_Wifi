@@ -235,7 +235,7 @@ public class WifiNanIfaceAidlImplTest extends WifiBaseTest {
         }
 
         @Override
-        public void notifyRangingResults(List<android.net.wifi.rtt.RangingResult>
+        public void notifyRangingResults(ArrayList<android.net.wifi.rtt.RangingResult>
                 rangingResults, byte sessionId) {
             mRangingResults = rangingResults;
         }

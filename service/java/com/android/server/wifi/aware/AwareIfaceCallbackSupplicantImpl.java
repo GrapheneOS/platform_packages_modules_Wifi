@@ -26,17 +26,10 @@ import static com.android.server.wifi.aware.WifiAwareStateManager.NAN_PAIRING_RE
 
 import android.annotation.NonNull;
 import android.annotation.RequiresNoPermission;
-import android.annotation.SuppressLint;
-import android.hardware.wifi.supplicant.RttResult;
-import android.hardware.wifi.supplicant.RttType;
 import android.net.MacAddress;
-import android.net.wifi.rtt.ResponderLocation;
-import com.android.server.wifi.rtt.SupplicantWifiRttController;
-import com.android.server.wifi.rtt.SupplicantWifiRttControllerAidlImpl;
 import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.Characteristics;
 import android.net.wifi.aware.WifiAwareChannelInfo;
-import android.net.wifi.rtt.RangingResult;
 import android.net.wifi.util.HexEncoding;
 import android.os.RemoteException;
 import android.system.wifi.mainline_supplicant.ISupplicantNanIfaceEventCallback;
@@ -599,21 +592,6 @@ public class AwareIfaceCallbackSupplicantImpl extends ISupplicantNanIfaceEventCa
 
     @Override
     @RequiresNoPermission
-    public void notifyRangingResults(RttResult[] results, byte sessionId) throws RemoteException {
-        if (results == null) {
-            results = new RttResult[0];
-        }
-        if (mVerboseLoggingEnabled) {
-            int numResults = results.length;
-            Log.v(TAG, "notifyRangingResults: number of ranging results: " + numResults
-                    + ", session_id=" + sessionId);
-        }
-        List<RangingResult> rangingResults = convertToFrameworkRangingResults(results);
-        mFrameworkCallback.notifyRangingResults(rangingResults, sessionId);
-    }
-
-    @Override
-    @RequiresNoPermission
     public void eventBootstrappingRequest(@NonNull NanBootstrappingRequestInd event) {
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "eventBootstrappingRequest: discoverySessionId="
@@ -876,56 +854,5 @@ public class AwareIfaceCallbackSupplicantImpl extends ISupplicantNanIfaceEventCa
             }
         }
         return extendedServiceSpecificInfo;
-    }
-
-    @SuppressLint("NewApi")
-    private List<RangingResult> convertToFrameworkRangingResults(RttResult[] halResults) {
-        ArrayList<RangingResult> rangingResults = new ArrayList();
-        if (halResults == null) {
-            return rangingResults;
-        }
-        for (RttResult rttResult : halResults) {
-            if (rttResult == null) continue;
-            byte[] lci = rttResult.lci.data;
-            byte[] lcr = rttResult.lcr.data;
-            ResponderLocation responderLocation;
-            try {
-                responderLocation = new ResponderLocation(lci, lcr);
-                if (!responderLocation.isValid()) {
-                    responderLocation = null;
-                }
-            } catch (Exception e) {
-                responderLocation = null;
-                Log.e(TAG, "ResponderLocation: lci/lcr parser failed exception -- " + e);
-            }
-            if (rttResult.successNumber <= 1 && rttResult.distanceSdMm != 0) {
-                if (mVerboseLoggingEnabled) {
-                    Log.w(TAG, "postProcessResults: non-zero distance stdev with 0||1 num "
-                            + "samples!? result=" + rttResult);
-                }
-                rttResult.distanceSdMm = 0;
-            }
-            RangingResult.Builder resultBuilder = new RangingResult.Builder()
-                    .setStatus(SupplicantWifiRttControllerAidlImpl
-                            .halToFrameworkRttStatus(rttResult.status))
-                    .setMacAddress(MacAddress.fromBytes(rttResult.addr))
-                    .setDistanceMm(rttResult.distanceMm)
-                    .setDistanceStdDevMm(rttResult.distanceSdMm)
-                    .setRssi(rttResult.rssi / -2)
-                    .setNumAttemptedMeasurements(rttResult.numberPerBurstPeer)
-                    .setNumSuccessfulMeasurements(rttResult.successNumber)
-                    .setUnverifiedResponderLocation(responderLocation)
-                    .setRangingTimestampMillis(
-                            rttResult.timestampUs / SupplicantWifiRttController.CONVERSION_US_TO_MS)
-                    .set80211mcMeasurement(rttResult.type == RttType.TWO_SIDED_11MC);
-            if (rttResult.vendorData != null) {
-                resultBuilder.setVendorData(
-                        HalAidlUtil.halToFrameworkOuiKeyedDataList(rttResult.vendorData));
-            }
-            // rttResult.retryAfterDuration is in units of 128 milliseconds.
-            resultBuilder.setRetryAfterDurationMillis(rttResult.retryAfterDuration * 128);
-            rangingResults.add(resultBuilder.build());
-        }
-        return rangingResults;
     }
 }
