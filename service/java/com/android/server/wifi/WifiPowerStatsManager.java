@@ -270,8 +270,7 @@ public class WifiPowerStatsManager {
                 }
             }
 
-            if (numWifiCore <= 0 || radioInfoBuffer == null || txRateInfoBuffer == null
-                    || rxRateInfoBuffer == null || chipPowerStatsBuffer == null) {
+            if (numWifiCore <= 0 || radioInfoBuffer == null) {
                 Log.e(TAG, "Missing essential power stats attributes.");
                 return null;
             }
@@ -377,37 +376,43 @@ public class WifiPowerStatsManager {
         }
     }
 
+    // If rateInfoBuffer is null (optional attribute omitted by driver),
+    // default to empty rate lists for each core.
     private WifiChipStats.TxRateStats[] parseTxRateStatsArray(
             ByteBuffer rateInfoBuffer, int numCores) {
-        List<List<WifiChipStats.RateInfo>> allCoreRateStats =
-                parseRateStatsList(rateInfoBuffer, numCores);
-        if (allCoreRateStats == null) {
-            return null;
-        }
+        List<List<WifiChipStats.RateInfo>> allCoreRateStats = rateInfoBuffer != null
+                ? parseRateStatsList(rateInfoBuffer, numCores) : null;
 
         WifiChipStats.TxRateStats[] txRateStatsArray = new WifiChipStats.TxRateStats[numCores];
         for (int i = 0; i < numCores; i++) {
-            txRateStatsArray[i] = new WifiChipStats.TxRateStats(i, allCoreRateStats.get(i));
+            List<WifiChipStats.RateInfo> rates = (allCoreRateStats != null
+                    && i < allCoreRateStats.size())
+                    ? allCoreRateStats.get(i) : new java.util.ArrayList<>();
+            txRateStatsArray[i] = new WifiChipStats.TxRateStats(i, rates);
         }
         return txRateStatsArray;
     }
 
     private WifiChipStats.RxRateStats[] parseRxRateStatsArray(
             ByteBuffer rateInfoBuffer, int numCores) {
-        List<List<WifiChipStats.RateInfo>> allCoreRateStats =
-                parseRateStatsList(rateInfoBuffer, numCores);
-        if (allCoreRateStats == null) {
-            return null;
-        }
+        List<List<WifiChipStats.RateInfo>> allCoreRateStats = rateInfoBuffer != null
+                ? parseRateStatsList(rateInfoBuffer, numCores) : null;
 
         WifiChipStats.RxRateStats[] rxRateStatsArray = new WifiChipStats.RxRateStats[numCores];
         for (int i = 0; i < numCores; i++) {
-            rxRateStatsArray[i] = new WifiChipStats.RxRateStats(i, allCoreRateStats.get(i));
+            List<WifiChipStats.RateInfo> rates = (allCoreRateStats != null
+                    && i < allCoreRateStats.size())
+                    ? allCoreRateStats.get(i) : new java.util.ArrayList<>();
+            rxRateStatsArray[i] = new WifiChipStats.RxRateStats(i, rates);
         }
         return rxRateStatsArray;
     }
 
     private WifiChipStats.ChipPowerState parseChipPowerState(ByteBuffer chipPwrInfoBuffer) {
+        // Default to empty power state if optional attribute is omitted by driver.
+        if (chipPwrInfoBuffer == null) {
+            return new WifiChipStats.ChipPowerState(0, 0, new int[0]);
+        }
         try {
             chipPwrInfoBuffer.order(java.nio.ByteOrder.LITTLE_ENDIAN);
             chipPwrInfoBuffer.rewind();
@@ -506,6 +511,7 @@ public class WifiPowerStatsManager {
         WifiChipStats.SupportStatus chipSupportStatus = mNl80211Native != null
                 ? mNl80211Native.isGetChipStatsSupported(interfaceName)
                 : WifiChipStats.SupportStatus.UNKNOWN;
+
         if (chipSupportStatus == WifiChipStats.SupportStatus.UNKNOWN) {
             // Wi-Fi interface or capability not ready, returning null.
             return null;

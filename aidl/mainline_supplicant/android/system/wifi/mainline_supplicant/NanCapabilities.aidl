@@ -120,11 +120,6 @@ parcelable NanCapabilities {
     boolean supportsPeriodicRanging;
 
     /**
-     * Flag to indicate if request based NAN ranging is supported.
-     */
-    boolean supportsRanging;
-
-    /**
      * Maximum supported bandwidth.
      */
     RttBw maxSupportedBandwidth;

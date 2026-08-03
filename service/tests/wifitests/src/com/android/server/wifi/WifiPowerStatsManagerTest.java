@@ -523,4 +523,65 @@ public class WifiPowerStatsManagerTest {
         assertEquals(1, core.rxListeningLevelsNum);
         assertEquals(500, core.rxListeningTimeMsPerLevels[0]);
     }
+
+    private ByteBuffer createTestPowerStatsBufferWithOmittedAttributes() {
+        // Create a buffer with only NUM_WIFI_CORE and RADIO_INFO
+        ByteBuffer buffer = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
+
+        // NUM_WIFI_CORE
+        buffer.putShort((short) (TLV_HEADER_SIZE + Integer.BYTES));
+        buffer.putShort((short) 1);
+        buffer.putInt(1);
+
+        // RADIO_INFO
+        buffer.putShort((short) (TLV_HEADER_SIZE + 84));
+        buffer.putShort((short) 2);
+        buffer.putInt(0); // coreIndex
+        buffer.putInt(1000); // radioOnTimeMs
+        buffer.putInt(200); // txTimeMs
+        buffer.putInt(300); // rxTimeMs
+        buffer.putInt(1); // rxListeningLevelsNum
+        buffer.putInt(100); // rxListeningTimeMsPerLevels (level 0)
+        for (int i = 1; i < 16; i++) {
+            buffer.putInt(0); // levels 1 to 15 (padding)
+        }
+
+        buffer.flip();
+        return buffer;
+    }
+
+    /**
+     * Verifies that parsing succeeds and defaults are used when optional attributes
+     * (TX_RATE_INFO, RX_RATE_INFO, CHIP_POWER_STATS) are omitted by the driver.
+     */
+    @Test
+    public void testGetWlanPwrStats_OptionalAttributesOmitted() {
+        ByteBuffer buffer = createTestPowerStatsBufferWithOmittedAttributes();
+
+        when(mNl80211Native.getWifiChipStats(TEST_INTERFACE_NAME)).thenReturn(buffer);
+
+        WifiChipStats stats = mWifiPowerStatsManager.getWlanPwrStats();
+
+        assertNotNull(
+                "WifiChipStats object should be created even if optional attributes are missing",
+                stats);
+        assertEquals("numWifiCore mismatch", 1, stats.numWifiCore);
+
+        // Verify core stats are parsed correctly
+        WifiChipStats.CoreRadioStats core = stats.coreStats[0];
+        assertEquals("Core index mismatch", 0, core.coreIndex);
+        assertEquals("Radio on time mismatch", 1000, core.radioOnTimeMs);
+
+        // Verify optional attributes default to empty/zero
+        WifiChipStats.TxRateStats txRate = stats.txRateStats[0];
+        assertTrue("TX Rate list should be empty", txRate.rates.isEmpty());
+
+        WifiChipStats.RxRateStats rxRate = stats.rxRateStats[0];
+        assertTrue("RX Rate list should be empty", rxRate.rates.isEmpty());
+
+        WifiChipStats.ChipPowerState chip = stats.chipPowerState;
+        assertEquals("Chip power-on time should be 0", 0, chip.wlanPwrOnTimeMs);
+        assertEquals("Sleep levels count should be 0", 0, chip.sleepLevelsNum);
+        assertEquals("Sleep time array should be empty", 0, chip.sleepTimeMsPerLevels.length);
+    }
 }

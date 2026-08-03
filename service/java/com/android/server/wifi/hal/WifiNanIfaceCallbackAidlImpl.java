@@ -339,7 +339,7 @@ public class WifiNanIfaceCallbackAidlImpl extends IWifiNanIfaceEventCallback.Stu
             Log.v(TAG, "notifyRangingResults: number of ranging results: " + numResults
                     + ", session_id=" + sessionId);
         }
-        List<RangingResult> rangingResults = convertToFrameworkRangingResults(results);
+        ArrayList<RangingResult> rangingResults = convertToFrameworkRangingResults(results);
         mWifiNanIface.getFrameworkCallback().notifyRangingResults(rangingResults, sessionId);
     }
 
@@ -915,7 +915,7 @@ public class WifiNanIfaceCallbackAidlImpl extends IWifiNanIfaceEventCallback.Stu
         return true;
     }
 
-    private List<RangingResult> convertToFrameworkRangingResults(RttResult[] halResults) {
+    private ArrayList<RangingResult> convertToFrameworkRangingResults(RttResult[] halResults) {
         ArrayList<RangingResult> rangingResults = new ArrayList();
         for (RttResult rttResult : halResults) {
             if (rttResult == null) continue;
