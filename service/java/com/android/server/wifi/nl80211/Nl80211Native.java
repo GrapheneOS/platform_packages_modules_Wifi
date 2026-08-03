@@ -2613,5 +2613,42 @@ public class Nl80211Native {
         return pnoParameters;
     }
 
+    /**
+     * Set beacon miss timeout for the given interface.
+     *
+     * @param interfaceName Name of the interface
+     * @param seconds Beacon miss timeout in seconds
+     * @return true on success, false on failure
+     */
+    public boolean setBeaconMissTimeoutSeconds(String interfaceName, int seconds) {
+        synchronized (this) {
+            ClientInterfaceInfo clientIfaceInfo = mClientInterfaceInfos.get(interfaceName);
+            if (clientIfaceInfo == null) {
+                Log.e(TAG, "setBeaconMissTimeoutSeconds: no active interface found for "
+                        + interfaceName);
+                return false;
+            }
 
+            return mNl80211Utils.setBeaconMissTimeoutSeconds(clientIfaceInfo.ifIndex, seconds);
+        }
+    }
+
+    /**
+     * Get beacon miss timeout for the given interface.
+     *
+     * @param interfaceName Name of the interface
+     * @return Beacon miss timeout in seconds, or -1 on failure
+     */
+    public int getBeaconMissTimeoutSeconds(String interfaceName) {
+        synchronized (this) {
+            ClientInterfaceInfo clientIfaceInfo = mClientInterfaceInfos.get(interfaceName);
+            if (clientIfaceInfo == null) {
+                Log.e(TAG, "getBeaconMissTimeoutSeconds: no active interface found for "
+                        + interfaceName);
+                return -1;
+            }
+
+            return mNl80211Utils.getBeaconMissTimeoutSeconds(clientIfaceInfo.ifIndex);
+        }
+    }
 }

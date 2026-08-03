@@ -3948,4 +3948,50 @@ public class Nl80211NativeTest {
             session.finishMocking();
         }
     }
+
+    @Test
+    public void testSetBeaconMissTimeoutSeconds() {
+        mDut = initNl80211Native(false);
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, null);
+        when(mNl80211Utils.setBeaconMissTimeoutSeconds(CLIENT_IFACE_INDEX, 6)).thenReturn(true);
+        assertTrue(mDut.setBeaconMissTimeoutSeconds(CLIENT_IFACE_NAME, 6));
+        verify(mNl80211Utils).setBeaconMissTimeoutSeconds(CLIENT_IFACE_INDEX, 6);
+    }
+
+    @Test
+    public void testSetBeaconMissTimeoutSeconds_nullIfaceName() {
+        mDut = initNl80211Native(false);
+        assertFalse(mDut.setBeaconMissTimeoutSeconds(null, 6));
+        verify(mNl80211Utils, never()).setBeaconMissTimeoutSeconds(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testSetBeaconMissTimeoutSeconds_noInterfaceInfo() {
+        mDut = initNl80211Native(false);
+        assertFalse(mDut.setBeaconMissTimeoutSeconds(CLIENT_IFACE_NAME, 6));
+        verify(mNl80211Utils, never()).setBeaconMissTimeoutSeconds(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSeconds() {
+        mDut = initNl80211Native(false);
+        setupClientModeInterfaceForTest(WIPHY_INDEX_0, null, null, null);
+        when(mNl80211Utils.getBeaconMissTimeoutSeconds(CLIENT_IFACE_INDEX)).thenReturn(6);
+        assertEquals(6, mDut.getBeaconMissTimeoutSeconds(CLIENT_IFACE_NAME));
+        verify(mNl80211Utils).getBeaconMissTimeoutSeconds(CLIENT_IFACE_INDEX);
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSeconds_nullIfaceName() {
+        mDut = initNl80211Native(false);
+        assertEquals(-1, mDut.getBeaconMissTimeoutSeconds(null));
+        verify(mNl80211Utils, never()).getBeaconMissTimeoutSeconds(anyInt());
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSeconds_noInterfaceInfo() {
+        mDut = initNl80211Native(false);
+        assertEquals(-1, mDut.getBeaconMissTimeoutSeconds(CLIENT_IFACE_NAME));
+        verify(mNl80211Utils, never()).getBeaconMissTimeoutSeconds(anyInt());
+    }
 }
