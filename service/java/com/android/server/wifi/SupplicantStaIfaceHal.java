@@ -869,7 +869,7 @@ public class SupplicantStaIfaceHal {
      * @return true if the AIDL service is being used, false otherwise.
      */
     public boolean isAidlService() {
-        return mStaIfaceHal != null && mStaIfaceHal instanceof SupplicantStaIfaceHalAidlVendorImpl;
+        return mStaIfaceHal != null && mStaIfaceHal instanceof SupplicantStaIfaceHalAidlBase;
     }
 
     /**
@@ -879,7 +879,7 @@ public class SupplicantStaIfaceHal {
      * @return true if the AIDL service is available and >= the expected version, false otherwise.
      */
     public boolean isAidlServiceVersionAtLeast(int expectedVersion) {
-        return isAidlService() && ((SupplicantStaIfaceHalAidlVendorImpl) mStaIfaceHal)
+        return isAidlService() && ((SupplicantStaIfaceHalAidlBase) mStaIfaceHal)
                 .isServiceVersionAtLeast(expectedVersion);
     }
 
