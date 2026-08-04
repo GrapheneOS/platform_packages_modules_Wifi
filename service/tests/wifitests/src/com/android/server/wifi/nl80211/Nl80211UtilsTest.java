@@ -20,6 +20,10 @@ import static android.system.OsConstants.EBUSY;
 import static android.system.OsConstants.ENODEV;
 import static android.system.OsConstants.ENOENT;
 
+import static com.android.server.wifi.nl80211.NetlinkConstants.ANDROID_NL80211_SUBCMD_GET_STA_BEACON_CONFIG;
+import static com.android.server.wifi.nl80211.NetlinkConstants.ANDROID_NL80211_SUBCMD_SET_STA_BEACON_CONFIG;
+import static com.android.server.wifi.nl80211.NetlinkConstants.ANDROID_OUI;
+import static com.android.server.wifi.nl80211.NetlinkConstants.WIFI_STA_BEACON_CONFIG_ATTR_MISS_TIMEOUT_SEC;
 import static com.android.server.wifi.nl80211.NetlinkConstants.NL80211_ATTR_BSS;
 import static com.android.server.wifi.nl80211.NetlinkConstants.NL80211_ATTR_EXT_FEATURES;
 import static com.android.server.wifi.nl80211.NetlinkConstants.NL80211_ATTR_FEATURE_FLAGS;
@@ -1978,5 +1982,112 @@ public class Nl80211UtilsTest {
 
         assertEquals(info1, info2);
         assertEquals(info1.hashCode(), info2.hashCode());
+    }
+
+    @Test
+    public void testSetBeaconMissTimeoutSecondsSuccess() {
+        GenericNetlinkMsg vendorMsg = new GenericNetlinkMsg(
+                NetlinkConstants.NL80211_CMD_VENDOR, (short) 0, (short) 0, 0);
+        when(mNl80211Proxy.createVendorRequest(anyInt(), anyInt(), anyInt(), any()))
+                .thenReturn(vendorMsg);
+        when(mNl80211Proxy.sendMessageAndReceiveResponse(any(GenericNetlinkMsg.class)))
+                .thenReturn(new Nl80211Response(0));
+
+        assertTrue(mNl80211Utils.setBeaconMissTimeoutSeconds(TEST_IF_INDEX, 6));
+
+        ArgumentCaptor<StructNlAttr> vendorDataCaptor = ArgumentCaptor.forClass(StructNlAttr.class);
+        verify(mNl80211Proxy).createVendorRequest(
+                eq(TEST_IF_INDEX),
+                eq(NetlinkConstants.ANDROID_OUI),
+                eq(NetlinkConstants.ANDROID_NL80211_SUBCMD_SET_STA_BEACON_CONFIG),
+                vendorDataCaptor.capture());
+        StructNlAttr vendorDataAttr = vendorDataCaptor.getValue();
+        assertNotNull(vendorDataAttr);
+        assertEquals((short) (NetlinkConstants.NL80211_ATTR_VENDOR_DATA
+                                | StructNlAttr.NLA_F_NESTED),
+                vendorDataAttr.nla_type);
+        Map<Short, StructNlAttr> nestedAttrs =
+                GenericNetlinkMsg.getInnerNestedAttributes(vendorDataAttr);
+        assertNotNull(nestedAttrs);
+        StructNlAttr thresholdAttr = nestedAttrs.get(
+                NetlinkConstants.WIFI_STA_BEACON_CONFIG_ATTR_MISS_TIMEOUT_SEC);
+        assertNotNull(thresholdAttr);
+        assertEquals(6, (int) thresholdAttr.getValueAsInteger());
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSecondsSuccess() {
+        StructNlAttr thresholdAttr = new StructNlAttr(
+                NetlinkConstants.WIFI_STA_BEACON_CONFIG_ATTR_MISS_TIMEOUT_SEC, 6);
+        ByteBuffer nestedPayload = ByteBuffer.allocate(thresholdAttr.getAlignedLength());
+        thresholdAttr.pack(nestedPayload);
+        StructNlAttr vendorDataAttr = new StructNlAttr(
+                NetlinkConstants.NL80211_ATTR_VENDOR_DATA, nestedPayload.array());
+
+        GenericNetlinkMsg vendorResponseMsg = new GenericNetlinkMsg(
+                NetlinkConstants.NL80211_CMD_VENDOR, (short) 0, (short) 0, 0);
+        vendorResponseMsg.addAttribute(vendorDataAttr);
+
+        GenericNetlinkMsg vendorRequest = new GenericNetlinkMsg(
+                NetlinkConstants.NL80211_CMD_VENDOR, (short) 0, (short) 0, 0);
+        when(mNl80211Proxy.createVendorRequest(anyInt(), anyInt(), anyInt()))
+                .thenReturn(vendorRequest);
+        when(mNl80211Proxy.sendMessageAndReceiveResponse(any(GenericNetlinkMsg.class)))
+                .thenReturn(new Nl80211Response(vendorResponseMsg));
+
+        assertEquals(6, mNl80211Utils.getBeaconMissTimeoutSeconds(TEST_IF_INDEX));
+        verify(mNl80211Proxy).createVendorRequest(
+                eq(TEST_IF_INDEX),
+                eq(NetlinkConstants.ANDROID_OUI),
+                eq(NetlinkConstants.ANDROID_NL80211_SUBCMD_GET_STA_BEACON_CONFIG));
+    }
+
+    @Test
+    public void testSetBeaconMissTimeoutSecondsFailure_nullVendorRequest() {
+        when(mNl80211Proxy.createVendorRequest(anyInt(), anyInt(), anyInt(), any()))
+                .thenReturn(null);
+        assertFalse(mNl80211Utils.setBeaconMissTimeoutSeconds(TEST_IF_INDEX, 6));
+    }
+
+    @Test
+    public void testSetBeaconMissTimeoutSecondsFailure_nullResponse() {
+        GenericNetlinkMsg vendorMsg = new GenericNetlinkMsg(
+                NetlinkConstants.NL80211_CMD_VENDOR, (short) 0, (short) 0, 0);
+        when(mNl80211Proxy.createVendorRequest(anyInt(), anyInt(), anyInt(), any()))
+                .thenReturn(vendorMsg);
+        when(mNl80211Proxy.sendMessageAndReceiveResponse(any(GenericNetlinkMsg.class)))
+                .thenReturn(null);
+        assertFalse(mNl80211Utils.setBeaconMissTimeoutSeconds(TEST_IF_INDEX, 6));
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSecondsFailure_nullVendorRequest() {
+        when(mNl80211Proxy.createVendorRequest(anyInt(), anyInt(), anyInt()))
+                .thenReturn(null);
+        assertEquals(-1, mNl80211Utils.getBeaconMissTimeoutSeconds(TEST_IF_INDEX));
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSecondsFailure_nullResponse() {
+        GenericNetlinkMsg vendorRequest = new GenericNetlinkMsg(
+                NetlinkConstants.NL80211_CMD_VENDOR, (short) 0, (short) 0, 0);
+        when(mNl80211Proxy.createVendorRequest(anyInt(), anyInt(), anyInt()))
+                .thenReturn(vendorRequest);
+        when(mNl80211Proxy.sendMessageAndReceiveResponse(any(GenericNetlinkMsg.class)))
+                .thenReturn(null);
+        assertEquals(-1, mNl80211Utils.getBeaconMissTimeoutSeconds(TEST_IF_INDEX));
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSecondsFailure_missingVendorData() {
+        GenericNetlinkMsg vendorResponseMsg = new GenericNetlinkMsg(
+                NetlinkConstants.NL80211_CMD_VENDOR, (short) 0, (short) 0, 0);
+        GenericNetlinkMsg vendorRequest = new GenericNetlinkMsg(
+                NetlinkConstants.NL80211_CMD_VENDOR, (short) 0, (short) 0, 0);
+        when(mNl80211Proxy.createVendorRequest(anyInt(), anyInt(), anyInt()))
+                .thenReturn(vendorRequest);
+        when(mNl80211Proxy.sendMessageAndReceiveResponse(any(GenericNetlinkMsg.class)))
+                .thenReturn(new Nl80211Response(vendorResponseMsg));
+        assertEquals(-1, mNl80211Utils.getBeaconMissTimeoutSeconds(TEST_IF_INDEX));
     }
 }

@@ -312,6 +312,13 @@ public class NetlinkConstants {
     // Android OUI. See wpa_supplicant/aidl/shared/android-vendor.h
     public static final int ANDROID_OUI = 0xF4F5E8;
     public static final int ANDROID_NL80211_SUBCMD_GET_PWRSTATS = 1;
+    public static final int ANDROID_NL80211_SUBCMD_SET_STA_BEACON_CONFIG = 2;
+    public static final int ANDROID_NL80211_SUBCMD_GET_STA_BEACON_CONFIG = 3;
+
+    // Attributes nested under NL80211_ATTR_VENDOR_DATA for BEACON_CONFIG subcmds.
+    public static final short WIFI_STA_BEACON_CONFIG_ATTR_INVALID = 0;
+    public static final short WIFI_STA_BEACON_CONFIG_ATTR_MISS_TIMEOUT_SEC = 1;
+    public static final short WIFI_STA_BEACON_CONFIG_ATTR_MAX = 2;
 
     // Nl80211 attributes. See kernel/uapi/linux/nl80211.h
     public static final short NL80211_ATTR_UNSPEC = 0;
