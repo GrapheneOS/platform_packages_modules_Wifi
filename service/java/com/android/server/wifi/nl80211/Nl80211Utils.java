@@ -22,8 +22,11 @@ import static android.system.OsConstants.ENODEV;
 import static android.system.OsConstants.ENOENT;
 
 import static com.android.net.module.util.netlink.StructNlMsgHdr.NLM_F_ACK;
+import static com.android.server.wifi.nl80211.NetlinkConstants.ANDROID_NL80211_SUBCMD_GET_STA_BEACON_CONFIG;
 import static com.android.server.wifi.nl80211.NetlinkConstants.ANDROID_NL80211_SUBCMD_GET_PWRSTATS;
+import static com.android.server.wifi.nl80211.NetlinkConstants.ANDROID_NL80211_SUBCMD_SET_STA_BEACON_CONFIG;
 import static com.android.server.wifi.nl80211.NetlinkConstants.ANDROID_OUI;
+import static com.android.server.wifi.nl80211.NetlinkConstants.WIFI_STA_BEACON_CONFIG_ATTR_MISS_TIMEOUT_SEC;
 import static com.android.server.wifi.nl80211.NetlinkConstants.NL80211_ATTR_BSS;
 import static com.android.server.wifi.nl80211.NetlinkConstants.NL80211_ATTR_CIPHER_SUITES;
 import static com.android.server.wifi.nl80211.NetlinkConstants.NL80211_ATTR_COOKIE;
@@ -3121,5 +3124,88 @@ public class Nl80211Utils {
         }
 
         return payloadBuffer;
+    }
+
+    /**
+     * Set beacon miss timeout for the given interface.
+     *
+     * @param ifIndex Interface index
+     * @param seconds Beacon miss timeout in seconds
+     * @return true on success, false on failure
+     */
+    public boolean setBeaconMissTimeoutSeconds(int ifIndex, int seconds) {
+        StructNlAttr thresholdAttr = new StructNlAttr(
+                WIFI_STA_BEACON_CONFIG_ATTR_MISS_TIMEOUT_SEC, seconds);
+        StructNlAttr vendorDataAttr = new StructNlAttr(
+                NL80211_ATTR_VENDOR_DATA, thresholdAttr);
+
+        GenericNetlinkMsg vendorRequest = mNl80211Proxy.createVendorRequest(
+                ifIndex,
+                ANDROID_OUI,
+                ANDROID_NL80211_SUBCMD_SET_STA_BEACON_CONFIG,
+                vendorDataAttr);
+
+        if (vendorRequest == null) {
+            Log.e(TAG, "Failed to create vendor request for setBeaconMissTimeoutSeconds");
+            return false;
+        }
+
+        Nl80211Response vendorResponse = mNl80211Proxy.sendMessageAndReceiveResponse(vendorRequest);
+        if (vendorResponse == null || vendorResponse.isError()) {
+            Log.e(TAG, "Failed to send setBeaconMissTimeoutSeconds vendor command: "
+                    + vendorResponse);
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Get beacon miss timeout for the given interface.
+     *
+     * @param ifIndex Interface index
+     * @return Beacon miss timeout in seconds, or -1 on failure
+     */
+    public int getBeaconMissTimeoutSeconds(int ifIndex) {
+        GenericNetlinkMsg vendorRequest = mNl80211Proxy.createVendorRequest(
+                ifIndex,
+                ANDROID_OUI,
+                ANDROID_NL80211_SUBCMD_GET_STA_BEACON_CONFIG);
+
+        if (vendorRequest == null) {
+            Log.e(TAG, "Failed to create vendor request for getBeaconMissTimeoutSeconds");
+            return -1;
+        }
+
+        Nl80211Response vendorResponse = mNl80211Proxy.sendMessageAndReceiveResponse(vendorRequest);
+        if (vendorResponse == null || vendorResponse.isError()
+                || vendorResponse.getMessage() == null) {
+            Log.e(TAG, "Failed to send getBeaconMissTimeoutSeconds vendor command: "
+                    + vendorResponse);
+            return -1;
+        }
+
+        GenericNetlinkMsg msg = vendorResponse.getMessage();
+        StructNlAttr vendorDataAttr = msg.getAttribute(NL80211_ATTR_VENDOR_DATA);
+        if (vendorDataAttr == null) {
+            Log.e(TAG, "NL80211_ATTR_VENDOR_DATA attribute not found in vendor response.");
+            return -1;
+        }
+
+        Map<Short, StructNlAttr> nestedAttrs =
+                GenericNetlinkMsg.getInnerNestedAttributes(vendorDataAttr);
+        if (nestedAttrs == null) {
+            Log.e(TAG, "Failed to parse nested attributes from vendor data.");
+            return -1;
+        }
+
+        StructNlAttr thresholdAttr = nestedAttrs.get(WIFI_STA_BEACON_CONFIG_ATTR_MISS_TIMEOUT_SEC);
+        if (thresholdAttr == null) {
+            Log.e(TAG, "WIFI_STA_BEACON_CONFIG_ATTR_MISS_TIMEOUT_SEC not found in vendor data.");
+            return -1;
+        }
+
+        Integer value = thresholdAttr.getValueAsInteger();
+        return value != null ? value : -1;
     }
 }
