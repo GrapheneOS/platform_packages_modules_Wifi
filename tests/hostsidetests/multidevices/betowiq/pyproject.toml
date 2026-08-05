@@ -19,3 +19,4 @@ betowiq_test_suite = "betowiq.betowiq_test_suite:main"
 
 [tool.setuptools.packages.find]
 include = ["betowiq*"]
+exclude = ["betowiq.connection*", "betowiq.betowiq_test_suite_with_ap"]
