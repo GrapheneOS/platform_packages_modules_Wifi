@@ -1214,7 +1214,6 @@ public class WifiNetworkFactory extends NetworkFactory {
         }
 
         // Send the connect request to ClientModeImpl.
-        // TODO(b/117601161): Refactor this.
         ConnectActionListener listener = new ConnectActionListener();
         mConnectHelper.connectToNetwork(
                 mClientModeManager,

@@ -1,0 +1,9 @@
+TestBeds:
+  - Name: OpenWrtConnectTestBed
+    Controllers:
+      AndroidDevice: '*'
+      OpenWrtDevice:
+        - hostname: '<AP-IP>'  # Replace with your AP's IP address
+          ssh_port: 22
+          skip_init_reboot: true
+          ssh_proxy_format: '/usr/bin/corp-ssh-helper --dst_username="{username}" {hostname} {ssh_port}'
