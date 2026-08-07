@@ -3629,6 +3629,24 @@ public class WifiShellCommand extends BasicShellCommandHandler {
                     }
                     return 0;
                 }
+                case "set-bcn-miss-timeout": {
+                    String ifaceName = getNextArgRequired();
+                    int seconds = Integer.parseInt(getNextArgRequired());
+                    boolean success =
+                        mWifiNative.setBeaconMissTimeoutSeconds(ifaceName, seconds);
+                    pw.println("Set beacon miss timeout " + (success ? "succeeded" : "failed"));
+                    return success ? 0 : -1;
+                }
+                case "get-bcn-miss-timeout": {
+                    String ifaceName = getNextArgRequired();
+                    int seconds = mWifiNative.getBeaconMissTimeoutSeconds(ifaceName);
+                    if (seconds < 0) {
+                        pw.println("Failed to get beacon miss timeout");
+                        return -1;
+                    }
+                    pw.println(seconds);
+                    return 0;
+                }
                 case "get-power-stats":
                     WifiPowerStatsManager pwrManager = mWifiInjector.getWifiPowerStatsManager();
                     if (pwrManager == null) {
@@ -5442,6 +5460,10 @@ public class WifiShellCommand extends BasicShellCommandHandler {
         pw.println("  nl80211-signal-poll <iface> [-n]");
         pw.println("    Prints out the result of Nl80211Native.signalPoll on the given interface.");
         pw.println("    -n Use direct nl80211 implementation instead of wificond.");
+        pw.println("  set-bcn-miss-timeout <iface> <seconds>");
+        pw.println("    Sets the beacon miss timeout via Nl80211Native.");
+        pw.println("  get-bcn-miss-timeout <iface>");
+        pw.println("    Gets the beacon miss timeout via Nl80211Native.");
         pw.println("  set-mobility-detection-notification-enabled");
         pw.println("    Sets whether mobility detection notification should be available.");
     }
