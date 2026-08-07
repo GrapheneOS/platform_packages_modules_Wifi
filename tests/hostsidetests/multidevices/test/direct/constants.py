@@ -74,6 +74,31 @@ ANONYMIZED_MAC_ADDRESS = '02:00:00:00:00:00'
 # throughput unit change
 BITS_TO_MBPS = 1000000
 
+
+@enum.unique
+class PccMode(enum.IntEnum):
+    """Constants for P2P Concurrent Connection (PCC) modes.
+    Mirrors the constants in android.net.wifi.p2p.WifiP2pConfig.
+    """
+    CONNECTION_TYPE_LEGACY_ONLY = 0
+    CONNECTION_TYPE_LEGACY_OR_R2 = 1
+    CONNECTION_TYPE_R2_ONLY = 2
+
+@enum.unique
+class WifiP2pGroupSecurity(enum.IntEnum):
+    """Mirrors WifiP2pGroup security type constants."""
+    WPA2_PSK = 0
+    WPA3_COMPATIBILITY = 1
+    WPA3_SAE = 2
+
+
+TEST_USD_CONFIG = {
+    'serviceName': 'test_service_name',
+    'serviceProtocolType': 1,
+    'serviceSpecificInfo': '102030405060',
+}
+
+
 @enum.unique
 class ActionListenerOnFailure(enum.IntEnum):
   """Indicates the failure reason of the initiation of the action.
@@ -197,6 +222,15 @@ class ConnectionRequestResponse(enum.IntEnum):
   DEFER_SHOW_PASSWORD_TO_SERVICE = 4
 
 
+class WifiP2pPairingBootstrappingMethod(enum.IntEnum):
+  OPPORTUNISTIC = 1 << 0
+  DISPLAY_PINCODE = 1 << 1
+  DISPLAY_PASSPHRASE = 1 << 2
+  KEYPAD_PINCODE = 1 << 3
+  KEYPAD_PASSPHRASE = 1 << 4
+  OUT_OF_BAND = 1 << 5
+
+
 @dataclasses.dataclass(frozen=True)
 class WifiP2pConfig:
   """Represents a Wi-Fi P2p configuration for setting up a connection.
@@ -212,6 +246,9 @@ class WifiP2pConfig:
   network_name: Optional[str] = None
   passphrase: Optional[str] = None
   wps_setup: WpsInfo | None = None
+  pcc_mode: Optional[PccMode] = None
+  pairing_bootstrapping_config: Optional[dict[str, Any]] = None
+  authorize_connection_from_peer: Optional[bool] = None
 
   def to_dict(self) -> dict[str, Union[bool, int, str]]:
     """Converts this WifiP2pConfig to a dictionary."""
@@ -457,3 +494,13 @@ class WifiAvailableChannelMode:
     OP_MODE_WIFI_DIRECT_GO = 8
     OP_MODE_WIFI_AWARE = 16
     OP_MODE_TDLS = 32
+
+
+class WifiBand:
+    """Constants for Wi-Fi bands in WifiScanner."""
+    WIFI_BAND_24_GHZ = 1
+    WIFI_BAND_5_GHZ = 2
+    WIFI_BAND_BOTH_WITHOUT_DFS = 3
+    WIFI_BAND_5_GHZ_DFS_ONLY = 4
+    WIFI_BAND_5_GHZ_WITH_DFS = 6
+    WIFI_BAND_6_GHZ = 8
