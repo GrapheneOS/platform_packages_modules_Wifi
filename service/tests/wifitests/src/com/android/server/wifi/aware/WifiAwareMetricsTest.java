@@ -23,6 +23,8 @@ import static com.android.server.wifi.aware.WifiAwareMetrics.addNanHalStatusToHi
 import static com.android.server.wifi.aware.WifiAwareMetrics.histogramToProtoArray;
 
 import static org.hamcrest.core.IsEqual.equalTo;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.times;
@@ -35,6 +37,7 @@ import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiScanner;
+import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.WifiAwareManager;
 import android.net.wifi.aware.WifiAwareNetworkSpecifier;
 import android.util.LocalLog;
@@ -1022,6 +1025,53 @@ public class WifiAwareMetricsTest extends WifiBaseTest {
 
         networkRequestCache.put(ns, anri);
         return ns;
+    }
+
+    @Test
+    public void testAutoPairingMetrics() {
+        int uid = 2001;
+        long duration = 1500;
+
+        // Record a successful publisher session
+        mDut.recordAutoPairingSession(
+                true, // isPublisher
+                AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY,
+                "Pairing successful",
+                uid,
+                duration
+        );
+
+        // Verify WifiStatsLog.write was called
+        ExtendedMockito.verify(() -> WifiStatsLog.write(
+                WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED,
+                WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__ROLE__PUBLISHER,
+                WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__METHOD__PIN_DISPLAY,
+                WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__SUCCESS,
+                uid,
+                duration
+        ));
+
+        // Verify dump output contains the record
+        StringWriter sw = new StringWriter();
+        mDut.dump(null, new PrintWriter(sw), null);
+        String dumpStr = sw.toString();
+        assertTrue(dumpStr.contains("mAutoPairingHistory:"));
+        assertTrue(dumpStr.contains("role=Publisher"));
+        assertTrue(dumpStr.contains("method="
+                + AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+        assertTrue(dumpStr.contains("endReason=Pairing successful"));
+        assertTrue(dumpStr.contains("uid=" + uid));
+        assertTrue(dumpStr.contains("duration=" + duration + "ms"));
+
+        // Clear metrics
+        mDut.clear();
+
+        // Verify dump output is empty for history
+        sw = new StringWriter();
+        mDut.dump(null, new PrintWriter(sw), null);
+        dumpStr = sw.toString();
+        assertTrue(dumpStr.contains("mAutoPairingHistory:"));
+        assertFalse(dumpStr.contains("role=Publisher"));
     }
 
     private void dumpDut(String prefix) {

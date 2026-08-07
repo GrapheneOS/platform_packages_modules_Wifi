@@ -24,6 +24,7 @@ import android.net.wifi.aware.Characteristics;
 import android.net.wifi.aware.WifiAwareManager;
 import android.os.Build;
 import android.os.Message;
+import android.os.SystemClock;
 import android.util.Log;
 import android.util.SparseArray;
 
@@ -99,6 +100,10 @@ public final class WifiAwareAutoPairingManager {
         public final long sessionStartTime;
         // The wall clock time when the session ended.
         public long sessionEndTime;
+        // The elapsed realtime when the session was created.
+        public final long elapsedRealtimeStartTime;
+        // The bootstrapping method used in the session.
+        public int bootstrappingMethod;
 
         public AutoPairingSession(boolean isPublisher, @Nullable Message msg,
                 @NonNull AutoPairingCallback callback) {
@@ -106,6 +111,7 @@ public final class WifiAwareAutoPairingManager {
             this.sessionEndMsg = msg;
             this.callback = callback;
             this.sessionStartTime = System.currentTimeMillis();
+            this.elapsedRealtimeStartTime = SystemClock.elapsedRealtime();
         }
 
         private static final DateTimeFormatter sFormatter =
@@ -129,10 +135,15 @@ public final class WifiAwareAutoPairingManager {
         }
     }
 
+    private WifiAwareMetrics mWifiAwareMetrics;
+    private int mUid;
+
     /**
      * Constructor for the {@link WifiAwareAutoPairingManager}.
      */
-    public WifiAwareAutoPairingManager() {
+    public WifiAwareAutoPairingManager(WifiAwareMetrics wifiAwareMetrics, int uid) {
+        mWifiAwareMetrics = wifiAwareMetrics;
+        mUid = uid;
     }
 
     /**
@@ -265,6 +276,11 @@ public final class WifiAwareAutoPairingManager {
             session.sessionEndReason = reason;
             session.sessionEndTime = System.currentTimeMillis();
             Log.i(TAG, "Ending session " + session);
+            if (mWifiAwareMetrics != null) {
+                long duration = SystemClock.elapsedRealtime() - session.elapsedRealtimeStartTime;
+                mWifiAwareMetrics.recordAutoPairingSession(session.isPublisher,
+                        session.bootstrappingMethod, reason, mUid, duration);
+            }
             if (session.dialogHandle != null) {
                 session.dialogHandle.dismissDialog();
             }
@@ -347,6 +363,7 @@ public final class WifiAwareAutoPairingManager {
         mAutoPairingSessionsPerPeer.put(peerId, session);
         int method = getBestMatchingBootstrappingMethod(peerId);
         if (method != 0) {
+            session.bootstrappingMethod = method;
             session.state = STATE_WAITING_FOR_BOOTSTRAPPING_RESULT;
             byte[] ssi = mSelfSsi == null ? null : mSelfSsi.clone();
             callback.initiateBootStrappingSetupRequest(
@@ -386,6 +403,7 @@ public final class WifiAwareAutoPairingManager {
             endSession(peerId, "Bootstrapping failed");
             return false;
         }
+        session.bootstrappingMethod = method;
         WifiDialogManager dialogManager = WifiInjector.getInstance().getWifiDialogManager();
         if (dialogManager == null) {
             Log.e(TAG, "Failed to get WifiDialogManager for peerId: " + peerId);
