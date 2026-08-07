@@ -761,25 +761,6 @@ public class ActiveModeWardenTest extends WifiBaseTest {
         verify(mScanRequestProxy).enableScanning(true, true);
     }
 
-    @Test
-    public void testUserUnlockInDisabledState() throws Exception {
-        assertInDisabledState();
-
-        when(mFacade.getSettingsWorkSource(any())).thenReturn(TEST_WORKSOURCE);
-        when(mClientModeManager.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
-        when(mSettingsStore.isWifiToggleEnabled()).thenReturn(true);
-        when(mUserManager.isUserUnlockingOrUnlocked(any())).thenReturn(false);
-
-        mActiveModeWarden.handleUserSwitch(10);
-        mLooper.dispatchAll();
-
-        mActiveModeWarden.handleUserUnlock(10);
-        mLooper.dispatchAll();
-
-        verify(mWifiInjector).makeClientModeManager(
-                any(), eq(TEST_WORKSOURCE), eq(ROLE_CLIENT_PRIMARY), anyBoolean());
-    }
-
     /**
      * Test that ActiveModeWarden properly starts the SoftApManager from the
      * DisabledState state.
@@ -6104,6 +6085,52 @@ public class ActiveModeWardenTest extends WifiBaseTest {
     }
 
     @Test
+    public void testHandleUserStopInEnabledStateStopsSoftAp() throws Exception {
+        // Start in enabled state with SoftAP active
+        enterSoftApActiveMode();
+        assertNotNull(mActiveModeWarden.getTetheredSoftApManager());
+        assertWifiShutDown(
+                () -> {
+                    // Stop user
+                    mActiveModeWarden.handleUserStop(0);
+                    mLooper.dispatchAll();
+                });
+    }
+
+    @Test
+    public void testHandleUserStopInEnabledStateRestartsSta() throws Exception {
+        enterClientModeActiveState();
+        assertInEnabledState();
+        when(mSettingsStore.isWifiToggleEnabled()).thenReturn(true);
+        assertWifiShutDown(
+                () -> {
+                    // Stop user
+                    mActiveModeWarden.handleUserStop(0);
+                    mLooper.dispatchAll();
+                });
+        // Trigger client mode stop succeeded.
+        mClientListener.onStopped(mClientModeManager);
+        mLooper.dispatchAll();
+        // Verify new STA started without user unlock
+        verify(mWifiInjector, times(2)).makeClientModeManager(any(), any(),
+                eq(ActiveModeManager.ROLE_CLIENT_PRIMARY), anyBoolean());
+        assertInEnabledState();
+    }
+
+    @Test
+    public void testHandleUserStopInDisabledStateKeepsWifiDisabled() throws Exception {
+        assertInDisabledState();
+        when(mSettingsStore.isWifiToggleEnabled()).thenReturn(true);
+        // Stop user
+        mActiveModeWarden.handleUserStop(0);
+        mLooper.dispatchAll();
+
+        // Verify still disabled
+        verify(mWifiInjector, never()).makeClientModeManager(any(), any(), any(), anyBoolean());
+        assertInDisabledState();
+    }
+
+    @Test
     public void testHandleUserSwitchInEnabledStateStopsSoftAp() throws Exception {
         // Start in enabled state with SoftAP active
         enterSoftApActiveMode();
@@ -6117,9 +6144,9 @@ public class ActiveModeWardenTest extends WifiBaseTest {
     }
 
     @Test
-    public void testHandleUserUnlockInDisabledStateStartsStaWhenWifiOn() throws Exception {
-        assertInDisabledState();
-        // Set wifi toggle to on in new user
+    public void testHandleUserSwitchInEnabledStateRestartsSta() throws Exception {
+        enterClientModeActiveState();
+        assertInEnabledState();
         when(mSettingsStore.isWifiToggleEnabled()).thenReturn(true);
         assertWifiShutDown(
                 () -> {
@@ -6127,33 +6154,21 @@ public class ActiveModeWardenTest extends WifiBaseTest {
                     mActiveModeWarden.handleUserSwitch(10);
                     mLooper.dispatchAll();
                 });
-        // Background user unlock should be dropped.
-        mActiveModeWarden.handleUserUnlock(20);
+        // Trigger client mode stop succeeded.
+        mClientListener.onStopped(mClientModeManager);
         mLooper.dispatchAll();
-        assertInDisabledState();
-        // Current user unlock
-        mActiveModeWarden.handleUserUnlock(10);
-        mLooper.dispatchAll();
-
-        // Verify STA started
-        verify(mWifiInjector).makeClientModeManager(any(), any(),
+        // Verify new STA started for new user without user unlock
+        verify(mWifiInjector, times(2)).makeClientModeManager(any(), any(),
                 eq(ActiveModeManager.ROLE_CLIENT_PRIMARY), anyBoolean());
         assertInEnabledState();
     }
 
     @Test
-    public void testHandleUserUnlockInDisabledStateDoesNotStartStaWhenWifiOff() throws Exception {
+    public void testHandleUserSwitchInDisabledStateKeepsWifiDisabled() throws Exception {
         assertInDisabledState();
-        // Set wifi toggle to off in new user
-        when(mSettingsStore.isWifiToggleEnabled()).thenReturn(false);
-        assertWifiShutDown(
-                () -> {
-                    // Switch user
-                    mActiveModeWarden.handleUserSwitch(10);
-                    mLooper.dispatchAll();
-                });
-        // Unlock user
-        mActiveModeWarden.handleUserUnlock(10);
+        when(mSettingsStore.isWifiToggleEnabled()).thenReturn(true);
+        // Switch user
+        mActiveModeWarden.handleUserSwitch(10);
         mLooper.dispatchAll();
 
         // Verify still disabled
