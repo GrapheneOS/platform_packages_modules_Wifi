@@ -18,6 +18,7 @@ import functools
 import logging
 
 from android.platform.test.flag import flag_value_provider
+from direct import p2p_utils
 from mobly import asserts
 
 
@@ -50,6 +51,24 @@ def enable_compat_flag(compat_id: int, package_name: str):
     return decorator
 
 
+def device_conditional_skip(check_fn, decorator_name: str):
+    """Helper to create a method-level decorator that skips if check_fn returns (True, reason)."""
+    def decorator(target):
+        if isinstance(target, type):
+            raise TypeError(
+                f'@{decorator_name} cannot be applied to a class. '
+                'Use it on test methods instead to avoid TradeFed run failures.'
+            )
+        @functools.wraps(target)
+        def wrapper(self, *args, **kwargs):
+            for ad in getattr(self, 'ads', []):
+                skip_cond, reason = check_fn(ad)
+                asserts.skip_if(skip_cond, reason)
+            return target(self, *args, **kwargs)
+        return wrapper
+    return decorator
+
+
 def requires_aconfig_flag(flag_name: str):
     """Decorator to skip a test method if an aconfig flag is disabled.
 
@@ -57,23 +76,37 @@ def requires_aconfig_flag(flag_name: str):
     setup_class causes TradeFed's Mobly parser to treat it as a run failure
     (b/519864838). Use method-level decoration instead.
     """
-    def decorator(target):
-        if isinstance(target, type):
-            raise TypeError(
-                '@requires_aconfig_flag cannot be applied to a class. '
-                'Use it on test methods instead to avoid TradeFed run failures.'
-            )
-        @functools.wraps(target)
-        def wrapper(self, *args, **kwargs):
-            for ad in getattr(self, 'ads', []):
-                provider = flag_value_provider.FlagValueProvider(ad)
-                is_enabled = provider.get_boolean(flag_name)
-                asserts.skip_if(
-                    not is_enabled,
-                    f'Aconfig flag {flag_name} is disabled on {ad.serial}',
-                )
-            return target(self, *args, **kwargs)
+    return device_conditional_skip(
+        lambda ad: (
+            not flag_value_provider.FlagValueProvider(ad).get_boolean(flag_name),
+            f'Aconfig flag {flag_name} is disabled on {ad.serial}',
+        ),
+        'requires_aconfig_flag',
+    )
 
-        return wrapper
 
-    return decorator
+requires_p2p_r2 = device_conditional_skip(
+    lambda ad: (
+        not ad.wifi.wifiP2pIsWiFiDirectR2Supported(),
+        f'Wi-Fi Direct R2 is not supported on {ad.serial}',
+    ),
+    'requires_p2p_r2',
+)
+
+
+requires_p2p_pcc_mode = device_conditional_skip(
+    lambda ad: (
+        not ad.wifi.wifiP2pIsPccModeSupported(),
+        f'P2P PCC mode is not supported on {ad.serial}',
+    ),
+    'requires_p2p_pcc_mode',
+)
+
+
+requires_p2p_6g = device_conditional_skip(
+    lambda ad: (
+        not p2p_utils.is_6g_p2p_supported(ad),
+        f'6 GHz P2P is not supported/allowed in the current regulatory domain of {ad.serial}',
+    ),
+    'requires_p2p_6g',
+)

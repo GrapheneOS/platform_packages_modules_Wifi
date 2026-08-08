@@ -32,12 +32,16 @@ import android.net.wifi.p2p.WifiP2pGroup;
 import android.net.wifi.p2p.WifiP2pGroupList;
 import android.net.wifi.p2p.WifiP2pInfo;
 import android.net.wifi.p2p.WifiP2pManager;
+import android.net.wifi.p2p.WifiP2pUsdBasedLocalServiceAdvertisementConfig;
+import android.net.wifi.p2p.WifiP2pUsdBasedServiceDiscoveryConfig;
 import android.net.wifi.p2p.nsd.WifiP2pDnsSdServiceInfo;
 import android.net.wifi.p2p.nsd.WifiP2pDnsSdServiceRequest;
 import android.net.wifi.p2p.nsd.WifiP2pServiceInfo;
 import android.net.wifi.p2p.nsd.WifiP2pServiceRequest;
 import android.net.wifi.p2p.nsd.WifiP2pUpnpServiceInfo;
 import android.net.wifi.p2p.nsd.WifiP2pUpnpServiceRequest;
+import android.net.wifi.p2p.nsd.WifiP2pUsdBasedServiceConfig;
+import android.net.wifi.p2p.nsd.WifiP2pUsdBasedServiceResponse;
 import android.os.Build;
 import android.os.Bundle;
 import android.widget.Button;
@@ -63,6 +67,7 @@ import com.google.android.mobly.snippet.rpc.RpcOptional;
 import com.google.android.mobly.snippet.util.Log;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.net.Inet4Address;
@@ -74,6 +79,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -231,6 +238,27 @@ public class WifiP2pManagerSnippet implements Snippet {
     }
 
     /**
+     * Checks if Wi-Fi Direct R2 and PCC (P2P Concurrent Connection) mode are supported.
+     * @return true if both R2 and PCC mode are supported, false otherwise.
+     */
+    @Rpc(description = "Checks if Wi-Fi Direct R2 is supported.")
+    public boolean wifiP2pIsWiFiDirectR2Supported() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
+            return false;
+        }
+        return mP2pManager.isWiFiDirectR2Supported();
+    }
+
+    /**
+     * Checks if PCC (P2P Concurrent Connection) mode is supported.
+     * @return true if PCC mode is supported, false otherwise.
+     */
+    @Rpc(description = "Checks if PCC (P2P Concurrent Connection) mode is supported.")
+    public boolean wifiP2pIsPccModeSupported() {
+        return wifiP2pIsWiFiDirectR2Supported() && mP2pManager.isPccModeSupported();
+    }
+
+    /**
      * Request the p2p group information.
      *
      * @param callbackId The callback ID assigned by Mobly.
@@ -243,6 +271,43 @@ public class WifiP2pManagerSnippet implements Snippet {
             throws WifiP2pManagerException {
         WifiP2pManager.Channel channel = getChannel(channelId);
         mP2pManager.requestGroupInfo(channel, new GroupInfoListener(callbackId));
+    }
+
+    /**
+     * Gets the security type of the current P2P group.
+     * This should be called after a connection is established.
+     * @return The integer representing the security type
+     * (e.g., WifiP2pGroup.SECURITY_TYPE_WPA3_SAE).
+     * @throws Exception if no group is formed or another error occurs.
+     */
+    @Rpc(description = "Gets the security type of the current P2P group.")
+    public int wifiP2pGetSecurityType() throws Exception {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
+            throw new UnsupportedOperationException(
+                    "getSecurityType is not supported on this SDK level.");
+        }
+        // Use a CompletableFuture to wait for the asynchronous onGroupInfoAvailable
+        // callback.
+        final CompletableFuture<Integer> future = new CompletableFuture<>();
+
+        mP2pManager.requestGroupInfo(getChannel(0), new WifiP2pManager.GroupInfoListener() {
+            @Override
+            public void onGroupInfoAvailable(WifiP2pGroup group) {
+                if (group != null) {
+                    future.complete(group.getSecurityType());
+                } else {
+                    future.completeExceptionally(
+                            new Exception("Failed to get group info or group is not formed."));
+                }
+            }
+        });
+
+        try {
+            return future.get(10, TimeUnit.SECONDS);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            throw (cause instanceof Exception) ? (Exception) cause : new Exception(cause);
+        }
     }
 
     /**
@@ -339,6 +404,20 @@ public class WifiP2pManagerSnippet implements Snippet {
         Log.d("Creating wifi p2p group with config: " + String.valueOf(config));
         mP2pManager.createGroup(channel, config, actionListener);
         verifyActionListenerSucceed(callbackId);
+    }
+
+    /** Set the listening and operating channels for Wi-Fi P2P. */
+    @Rpc(description = "Set the listening and operating channels for Wi-Fi P2P.")
+    public Bundle wifiP2pSetChannels(
+            int listeningChannel,
+            int operatingChannel,
+            @RpcDefault(value = "0") Integer channelId
+    ) throws Throwable {
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        String callbackId = UUID.randomUUID().toString();
+        mP2pManager.setWifiP2pChannels(channel, listeningChannel, operatingChannel,
+                new ActionListener(callbackId));
+        return waitActionListenerResult(callbackId);
     }
 
     /**
@@ -839,6 +918,144 @@ public class WifiP2pManagerSnippet implements Snippet {
         mP2pManager.addServiceRequest(channel, request, new ActionListener(callbackId));
         verifyActionListenerSucceed(callbackId);
         return mServiceRequestCnt;
+    }
+
+    private WifiP2pUsdBasedServiceConfig buildUsdServiceConfig(JSONObject config)
+            throws JSONException {
+        String serviceName = config.getString("serviceName");
+        int protocolType = config.getInt("serviceProtocolType");
+        String serviceSpecificInfo = config.getString("serviceSpecificInfo");
+
+        return new WifiP2pUsdBasedServiceConfig.Builder(serviceName)
+                .setServiceProtocolType(protocolType)
+                .setServiceSpecificInfo(serviceSpecificInfo.getBytes())
+                .build();
+    }
+
+    /**
+     * Adds a USD-based service request.
+     */
+    @Rpc(description = "Adds a USD based service request.")
+    public int wifiP2pAddUsdServiceRequest(JSONObject config) throws Throwable {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
+            throw new UnsupportedOperationException("USD is not supported on this SDK level.");
+        }
+        WifiP2pUsdBasedServiceConfig usdConfig = buildUsdServiceConfig(config);
+        WifiP2pServiceRequest serviceRequest = new WifiP2pServiceRequest(usdConfig);
+
+        WifiP2pManager.Channel channel = getChannel(0); // Default channel 0
+        String callbackId = UUID.randomUUID().toString();
+        mP2pManager.addServiceRequest(channel, serviceRequest, new ActionListener(callbackId));
+        verifyActionListenerSucceed(callbackId);
+
+        mServiceRequestCnt += 1;
+        mServiceRequests.put(mServiceRequestCnt, serviceRequest);
+        return mServiceRequestCnt; // Return local ID for tracking
+    }
+
+    /**
+     * Starts USD based local service advertisement.
+     */
+    @Rpc(description = "Starts USD based local service advertisement.")
+    public void wifiP2pStartUsdBasedLocalServiceAdvertisement(
+            JSONObject usdServiceConfig,
+            JSONObject advertisementConfig,
+            @RpcDefault(value = "0") Integer channelId) throws Throwable {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
+            throw new UnsupportedOperationException("USD is not supported on this SDK level.");
+        }
+        WifiP2pManager.Channel channel = getChannel(channelId);
+
+        WifiP2pUsdBasedServiceConfig usdConfig = buildUsdServiceConfig(usdServiceConfig);
+        WifiP2pServiceInfo serviceInfo = new WifiP2pServiceInfo(usdConfig);
+
+        WifiP2pUsdBasedLocalServiceAdvertisementConfig.Builder advBuilder =
+                new WifiP2pUsdBasedLocalServiceAdvertisementConfig.Builder();
+        if (advertisementConfig.has("frequencyMhz")) {
+            advBuilder.setFrequencyMhz(advertisementConfig.getInt("frequencyMhz"));
+        }
+
+        String callbackId = UUID.randomUUID().toString();
+        mP2pManager.startUsdBasedLocalServiceAdvertisement(
+                channel, serviceInfo, advBuilder.build(), new ActionListener(callbackId));
+        verifyActionListenerSucceed(callbackId);
+    }
+
+    /**
+     * Initiates discovery for USD-based services.
+     */
+    @Rpc(description = "Initiates discovery for USD based services.")
+    public void wifiP2pDiscoverUsdBasedServices(
+            JSONObject config, @RpcDefault(value = "0") Integer channelId) throws Throwable {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
+            throw new UnsupportedOperationException("USD is not supported on this SDK level.");
+        }
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        WifiP2pUsdBasedServiceDiscoveryConfig.Builder builder =
+                new WifiP2pUsdBasedServiceDiscoveryConfig.Builder();
+
+        if (config.has("frequenciesMhz")) {
+            JSONArray freqsJson = config.getJSONArray("frequenciesMhz");
+            int[] freqs = new int[freqsJson.length()];
+            for (int i = 0; i < freqsJson.length(); i++) {
+                freqs[i] = freqsJson.getInt(i);
+            }
+            builder.setFrequenciesMhz(freqs);
+        }
+
+        String callbackId = UUID.randomUUID().toString();
+        mP2pManager.discoverUsdBasedServices(
+                channel, builder.build(), new ActionListener(callbackId));
+        verifyActionListenerSucceed(callbackId);
+    }
+
+    /**
+     * Sets listeners for USD service discovery responses.
+     */
+    @AsyncRpc(description = "Sets listeners for USD service discovery responses.")
+    public void wifiP2pSetUsdServiceResponseListener(
+            String callbackId, @RpcDefault(value = "0") Integer channelId) throws Throwable {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
+            throw new UnsupportedOperationException("USD is not supported on this SDK level.");
+        }
+        WifiP2pManager.Channel channel = getChannel(channelId);
+        mP2pManager.setServiceResponseListener(
+                channel,
+                new WifiP2pManager.ServiceResponseListener() {
+                    @Override
+                    public void onServiceAvailable(int protocolType, byte[] responseData,
+                                                   WifiP2pDevice srcDevice) {
+                        Log.d(TAG + ": Legacy onServiceAvailable received, protocolType: "
+                                + protocolType);
+                        // Ignore: Legacy callback not used for USD-based discovery.
+                        // Implemented solely to satisfy Java compilation of the
+                        // ServiceResponseListener interface.
+                    }
+
+                    @Override
+                    public void onUsdBasedServiceAvailable(
+                            @NonNull WifiP2pDevice srcDevice,
+                            @NonNull WifiP2pUsdBasedServiceResponse usdResponseData) {
+
+                        SnippetEvent event = new SnippetEvent(
+                                callbackId, "onUsdBasedServiceAvailable");
+                        String specificInfoString;
+                        try {
+                            specificInfoString = new String(
+                                    usdResponseData.getServiceSpecificInfo());
+                        } catch (Throwable t) {
+                            Log.e(TAG + ": Failed to convert service specific info to string.", t);
+                            specificInfoString = "Conversion Error";
+                        }
+
+                        event.getData().putString("src_device_address", srcDevice.deviceAddress);
+                        event.getData().putInt(
+                                "protocol_type", usdResponseData.getServiceProtocolType());
+                        event.getData().putString("specific_info", specificInfoString);
+
+                        EventCache.getInstance().postEvent(event);
+                    }
+                });
     }
 
     /**
