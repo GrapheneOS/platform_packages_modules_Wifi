@@ -186,7 +186,6 @@ cc_prebuilt_binary {
             }),
             enabled: select(release_flag("RELEASE_WIFI_MAINLINE_SUPPLICANT_VERSION"), {
                 "": false,
-                "202605-0": true,
                 default: false,
             }),
         },
