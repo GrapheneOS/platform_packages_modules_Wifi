@@ -33,6 +33,8 @@ import android.hardware.wifi.supplicant.RttResult;
 import android.hardware.wifi.supplicant.RttResult.RttStatus;
 import android.hardware.wifi.supplicant.RttSecureConfig;
 import android.hardware.wifi.supplicant.RttType;
+import android.hardware.wifi.supplicant.WifiChannelInfo;
+import android.hardware.wifi.supplicant.WifiChannelWidthInMhz;
 import android.net.MacAddress;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiAnnotations;
@@ -98,6 +100,7 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
 
     private android.hardware.wifi.supplicant.ISupplicantWifiRttController mWifiRttController;
     private SupplicantWifiRttController.ProximityRangingCapabilities mPrCapabilities;
+    private int mSupportedRangingTypes;
     private SupplicantWifiRttControllerEventCallback mHalCallback;
     private Set<SupplicantWifiRttController.SupplicantWifiRttControllerEventCallback>
             mRttEventCallbacks = new HashSet<>();
@@ -274,6 +277,20 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
         }
     }
 
+    @Override
+    public boolean isAwareRangingSupported() {
+        final String methodStr = "isAwareRangingSupported";
+        synchronized (mLock) {
+            if (!checkIfaceAndLogFailure(methodStr)) return false;
+            if (mPrCapabilities == null && !updateRttCapabilities()) {
+                Log.e(TAG, "Failed to update RTT capabilities");
+                return false;
+            }
+            return (mSupportedRangingTypes
+                    & RttCapabilities.SupportedRangingTypeMask.AWARE_RANGING) != 0;
+        }
+    }
+
     /**
      * See comments for {@link ISupplicantWifiRttController#rangeRequest(int, RangingRequest)}
      */
@@ -289,7 +306,8 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
             updateRttCapabilities();
             try {
                 RttConfig[] rttConfigs =
-                        convertRangingRequestToRttConfigs(request, mPrCapabilities);
+                        convertRangingRequestToRttConfigs(request, mPrCapabilities,
+                                mSupportedRangingTypes);
                 if (rttConfigs == null) {
                     Log.e(TAG, methodStr + " received invalid request parameters");
                     return false;
@@ -455,7 +473,8 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
                     .setNominalTimeMillis(rttResult.nominalTimeMs)
                     .setAvailabilityWindowDurationMillis(rttResult.availabilityWindowTimeMs)
                     .setNumNtbRepetitionsPerMeasurement(rttResult.numNtbRepetitionsPerMeasurement)
-                    .setLmrDelayed(rttResult.isDelayedLmrEnabled);
+                    .setLmrDelayed(rttResult.isDelayedLmrEnabled)
+                    .setRetryAfterDurationMillis(rttResult.retryAfterDuration * 128);
 
             if (rttResult.vendorData != null) {
                 resultBuilder.setVendorData(
@@ -504,7 +523,19 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
             int halStatus) throws IllegalArgumentException {
         return switch (halStatus) {
             case RttStatus.SUCCESS -> RangingResult.STATUS_SUCCESS;
-            case RttStatus.FAILURE -> RangingResult.STATUS_FAIL;
+            case RttStatus.FAIL_BUSY_TRY_LATER -> RangingResult.STATUS_BUSY_TRY_LATER;
+            case RttStatus.FAILURE,
+                 RttStatus.FAIL_NO_RSP,
+                 RttStatus.FAIL_REJECTED,
+                 RttStatus.FAIL_NOT_SCHEDULED_YET,
+                 RttStatus.FAIL_TM_TIMEOUT,
+                 RttStatus.ABORTED,
+                 RttStatus.FAIL_INVALID_TS,
+                 RttStatus.FAIL_SCHEDULE,
+                 RttStatus.INVALID_REQ,
+                 RttStatus.FAIL_FTM_PARAM_OVERRIDE,
+                 RttStatus.AWARE_RANGING_PROTOCOL_FAILURE,
+                 RttStatus.AWARE_RANGING_CONCURRENCY_NOT_SUPPORTED -> RangingResult.STATUS_FAIL;
             default -> throw new IllegalArgumentException(
                     "halToFrameworkRttStatus: bad " + halStatus);
         };
@@ -524,6 +555,7 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
                 Log.e(TAG, "Failed to get Supplicant RTT Capabilities");
                 return false;
             }
+            mSupportedRangingTypes = halCapabilities.supportedRangingTypes;
             if (halCapabilities.prDeviceInfo != null
                     && halCapabilities.prDeviceInfo.protocolInfo != null) {
                 mPrCapabilities = new SupplicantWifiRttController
@@ -551,7 +583,8 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
     }
 
     private static RttConfig[] convertRangingRequestToRttConfigs(RangingRequest request,
-            SupplicantWifiRttController.ProximityRangingCapabilities cap) {
+            SupplicantWifiRttController.ProximityRangingCapabilities cap,
+            int supportedRangingTypes) {
         List<RttConfig> rttConfigs = new ArrayList<>();
 
         // Skip any configurations which have an error (just print out a message).
@@ -564,6 +597,13 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
             if (request.getVendorData() != null
                     && !request.getVendorData().isEmpty()) {
                 vendorData = HalAidlUtil.frameworkToHalOuiKeyedDataList(request.getVendorData());
+            }
+            if (responder.responderType == ResponderConfig.RESPONDER_AWARE &&
+                (supportedRangingTypes
+                    & RttCapabilities.SupportedRangingTypeMask.AWARE_RANGING) == 0) {
+                Log.w(TAG, "Aware ranging not supported by hardware, skip peer: "
+                        + responder.macAddress);
+                continue;
             }
 
             try {
@@ -619,17 +659,26 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
                 config.numRetriesPerFtmr = 3;
                 config.burstDuration = (byte) WifiRttController.getOptimumBurstDuration(
                         request.mRttBurstSize);
-                boolean success = addSecureRangingConfig(config, responder.getSecureRangingConfig(),
-                            cap, request.getSecurityMode());
-                if (!success) {
-                    Log.e(TAG, "Failed to add secure config");
-                    continue;
-                }
-                success = addProximityRangingConfig(config,
-                        responder.getProximityDetectionConfig());
-                if (!success) {
-                    Log.e(TAG, "Failed to add Proximity Ranging config");
-                    continue;
+                // Add secure ranging config and proximity ranging config for STA ranging
+                if (responder.responderType == ResponderConfig.RESPONDER_STA) {
+                    boolean success = addSecureRangingConfig(config,
+                            responder.getSecureRangingConfig(), cap, request.getSecurityMode());
+                    if (!success) {
+                        Log.e(TAG, "Failed to add secure config");
+                        continue;
+                    }
+                    success = addProximityRangingConfig(config,
+                            responder.getProximityDetectionConfig());
+                    if (!success) {
+                        Log.e(TAG, "Failed to add Proximity Ranging config");
+                        continue;
+                    }
+                } else if (responder.responderType == ResponderConfig.RESPONDER_AWARE) {
+                    config.channel = new WifiChannelInfo();
+                    config.channel.centerFreqMhz = responder.frequency;
+                    config.channel.centerFreq0Mhz = responder.centerFreq0;
+                    config.channel.centerFreq1Mhz = responder.centerFreq1;
+                    config.channel.width = frameworkToHalChannelWidth(responder.channelWidth);
                 }
             } catch (IllegalArgumentException e) {
                 Log.e(TAG, "Invalid configuration: " + e.getMessage());
@@ -803,9 +852,10 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
         switch (responderType) {
             case ResponderConfig.RESPONDER_STA:
                 return RttConfig.RttPeerType.STA;
+            case ResponderConfig.RESPONDER_AWARE:
+                return RttConfig.RttPeerType.AWARE;
             case ResponderConfig.RESPONDER_P2P_GO:
             case ResponderConfig.RESPONDER_P2P_CLIENT:
-            case ResponderConfig.RESPONDER_AWARE:
             case ResponderConfig.RESPONDER_AP:
             default:
                 throw new IllegalArgumentException(
@@ -828,6 +878,21 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
             default -> throw new IllegalArgumentException(
                     "halRttChannelBandwidthFromSupplicantHalBandwidth: bad "
                             + responderChannelWidth);
+        };
+    }
+
+    /**
+     * Converts the framework's channel width to the supplicant HAL's WifiChannelWidthInMhz equivalent.
+     */
+    private static int frameworkToHalChannelWidth(int responderChannelWidth) {
+        return switch (responderChannelWidth) {
+            case ResponderConfig.CHANNEL_WIDTH_20MHZ -> WifiChannelWidthInMhz.WIDTH_20;
+            case ResponderConfig.CHANNEL_WIDTH_40MHZ -> WifiChannelWidthInMhz.WIDTH_40;
+            case ResponderConfig.CHANNEL_WIDTH_80MHZ -> WifiChannelWidthInMhz.WIDTH_80;
+            case ResponderConfig.CHANNEL_WIDTH_160MHZ -> WifiChannelWidthInMhz.WIDTH_160;
+            case ResponderConfig.CHANNEL_WIDTH_80MHZ_PLUS_MHZ -> WifiChannelWidthInMhz.WIDTH_80P80;
+            case ResponderConfig.CHANNEL_WIDTH_320MHZ -> WifiChannelWidthInMhz.WIDTH_320;
+            default -> WifiChannelWidthInMhz.WIDTH_20;
         };
     }
 

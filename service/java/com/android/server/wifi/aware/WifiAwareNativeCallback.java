@@ -167,7 +167,7 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
     }
 
     @Override
-    public void notifyRangingResults(ArrayList<RangingResult> rangingResults, byte sessionId) {
+    public void notifyRangingResults(List<RangingResult> rangingResults, byte sessionId) {
         mWifiAwareStateManager.onRangingResults(rangingResults, sessionId);
     }
 
