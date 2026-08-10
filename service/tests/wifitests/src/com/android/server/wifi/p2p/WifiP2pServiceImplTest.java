@@ -159,7 +159,6 @@ import com.android.internal.util.AsyncChannel;
 import com.android.internal.util.State;
 import com.android.internal.util.StateMachine;
 import com.android.modules.utils.build.SdkLevel;
-import com.android.server.wifi.BinderUtil;
 import com.android.server.wifi.Clock;
 import com.android.server.wifi.DeviceConfigFacade;
 import com.android.server.wifi.FakeWifiLog;
@@ -227,7 +226,6 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     private static final String ANONYMIZED_DEVICE_ADDRESS = "02:00:00:00:00:00";
     private static final String TEST_PACKAGE_NAME = "com.p2p.test";
     private static final String TEST_NETWORK_NAME = "DIRECT-xy-NEW";
-    private static final String TEST_PASSPHRASE = "test_passphrase";
     private static final String TEST_ANDROID_ID = "314Deadbeef";
     private static final String[] TEST_REQUIRED_PERMISSIONS_T =
             new String[] {
@@ -568,12 +566,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
      */
     private void sendCreateGroupMsgWithConfigValidAsGroup(Messenger replyMessenger)
             throws Exception {
-        sendCreateGroupMsgWithConfigValidAsGroup(replyMessenger, 1000);
-    }
-
-    private void sendCreateGroupMsgWithConfigValidAsGroup(Messenger replyMessenger, int sendingUid)
-            throws Exception {
-        sendCreateGroupMsg(replyMessenger, 0, mTestWifiP2pFastConnectionConfig, sendingUid);
+        sendCreateGroupMsg(replyMessenger, 0, mTestWifiP2pFastConnectionConfig);
     }
 
     /**
@@ -675,17 +668,11 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
      * @param replyMessenger for checking replied message.
      */
     private void sendRequestGroupInfoMsg(Messenger replyMessenger) throws Exception {
-        sendRequestGroupInfoMsg(replyMessenger, Process.myUid() + 10000);
-    }
-
-    private void sendRequestGroupInfoMsg(Messenger replyMessenger, int sendingUid)
-            throws Exception {
         Message msg = Message.obtain();
         Bundle extras = new Bundle();
         msg.what = WifiP2pManager.REQUEST_GROUP_INFO;
-        msg.sendingUid = sendingUid;
         if (SdkLevel.isAtLeastS()) {
-            msg.obj = new AttributionSource(sendingUid, TEST_PACKAGE_NAME, null);
+            msg.obj = new AttributionSource(1000, TEST_PACKAGE_NAME, null);
         }
         msg.getData().putBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE, extras);
         msg.replyTo = replyMessenger;
@@ -960,21 +947,13 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     private void sendCreateGroupMsg(Messenger replyMessenger,
             int netId,
             WifiP2pConfig config) throws Exception {
-        sendCreateGroupMsg(replyMessenger, netId, config, 1000);
-    }
-
-    private void sendCreateGroupMsg(Messenger replyMessenger,
-            int netId,
-            WifiP2pConfig config,
-            int sendingUid) throws Exception {
         Message msg = Message.obtain();
         Bundle extras = new Bundle();
         extras.putParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG, config);
         msg.what = WifiP2pManager.CREATE_GROUP;
         msg.arg1 = netId;
-        msg.sendingUid = sendingUid;
         if (SdkLevel.isAtLeastS()) {
-            msg.obj = new AttributionSource(sendingUid, TEST_PACKAGE_NAME, null);
+            msg.obj = new AttributionSource(1000, TEST_PACKAGE_NAME, null);
         }
         msg.getData().putBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE, extras);
         msg.replyTo = replyMessenger;
@@ -11073,7 +11052,6 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         verify(binder, never()).unlinkToDeath(any(), anyInt());
     }
 
-
     private boolean hasP2pStateMachineMessages(int what) throws Exception {
         java.lang.reflect.Field smField =
                 WifiP2pServiceImpl.class.getDeclaredField("mP2pStateMachine");
@@ -11171,386 +11149,5 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         // IllegalStateException
         verify(mWifiNetworkAgent).sendLinkProperties(any());
         verify(mWifiNetworkAgent, never()).markConnected();
-    }
-
-    /**
-     * Helper to verify requestGroupInfo behavior.
-     *
-     * @param expectPassphraseKept  If true, asserts passphrase is kept;
-     *                              otherwise asserts it is sanitized.
-     */
-    private void assertRequestGroupInfoPassphraseSanitization(
-            int creatorUid, int requestorUid, boolean expectPassphraseKept)
-            throws Exception {
-        assumeTrue(SdkLevel.isAtLeastT());
-        forceP2pEnabled(mClient1);
-        when(mWifiNative.p2pGroupAdd(any(), eq(false))).thenReturn(true);
-
-        // Run as the creator UID to ensure the group is registered with this creator.
-        BinderUtil.runWithUid(creatorUid, () -> {
-            sendCreateGroupMsgWithConfigValidAsGroup(mClientMessenger, creatorUid);
-        });
-
-        mTestWifiP2pNewPersistentGoGroup.setPassphrase(TEST_PASSPHRASE);
-        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
-        simulateTetherReady();
-
-        reset(mClientHandler);
-
-        // Run as the requestor UID to verify if this requestor is allowed to see the passphrase.
-        BinderUtil.runWithUid(requestorUid, () -> {
-            sendRequestGroupInfoMsg(mClientMessenger, requestorUid);
-        });
-        verify(mClientHandler).sendMessage(mMessageCaptor.capture());
-
-        assertEquals(WifiP2pManager.RESPONSE_GROUP_INFO, mMessageCaptor.getValue().what);
-        final WifiP2pGroup wifiP2pGroup = (WifiP2pGroup) mMessageCaptor.getValue().obj;
-        assertNotNull(wifiP2pGroup);
-        if (expectPassphraseKept) {
-            assertEquals(TEST_PASSPHRASE, wifiP2pGroup.getPassphrase());
-        } else {
-            assertNull(wifiP2pGroup.getPassphrase());
-        }
-    }
-
-    /**
-     * Verify requestGroupInfo sanitizes passphrase for unprivileged apps.
-     */
-    @Test
-    public void testRequestGroupInfoSanitizesPassphraseForUnprivilegedApp() throws Exception {
-        final int callerUid = Binder.getCallingUid();
-        final int creatorUid = callerUid + 10000;
-        resetPermissions();
-
-        assertRequestGroupInfoPassphraseSanitization(creatorUid, callerUid, false);
-    }
-
-    /**
-     * Verify requestGroupInfo keeps passphrase for apps with READ_WIFI_CREDENTIAL.
-     */
-    @Test
-    public void testRequestGroupInfoKeepsPassphraseForReadWifiCredentialApp() throws Exception {
-        final int privilegedUid = Binder.getCallingUid();
-        final int creatorUid = privilegedUid + 10000;
-        resetPermissions();
-        when(mWifiPermissionsUtil.checkReadWifiCredentialPermission(eq(privilegedUid)))
-                .thenReturn(true);
-
-        assertRequestGroupInfoPassphraseSanitization(creatorUid, privilegedUid, true);
-    }
-
-    /**
-     * Verify requestGroupInfo keeps passphrase for apps with NETWORK_SETTINGS.
-     */
-    @Test
-    public void testRequestGroupInfoKeepsPassphraseForNetworkSettingsApp() throws Exception {
-        final int privilegedUid = Binder.getCallingUid();
-        final int creatorUid = privilegedUid + 10000;
-        resetPermissions();
-        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(eq(privilegedUid)))
-                .thenReturn(true);
-
-        assertRequestGroupInfoPassphraseSanitization(creatorUid, privilegedUid, true);
-    }
-
-    /**
-     * Verify requestGroupInfo keeps passphrase for apps with NETWORK_STACK.
-     */
-    @Test
-    public void testRequestGroupInfoKeepsPassphraseForNetworkStackApp() throws Exception {
-        final int privilegedUid = Binder.getCallingUid();
-        final int creatorUid = privilegedUid + 10000;
-        resetPermissions();
-        when(mWifiPermissionsUtil.checkNetworkStackPermission(eq(privilegedUid)))
-                .thenReturn(true);
-
-        assertRequestGroupInfoPassphraseSanitization(creatorUid, privilegedUid, true);
-    }
-
-    /**
-     * Verify requestGroupInfo keeps passphrase for the service itself (myUid).
-     */
-    @Test
-    public void testRequestGroupInfoKeepsPassphraseForServiceUid() throws Exception {
-        final int callerUid = Binder.getCallingUid();
-        final int creatorUid = callerUid + 10000;
-        resetPermissions();
-        lenient().when(Process.myUid()).thenReturn(callerUid);
-
-        assertRequestGroupInfoPassphraseSanitization(creatorUid, callerUid, true);
-    }
-
-    /**
-     * Verify requestGroupInfo keeps passphrase for system caller (SYSTEM_UID).
-     */
-    @Test
-    public void testRequestGroupInfoKeepsPassphraseForSystemUid() throws Exception {
-        final int systemUid = Process.SYSTEM_UID;
-        final int creatorUid = systemUid + 10000;
-        resetPermissions();
-
-        assertRequestGroupInfoPassphraseSanitization(creatorUid, systemUid, true);
-    }
-
-
-    private void resetPermissions() {
-        when(mWifiPermissionsUtil.checkNetworkSettingsPermission(anyInt())).thenReturn(false);
-        when(mWifiPermissionsUtil.checkNetworkStackPermission(anyInt())).thenReturn(false);
-        when(mWifiPermissionsUtil.checkReadWifiCredentialPermission(anyInt())).thenReturn(false);
-        when(mWifiPermissionsUtil.checkLocalMacAddressPermission(anyInt())).thenReturn(false);
-    }
-
-    private void setupGroupAndTriggerBroadcast() throws Exception {
-        when(mWifiPermissionsUtil.isLocationModeEnabled()).thenReturn(true);
-        forceP2pEnabled(mClient1);
-
-        mTestWifiP2pNewPersistentGoGroup.setPassphrase(TEST_PASSPHRASE);
-        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
-        simulateTetherReady();
-    }
-
-    /**
-     * Asserts the passphrase behavior in WIFI_P2P_CONNECTION_CHANGED_ACTION broadcast.
-     *
-     * <p>It verifies that the passphrase in the WifiP2pGroup extra is:
-     * <ul>
-     *   <li>Kept (non-null and matches original) if the broadcast requires privileged permissions
-     *       (TETHER_PRIVILEGED or PERMISSION_MAINLINE_NETWORK_STACK).
-     *   <li>Sanitized (null) otherwise.
-     * </ul>
-     *
-     * @param intent The captured broadcast intent to verify.
-     * @param permissions The permissions associated with the broadcast.
-     */
-    private void assertConnectionChangedBroadcastPassphraseBehavior(Intent intent,
-            @Nullable String[] permissions) {
-        if (!intent.getAction().equals(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)) {
-            return;
-        }
-        final WifiP2pGroup p2pGroup = intent.getParcelableExtra(
-                WifiP2pManager.EXTRA_WIFI_P2P_GROUP);
-        if (p2pGroup == null) {
-            return;
-        }
-
-        if (hasPrivilegedPermission(permissions)) {
-            assertEquals(TEST_PASSPHRASE, p2pGroup.getPassphrase());
-        } else {
-            assertNull(p2pGroup.getPassphrase());
-        }
-    }
-
-    private boolean hasPrivilegedPermission(@Nullable String[] permissions) {
-        if (permissions == null) {
-            return false;
-        }
-        for (String p : permissions) {
-            if (android.Manifest.permission.TETHER_PRIVILEGED.equals(p)
-                    || NetworkStack.PERMISSION_MAINLINE_NETWORK_STACK.equals(p)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Verify P2P connection changed broadcast sanitizes passphrase for general receivers on Pre-U.
-     */
-    @Test
-    public void testP2pConnectionChangedBroadcastSanitizesPassphrasePreU() throws Exception {
-        assumeTrue(SdkLevel.isAtLeastT());
-        assumeFalse(SdkLevel.isAtLeastU());
-        setupGroupAndTriggerBroadcast();
-
-        final ArgumentCaptor<Intent> multiPermissionIntentCaptor =
-                ArgumentCaptor.forClass(Intent.class);
-        final ArgumentCaptor<String[]> permissionCaptor = ArgumentCaptor.forClass(String[].class);
-        final ArgumentCaptor<Intent> generalIntentCaptor = ArgumentCaptor.forClass(Intent.class);
-
-        // Pre-U (but T+ due to assumeTrue), it sends:
-        // 1. sendBroadcastWithMultiplePermissions
-        // 2. sendBroadcast (for NEARBY_WIFI_DEVICES)
-        verify(mContext, atLeastOnce())
-                .sendBroadcastWithMultiplePermissions(
-                        multiPermissionIntentCaptor.capture(),
-                        permissionCaptor.capture());
-        verify(mContext, atLeastOnce()).sendBroadcast(generalIntentCaptor.capture(), any(), any());
-
-        List<Intent> intents = multiPermissionIntentCaptor.getAllValues();
-        List<String[]> permissionsList = permissionCaptor.getAllValues();
-        assertFalse(intents.isEmpty());
-        for (int i = 0; i < intents.size(); i++) {
-            assertConnectionChangedBroadcastPassphraseBehavior(
-                    intents.get(i), permissionsList.get(i));
-        }
-        List<Intent> generalIntents = generalIntentCaptor.getAllValues();
-        assertFalse(generalIntents.isEmpty());
-        for (Intent intent : generalIntents) {
-            assertConnectionChangedBroadcastPassphraseBehavior(intent, null);
-        }
-    }
-
-    /**
-     * Verify P2P connection changed broadcast keeps passphrase for privileged receivers on U+.
-     */
-    @Test
-    public void testP2pConnectionChangedBroadcastSanitizesPassphraseUOrAbove() throws Exception {
-        assumeTrue(SdkLevel.isAtLeastU());
-        setupGroupAndTriggerBroadcast();
-
-        final ArgumentCaptor<Intent> privilegedIntentCaptor = ArgumentCaptor.forClass(Intent.class);
-        final ArgumentCaptor<String[]> permissionCaptor = ArgumentCaptor.forClass(String[].class);
-        final ArgumentCaptor<Intent> generalIntentCaptor = ArgumentCaptor.forClass(Intent.class);
-
-        // Post-U, there are two broadcasts:
-        // 1. Privileged (MAINLINE_NETWORK_STACK) via sendBroadcastWithMultiplePermissions
-        // 2. General (excl MAINLINE_NETWORK_STACK) via sendBroadcast(Intent, String, Bundle)
-
-        // Capture privileged broadcasts
-        verify(mContext, atLeastOnce())
-                .sendBroadcastWithMultiplePermissions(
-                        privilegedIntentCaptor.capture(),
-                        permissionCaptor.capture());
-
-        // Capture general broadcasts
-        verify(mContext, atLeastOnce()).sendBroadcast(generalIntentCaptor.capture(), any(), any());
-
-        List<Intent> privilegedIntents = privilegedIntentCaptor.getAllValues();
-        List<String[]> permissionsList = permissionCaptor.getAllValues();
-        assertFalse(privilegedIntents.isEmpty());
-        for (int i = 0; i < privilegedIntents.size(); i++) {
-            assertConnectionChangedBroadcastPassphraseBehavior(
-                    privilegedIntents.get(i), permissionsList.get(i));
-        }
-        List<Intent> generalIntents = generalIntentCaptor.getAllValues();
-        assertFalse(generalIntents.isEmpty());
-        for (Intent intent : generalIntents) {
-            assertConnectionChangedBroadcastPassphraseBehavior(intent, null);
-        }
-    }
-
-    private void assertListenerOnGroupCreatedPassphraseSanitization(
-            int creatorUid, int listenerUid, boolean expectPassphraseKept) throws Exception {
-        assumeTrue(SdkLevel.isAtLeastT());
-        final String packageName = TEST_PACKAGE_NAME;
-
-        mWifiP2pServiceImpl.unregisterWifiP2pListener(mP2pListener);
-        final IWifiP2pListener listener =
-                registerListenerWithUidAndPackage(listenerUid, packageName);
-
-        doNothing().when(mWifiPermissionsUtil)
-                .enforceNearbyDevicesPermission(any(), anyBoolean(), any());
-
-        forceP2pEnabled(mClient1);
-
-        when(mWifiNative.p2pGroupAdd(any(), eq(false))).thenReturn(true);
-
-        // Run as the creator UID to ensure the group is registered with this creator.
-        BinderUtil.runWithUid(creatorUid, () -> {
-            sendCreateGroupMsgWithConfigValidAsGroup(mClientMessenger, creatorUid);
-        });
-
-        mTestWifiP2pNewPersistentGoGroup.setPassphrase(TEST_PASSPHRASE);
-        sendGroupStartedMsg(mTestWifiP2pNewPersistentGoGroup);
-        simulateTetherReady();
-
-        final ArgumentCaptor<WifiP2pGroup> groupCaptor =
-                ArgumentCaptor.forClass(WifiP2pGroup.class);
-        verify(listener).onGroupCreated(any(), groupCaptor.capture());
-        final WifiP2pGroup receivedGroup = groupCaptor.getValue();
-        assertNotNull(receivedGroup);
-        if (expectPassphraseKept) {
-            assertEquals(TEST_PASSPHRASE, receivedGroup.getPassphrase());
-        } else {
-            assertNull(receivedGroup.getPassphrase());
-        }
-    }
-
-    /**
-     * Verify IWifiP2pListener.onGroupCreated sanitizes passphrase for unprivileged listener.
-     */
-    @Test
-    public void testWifiP2pListenerOnGroupCreatedSanitizesPassphraseForUnprivilegedListener()
-            throws Exception {
-        final int uid = Binder.getCallingUid();
-        resetPermissions();
-
-        assertListenerOnGroupCreatedPassphraseSanitization(uid + 10000, uid, false);
-    }
-
-    /**
-     * Verify IWifiP2pListener.onGroupCreated keeps passphrase for privileged listener.
-     */
-    @Test
-    public void testWifiP2pListenerOnGroupCreatedKeepsPassphraseForPrivilegedListener()
-            throws Exception {
-        final int uid = Binder.getCallingUid();
-        resetPermissions();
-        when(mWifiPermissionsUtil.checkReadWifiCredentialPermission(eq(uid))).thenReturn(true);
-
-        assertListenerOnGroupCreatedPassphraseSanitization(uid + 10000, uid, true);
-    }
-
-    /**
-     * Verify ACTION_WIFI_P2P_REQUEST_RESPONSE_CHANGED broadcast sanitizes passphrase.
-     */
-    @Test
-    public void testP2pRequestChangedBroadcastSanitizesPassphrase() throws Exception {
-        assumeTrue(SdkLevel.isAtLeastT());
-        when(mWifiNative.p2pGroupAdd(anyBoolean(), anyBoolean())).thenReturn(true);
-        forceP2pEnabled(mClient1);
-
-        mockPeersList();
-        final WifiP2pConfig config = new WifiP2pConfig();
-        config.deviceAddress = mTestWifiP2pDevice.deviceAddress;
-        config.wps = new WpsInfo();
-        config.wps.setup = WpsInfo.PBC;
-        config.passphrase = TEST_PASSPHRASE;
-
-        sendNegotiationRequestEvent(config);
-
-        sendSimpleMsg(null, WifiP2pServiceImpl.PEER_CONNECTION_USER_REJECT);
-        sendSimpleMsg(null, WifiP2pMonitor.P2P_GO_NEGOTIATION_FAILURE_EVENT);
-
-        final ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
-        verify(mContext, atLeastOnce()).sendBroadcastWithMultiplePermissions(
-                intentCaptor.capture(), any());
-
-        boolean checked = false;
-        for (final Intent intent : intentCaptor.getAllValues()) {
-            if (intent.getAction().equals(
-                    WifiP2pManager.ACTION_WIFI_P2P_REQUEST_RESPONSE_CHANGED)) {
-                final WifiP2pConfig capturedConfig = intent.getParcelableExtra(
-                        WifiP2pManager.EXTRA_REQUEST_CONFIG);
-                if (capturedConfig != null) {
-                    assertEquals("", capturedConfig.passphrase);
-                    checked = true;
-                }
-            }
-        }
-        assertTrue(checked);
-    }
-
-    /**
-     * Verify requestGroupInfo keeps passphrase for creator.
-     */
-    @Test
-    public void testGroupInfoRequestKeepsPassphraseForCreator() throws Exception {
-        final int creatorUid = Binder.getCallingUid();
-        resetPermissions();
-
-        assertRequestGroupInfoPassphraseSanitization(creatorUid, creatorUid, true);
-    }
-
-    /**
-     * Verify IWifiP2pListener.onGroupCreated keeps passphrase for creator listener.
-     */
-    @Test
-    public void testWifiP2pListenerOnGroupCreatedKeepsPassphraseForCreator()
-            throws Exception {
-        final int uid = Binder.getCallingUid();
-        resetPermissions();
-
-        assertListenerOnGroupCreatedPassphraseSanitization(uid, uid, true);
     }
 }

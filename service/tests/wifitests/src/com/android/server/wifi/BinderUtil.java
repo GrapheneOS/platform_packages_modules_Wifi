@@ -45,31 +45,4 @@ public class BinderUtil {
             sOriginalIdentity.remove();
         }
     }
-
-    /**
-     * Functional interface for a runnable that can throw an exception.
-     */
-    @FunctionalInterface
-    public interface ThrowingRunnable {
-        /**
-         * Run the action.
-         * @throws Exception if any error occurs
-         */
-        void run() throws Exception;
-    }
-
-    /**
-     * Run the action with the faked calling uid in Binder.
-     * @param uid the calling uid that Binder should return during the action
-     * @param action the action to run
-     * @throws Exception if the action throws an exception
-     */
-    public static void runWithUid(int uid, ThrowingRunnable action) throws Exception {
-        setUid(uid);
-        try {
-            action.run();
-        } finally {
-            restore();
-        }
-    }
 }

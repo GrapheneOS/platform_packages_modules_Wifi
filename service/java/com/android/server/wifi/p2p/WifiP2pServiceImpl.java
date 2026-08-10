@@ -1475,69 +1475,53 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
         mWifiP2pListeners.finishBroadcast();
     }
 
-    @FunctionalInterface
-    private interface ListenerConsumer {
-        void accept(IWifiP2pListener listener, WifiP2pInfo info, WifiP2pGroup group)
-                throws RemoteException;
-    }
-
-    private WifiP2pGroup sanitizeGroupPassphrase(WifiP2pGroup group) {
-        if (group == null) {
-            return null;
-        }
-        WifiP2pGroup sanitized = new WifiP2pGroup(group);
-        sanitized.setPassphrase(null);
-        return sanitized;
-    }
-
-    private WifiP2pGroup maybeSanitizeGroupPassphrase(WifiP2pGroup group, int uid) {
-        if (group == null) {
-            return null;
-        }
-        if (uid == Process.myUid() || uid == Process.SYSTEM_UID
-                || uid == mP2pStateMachine.mGroupCreatorUid
-                || checkNetworkSettingsOrNetworkStackOrReadWifiCredentialPermission(uid)) {
-            return new WifiP2pGroup(group);
-        }
-        return sanitizeGroupPassphrase(group);
-    }
-
-    private void broadcastGroupCallback(WifiP2pInfo p2pInfo, WifiP2pGroup p2pGroup,
-            String methodName, ListenerConsumer consumer) {
+    private void onGroupCreated(WifiP2pInfo p2pInfo, WifiP2pGroup p2pGroup) {
         int numCallbacks = mWifiP2pListeners.beginBroadcast();
         for (int i = 0; i < numCallbacks; i++) {
             try {
-                final AttributionSource source =
-                        (AttributionSource) mWifiP2pListeners.getBroadcastCookie(i);
-                final WifiP2pGroup groupToSend = (source == null)
-                        ? sanitizeGroupPassphrase(p2pGroup)
-                        : maybeSanitizeGroupPassphrase(p2pGroup, source.getUid());
-                consumer.accept(mWifiP2pListeners.getBroadcastItem(i), p2pInfo, groupToSend);
+                mWifiP2pListeners.getBroadcastItem(i).onGroupCreated(p2pInfo, p2pGroup);
             } catch (RemoteException e) {
-                Log.e(TAG, "Failure calling " + methodName + ": " + e);
+                Log.e(TAG, "Failure calling onGroupCreated" + e);
             }
         }
         mWifiP2pListeners.finishBroadcast();
     }
 
-    private void onGroupCreated(WifiP2pInfo p2pInfo, WifiP2pGroup p2pGroup) {
-        broadcastGroupCallback(p2pInfo, p2pGroup, "onGroupCreated",
-                (listener, info, group) -> listener.onGroupCreated(info, group));
-    }
-
     private void onPeerClientJoined(WifiP2pInfo p2pInfo, WifiP2pGroup p2pGroup) {
-        broadcastGroupCallback(p2pInfo, p2pGroup, "onPeerClientJoined",
-                (listener, info, group) -> listener.onPeerClientJoined(info, group));
+        int numCallbacks = mWifiP2pListeners.beginBroadcast();
+        for (int i = 0; i < numCallbacks; i++) {
+            try {
+                mWifiP2pListeners.getBroadcastItem(i).onPeerClientJoined(p2pInfo, p2pGroup);
+            } catch (RemoteException e) {
+                Log.e(TAG, "Failure calling onPeerClientJoined" + e);
+            }
+        }
+        mWifiP2pListeners.finishBroadcast();
     }
 
     private void onPeerClientDisconnected(WifiP2pInfo p2pInfo, WifiP2pGroup p2pGroup) {
-        broadcastGroupCallback(p2pInfo, p2pGroup, "onPeerClientDisconnected",
-                (listener, info, group) -> listener.onPeerClientDisconnected(info, group));
+        int numCallbacks = mWifiP2pListeners.beginBroadcast();
+        for (int i = 0; i < numCallbacks; i++) {
+            try {
+                mWifiP2pListeners.getBroadcastItem(i).onPeerClientDisconnected(p2pInfo,
+                        p2pGroup);
+            } catch (RemoteException e) {
+                Log.e(TAG, "Failure calling onPeerClientDisconnected" + e);
+            }
+        }
+        mWifiP2pListeners.finishBroadcast();
     }
 
     private void onFrequencyChanged(WifiP2pInfo p2pInfo, WifiP2pGroup p2pGroup) {
-        broadcastGroupCallback(p2pInfo, p2pGroup, "onFrequencyChanged",
-                (listener, info, group) -> listener.onFrequencyChanged(info, group));
+        int numCallbacks = mWifiP2pListeners.beginBroadcast();
+        for (int i = 0; i < numCallbacks; i++) {
+            try {
+                mWifiP2pListeners.getBroadcastItem(i).onFrequencyChanged(p2pInfo, p2pGroup);
+            } catch (RemoteException e) {
+                Log.e(TAG, "Failure calling onFrequencyChanged" + e);
+            }
+        }
+        mWifiP2pListeners.finishBroadcast();
     }
 
     private void onGroupRemoved() {
@@ -1700,7 +1684,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 });
         private final WifiP2pInfo mWifiP2pInfo = new WifiP2pInfo();
         private WifiP2pGroup mGroup;
-        private int mGroupCreatorUid = Process.INVALID_UID;
         // Is wifi on or off.
         private boolean mIsWifiEnabled = false;
 
@@ -2554,8 +2537,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                             break;
                         }
                         replyToMessage(message, WifiP2pManager.RESPONSE_GROUP_INFO,
-                                maybeEraseOwnDeviceAddress(maybeSanitizeGroupPassphrase(mGroup,
-                                        message.sendingUid), message.sendingUid));
+                                maybeEraseOwnDeviceAddress(mGroup, message.sendingUid));
                         break;
                     }
                     case WifiP2pManager.REQUEST_PERSISTENT_GROUP_INFO: {
@@ -3230,7 +3212,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             @Override
             public void enterImpl() {
                 mWifiInjector.getWifiP2pConnection().setP2pInDisabledState(true);
-                mGroupCreatorUid = Process.INVALID_UID;
                 mDetailedState = NetworkInfo.DetailedState.IDLE;
                 mWifiP2pMetrics.onP2pDisabled();
             }
@@ -3975,7 +3956,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         getCurrentState() != null ? getCurrentState().getName() : "");
                 mPeerAuthorizingTimestamp.clear();
                 mSavedPeerConfig.invalidate();
-                mGroupCreatorUid = Process.INVALID_UID;
                 mDetailedState = NetworkInfo.DetailedState.IDLE;
                 scheduleIdleShutdown();
             }
@@ -4306,7 +4286,6 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         }
 
                         if (ret) {
-                            mGroupCreatorUid = uid;
                             replyToMessage(message, WifiP2pManager.CREATE_GROUP_SUCCEEDED);
                             smTransition(this, mGroupNegotiationState);
                         } else {
@@ -6567,12 +6546,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             sendBroadcastWithExcludedPermissions(intent, null);
         }
 
-        private Intent getP2pConnectionChangedIntent(WifiP2pGroup group) {
+        private Intent getP2pConnectionChangedIntent() {
             Intent intent = new Intent(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION);
             intent.addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT);
             intent.putExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO, new WifiP2pInfo(mWifiP2pInfo));
             intent.putExtra(WifiP2pManager.EXTRA_NETWORK_INFO, makeNetworkInfo());
-            intent.putExtra(WifiP2pManager.EXTRA_WIFI_P2P_GROUP, eraseOwnDeviceAddress(group));
+            intent.putExtra(WifiP2pManager.EXTRA_WIFI_P2P_GROUP, eraseOwnDeviceAddress(mGroup));
             if (mExternalGatewayAddress != null && isP2pGcNetworkAgentEnabled()) {
                 intent.putExtra(WifiP2pManager.EXTRA_GATEWAY_IPV4_ADDRESS, mExternalGatewayAddress);
             }
@@ -6581,12 +6560,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         private void sendP2pConnectionChangedBroadcast() {
             if (mVerboseLoggingEnabled) logd("sending p2p connection changed broadcast");
-            Intent intent = getP2pConnectionChangedIntent(sanitizeGroupPassphrase(mGroup));
+            Intent intent = getP2pConnectionChangedIntent();
             if (SdkLevel.isAtLeastU()) {
                 // First send direct foreground broadcast to Tethering package and system service
                 // with same android.permission.MAINLINE_NETWORK_STACK
-                sendBroadcastWithMainlineNetworkStackPermissionPostU(
-                        getP2pConnectionChangedIntent(mGroup));
+                sendBroadcastWithMainlineNetworkStackPermissionPostU();
                 // Then send the same broadcast to remaining apps without
                 // android.permission.MAINLINE_NETWORK_STACK
                 sendBroadcastWithExcludedPermissions(intent,
@@ -6690,7 +6668,7 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             if (TextUtils.isEmpty(tetheringServicePackage)) return false;
             Log.i(TAG, "sending p2p tether request broadcast to " + tetheringServicePackage
                     + " with permission " + Arrays.toString(permissions));
-            Intent intent = getP2pConnectionChangedIntent(mGroup);
+            Intent intent = getP2pConnectionChangedIntent();
             if (setAdditionalFlags) {
                 intent.addFlags(flags);
             }
@@ -6700,8 +6678,9 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             return true;
         }
 
-        private void sendBroadcastWithMainlineNetworkStackPermissionPostU(Intent intent) {
+        private void sendBroadcastWithMainlineNetworkStackPermissionPostU() {
             String[] receiverPermissions = RECEIVER_PERMISSIONS_MAINLINE_NETWORK_STACK;
+            Intent intent = getP2pConnectionChangedIntent();
             // Adding the flag to allow recipient to run at foreground priority with a shorter
             // timeout interval.
             intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
@@ -6725,12 +6704,10 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             intent.addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT
                     | Intent.FLAG_RECEIVER_REPLACE_PENDING);
             intent.putExtra(WifiP2pManager.EXTRA_REQUEST_RESPONSE, accepted);
-            final WifiP2pConfig configToSanitize =
-                    accepted ? mSavedPeerConfig : mSavedRejectedPeerConfig;
-            if (configToSanitize != null) {
-                final WifiP2pConfig sanitizedConfig = new WifiP2pConfig(configToSanitize);
-                sanitizedConfig.passphrase = "";
-                intent.putExtra(WifiP2pManager.EXTRA_REQUEST_CONFIG, sanitizedConfig);
+            if (accepted) {
+                intent.putExtra(WifiP2pManager.EXTRA_REQUEST_CONFIG, mSavedPeerConfig);
+            } else {
+                intent.putExtra(WifiP2pManager.EXTRA_REQUEST_CONFIG, mSavedRejectedPeerConfig);
             }
 
             Context context = mContext.createContextAsUser(UserHandle.ALL, 0);
