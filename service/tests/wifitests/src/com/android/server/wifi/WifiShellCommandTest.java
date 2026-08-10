@@ -1990,4 +1990,57 @@ public class WifiShellCommandTest extends WifiBaseTest {
         verify(mWifiService).save(argThat(wifiConfiguration ->
                 (wifiConfiguration.isManaged())), any(), any());
     }
+
+    @Test
+    public void testSetBeaconMissTimeoutSeconds_success() {
+        BinderUtil.setUid(Process.ROOT_UID);
+        final String ifaceName = "wlan0";
+        final int timeoutSeconds = 6;
+        when(mWifiNative.setBeaconMissTimeoutSeconds(eq(ifaceName), eq(timeoutSeconds)))
+                .thenReturn(true);
+
+        assertEquals(0, mWifiShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"set-bcn-miss-timeout", ifaceName, String.valueOf(timeoutSeconds)}));
+        verify(mWifiNative).setBeaconMissTimeoutSeconds(eq(ifaceName), eq(timeoutSeconds));
+    }
+
+    @Test
+    public void testSetBeaconMissTimeoutSeconds_failure() {
+        BinderUtil.setUid(Process.ROOT_UID);
+        final String ifaceName = "wlan0";
+        final int timeoutSeconds = 6;
+        when(mWifiNative.setBeaconMissTimeoutSeconds(eq(ifaceName), eq(timeoutSeconds)))
+                .thenReturn(false);
+
+        assertEquals(-1, mWifiShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"set-bcn-miss-timeout", ifaceName, String.valueOf(timeoutSeconds)}));
+        verify(mWifiNative).setBeaconMissTimeoutSeconds(eq(ifaceName), eq(timeoutSeconds));
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSeconds_success() {
+        BinderUtil.setUid(Process.ROOT_UID);
+        final String ifaceName = "wlan0";
+        final int timeoutSeconds = 6;
+        when(mWifiNative.getBeaconMissTimeoutSeconds(eq(ifaceName))).thenReturn(timeoutSeconds);
+
+        assertEquals(0, mWifiShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"get-bcn-miss-timeout", ifaceName}));
+        verify(mWifiNative).getBeaconMissTimeoutSeconds(eq(ifaceName));
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSeconds_failure() {
+        BinderUtil.setUid(Process.ROOT_UID);
+        final String ifaceName = "wlan0";
+        when(mWifiNative.getBeaconMissTimeoutSeconds(eq(ifaceName))).thenReturn(-1);
+
+        assertEquals(-1, mWifiShellCommand.exec(
+                new Binder(), new FileDescriptor(), new FileDescriptor(), new FileDescriptor(),
+                new String[]{"get-bcn-miss-timeout", ifaceName}));
+        verify(mWifiNative).getBeaconMissTimeoutSeconds(eq(ifaceName));
+    }
 }

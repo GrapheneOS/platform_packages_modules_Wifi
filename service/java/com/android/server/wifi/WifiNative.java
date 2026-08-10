@@ -6023,4 +6023,25 @@ public class WifiNative {
     public boolean setVoipMode(@WifiChip.WifiVoipMode int mode) {
         return mWifiVendorHal.setVoipMode(mode);
     }
+
+    /**
+     * Set beacon miss timeout (in seconds) for the given interface.
+     *
+     * @param ifaceName Name of the interface
+     * @param seconds Beacon miss timeout in seconds
+     * @return true on success, false on failure
+     */
+    public boolean setBeaconMissTimeoutSeconds(String ifaceName, int seconds) {
+        return mNl80211Native.setBeaconMissTimeoutSeconds(ifaceName, seconds);
+    }
+
+    /**
+     * Get beacon miss timeout (in seconds) for the given interface.
+     *
+     * @param ifaceName Name of the interface
+     * @return Beacon miss timeout in seconds, or -1 on failure
+     */
+    public int getBeaconMissTimeoutSeconds(String ifaceName) {
+        return mNl80211Native.getBeaconMissTimeoutSeconds(ifaceName);
+    }
 }

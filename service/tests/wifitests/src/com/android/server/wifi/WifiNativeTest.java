@@ -2288,4 +2288,18 @@ public class WifiNativeTest extends WifiBaseTest {
         verify(mHostapdHal).dump(any());
         verify(mStaIfaceHal).dump(any());
     }
+
+    @Test
+    public void testSetBeaconMissTimeoutSeconds() {
+        when(mNl80211Native.setBeaconMissTimeoutSeconds(WIFI_IFACE_NAME, 6)).thenReturn(true);
+        assertTrue(mWifiNative.setBeaconMissTimeoutSeconds(WIFI_IFACE_NAME, 6));
+        verify(mNl80211Native).setBeaconMissTimeoutSeconds(WIFI_IFACE_NAME, 6);
+    }
+
+    @Test
+    public void testGetBeaconMissTimeoutSeconds() {
+        when(mNl80211Native.getBeaconMissTimeoutSeconds(WIFI_IFACE_NAME)).thenReturn(6);
+        assertEquals(6, mWifiNative.getBeaconMissTimeoutSeconds(WIFI_IFACE_NAME));
+        verify(mNl80211Native).getBeaconMissTimeoutSeconds(WIFI_IFACE_NAME);
+    }
 }
