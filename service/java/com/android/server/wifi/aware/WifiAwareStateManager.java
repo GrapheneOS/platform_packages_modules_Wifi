@@ -4425,7 +4425,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             enableInstantMode = true;
             instantModeChannel = getAwareInstantCommunicationChannel(instantMode);
         }
-        boolean hasActiveNdp = mDataPathMgr.getNumOfNdps() > 0;
+        boolean hasActiveNdp = hasActiveDataPath();
 
         return mWifiAwareNativeApi.enableAndConfigure(transactionId, mergeConfigRequests(null),
                 false, hasActiveNdp || mPowerManager.isInteractive(),
@@ -6673,9 +6673,17 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         }
     }
 
+    private boolean hasActiveDataPath() {
+        return (mDataPathMgr != null && mDataPathMgr.getNumOfNdps() > 0)
+                || mActiveNdps.size() > 0;
+    }
+
     private int getInstantModeFromAllClients() {
         if (mOverrideInstantMode != INSTANT_MODE_DISABLED) {
             return mOverrideInstantMode;
+        }
+        if (hasActiveDataPath()) {
+            return INSTANT_MODE_DISABLED;
         }
         int instantMode = INSTANT_MODE_DISABLED;
         for (int i = 0; i < mClients.size(); ++i) {
