@@ -675,6 +675,24 @@ public class WifiNetworkSuggestionsManagerTest extends WifiBaseTest {
     }
 
     @Test
+    public void testAddEnterpriseNetworkSuggestionThrowsDuringValidation() {
+        WifiConfiguration config = WifiConfigurationTestUtil.createEapNetwork();
+        WifiEnterpriseConfig enterpriseConfig = mock(WifiEnterpriseConfig.class);
+        when(enterpriseConfig.isEapMethodServerCertUsed()).thenReturn(true);
+        when(enterpriseConfig.isMandatoryParameterSetForServerCertValidation())
+                .thenThrow(new RuntimeException("Simulated exception in enterprise config"));
+        config.enterpriseConfig = enterpriseConfig;
+
+        WifiNetworkSuggestion networkSuggestion = createWifiNetworkSuggestion(
+                config, null, false, false, true, true,
+                DEFAULT_PRIORITY_GROUP);
+        List<WifiNetworkSuggestion> networkSuggestionList = Arrays.asList(networkSuggestion);
+        assertEquals(WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_INVALID,
+                mWifiNetworkSuggestionsManager.add(networkSuggestionList, TEST_UID_1,
+                        TEST_PACKAGE_1, TEST_FEATURE));
+    }
+
+    @Test
     public void testAddOemPrivateNetworkSuggestionOnPreSDevices() {
         assumeFalse(SdkLevel.isAtLeastS());
 

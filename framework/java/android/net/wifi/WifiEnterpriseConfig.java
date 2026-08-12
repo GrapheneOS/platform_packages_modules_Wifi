@@ -977,14 +977,20 @@ public class WifiEnterpriseConfig implements Parcelable {
      */
     @Hide
     public static String decodeCaCertificateAlias(String alias) {
+        if (alias == null) {
+            return null;
+        }
+        if (alias.length() % 2 != 0) {
+            return alias;
+        }
         try {
             byte[] data = new byte[alias.length() >> 1];
             for (int n = 0, position = 0; n < alias.length(); n += 2, position++) {
                 data[position] = (byte) Integer.parseInt(alias.substring(n,  n + 2), 16);
             }
             return new String(data, StandardCharsets.UTF_8);
-        } catch (NumberFormatException e) {
-            Log.e(TAG, "Failed to decode CA certificate alias", e);
+        } catch (NumberFormatException | IndexOutOfBoundsException e) {
+            Log.e(TAG, "Failed to decode CA certificate alias: " + alias, e);
             return alias;
         }
     }

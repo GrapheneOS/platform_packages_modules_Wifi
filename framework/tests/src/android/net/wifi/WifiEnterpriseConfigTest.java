@@ -247,6 +247,20 @@ public class WifiEnterpriseConfigTest {
         assertEquals(aliases[1], alias1);
     }
 
+    @Test
+    public void testDecodeCaCertificateAliasMalformed() {
+        // Odd length
+        assertEquals("abc", WifiEnterpriseConfig.decodeCaCertificateAlias("abc"));
+        // Invalid hex
+        assertEquals("ZZ", WifiEnterpriseConfig.decodeCaCertificateAlias("ZZ"));
+        // Null
+        assertNull(WifiEnterpriseConfig.decodeCaCertificateAlias(null));
+        // Empty
+        assertEquals("", WifiEnterpriseConfig.decodeCaCertificateAlias(""));
+        // Valid
+        assertEquals("a", WifiEnterpriseConfig.decodeCaCertificateAlias("61"));
+    }
+
     private String getCaCertField() {
         return mEnterpriseConfig.getFieldValue(WifiEnterpriseConfig.CA_CERT_KEY);
     }
