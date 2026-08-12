@@ -275,12 +275,232 @@
     <issue
         id="NewApi"
         message="Class requires API level CUR_DEVELOPMENT/10000 (current min is 31): `android.app.admin.ResolvedDeviceWidePolicyCallback`"
-        errorLine1="                    new ResolvedDeviceWidePolicyCallback&lt;Integer>() {"
+        errorLine1="                    new ResolvedDeviceWidePolicyCallback&lt;Integer&gt;() {"
         errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiDevicePolicyChangeManager.java"
             line="91"
             column="25"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_ONLY` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `getManagedCandidatesOrAllCandidates` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="            case Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY:"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiCandidates.java"
+            line="859"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `getManagedCandidatesOrAllCandidates` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="            case Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE:"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiCandidates.java"
+            line="861"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_NO_RESTRICTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `?` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="    private Integer mWifiSelectionPolicy = Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;"
+        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiDevicePolicyChangeManager.java"
+            line="47"
+            column="49"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `addResolvedDeviceWidePolicyCallback()` is a flagged API and should be inside an `if (Flags.policyStreamliningSubscriptions())` check (or annotate the surrounding method `handleBootCompleted` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_SUBSCRIPTIONS) to transfer requirement to caller`)"
+        errorLine1="            dpm.addResolvedDeviceWidePolicyCallback("
+        errorLine2="            ^">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiDevicePolicyChangeManager.java"
+            line="89"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="This is a flagged API and should be inside an `if (Flags.policyStreamliningSubscriptions())` check (or annotate the surrounding method `handleBootCompleted` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_SUBSCRIPTIONS) to transfer requirement to caller`)"
+        errorLine1="                    new ResolvedDeviceWidePolicyCallback&lt;Integer&gt;() {"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiDevicePolicyChangeManager.java"
+            line="92"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_NO_RESTRICTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `handleWifiSelectionPolicyChange` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="                newValue != null ? newValue : Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiDevicePolicyChangeManager.java"
+            line="141"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `FEATURE_XR_PERIPHERAL` is a flagged API and should be inside an `if (microxr.xrGlassesFeature())` check (or annotate the surrounding method `WifiGlobals` with `@RequiresFlag(microxr.xr_glasses_feature) to transfer requirement to caller`)"
+        errorLine1="                PackageManager.FEATURE_XR_PERIPHERAL);"
+        errorLine2="                               ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiGlobals.java"
+            line="104"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_ONLY` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isNetworkSelectionNeededForPolicy` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="            case Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY:"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiNetworkSelector.java"
+            line="473"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isNetworkSelectionNeededForPolicy` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="            case Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE:"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiNetworkSelector.java"
+            line="478"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_NO_RESTRICTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isNetworkSelectionNeededForPolicy` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="            case Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION:"
+        errorLine2="                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiNetworkSelector.java"
+            line="491"
+            column="23"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_NO_RESTRICTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `getCandidatesFromScan` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="        if (wifiNetworkSelectionPolicy &gt; Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION) {"
+        errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiNetworkSelector.java"
+            line="1337"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_NO_RESTRICTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `getWifiNetworkSelectionPolicy` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="            return Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java"
+            line="1473"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `getWifiNetworkSelectionPolicy` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="            Integer policy = dpm.getResolvedDeviceWidePolicy(Wifi.WIFI_NETWORK_SELECTION);"
+        errorLine2="                                                                  ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java"
+            line="1477"
+            column="67"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_NO_RESTRICTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `getWifiNetworkSelectionPolicy` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="        return Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java"
+            line="1482"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isPolicyRestrictedNetwork` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="            if (Wifi.WIFI_NETWORK_SELECTION.equals(policy)) {"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java"
+            line="1503"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isPolicyRestrictedNetwork` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="                if (wifiNetworkSelectionPolicy == Wifi.WIFI_NETWORK_SELECTION_MANAGED_WHEN_AVAILABLE"
+        errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java"
+            line="1510"
+            column="56"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_ONLY` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isPolicyRestrictedNetwork` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="                        || wifiNetworkSelectionPolicy == Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY) {"
+        errorLine2="                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java"
+            line="1511"
+            column="63"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `isWifiNetworkSelectionPolicyRestricted` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="        return isPolicyRestrictedNetwork(config, Set.of(Wifi.WIFI_NETWORK_SELECTION));"
+        errorLine2="                                                             ~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/util/WifiPermissionsUtil.java"
+            line="1532"
+            column="62"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `bindScorerServiceAsSystemUser` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="                    Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE,"
+        errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiServiceImpl.java"
+            line="527"
+            column="56"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `WIFI_NETWORK_SELECTION_MANAGED_ONLY` is a flagged API and should be inside an `if (Flags.policyStreamliningWifiNetworkSelection())` check (or annotate the surrounding method `onWifiSelectionPolicyChange` with `@RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_NETWORK_SELECTION) to transfer requirement to caller`)"
+        errorLine1="        if (newPolicy == Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY) {"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Wifi/service/java/com/android/server/wifi/WifiServiceImpl.java"
+            line="10502"
+            column="31"/>
     </issue>
 
 </issues>
