@@ -9897,6 +9897,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
     }
 
     @Test
+    @SuppressWarnings("CompileTimeConstant")
     public void supportedFeaturesVerboseLoggingThrottled() {
         mWifiServiceImpl.enableVerboseLogging(
                 WifiManager.VERBOSE_LOGGING_LEVEL_ENABLED); // this logs
