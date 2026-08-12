@@ -20,7 +20,9 @@ import static com.android.server.wifi.WifiNetworkSelector.toNetworkString;
 
 import android.annotation.NonNull;
 import android.net.wifi.WifiConfiguration;
+import android.os.ParcelUuid;
 import android.os.Process;
+import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.util.LocalLog;
 import android.util.Log;
@@ -45,11 +47,8 @@ import javax.annotation.Nullable;
 import javax.annotation.concurrent.NotThreadSafe;
 
 /**
- * Nominator nominate the highest available suggestion candidates.
- * Note:
- * <li> This class is not thread safe and meant to be used only from {@link WifiNetworkSelector}.
- * </li>
- *
+ * Nominator nominate the highest available suggestion candidates. Note:
+ * <li>This class is not thread safe and meant to be used only from {@link WifiNetworkSelector}.
  */
 @NotThreadSafe
 public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNominator {
@@ -63,10 +62,13 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
     private final WifiMetrics mWifiMetrics;
     private final WifiDeviceStateChangeManager mWifiDeviceStateChangeManager;
 
-    NetworkSuggestionNominator(WifiNetworkSuggestionsManager networkSuggestionsManager,
+    NetworkSuggestionNominator(
+            WifiNetworkSuggestionsManager networkSuggestionsManager,
             WifiConfigManager wifiConfigManager,
-            LocalLog localLog, WifiCarrierInfoManager wifiCarrierInfoManager,
-            WifiPseudonymManager wifiPseudonymManager, WifiMetrics wifiMetrics,
+            LocalLog localLog,
+            WifiCarrierInfoManager wifiCarrierInfoManager,
+            WifiPseudonymManager wifiPseudonymManager,
+            WifiMetrics wifiMetrics,
             WifiDeviceStateChangeManager wifiDeviceStateChangeManager) {
         mWifiNetworkSuggestionsManager = networkSuggestionsManager;
         mWifiConfigManager = wifiConfigManager;
@@ -85,9 +87,11 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
     }
 
     @Override
-    public void nominateNetworks(@NonNull List<ScanDetail> scanDetails,
+    public void nominateNetworks(
+            @NonNull List<ScanDetail> scanDetails,
             @NonNull List<Pair<ScanDetail, WifiConfiguration>> passpointCandidates,
-            boolean untrustedNetworkAllowed, boolean oemPaidNetworkAllowed,
+            boolean untrustedNetworkAllowed,
+            boolean oemPaidNetworkAllowed,
             boolean oemPrivateNetworkAllowed,
             @NonNull Set<Integer> restrictedNetworkAllowedUids,
             @NonNull OnConnectableListener onConnectableListener) {
@@ -97,14 +101,21 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
         MatchMetaInfo matchMetaInfo = new MatchMetaInfo();
         if (passpointCandidates != null) {
             findMatchedPasspointSuggestionNetworks(
-                    passpointCandidates, matchMetaInfo, untrustedNetworkAllowed,
+                    passpointCandidates,
+                    matchMetaInfo,
+                    untrustedNetworkAllowed,
                     oemPaidNetworkAllowed,
-                    oemPrivateNetworkAllowed, restrictedNetworkAllowedUids);
+                    oemPrivateNetworkAllowed,
+                    restrictedNetworkAllowedUids);
         }
 
-        findMatchedSuggestionNetworks(scanDetails, matchMetaInfo, untrustedNetworkAllowed,
+        findMatchedSuggestionNetworks(
+                scanDetails,
+                matchMetaInfo,
+                untrustedNetworkAllowed,
                 oemPaidNetworkAllowed,
-                oemPrivateNetworkAllowed, restrictedNetworkAllowedUids);
+                oemPrivateNetworkAllowed,
+                restrictedNetworkAllowedUids);
 
         if (matchMetaInfo.isEmpty()) {
             mLocalLog.log("did not see any matching auto-join enabled network suggestions.");
@@ -134,39 +145,41 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
             mLocalLog.log(config.getProfileKey() + "is already in the WifiConfigManager");
             if (!wCmConfiguredNetwork.getNetworkSelectionStatus().isNetworkEnabled()
                     && !mWifiConfigManager.tryEnableNetwork(wCmConfiguredNetwork.networkId)) {
-                mLocalLog.log("Ignoring blocked network: "
-                        + toNetworkString(wCmConfiguredNetwork));
+                mLocalLog.log("Ignoring blocked network: " + toNetworkString(wCmConfiguredNetwork));
             }
             return;
         }
-        NetworkUpdateResult result = mWifiConfigManager.addOrUpdateNetwork(
-                config, ewns.perAppInfo.uid, ewns.perAppInfo.packageName, false);
+        NetworkUpdateResult result =
+                mWifiConfigManager.addOrUpdateNetwork(
+                        config, ewns.perAppInfo.uid, ewns.perAppInfo.packageName, false);
         if (!result.isSuccess()) {
             mLocalLog.log("Failed to add network suggestion");
             return;
         }
-        mLocalLog.log(config.getProfileKey()
-                + " is added in the WifiConfigManager");
+        mLocalLog.log(config.getProfileKey() + " is added in the WifiConfigManager");
         WifiConfiguration currentWCmConfiguredNetwork =
                 mWifiConfigManager.getConfiguredNetwork(result.getNetworkId());
         // Try to enable network selection
-        if (!mWifiConfigManager.updateNetworkSelectionStatus(result.getNetworkId(),
-                WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE)) {
+        if (!mWifiConfigManager.updateNetworkSelectionStatus(
+                result.getNetworkId(), WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE)) {
             mLocalLog.log("Failed to make network suggestion selectable");
         }
     }
 
     /** Helper method to avoid code duplication in regular & passpoint based suggestions filter. */
     private boolean shouldIgnoreBasedOnChecksForTrustedOrOemPaidOrOemPrivateOrRestricted(
-            WifiConfiguration config, boolean untrustedNetworkAllowed,
-            boolean oemPaidNetworkAllowed, boolean oemPrivateNetworkAllowed,
+            WifiConfiguration config,
+            boolean untrustedNetworkAllowed,
+            boolean oemPaidNetworkAllowed,
+            boolean oemPrivateNetworkAllowed,
             Set<Integer> restrictedNetworkAllowedUids) {
         // If untrusted network is not allowed, ignore untrusted suggestion.
         if (!untrustedNetworkAllowed && !config.trusted) {
             return true;
         }
         if (!(restrictedNetworkAllowedUids.contains(config.creatorUid)
-                || config.creatorUid == Process.SYSTEM_UID) && config.restricted) {
+                        || config.creatorUid == Process.SYSTEM_UID)
+                && config.restricted) {
             return true;
         }
         // For suggestions with both oem paid & oem private set, ignore them If both oem paid
@@ -197,8 +210,10 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
 
     private void findMatchedPasspointSuggestionNetworks(
             List<Pair<ScanDetail, WifiConfiguration>> candidates,
-            MatchMetaInfo matchMetaInfo, boolean untrustedNetworkAllowed,
-            boolean oemPaidNetworkAllowed, boolean oemPrivateNetworkAllowed,
+            MatchMetaInfo matchMetaInfo,
+            boolean untrustedNetworkAllowed,
+            boolean oemPaidNetworkAllowed,
+            boolean oemPrivateNetworkAllowed,
             Set<Integer> restrictedNetworkAllowedUids) {
         for (Pair<ScanDetail, WifiConfiguration> candidate : candidates) {
             WifiConfiguration config = candidate.second;
@@ -212,18 +227,20 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
                 continue;
             }
             Optional<ExtendedWifiNetworkSuggestion> matchingPasspointExtSuggestion =
-                    matchingExtNetworkSuggestions.stream()
-                            .filter(ewns -> Objects.equals(
-                                    ewns.wns.wifiConfiguration.getPasspointUniqueId(),
-                                    config.getPasspointUniqueId()))
-                            .findFirst();
+                    getMatchingPasspointSuggestion(matchingExtNetworkSuggestions, config);
             if (!matchingPasspointExtSuggestion.isPresent()) {
-                mLocalLog.log("Suggestion is missing for passpoint FQDN: " + config.FQDN
-                        + " profile key: " + config.getProfileKey());
+                mLocalLog.log(
+                        "Suggestion is missing for passpoint FQDN: "
+                                + config.FQDN
+                                + " profile key: "
+                                + config.getProfileKey());
                 continue;
             }
-            if (!isNetworkAvailableToAutoConnect(config, untrustedNetworkAllowed,
-                    oemPaidNetworkAllowed, oemPrivateNetworkAllowed,
+            if (!isNetworkAvailableToAutoConnect(
+                    config,
+                    untrustedNetworkAllowed,
+                    oemPaidNetworkAllowed,
+                    oemPrivateNetworkAllowed,
                     restrictedNetworkAllowedUids)) {
                 mWifiPseudonymManager.retrievePseudonymOnFailureTimeoutExpired(config);
                 continue;
@@ -235,10 +252,57 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
         }
     }
 
-    private void findMatchedSuggestionNetworks(List<ScanDetail> scanDetails,
-            MatchMetaInfo matchMetaInfo, boolean untrustedNetworkAllowed,
+    private Optional<ExtendedWifiNetworkSuggestion> getMatchingPasspointSuggestion(
+            Set<ExtendedWifiNetworkSuggestion> matchingExtNetworkSuggestions,
+            WifiConfiguration config) {
+        String configUniqueId = config.getPasspointUniqueId();
+        String configFallbackId =
+                configUniqueId == null
+                        ? ""
+                        : configUniqueId.replace(
+                                "_" + config.subscriptionId + "_",
+                                "_" + SubscriptionManager.INVALID_SUBSCRIPTION_ID + "_");
+
+        return matchingExtNetworkSuggestions.stream()
+                .filter(ewns -> isMatchingPasspointSuggestion(
+                        ewns.wns.wifiConfiguration,
+                        configUniqueId,
+                        configFallbackId,
+                        config.getSubscriptionGroup()))
+                .findFirst();
+    }
+
+    private boolean isMatchingPasspointSuggestion(
+            WifiConfiguration suggestionConfig,
+            String configUniqueId,
+            String configFallbackId,
+            ParcelUuid configSubscriptionGroup) {
+        String suggestionUniqueId = suggestionConfig.getPasspointUniqueId();
+
+        // 1. Strict equality (covers cases where the app explicitly
+        // provided the correct active subId)
+        if (Objects.equals(suggestionUniqueId, configUniqueId)) {
+            return true;
+        }
+
+        // 2. Backwards compatibility fallback:
+        // If the suggestion was provisioned without a specific subscription ID (defaults to -1),
+        // but the active Passpoint provider config is bound to a specific active subscription ID.
+        return suggestionConfig.subscriptionId
+                == SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                && Objects.equals(suggestionUniqueId, configFallbackId)
+                && Objects.equals(
+                        suggestionConfig.getSubscriptionGroup(),
+                        configSubscriptionGroup);
+    }
+
+    private void findMatchedSuggestionNetworks(
+            List<ScanDetail> scanDetails,
+            MatchMetaInfo matchMetaInfo,
+            boolean untrustedNetworkAllowed,
             boolean oemPaidNetworkAllowed,
-            boolean oemPrivateNetworkAllowed, Set<Integer> restrictedNetworkAllowedUids) {
+            boolean oemPrivateNetworkAllowed,
+            Set<Integer> restrictedNetworkAllowedUids) {
         for (ScanDetail scanDetail : scanDetails) {
             Set<ExtendedWifiNetworkSuggestion> matchingExtNetworkSuggestions =
                     mWifiNetworkSuggestionsManager.getNetworkSuggestionsForScanDetail(scanDetail);
@@ -249,29 +313,31 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
                 mWifiMetrics.incrementNetworkSuggestionMoreThanOneSuggestionForSingleScanResult();
             }
             for (ExtendedWifiNetworkSuggestion ewns : matchingExtNetworkSuggestions) {
-                WifiConfiguration config = ewns.createInternalWifiConfiguration(
-                        mWifiCarrierInfoManager);
+                WifiConfiguration config =
+                        ewns.createInternalWifiConfiguration(mWifiCarrierInfoManager);
                 WifiConfiguration wCmConfiguredNetwork =
                         mWifiConfigManager.getConfiguredNetwork(config.getProfileKey());
                 if (wCmConfiguredNetwork == null) {
-                    mLocalLog.log(config.getProfileKey()
-                            + "hasn't add to WifiConfigManager?");
+                    mLocalLog.log(config.getProfileKey() + "hasn't add to WifiConfigManager?");
                     continue;
                 }
                 if (SdkLevel.isAtLeastS()
                         && mWifiConfigManager.getConfiguredNetwork(config.getKey()) != null) {
                     // If a saved profile is available for the same network
-                    mWifiMetrics.addSuggestionExistsForSavedNetwork(
-                            config.getKey());
+                    mWifiMetrics.addSuggestionExistsForSavedNetwork(config.getKey());
                 }
                 if (!wCmConfiguredNetwork.getNetworkSelectionStatus().isNetworkEnabled()
                         && !mWifiConfigManager.tryEnableNetwork(wCmConfiguredNetwork.networkId)) {
-                    mLocalLog.log("Ignoring blocklisted network: "
-                            + toNetworkString(wCmConfiguredNetwork));
+                    mLocalLog.log(
+                            "Ignoring blocklisted network: "
+                                    + toNetworkString(wCmConfiguredNetwork));
                     continue;
                 }
-                if (!isNetworkAvailableToAutoConnect(wCmConfiguredNetwork, untrustedNetworkAllowed,
-                        oemPaidNetworkAllowed, oemPrivateNetworkAllowed,
+                if (!isNetworkAvailableToAutoConnect(
+                        wCmConfiguredNetwork,
+                        untrustedNetworkAllowed,
+                        oemPaidNetworkAllowed,
+                        oemPrivateNetworkAllowed,
                         restrictedNetworkAllowedUids)) {
                     mWifiPseudonymManager.retrievePseudonymOnFailureTimeoutExpired(
                             wCmConfiguredNetwork);
@@ -284,23 +350,29 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
         }
     }
 
-
-    private boolean isNetworkAvailableToAutoConnect(WifiConfiguration config,
-            boolean untrustedNetworkAllowed, boolean oemPaidNetworkAllowed,
-            boolean oemPrivateNetworkAllowed, Set<Integer> restrictedNetworkAllowedUids) {
+    private boolean isNetworkAvailableToAutoConnect(
+            WifiConfiguration config,
+            boolean untrustedNetworkAllowed,
+            boolean oemPaidNetworkAllowed,
+            boolean oemPrivateNetworkAllowed,
+            Set<Integer> restrictedNetworkAllowedUids) {
         // Ignore insecure enterprise config.
-        if (config.isEnterprise() && config.enterpriseConfig.isEapMethodServerCertUsed()
-                && !config.enterpriseConfig
-                .isMandatoryParameterSetForServerCertValidation()) {
+        if (config.isEnterprise()
+                && config.enterpriseConfig.isEapMethodServerCertUsed()
+                && !config.enterpriseConfig.isMandatoryParameterSetForServerCertValidation()) {
             mLocalLog.log("Ignoring insecure enterprise network: " + config);
             return false;
         }
         // If oem paid network is not allowed, ignore oem paid suggestion.
-        if (shouldIgnoreBasedOnChecksForTrustedOrOemPaidOrOemPrivateOrRestricted(config,
-                untrustedNetworkAllowed, oemPaidNetworkAllowed, oemPrivateNetworkAllowed,
+        if (shouldIgnoreBasedOnChecksForTrustedOrOemPaidOrOemPrivateOrRestricted(
+                config,
+                untrustedNetworkAllowed,
+                oemPaidNetworkAllowed,
+                oemPrivateNetworkAllowed,
                 restrictedNetworkAllowedUids)) {
-            mLocalLog.log("Ignoring network since it needs corresponding NetworkRequest: "
-                    + toNetworkString(config));
+            mLocalLog.log(
+                    "Ignoring network since it needs corresponding NetworkRequest: "
+                            + toNetworkString(config));
             return false;
         }
         if (!isCarrierNetworkAvailableToAutoConnect(config)) {
@@ -329,15 +401,18 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
         }
         if (WifiConfiguration.isMetered(config, null)
                 && mWifiCarrierInfoManager.isCarrierNetworkFromNonDefaultDataSim(config)) {
-            mLocalLog.log("Ignoring carrier network from non default data SIM, network: "
-                    + toNetworkString(config));
+            mLocalLog.log(
+                    "Ignoring carrier network from non default data SIM, network: "
+                            + toNetworkString(config));
             return false;
         }
-        if (!mWifiCarrierInfoManager
-                .isCarrierNetworkOffloadEnabled(config.subscriptionId, config.carrierMerged)) {
-            mLocalLog.log("Carrier offload is disabled for "
-                    + (config.carrierMerged ? "merged" : "unmerged")
-                    + " network from subId: " + config.subscriptionId);
+        if (!mWifiCarrierInfoManager.isCarrierNetworkOffloadEnabled(
+                config.subscriptionId, config.carrierMerged)) {
+            mLocalLog.log(
+                    "Carrier offload is disabled for "
+                            + (config.carrierMerged ? "merged" : "unmerged")
+                            + " network from subId: "
+                            + config.subscriptionId);
             return false;
         }
         return isSimBasedNetworkAvailableToAutoConnect(config);
@@ -352,8 +427,9 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
         int carrierId = config.carrierId;
         if (mWifiCarrierInfoManager.requiresImsiEncryption(subId)
                 && !mWifiCarrierInfoManager.isImsiEncryptionInfoAvailable(subId)) {
-            mLocalLog.log("Ignoring SIM based network IMSI encryption info not Available, subId: "
-                    + subId);
+            mLocalLog.log(
+                    "Ignoring SIM based network IMSI encryption info not Available, subId: "
+                            + subId);
             return false;
         }
         if (mWifiCarrierInfoManager.isOobPseudonymFeatureEnabled(carrierId)) {
@@ -363,7 +439,10 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
                 // matching on network is seen.
                 mLocalLog.log(
                         "Ignoring SIM based network because there isn't any valid pseudonym, "
-                                + "subId: " + subId + " carrierId: " + carrierId);
+                                + "subId: "
+                                + subId
+                                + " carrierId: "
+                                + carrierId);
                 return false;
             }
         }
@@ -399,65 +478,69 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
     private class PerAppMatchMetaInfo {
         public final List<PerNetworkSuggestionMatchMetaInfo> networkInfos = new ArrayList<>();
 
-        /**
-         * Add the network suggestion & associated info to this package meta info.
-         */
-        public void put(ExtendedWifiNetworkSuggestion wifiNetworkSuggestion,
-                        WifiConfiguration matchingWifiConfiguration,
-                        ScanDetail matchingScanDetail) {
-            networkInfos.add(new PerNetworkSuggestionMatchMetaInfo(
-                    wifiNetworkSuggestion, matchingWifiConfiguration, matchingScanDetail));
+        /** Add the network suggestion & associated info to this package meta info. */
+        public void put(
+                ExtendedWifiNetworkSuggestion wifiNetworkSuggestion,
+                WifiConfiguration matchingWifiConfiguration,
+                ScanDetail matchingScanDetail) {
+            networkInfos.add(
+                    new PerNetworkSuggestionMatchMetaInfo(
+                            wifiNetworkSuggestion, matchingWifiConfiguration, matchingScanDetail));
         }
 
         /**
-         * Pick the highest priority networks among the current match info candidates for this
-         * app.
+         * Pick the highest priority networks among the current match info candidates for this app.
          */
         public List<PerNetworkSuggestionMatchMetaInfo> getHighestPriorityNetworks() {
             // Partition the list to a map of network suggestions keyed in by the priorities.
             // There can be multiple networks with the same priority, hence a list in the value.
             Map<Integer, List<PerNetworkSuggestionMatchMetaInfo>> matchedNetworkInfosPerPriority =
                     networkInfos.stream()
-                            .collect(Collectors.toMap(
-                                    e -> e.extWifiNetworkSuggestion.wns.wifiConfiguration.priority,
-                                    e -> Arrays.asList(e),
-                                    (v1, v2) -> { // concatenate networks with the same priority.
-                                        List<PerNetworkSuggestionMatchMetaInfo> concatList =
-                                                new ArrayList<>(v1);
-                                        concatList.addAll(v2);
-                                        return concatList;
-                                    }));
+                            .collect(
+                                    Collectors.toMap(
+                                            e ->
+                                                    e.extWifiNetworkSuggestion
+                                                            .wns
+                                                            .wifiConfiguration
+                                                            .priority,
+                                            e -> Arrays.asList(e),
+                                            (v1, v2) -> { // concatenate networks with the same
+                                                // priority.
+                                                List<PerNetworkSuggestionMatchMetaInfo> concatList =
+                                                        new ArrayList<>(v1);
+                                                concatList.addAll(v2);
+                                                return concatList;
+                                            }));
             if (matchedNetworkInfosPerPriority.isEmpty()) { // should never happen.
                 Log.wtf(TAG, "Unexepectedly got empty");
                 return List.of();
             }
             // Return the list associated with the highest priority value.
-            return matchedNetworkInfosPerPriority.get(Collections.max(
-                    matchedNetworkInfosPerPriority.keySet()));
+            return matchedNetworkInfosPerPriority.get(
+                    Collections.max(matchedNetworkInfosPerPriority.keySet()));
         }
     }
 
     private class MatchMetaInfo {
         private SparseArray<PerAppMatchMetaInfo> mAppInfos = new SparseArray<>();
 
-        /**
-         * Add all the network suggestion & associated info.
-         */
-        public void put(ExtendedWifiNetworkSuggestion wifiNetworkSuggestion,
-                           WifiConfiguration wCmConfiguredNetwork,
-                           ScanDetail matchingScanDetail) {
+        /** Add all the network suggestion & associated info. */
+        public void put(
+                ExtendedWifiNetworkSuggestion wifiNetworkSuggestion,
+                WifiConfiguration wCmConfiguredNetwork,
+                ScanDetail matchingScanDetail) {
             // Put the suggestion into buckets for each app to allow sorting based on
             // priorities set by app.
-            int key = Objects.hash(wifiNetworkSuggestion.perAppInfo.packageName,
-                    wifiNetworkSuggestion.wns.priorityGroup);
+            int key =
+                    Objects.hash(
+                            wifiNetworkSuggestion.perAppInfo.packageName,
+                            wifiNetworkSuggestion.wns.priorityGroup);
             PerAppMatchMetaInfo appInfo = mAppInfos.get(key, new PerAppMatchMetaInfo());
             appInfo.put(wifiNetworkSuggestion, wCmConfiguredNetwork, matchingScanDetail);
             mAppInfos.put(key, appInfo);
         }
 
-        /**
-         * Are there any matched candidates?
-         */
+        /** Are there any matched candidates? */
         public boolean isEmpty() {
             return mAppInfos.size() == 0;
         }
@@ -472,8 +555,10 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
                 List<PerNetworkSuggestionMatchMetaInfo> matchedNetworkInfos =
                         mAppInfos.valueAt(i).getHighestPriorityNetworks();
                 for (PerNetworkSuggestionMatchMetaInfo matchedNetworkInfo : matchedNetworkInfos) {
-                    mLocalLog.log("network suggestion candidate " + toNetworkString(
-                            matchedNetworkInfo.wCmConfiguredNetwork) + " nominated");
+                    mLocalLog.log(
+                            "network suggestion candidate "
+                                    + toNetworkString(matchedNetworkInfo.wCmConfiguredNetwork)
+                                    + " nominated");
                     onConnectableListener.onConnectable(
                             matchedNetworkInfo.matchingScanDetail,
                             matchedNetworkInfo.wCmConfiguredNetwork);
@@ -481,5 +566,4 @@ public class NetworkSuggestionNominator implements WifiNetworkSelector.NetworkNo
             }
         }
     }
-
 }

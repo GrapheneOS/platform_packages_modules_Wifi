@@ -34,6 +34,7 @@ import android.content.pm.PackageManager;
 import android.hardware.wifi.V1_0.WifiStatus;
 import android.hardware.wifi.V1_0.WifiStatusCode;
 import android.net.wifi.WifiContext;
+import android.net.wifi.util.WifiResourceCache;
 import android.os.Handler;
 import android.os.WorkSource;
 
@@ -81,7 +82,7 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
     @Mock private WifiContext mContext;
     @Mock private PackageManager mPackageManager;
     @Mock private SelfRecovery mSelfRecovery;
-    @Mock private android.content.res.Resources mResources;
+    @Mock private WifiResourceCache mResourceCache;
     @Mock private WifiMetrics mWifiMetrics;
     private ArgumentCaptor<HalDeviceManager.ManagerStatusListener> mManagerStatusListenerCaptor =
             ArgumentCaptor.forClass(HalDeviceManager.ManagerStatusListener.class);
@@ -104,8 +105,8 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         when(mWifiNanIfaceMock.registerFrameworkCallback(any())).thenReturn(true);
         when(mWifiInjector.getMainlineSupplicantAidlManager()).thenReturn(mMainlineSupplicant);
         when(mWifiInjector.getContext()).thenReturn(mContext);
-        when(mContext.getResources()).thenReturn(mResources);
-        when(mResources.getBoolean(com.android.wifi.resources.R.bool.config_wifiAwareUseSupplicant))
+        when(mContext.getResourceCache()).thenReturn(mResourceCache);
+        when(mResourceCache.getBoolean(com.android.wifi.resources.R.bool.config_wifiAwareUseSupplicant))
                 .thenReturn(true);
         when(mWifiInjector.getSelfRecovery()).thenReturn(mSelfRecovery);
         when(mContext.getPackageManager()).thenReturn(mPackageManager);

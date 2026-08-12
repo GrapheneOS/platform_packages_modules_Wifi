@@ -202,26 +202,35 @@ def verify_p2p_connection_info(
     # 11AX and above are not supported in WFD-R1. However, some oem implementation
     # or chip vendor driver might report 11ax under some circumstances. Relax the
     # check to allow 11ax as well.
+    expected_standards = [
+        constants.WifiStandard.WIFI_STANDARD_LEGACY,
+        constants.WifiStandard.WIFI_STANDARD_11N,
+        constants.WifiStandard.WIFI_STANDARD_11AC,
+        constants.WifiStandard.WIFI_STANDARD_11AX,
+    ]
+    if ad.wifi.wifiP2pIsWiFiDirectR2Supported():
+        expected_standards.append(constants.WifiStandard.WIFI_STANDARD_11BE)
     asserts.assert_in(
         info.wifi_standard,
-        (
-            constants.WifiStandard.WIFI_STANDARD_LEGACY,
-            constants.WifiStandard.WIFI_STANDARD_11N,
-            constants.WifiStandard.WIFI_STANDARD_11AC,
-            constants.WifiStandard.WIFI_STANDARD_11AX,
-        ),
-        f'{ad} expected wifi standard to be LEGACY, 11N, 11AC or 11AX, got {info.wifi_standard}',
+        expected_standards,
+        f'{ad} expected wifi standard to be in {expected_standards}, got {info.wifi_standard}',
     )
 
     # channel_width corresponds to ScanResult#CHANNEL_WIDTH_*.
+    expected_widths = [
+        constants.ChannelWidth.CHANNEL_WIDTH_20MHZ,
+        constants.ChannelWidth.CHANNEL_WIDTH_40MHZ,
+        constants.ChannelWidth.CHANNEL_WIDTH_80MHZ,
+    ]
+    if ad.wifi.wifiP2pIsWiFiDirectR2Supported():
+        expected_widths.extend([
+            constants.ChannelWidth.CHANNEL_WIDTH_160MHZ,
+            constants.ChannelWidth.CHANNEL_WIDTH_320MHZ,
+        ])
     asserts.assert_in(
         info.channel_width,
-        (
-            constants.ChannelWidth.CHANNEL_WIDTH_20MHZ,
-            constants.ChannelWidth.CHANNEL_WIDTH_40MHZ,
-            constants.ChannelWidth.CHANNEL_WIDTH_80MHZ,
-        ),
-        f'{ad} expected channel width to be 20MHZ, 40MHZ, or 80MHZ, got {info.channel_width}',
+        expected_widths,
+        f'{ad} expected channel width to be in {expected_widths}, got {info.channel_width}',
     )
 
     if check_nss:
