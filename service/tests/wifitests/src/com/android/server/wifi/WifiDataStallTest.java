@@ -659,6 +659,8 @@ public class WifiDataStallTest extends WifiBaseTest {
                 .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
                         mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
         verify(mWifiMetrics, times(2)).updateWifiIsUnusableLinkLayerStats(any());
+        verify(mWifiMetrics).logWifiIsUnusableEvent(TEST_IFACE_NAME,
+                WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT);
     }
 
     @Test
@@ -693,6 +695,8 @@ public class WifiDataStallTest extends WifiBaseTest {
                 .checkDataStallAndThroughputSufficiency(TEST_IFACE_NAME,
                         mCapabilities, mNewLlStats, mWifiInfo, mTxBytes, mRxBytes));
         verify(mWifiMetrics, times(2)).updateWifiIsUnusableLinkLayerStats(any());
+        verify(mWifiMetrics).logWifiIsUnusableEvent(TEST_IFACE_NAME,
+                WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY);
     }
 
     @Test

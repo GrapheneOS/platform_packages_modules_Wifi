@@ -7822,6 +7822,49 @@ public class WifiMetricsTest extends WifiBaseTest {
         ));
     }
 
+    private static final int PREDICTED_USABLE =
+        WIFI_IS_UNUSABLE_REPORTED__WIFI_PREDICTED_USABILITY_STATE__WIFI_USABILITY_PREDICTED_USABLE;
+
+    @Test
+    public void logScorerPredictionResult_withNewDataStallEvent() {
+        when(mWifiDataStall.isThroughputSufficient()).thenReturn(false);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn((long) 10000);
+        mWifiMetrics.mLastScreenOffTimeMillis = 1000;
+        mWifiMetrics.mLastIgnoredPollTimeMillis = 3000;
+        HashMap<String, ConnectedScoreResult> connectedScoreResults = new HashMap<>();
+        connectedScoreResults.put(VelocityBasedConnectedScorer.TAG,
+                ConnectedScoreResult.builder()
+                        .setScore(100)
+                        .setAdjustedScore(100)
+                        .setIsWifiUsable(true)
+                        .setScorerType(SCORER_TYPE_VELOCITY)
+                        .setScorerName(VelocityBasedConnectedScorer.TAG)
+                        .setIsUsed(true)
+                        .build());
+
+        mWifiMetrics.logWifiIsUnusableEvent(TEST_IFACE_NAME,
+                WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT);
+        mWifiMetrics.updateWiFiEvaluationAndScorerStats(true, null, null);
+        mWifiMetrics.logScorerPredictionResult(false, false, false, POLLING_INTERVAL_DEFAULT,
+                connectedScoreResults);
+
+        ExtendedMockito.verify(() -> WifiStatsLog.write_non_chained(
+                SCORER_PREDICTION_RESULT_REPORTED,
+                Process.WIFI_UID, VelocityBasedConnectedScorer.TAG,
+                PREDICTED_USABLE,
+                SCORER_PREDICTION_RESULT_REPORTED__UNUSABLE_EVENT__EVENT_FRAMEWORK_NEW_DATA_STALL,
+                false,
+                SCORER_PREDICTION_RESULT_REPORTED__DEVICE_STATE__STATE_NO_CELLULAR_MODEM,
+                POLLING_INTERVAL_DEFAULT,
+                SCORER_PREDICTION_RESULT_REPORTED__WIFI_FRAMEWORK_STATE__FRAMEWORK_STATE_LINGERING,
+                WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
+                WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
+                WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
+                WIFI_STATS_LOG_TRI_STATE_UNKNOWN,
+                WIFI_STATS_LOG_TRI_STATE_TRUE
+        ));
+    }
+
     @Test
     public void resetWifiUnusableEvent() {
         long eventTime = 0;
@@ -7847,6 +7890,24 @@ public class WifiMetricsTest extends WifiBaseTest {
         mWifiMetrics.logWifiIsUnusableEvent(TEST_IFACE_NAME,
                 WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH);
         assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_BOTH, mWifiMetrics.mUnusableEventType);
+        mWifiMetrics.resetWifiUnusableEvent();
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiMetrics.mUnusableEventType);
+
+        eventTime += WifiMetrics.MIN_DATA_STALL_WAIT_MS;
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(eventTime);
+        mWifiMetrics.logWifiIsUnusableEvent(TEST_IFACE_NAME,
+                WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT);
+        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT,
+                mWifiMetrics.mUnusableEventType);
+        mWifiMetrics.resetWifiUnusableEvent();
+        assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiMetrics.mUnusableEventType);
+
+        eventTime += WifiMetrics.MIN_DATA_STALL_WAIT_MS;
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(eventTime);
+        mWifiMetrics.logWifiIsUnusableEvent(TEST_IFACE_NAME,
+                WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY);
+        assertEquals(WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY,
+                mWifiMetrics.mUnusableEventType);
         mWifiMetrics.resetWifiUnusableEvent();
         assertEquals(WifiIsUnusableEvent.TYPE_UNKNOWN, mWifiMetrics.mUnusableEventType);
 
