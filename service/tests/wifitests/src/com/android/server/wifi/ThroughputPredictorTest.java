@@ -254,7 +254,7 @@ public class ThroughputPredictorTest extends WifiBaseTest {
                 ScanResult.WIFI_STANDARD_11AC, ScanResult.CHANNEL_WIDTH_20MHZ, -20, 2437, 2,
                 0, MIN_CHANNEL_UTILIZATION, false, null);
 
-        assertEquals(192, predictedThroughputMbps);
+        assertEquals(144, predictedThroughputMbps);
     }
 
     @Test
@@ -263,7 +263,7 @@ public class ThroughputPredictorTest extends WifiBaseTest {
                 ScanResult.WIFI_STANDARD_11AC, ScanResult.CHANNEL_WIDTH_20MHZ, -20, 2437, 2,
                 0, MIN_CHANNEL_UTILIZATION, true, null);
 
-        assertEquals(144, predictedThroughputMbps);
+        assertEquals(108, predictedThroughputMbps);
     }
 
     @Test
@@ -319,7 +319,7 @@ public class ThroughputPredictorTest extends WifiBaseTest {
                 ScanResult.WIFI_STANDARD_11AC, ScanResult.CHANNEL_WIDTH_20MHZ, -50, 2437, 2,
                 INVALID, 80, true, null);
 
-        assertEquals(84, predictedThroughputMbps);
+        assertEquals(63, predictedThroughputMbps);
     }
 
     @Test

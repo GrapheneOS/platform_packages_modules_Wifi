@@ -253,7 +253,9 @@ public class ThroughputPredictor {
                 }
                 //FALL THROUGH
             case ScanResult.WIFI_STANDARD_11AC:
-                if (deviceCapabilities.isWifiStandardSupported(ScanResult.WIFI_STANDARD_11AC)) {
+                //Don't consider 2.4 GHZ for 11ac as IEEE spec doesn't support the same.
+                if (deviceCapabilities.isWifiStandardSupported(ScanResult.WIFI_STANDARD_11AC)
+                    && (!ScanResult.is24GHz(frequency))) {
                     wifiStandard = ScanResult.WIFI_STANDARD_11AC;
                     break;
                 }

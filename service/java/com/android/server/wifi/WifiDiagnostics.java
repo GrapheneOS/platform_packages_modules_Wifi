@@ -779,10 +779,7 @@ public class WifiDiagnostics {
         Process process = null;
         try {
             process = mJavaRuntime.exec("logcat -b " + logcatSections + " -t " + maxLines);
-            readLogcatStreamLinesWithTimeout(
-                    new BufferedReader(new InputStreamReader(process.getInputStream())), lines);
-            readLogcatStreamLinesWithTimeout(
-                    new BufferedReader(new InputStreamReader(process.getErrorStream())), lines);
+            readProcessStreams(process, lines);
             process.waitFor(LOGCAT_PROC_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException|IOException e) {
             mLog.dump("Exception while capturing logcat: %").c(e.toString()).flush();
@@ -792,6 +789,16 @@ public class WifiDiagnostics {
             }
         }
         return lines;
+    }
+
+    private void readProcessStreams(Process process, List<String> lines) throws IOException {
+        try (BufferedReader inReader = new BufferedReader(
+                     new InputStreamReader(process.getInputStream()));
+             BufferedReader errReader = new BufferedReader(
+                     new InputStreamReader(process.getErrorStream()))) {
+            readLogcatStreamLinesWithTimeout(inReader, lines);
+            readLogcatStreamLinesWithTimeout(errReader, lines);
+        }
     }
 
     /** This method is thread safe */
