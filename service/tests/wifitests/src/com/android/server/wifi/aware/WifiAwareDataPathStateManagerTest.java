@@ -28,6 +28,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,6 +80,7 @@ import android.net.wifi.aware.SubscribeConfig;
 import android.net.wifi.aware.SubscribeDiscoverySession;
 import android.net.wifi.aware.TlvBufferUtils;
 import android.net.wifi.aware.WifiAwareChannelInfo;
+import android.net.wifi.aware.WifiAwareDataPathSecurityConfig;
 import android.net.wifi.aware.WifiAwareManager;
 import android.net.wifi.aware.WifiAwareNetworkInfo;
 import android.net.wifi.aware.WifiAwareNetworkSpecifier;
@@ -132,12 +134,14 @@ import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
 import org.mockito.quality.Strictness;
 
+import java.lang.reflect.Field;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 
@@ -3284,5 +3288,196 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         NetworkCapabilities updatedNc = ncCaptor.getValue();
         assertEquals(uid, updatedNc.getRequestorUid());
         assertEquals(packageName, updatedNc.getRequestorPackageName());
+    }
+    /**
+     * Verify that requests from different UIDs with identical canonical parameters are NOT merged
+     * into the same AwareNetworkRequestInformation.
+     */
+    @Test
+    public void testCrossUidRequestsNotMerged() throws Exception {
+        final int clientId1 = 101;
+        final int clientId2 = 102;
+        final int uid1 = 10001;
+        final int uid2 = 10002;
+        final String pkg1 = "com.client1.pkg";
+        final String pkg2 = "com.client2.pkg";
+        final int pid = 2000;
+        final ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5)
+                .build();
+
+        InOrder inOrder = inOrder(mMockNative, mMockCm, mMockCallback, mMockSessionCallback);
+        InOrder inOrderM = inOrder(mAwareMetricsMock);
+
+        Messenger messenger = initOobDataPathEndPoint(true, 2, 99, inOrder, inOrderM);
+
+        // Connect Client 1
+        mDut.connect(clientId1, uid1, pid, pkg1, TEST_FEATURE_ID, mMockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockCallback).onConnectSuccess(clientId1);
+        inOrderM.verify(mAwareMetricsMock).recordAttachSession(eq(uid1), eq(false),
+                any(), eq(6), eq(TEST_FEATURE_ID), eq(clientId1));
+
+        // Connect Client 2
+        mDut.connect(clientId2, uid2, pid, pkg2, TEST_FEATURE_ID, mMockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockCallback).onConnectSuccess(clientId2);
+        inOrderM.verify(mAwareMetricsMock).recordAttachSession(eq(uid2), eq(false),
+                any(), eq(6), eq(TEST_FEATURE_ID), eq(clientId2));
+
+        // Request 1 for Client 1 (UID 10001) - OOB specifier
+        WifiAwareNetworkSpecifier ns1 = (WifiAwareNetworkSpecifier) createNetworkSpecifier(
+                clientId1, WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_RESPONDER, (byte[]) null,
+                null, null, 0, -1);
+        NetworkCapabilities nc1 = new NetworkCapabilities();
+        nc1.clearAll();
+        nc1.addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+        nc1.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        nc1.setNetworkSpecifier(ns1);
+        nc1.setRequestorUid(uid1);
+        nc1.setRequestorPackageName(pkg1);
+        NetworkRequest nr1 = new NetworkRequest(nc1, 0, 10, NetworkRequest.Type.REQUEST);
+
+        Message reqNetworkMsg1 = Message.obtain();
+        reqNetworkMsg1.what = NetworkProvider.CMD_REQUEST_NETWORK;
+        reqNetworkMsg1.obj = nr1;
+        reqNetworkMsg1.arg1 = 0;
+        messenger.send(reqNetworkMsg1);
+        mMockLooper.dispatchAll();
+
+        // Request 2 for Client 2 (UID 10002) - identical canonical specifier (OOB), different UID
+        WifiAwareNetworkSpecifier ns2 = (WifiAwareNetworkSpecifier) createNetworkSpecifier(
+                clientId2, WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_RESPONDER, (byte[]) null,
+                null, null, 0, -1);
+        NetworkCapabilities nc2 = new NetworkCapabilities();
+        nc2.clearAll();
+        nc2.addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+        nc2.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        nc2.setNetworkSpecifier(ns2);
+        nc2.setRequestorUid(uid2);
+        nc2.setRequestorPackageName(pkg2);
+        NetworkRequest nr2 = new NetworkRequest(nc2, 0, 20, NetworkRequest.Type.REQUEST);
+
+        Message reqNetworkMsg2 = Message.obtain();
+        reqNetworkMsg2.what = NetworkProvider.CMD_REQUEST_NETWORK;
+        reqNetworkMsg2.obj = nr2;
+        reqNetworkMsg2.arg1 = 0;
+        messenger.send(reqNetworkMsg2);
+        mMockLooper.dispatchAll();
+
+        Field cacheField = WifiAwareDataPathStateManager.class.getDeclaredField(
+                "mNetworkRequestsCache");
+        cacheField.setAccessible(true);
+        Map<WifiAwareNetworkSpecifier, WifiAwareDataPathStateManager.AwareNetworkRequestInformation>
+                cache =
+                (Map<WifiAwareNetworkSpecifier,
+                        WifiAwareDataPathStateManager.AwareNetworkRequestInformation>)
+                        cacheField.get(mDut.mDataPathMgr);
+
+        assertEquals(2, cache.size());
+        WifiAwareDataPathStateManager.AwareNetworkRequestInformation nnri1 = cache.get(ns1);
+        WifiAwareDataPathStateManager.AwareNetworkRequestInformation nnri2 = cache.get(ns2);
+        assertNotNull(nnri1);
+        assertNotNull(nnri2);
+        assertEquals(1, nnri1.equivalentRequests.size());
+        assertEquals(1, nnri2.equivalentRequests.size());
+        assertEquals(uid1, nnri1.uid);
+        assertEquals(uid2, nnri2.uid);
+    }
+
+    /**
+     * Verify that CanonicalConnectionInfo.matches() checks the UID field.
+     */
+    @Test
+    public void testCanonicalConnectionInfoMatchesIncludesUid() {
+        byte[] peerMac = new byte[]{1, 2, 3, 4, 5, 6};
+        int sessionId = 5;
+        WifiAwareDataPathSecurityConfig securityConfig = null;
+
+        WifiAwareDataPathStateManager.CanonicalConnectionInfo infoUid1 =
+                new WifiAwareDataPathStateManager.CanonicalConnectionInfo(
+                        peerMac, sessionId, securityConfig, 10001);
+        WifiAwareDataPathStateManager.CanonicalConnectionInfo infoUid1Same =
+                new WifiAwareDataPathStateManager.CanonicalConnectionInfo(
+                        peerMac, sessionId, securityConfig, 10001);
+        WifiAwareDataPathStateManager.CanonicalConnectionInfo infoUid2 =
+                new WifiAwareDataPathStateManager.CanonicalConnectionInfo(
+                        peerMac, sessionId, securityConfig, 10002);
+
+        assertTrue(infoUid1.matches(infoUid1Same));
+        assertFalse(infoUid1.matches(infoUid2));
+    }
+
+    /**
+     * Verify that out-of-band (OOB) network specifiers with non-zero sessionId are rejected
+     * during processNetworkSpecifier().
+     */
+    @Test
+    public void testOobSpecifierWithNonZeroSessionIdRejected() throws Exception {
+        final int clientId = 100;
+        final int uid = 10001;
+        final String pkg = "com.test.app";
+        final int pid = 2000;
+        final ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5)
+                .build();
+
+        InOrder inOrder = inOrder(mMockNative, mMockCm, mMockCallback, mMockSessionCallback);
+        InOrder inOrderM = inOrder(mAwareMetricsMock);
+
+        Messenger messenger = initOobDataPathEndPoint(true, 1, 99, inOrder, inOrderM);
+
+        mDut.connect(clientId, uid, pid, pkg, TEST_FEATURE_ID, mMockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockCallback).onConnectSuccess(clientId);
+        inOrderM.verify(mAwareMetricsMock).recordAttachSession(eq(uid), eq(false),
+                any(), eq(6), eq(TEST_FEATURE_ID), eq(clientId));
+
+        // Construct OOB specifier with non-zero sessionId (sessionId = 5)
+        WifiAwareNetworkSpecifier ns = new WifiAwareNetworkSpecifier(
+                WifiAwareNetworkSpecifier.NETWORK_SPECIFIER_TYPE_OOB_ANY_PEER,
+                WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_RESPONDER,
+                clientId,
+                5, // invalid non-zero sessionId for OOB
+                0,
+                null,
+                null,
+                null,
+                0,
+                -1);
+
+        NetworkCapabilities nc = new NetworkCapabilities();
+        nc.clearAll();
+        nc.addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+        nc.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED);
+        nc.setNetworkSpecifier(ns);
+        nc.setRequestorUid(uid);
+        nc.setRequestorPackageName(pkg);
+        NetworkRequest nr = new NetworkRequest(nc, 0, 100, NetworkRequest.Type.REQUEST);
+
+        Message reqNetworkMsg = Message.obtain();
+        reqNetworkMsg.what = NetworkProvider.CMD_REQUEST_NETWORK;
+        reqNetworkMsg.obj = nr;
+        reqNetworkMsg.arg1 = 0;
+        messenger.send(reqNetworkMsg);
+        mMockLooper.dispatchAll();
+
+        verify(mMockCm).declareNetworkRequestUnfulfillable(eq(nr));
+
+        Field cacheField = WifiAwareDataPathStateManager.class.getDeclaredField(
+                "mNetworkRequestsCache");
+        cacheField.setAccessible(true);
+        Map<WifiAwareNetworkSpecifier, WifiAwareDataPathStateManager.AwareNetworkRequestInformation>
+                cache =
+                (Map<WifiAwareNetworkSpecifier,
+                        WifiAwareDataPathStateManager.AwareNetworkRequestInformation>)
+                        cacheField.get(mDut.mDataPathMgr);
+        assertFalse(cache.containsKey(ns));
     }
 }
