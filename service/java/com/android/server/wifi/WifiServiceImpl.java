@@ -1033,6 +1033,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         mIsLocationModeEnabled = mWifiPermissionsUtil.isLocationModeEnabled();
         mWifiConnectivityManager.setLocationModeEnabled(mIsLocationModeEnabled);
         mWifiNative.setLocationModeEnabled(mIsLocationModeEnabled);
+        mWifiMetrics.setIsLocationEnabled(mIsLocationModeEnabled);
     }
 
     /**
