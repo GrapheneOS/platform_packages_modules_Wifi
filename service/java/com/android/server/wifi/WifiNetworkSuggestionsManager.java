@@ -1183,14 +1183,21 @@ public class WifiNetworkSuggestionsManager {
                 }
                 if (config.isEnterprise()) {
                     final WifiEnterpriseConfig enterpriseConfig = config.enterpriseConfig;
-                    if (enterpriseConfig.isEapMethodServerCertUsed()
-                            && !enterpriseConfig.isMandatoryParameterSetForServerCertValidation()) {
-                        Log.e(TAG, "Insecure enterprise suggestion is invalid.");
-                        return false;
-                    }
-                    final String alias = enterpriseConfig.getClientKeyPairAliasInternal();
-                    if (alias != null && !mWifiKeyStore.validateKeyChainAlias(alias, uid)) {
-                        Log.e(TAG, "Invalid client key pair KeyChain alias: " + alias);
+                    try {
+                        if (enterpriseConfig.isEapMethodServerCertUsed()
+                                && !enterpriseConfig
+                                        .isMandatoryParameterSetForServerCertValidation()) {
+                            Log.e(TAG, "Insecure enterprise suggestion is invalid.");
+                            return false;
+                        }
+                        final String alias = enterpriseConfig.getClientKeyPairAliasInternal();
+                        if (alias != null && !mWifiKeyStore.validateKeyChainAlias(alias, uid)) {
+                            Log.e(TAG, "Invalid client key pair KeyChain alias: " + alias);
+                            return false;
+                        }
+                    } catch (RuntimeException e) {
+                        Log.e(TAG, "Invalid enterprise configuration in suggestion from app: "
+                                + packageName, e);
                         return false;
                     }
                     enterpriseConfig.sanitizeCredentials();
