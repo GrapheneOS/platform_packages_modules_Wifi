@@ -40,10 +40,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.Manifest;
-import android.content.Context;
 import android.content.pm.PackageManager;
-import android.net.wifi.IMapListener;
+import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
+import android.net.wifi.IListListener;
+import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiContext;
@@ -59,6 +60,7 @@ import android.net.wifi.aware.MacAddrMapping;
 import android.net.wifi.aware.PublishConfig;
 import android.net.wifi.aware.SubscribeConfig;
 import android.net.wifi.aware.WifiAwareDataPathSecurityConfig;
+import android.net.wifi.aware.WifiAwareManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.HandlerThread;
@@ -95,13 +97,12 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-import android.net.wifi.aware.WifiAwareManager;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -1671,5 +1672,92 @@ public class WifiAwareServiceImplTest extends WifiBaseTest {
         IIntegerListener listener = mock(IIntegerListener.class);
 
         mDut.removePairedDevicePrivileged(packageName, alias, listener);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testResetPairedDevices_nonCurrentUser_throwsSecurityException() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(false);
+        mDut.resetPairedDevices(mPackageName);
+    }
+
+    @Test
+    public void testResetPairedDevices_currentUser_success() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(true);
+        mDut.resetPairedDevices(mPackageName);
+        verify(mAwareStateManagerMock).resetPairedDevices(mPackageName);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testRemovePairedDevice_nonCurrentUser_throwsSecurityException() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(false);
+        mDut.removePairedDevice(mPackageName, "some.alias");
+    }
+
+    @Test
+    public void testRemovePairedDevice_currentUser_success() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(true);
+        mDut.removePairedDevice(mPackageName, "some.alias");
+        verify(mAwareStateManagerMock).removePairedDevice(mPackageName, "some.alias");
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testGetPairedDevices_nonCurrentUser_throwsSecurityException() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(false);
+        mDut.getPairedDevices(mPackageName, mock(IListListener.class));
+    }
+
+    @Test
+    public void testGetPairedDevices_currentUser_success() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(true);
+        IListListener listener = mock(IListListener.class);
+        mDut.getPairedDevices(mPackageName, listener);
+        verify(mAwareStateManagerMock).getPairedDevices(mPackageName, listener);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testSetOpportunisticModeEnabled_nonCurrentUser_throwsSecurityException() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(false);
+        mDut.setOpportunisticModeEnabled(mPackageName, true);
+    }
+
+    @Test
+    public void testSetOpportunisticModeEnabled_currentUser_success() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(true);
+        mDut.setOpportunisticModeEnabled(mPackageName, true);
+        verify(mAwareStateManagerMock).setOpportunisticPackage(mPackageName, true);
+    }
+
+    @Test(expected = SecurityException.class)
+    public void testIsOpportunisticModeEnabled_nonCurrentUser_throwsSecurityException() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(false);
+        mDut.isOpportunisticModeEnabled(mPackageName, mock(IBooleanListener.class));
+    }
+
+    @Test
+    public void testIsOpportunisticModeEnabled_currentUser_success() {
+        int uid = mDut.getMockableCallingUid();
+        when(mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid))
+                .thenReturn(true);
+        IBooleanListener listener = mock(IBooleanListener.class);
+        mDut.isOpportunisticModeEnabled(mPackageName, listener);
+        verify(mAwareStateManagerMock).isOpportunistic(mPackageName, listener);
     }
 }
