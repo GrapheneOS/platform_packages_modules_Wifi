@@ -782,10 +782,12 @@ public class WifiDataStall {
             long elapsedTimeMs = mClock.getElapsedSinceBootMillis() - mNewDataStallStartTimeMs;
             if (elapsedTimeMs <= VALIDITY_PERIOD_OF_DATA_STALL_START_MS) {
                 if (mDataStallLowThroughput) {
-                    return WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT;
+                    result = WifiIsUnusableEvent.TYPE_DATA_STALL_LOW_THROUGHPUT;
+                } else if (mDataStallHighRetry) {
+                    result = WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY;
                 }
-                if (mDataStallHighRetry) {
-                    return WifiIsUnusableEvent.TYPE_DATA_STALL_HIGH_RETRY;
+                if (result != WifiIsUnusableEvent.TYPE_UNKNOWN) {
+                    mWifiMetrics.logWifiIsUnusableEvent(ifaceName, result);
                 }
             } // otherwise, just reset the data stall state.
             resetNewDataStallVariables();
