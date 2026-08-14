@@ -687,6 +687,8 @@ public class WifiConnectivityManager {
         // If cellular is unavailable, re-enable Wi-Fi networks disabled by pinning to cell.
         mConfigManager.considerStopRestrictingAutoJoinToSubscriptionId();
 
+        List<String> previouslyBlockedBssidsForConnectedSsids =
+                mWifiBlocklistMonitor.getBssidBlocklistForSsids(connectedSsids);
         if (isFullScan) {
             if (mVerboseLoggingEnabled) {
                 Log.v(TAG, "Clearing blocklist for REASON_FRAMEWORK_DISCONNECT_FAST_RECONNECT");
@@ -705,8 +707,15 @@ public class WifiConnectivityManager {
                         WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE);
             }
         }
-        Set<String> bssidBlocklist = mWifiBlocklistMonitor.updateAndGetBssidBlocklistForSsids(
-                connectedSsids, connectedBssids);
+        Set<String> bssidBlocklist = mWifiBlocklistMonitor.updateAndGetBssidBlocklist();
+        List<String> currentlyBlockedBssidsForConnectedSsids =
+                mWifiBlocklistMonitor.getBssidBlocklistForSsids(connectedSsids);
+        if (currentlyBlockedBssidsForConnectedSsids.size()
+                != previouslyBlockedBssidsForConnectedSsids.size()) {
+            mWifiBlocklistMonitor.updateFirmwareRoamingConfiguration(
+                    connectedSsids, connectedBssids);
+        }
+
         updateUserDisabledList(scanDetails);
         // Clear expired recent failure statuses
         mConfigManager.cleanupExpiredRecentFailureReasons();
