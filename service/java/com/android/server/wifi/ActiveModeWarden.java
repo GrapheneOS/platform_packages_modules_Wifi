@@ -168,7 +168,6 @@ public class ActiveModeWarden {
      */
     private int mCurrentUserId = UserHandle.SYSTEM.getIdentifier();
     private boolean mIsHandlingUserSwitchOrStop = false;
-    private boolean mIsPendingUserUnlock = false;
     private boolean mIsMultiplePrimaryBugreportTaken = false;
     private boolean mIsShuttingdown = false;
     private boolean mVerboseLoggingEnabled = false;
@@ -923,14 +922,7 @@ public class ActiveModeWarden {
             return;
         }
         mCurrentUserId = userId;
-        mIsPendingUserUnlock = true;
         mWifiController.sendMessage(WifiController.CMD_USER_SWITCH);
-        // When switch to HSU, the system won't sent unlock since it is always in unlock status.
-        // Send UNLOCK to make sure wifi can be restored.
-        if (mUserManager.isUserUnlockingOrUnlocked(UserHandle.of(mCurrentUserId))) {
-            mIsPendingUserUnlock = false;
-            mWifiController.sendMessage(WifiController.CMD_USER_UNLOCK);
-        }
     }
 
     /** User is stop. */
@@ -947,10 +939,6 @@ public class ActiveModeWarden {
         if (userId != mCurrentUserId) {
             Log.e(TAG, "Ignore user unlock for non current user " + userId);
             return;
-        }
-        if (mIsPendingUserUnlock) {
-            mIsPendingUserUnlock = false;
-            mWifiController.sendMessage(WifiController.CMD_USER_UNLOCK);
         }
     }
 
@@ -2012,7 +2000,6 @@ public class ActiveModeWarden {
         static final int CMD_SATELLITE_MODE_CHANGED                  = BASE + 28;
         static final int CMD_USER_SWITCH                             = BASE + 29;
         static final int CMD_USER_STOP                               = BASE + 30;
-        static final int CMD_USER_UNLOCK                             = BASE + 31;
 
         private final EnabledState mEnabledState;
         private final DisabledState mDisabledState;
@@ -2104,8 +2091,6 @@ public class ActiveModeWarden {
                     return "CMD_USER_SWITCH";
                 case CMD_USER_STOP:
                     return "CMD_USER_STOP";
-                case CMD_USER_UNLOCK:
-                    return "CMD_USER_UNLOCK";
                 case RunnerState.STATE_ENTER_CMD:
                     return "Enter";
                 case RunnerState.STATE_EXIT_CMD:
@@ -2400,7 +2385,6 @@ public class ActiveModeWarden {
                     case CMD_RECOVERY_RESTART_WIFI_CONTINUE:
                     case CMD_DEFERRED_RECOVERY_RESTART_WIFI:
                     case CMD_REMOVE_ADDITIONAL_CLIENT_MODE_MANAGER:
-                    case CMD_USER_UNLOCK:
                     case CMD_USER_STOP:
                     case CMD_USER_SWITCH:
                         break;
@@ -2498,7 +2482,10 @@ public class ActiveModeWarden {
                 if (hasAnyModeManager()) {
                     Log.e(TAG, "Entered DisabledState, but has active mode managers");
                 }
-                mIsHandlingUserSwitchOrStop = false;
+                if (mIsHandlingUserSwitchOrStop) {
+                    mIsHandlingUserSwitchOrStop = false;
+                    handleStaToggleChangeInDisabledState(mFacade.getSettingsWorkSource(mContext));
+                }
             }
 
             @Override
@@ -2513,10 +2500,6 @@ public class ActiveModeWarden {
                     case CMD_WIFI_TOGGLED:
                     case CMD_SCAN_ALWAYS_MODE_CHANGED:
                         handleStaToggleChangeInDisabledState((WorkSource) msg.obj);
-                        break;
-                    case CMD_USER_UNLOCK:
-                        handleStaToggleChangeInDisabledState(
-                                mFacade.getSettingsWorkSource(mContext));
                         break;
                     case CMD_SET_AP:
                         // note: CMD_SET_AP is handled/dropped in ECM mode - will not start here
@@ -2966,12 +2949,6 @@ public class ActiveModeWarden {
                     case CMD_USER_SWITCH:
                         mIsHandlingUserSwitchOrStop = true;
                         shutdownWifi();
-                        break;
-                    case CMD_USER_UNLOCK:
-                        if (mIsHandlingUserSwitchOrStop) {
-                            log("defer User unlock since wifi shutdown in processing");
-                            deferMessage(msg);
-                        }
                         break;
                     default:
                         return NOT_HANDLED;

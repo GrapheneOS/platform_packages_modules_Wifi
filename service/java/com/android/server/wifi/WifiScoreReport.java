@@ -835,12 +835,6 @@ public class WifiScoreReport {
     private void logLinkMetrics(long now, int netId,
             Map<String, ConnectedScoreResult> connectedScoreResultsMap) {
         if (now < FIRST_REASONABLE_WALL_CLOCK) return;
-        double filteredRssi = -1;
-        double rssiThreshold = -1;
-        if (mWifiConnectedNetworkScorerHolder == null) {
-            filteredRssi = mVelocityBasedConnectedScorer.getFilteredRssi();
-            rssiThreshold = mVelocityBasedConnectedScorer.getAdjustedRssiThreshold();
-        }
         WifiScoreCard.PerNetwork network = mWifiScoreCard.lookupNetwork(mWifiInfo.getSSID());
         StringJoiner stats = new StringJoiner(",");
 
@@ -851,8 +845,6 @@ public class WifiScoreReport {
         stats.add(Integer.toString(mSessionNumber));
         stats.add(Integer.toString(netId));
         stats.add(Integer.toString(mWifiInfo.getRssi()));
-        stats.add(StringUtil.doubleToString(filteredRssi, 1));
-        stats.add(Double.toString(rssiThreshold));
         stats.add(Integer.toString(mWifiInfo.getFrequency()));
         stats.add(Integer.toString(mWifiInfo.getLinkSpeed()));
         stats.add(Integer.toString(mWifiInfo.getRxLinkSpeedMbps()));
@@ -931,7 +923,7 @@ public class WifiScoreReport {
         // existing print as {link1Id,link1Rssi ... ,link1UsageState}, {link2Id,link2Rssi ... ,
         // link2UsageState}, ..etc.
         pw.println(
-                "time,session,netid,rssi,filtered_rssi,rssi_threshold,freq,txLinkSpeed,"
+                "time,session,netid,rssi,freq,txLinkSpeed,"
                     + "rxLinkSpeed,txTput,rxTput,calculatedTx,calculatedRx,CU,FRR,PER,bcnCnt,"
                     + "tx_good,tx_retry,tx_bad,rx_pps,nudrq,nuds,"
                     + "score_results,"
