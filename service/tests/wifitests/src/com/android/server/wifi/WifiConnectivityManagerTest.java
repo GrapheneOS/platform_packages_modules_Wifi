@@ -5090,7 +5090,7 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
         InOrder inOrder = inOrder(mWifiBlocklistMonitor, mWifiConfigManager);
         // Force a connectivity scan
         inOrder.verify(mWifiBlocklistMonitor, never())
-                .updateAndGetBssidBlocklistForSsids(anySet(), anySet());
+                .updateAndGetBssidBlocklist();
         mWifiConnectivityManager.forceConnectivityScan(WIFI_WORK_SOURCE);
         mLooper.dispatchAll();
         inOrder.verify(mWifiBlocklistMonitor).clearBssidBlocklistForReason(
@@ -5099,7 +5099,7 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
         inOrder.verify(mWifiConfigManager).updateNetworkSelectionStatus(disabledConfig.networkId,
                 WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE);
         inOrder.verify(mWifiBlocklistMonitor)
-                .updateAndGetBssidBlocklistForSsids(anySet(), anySet());
+                .updateAndGetBssidBlocklist();
     }
 
     /**
@@ -5122,7 +5122,7 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
         InOrder inOrder = inOrder(mWifiBlocklistMonitor, mWifiConfigManager);
         // Force a connectivity scan
         inOrder.verify(mWifiBlocklistMonitor, never())
-                .updateAndGetBssidBlocklistForSsids(anySet(), anySet());
+                .updateAndGetBssidBlocklist();
         mWifiConnectivityManager.forceConnectivityScan(WIFI_WORK_SOURCE);
         mLooper.dispatchAll();
         inOrder.verify(mWifiBlocklistMonitor).tryEnablingBlockedBssids(any(), any());
@@ -5130,7 +5130,76 @@ public class WifiConnectivityManagerTest extends WifiBaseTest {
                 disabledConfig.networkId,
                 WifiConfiguration.NetworkSelectionStatus.DISABLED_NONE);
         inOrder.verify(mWifiBlocklistMonitor)
-                .updateAndGetBssidBlocklistForSsids(anySet(), anySet());
+                .updateAndGetBssidBlocklist();
+    }
+
+    /**
+     * Verify that WifiConnectivityManager updates firmware roaming configuration
+     * if the blocklist for the connected SSIDs has changed.
+     */
+    @Test
+    public void testScanResultsHandling_blocklistChanged_updatesFirmwareRoamingConfig() {
+        // Setup connected state
+        ConcreteClientModeManager primaryCmm = mock(ConcreteClientModeManager.class);
+        WifiInfo wifiInfo = mock(WifiInfo.class);
+        when(wifiInfo.getSSID()).thenReturn(CANDIDATE_SSID);
+        when(wifiInfo.getBSSID()).thenReturn(CANDIDATE_BSSID);
+        when(primaryCmm.getInterfaceName()).thenReturn("wlan0");
+        when(primaryCmm.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
+        when(primaryCmm.isConnected()).thenReturn(true);
+        when(primaryCmm.getConnectionInfo()).thenReturn(wifiInfo);
+        when(mActiveModeWarden.getInternetConnectivityClientModeManagers())
+                .thenReturn(Arrays.asList(primaryCmm));
+
+        // Setup WifiBlocklistMonitor mocks
+        Set<String> connectedSsids = Set.of(CANDIDATE_SSID);
+        // First call to getBssidBlocklistForSsids returns 1 blocked BSSID
+        // Second call returns 2 blocked BSSIDs (different size)
+        when(mWifiBlocklistMonitor.getBssidBlocklistForSsids(eq(connectedSsids)))
+                .thenReturn(List.of("bssid1"))
+                .thenReturn(List.of("bssid1", "bssid2"));
+
+        // Force a connectivity scan to trigger handleScanResults
+        mWifiConnectivityManager.forceConnectivityScan(WIFI_WORK_SOURCE);
+        mLooper.dispatchAll();
+
+        // Verify updateFirmwareRoamingConfiguration is called
+        verify(mWifiBlocklistMonitor).updateFirmwareRoamingConfiguration(
+                eq(connectedSsids), eq(Set.of(CANDIDATE_BSSID)));
+    }
+
+    /**
+     * Verify that WifiConnectivityManager does not update firmware roaming configuration
+     * if the blocklist for the connected SSIDs has not changed.
+     */
+    @Test
+    public void testScanResultsHandling_blocklistNotChanged_doesNotUpdateFirmwareRoamingConfig() {
+        // Setup connected state
+        ConcreteClientModeManager primaryCmm = mock(ConcreteClientModeManager.class);
+        WifiInfo wifiInfo = mock(WifiInfo.class);
+        when(wifiInfo.getSSID()).thenReturn(CANDIDATE_SSID);
+        when(wifiInfo.getBSSID()).thenReturn(CANDIDATE_BSSID);
+        when(primaryCmm.getInterfaceName()).thenReturn("wlan0");
+        when(primaryCmm.getRole()).thenReturn(ROLE_CLIENT_PRIMARY);
+        when(primaryCmm.isConnected()).thenReturn(true);
+        when(primaryCmm.getConnectionInfo()).thenReturn(wifiInfo);
+        when(mActiveModeWarden.getInternetConnectivityClientModeManagers())
+                .thenReturn(Arrays.asList(primaryCmm));
+
+        // Setup WifiBlocklistMonitor mocks
+        Set<String> connectedSsids = Set.of(CANDIDATE_SSID);
+        // Both calls return the same size list
+        when(mWifiBlocklistMonitor.getBssidBlocklistForSsids(eq(connectedSsids)))
+                .thenReturn(List.of("bssid1"))
+                .thenReturn(List.of("bssid1"));
+
+        // Force a connectivity scan to trigger handleScanResults
+        mWifiConnectivityManager.forceConnectivityScan(WIFI_WORK_SOURCE);
+        mLooper.dispatchAll();
+
+        // Verify updateFirmwareRoamingConfiguration is NOT called
+        verify(mWifiBlocklistMonitor, never()).updateFirmwareRoamingConfiguration(
+                anySet(), anySet());
     }
 
     /**
