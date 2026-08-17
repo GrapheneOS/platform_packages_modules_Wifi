@@ -41,6 +41,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
@@ -3049,6 +3050,21 @@ public class RttServiceImplTest extends WifiBaseTest {
         when(mMockSupplicantRttController.getProximityRangingCapabilities()).thenReturn(null);
         mDut.mSupplicantWifiRttController = mMockSupplicantRttController;
         assertFalse(mDut.initializeSupplicantWifiRttController());
+
+        // Test Aware Ranging only when proximity capabilities are null
+        when(mMockSupplicantRttController.isAwareRangingSupported()).thenReturn(true);
+        assertTrue(mDut.initializeSupplicantWifiRttController());
+
+        // Test when mProximityRangingDeviceName is null and proximity capabilities are present
+        mDut.mProximityRangingDeviceName = null;
+        when(mMockSupplicantRttController.getProximityRangingCapabilities()).thenReturn(
+                mProximityRangingCapabilities);
+        clearInvocations(mMockSupplicantRttController);
+        when(mMockSupplicantRttController.getName()).thenReturn(TEST_PD_INTERFACE_NAME);
+        when(mMockSupplicantRttController.getProximityRangingCapabilities()).thenReturn(
+                mProximityRangingCapabilities);
+        assertTrue(mDut.initializeSupplicantWifiRttController());
+        verify(mMockSupplicantRttController, never()).setProximityRangingDeviceName(null);
     }
 
     @Test
@@ -4222,6 +4238,40 @@ public class RttServiceImplTest extends WifiBaseTest {
     @Test
     public void testAwareRangingRoutedToSupplicantWhenSupported() throws Exception {
         setupAwareRttViaSupplicant(true);
+
+        RangingRequest request = new RangingRequest.Builder()
+                .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))
+                .build();
+
+        when(mMockSupplicantRttController.rangeRequest(anyInt(), any(RangingRequest.class)))
+                .thenReturn(true);
+
+        mDut.startRanging(mockIbinder, mPackageName, mFeatureId, null, request,
+                mockCallback, mExtras);
+        mMockLooper.dispatchAll();
+
+        verify(mMockSupplicantRttController).rangeRequest(mIntCaptor.capture(), eq(request));
+        verify(mockRttControllerHal, never()).rangeRequest(anyInt(), any());
+        verifyWakeupSet(RttServiceImpl.HAL_AWARE_RANGING_TIMEOUT_MS, 0);
+
+        // Deliver results to clean up and trigger unlinkToDeath
+        int cmdId = mIntCaptor.getValue();
+        List<RangingResult> results = RttTestUtils.getDummyRangingResults(request).first;
+        mDut.mSupplicantRttEventCallback.onRangingResults(cmdId, results);
+        mMockLooper.dispatchAll();
+        verify(mockCallback).onRangingResults(results);
+        verifyWakeupCancelled();
+    }
+
+    @Test
+    public void testAwareRangingSupportedWithMainlineSupplicantEvenIfVersionBelow6()
+            throws Exception {
+        setupRttServiceForProximityRanging();
+        when(mWifiNative.isUsingAidlMainlineSupplicantService()).thenReturn(true);
+        when(mWifiNative.isSupplicantAidlServiceVersionAtLeast(6)).thenReturn(false);
+        when(mMockSupplicantRttController.isAwareRangingSupported()).thenReturn(true);
+        when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC)).thenReturn(true);
+        mMockResources.setBoolean(R.bool.config_wifiAwareUseSupplicant, true);
 
         RangingRequest request = new RangingRequest.Builder()
                 .addWifiAwarePeer(MacAddress.fromString("08:09:08:07:06:01"))

@@ -546,7 +546,7 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "updateRttCapabilities");
         }
-        if (mPrCapabilities != null) {
+        if (mPrCapabilities != null || mSupportedRangingTypes != 0) {
             return true;
         }
         try {
@@ -560,9 +560,18 @@ public class SupplicantWifiRttControllerAidlImpl implements ISupplicantWifiRttCo
                     && halCapabilities.prDeviceInfo.protocolInfo != null) {
                 mPrCapabilities = new SupplicantWifiRttController
                         .ProximityRangingCapabilities(halCapabilities.prDeviceInfo);
+                mSupportedRangingTypes |=
+                        RttCapabilities.SupportedRangingTypeMask.AWARE_RANGING;
             } else {
-                Log.e(TAG, "Failed to get RTT Proximity Ranging Capabilities");
-                return false;
+                if ((mSupportedRangingTypes
+                        & RttCapabilities.SupportedRangingTypeMask.AWARE_RANGING) != 0) {
+                    if (mVerboseLoggingEnabled) {
+                        Log.v(TAG, "Device supports Aware Ranging only (no Proximity Ranging)");
+                    }
+                } else {
+                    Log.e(TAG, "Failed to get RTT Proximity Ranging Capabilities");
+                    return false;
+                }
             }
         } catch (RemoteException e) {
             handleRemoteException(e, methodStr);
