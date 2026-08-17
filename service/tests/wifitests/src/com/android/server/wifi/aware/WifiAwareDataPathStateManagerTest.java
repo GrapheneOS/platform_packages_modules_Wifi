@@ -361,6 +361,55 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
     }
 
     /**
+     * Validates that creating and deleting all interfaces respects the NDI limit overlay.
+     */
+    @Test
+    public void testCreateDeleteAllInterfaces_withNdiLimitOverlay() throws Exception {
+        final int numNdis = 3;
+        final int ndiLimit = 1;
+
+        mResources.setInteger(R.integer.config_wifiAwareNdiLimit, ndiLimit);
+
+        Capabilities capabilities = new Capabilities();
+        capabilities.maxNdiInterfaces = numNdis;
+        capabilities.supportedDataPathCipherSuites = WIFI_AWARE_CIPHER_SUITE_NCS_SK_128;
+
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        ArgumentCaptor<String> interfaceName = ArgumentCaptor.forClass(String.class);
+        InOrder inOrder = inOrder(mMockNative);
+
+        // (1) get capabilities
+        mDut.queryCapabilities();
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).getCapabilities(transactionId.capture());
+        mDut.onCapabilitiesUpdateResponse(transactionId.getValue(), capabilities);
+        mMockLooper.dispatchAll();
+
+        // (2) create all interfaces (only ndiLimit interfaces should be created)
+        mDut.createAllDataPathInterfaces();
+        mMockLooper.dispatchAll();
+        for (int i = 0; i < ndiLimit; ++i) {
+            inOrder.verify(mMockNative).createAwareNetworkInterface(transactionId.capture(),
+                    interfaceName.capture());
+            collector.checkThat("interface created -- " + i, sAwareInterfacePrefix + i,
+                    equalTo(interfaceName.getValue()));
+            mDut.onCreateDataPathInterfaceResponse(transactionId.getValue(), true, 0);
+            mMockLooper.dispatchAll();
+        }
+
+        // (3) delete all interfaces
+        mDut.deleteAllDataPathInterfaces();
+        mMockLooper.dispatchAll();
+        for (int i = 0; i < numNdis; ++i) {
+            inOrder.verify(mMockNative).deleteAwareNetworkInterface(transactionId.capture(),
+                    interfaceName.capture());
+            mDut.onDeleteDataPathInterfaceResponse(transactionId.getValue(), true, 0);
+            mMockLooper.dispatchAll();
+        }
+        verify(mMockNativeManager, never()).releaseAware();
+    }
+
+    /**
      * Validate that trying to specify port info on subscriber results in failure.
      */
     @Test

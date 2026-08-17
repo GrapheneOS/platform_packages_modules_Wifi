@@ -254,7 +254,7 @@ public class WifiAwareDataPathStateManager {
             return;
         }
 
-        for (int i = 0; i < mMgr.getCapabilities().maxNdiInterfaces; ++i) {
+        for (int i = 0; i < mMgr.getCapabilities().getNDILimit(); ++i) {
             String name = AWARE_INTERFACE_PREFIX + i;
             if (mInterfaces.contains(name)) {
                 Log.e(TAG, "createAllInterfaces(): interface already up, " + name

@@ -966,6 +966,11 @@
     -->
     <integer translatable="false" name="config_wifiAwareInstantCommunicationModeDurationMillis">30000</integer>
 
+    <!-- Control the maximum number of Aware NDI interfaces. The default value is 0 which means
+         using the value obtained from AIDL HAL.
+    -->
+    <integer translatable="false" name="config_wifiAwareNdiLimit">0</integer>
+
     <!-- Integer threshold for minimum packets required to notify clients of data activity -->
     <integer translatable="false" name="config_wifiTrafficPollerTxPacketThreshold">0</integer>
     <integer translatable="false" name="config_wifiTrafficPollerRxPacketThreshold">0</integer>

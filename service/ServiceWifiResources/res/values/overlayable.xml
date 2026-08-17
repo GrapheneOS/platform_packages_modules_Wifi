@@ -269,6 +269,7 @@
           <item type="bool" name="config_wifiAllowMultipleNetworksOnSameAwareNdi"/>
           <item type="bool" name="config_wifiAwareAllowNdpCreationExceedMaxLimit"/>
           <item type="integer" name="config_wifiAwareInstantCommunicationModeDurationMillis" />
+          <item type="integer" name="config_wifiAwareNdiLimit" />
           <item type="bool" name="config_wifiSupportChannelOnDataPath"/>
           <item type="integer" name="config_wifiTrafficPollerTxPacketThreshold"/>
           <item type="integer" name="config_wifiTrafficPollerRxPacketThreshold"/>

@@ -6600,6 +6600,52 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
     }
 
     @Test
+    public void testNdiLimitOverlay() throws Exception {
+        // default 0 means use value from AIDL (in setup, getCapabilities().maxNdiInterfaces is 1)
+        assertEquals(1, mDut.getCharacteristics().getNumberOfSupportedDataInterfaces());
+
+        // Update capabilities with overlay set to 2 and HAL reports 3
+        mResources.setInteger(R.integer.config_wifiAwareNdiLimit, 2);
+        Capabilities cap = getCapabilities();
+        cap.maxNdiInterfaces = 3;
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        WifiAwareShellCommand parentShellMock = mock(WifiAwareShellCommand.class);
+        when(parentShellMock.getNextArgRequired()).thenReturn("update_capabilities");
+        mDut.onCommand(parentShellMock);
+        mMockLooper.dispatchAll();
+        verify(mMockNative, atLeastOnce()).getCapabilities(transactionId.capture());
+        mDut.onCapabilitiesUpdateResponse(transactionId.getValue(), cap);
+        mMockLooper.dispatchAll();
+        assertEquals(2, mDut.getCharacteristics().getNumberOfSupportedDataInterfaces());
+        assertEquals(2, cap.toJSON().getInt("maxNdiInterfaces"));
+        assertTrue(cap.toString().contains("maxNdiInterfaces=2"));
+
+        // When overlay is set to 4 (greater than HAL maxNdiInterfaces 3), limit to 3
+        mResources.setInteger(R.integer.config_wifiAwareNdiLimit, 4);
+        when(parentShellMock.getNextArgRequired()).thenReturn("update_capabilities");
+        mDut.onCommand(parentShellMock);
+        mMockLooper.dispatchAll();
+        verify(mMockNative, atLeastOnce()).getCapabilities(transactionId.capture());
+        mDut.onCapabilitiesUpdateResponse(transactionId.getValue(), cap);
+        mMockLooper.dispatchAll();
+        assertEquals(3, mDut.getCharacteristics().getNumberOfSupportedDataInterfaces());
+        assertEquals(3, cap.toJSON().getInt("maxNdiInterfaces"));
+        assertTrue(cap.toString().contains("maxNdiInterfaces=3"));
+
+        // When overlay is 0, use value from AIDL (3)
+        mResources.setInteger(R.integer.config_wifiAwareNdiLimit, 0);
+        when(parentShellMock.getNextArgRequired()).thenReturn("update_capabilities");
+        mDut.onCommand(parentShellMock);
+        mMockLooper.dispatchAll();
+        verify(mMockNative, atLeastOnce()).getCapabilities(transactionId.capture());
+        mDut.onCapabilitiesUpdateResponse(transactionId.getValue(), cap);
+        mMockLooper.dispatchAll();
+        assertEquals(3, mDut.getCharacteristics().getNumberOfSupportedDataInterfaces());
+        assertEquals(3, cap.toJSON().getInt("maxNdiInterfaces"));
+        assertTrue(cap.toString().contains("maxNdiInterfaces=3"));
+    }
+
+    @Test
     public void testAwareWithOpportunisticMode() throws Exception {
         final int clientId1 = 1005;
         final int clusterLow = 5;
