@@ -21,6 +21,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.Collections;
 
 /**
@@ -91,9 +92,58 @@ public class WifiChipStatsTest {
         assertTrue(verboseStr.contains("RX Time:       30 ms"));
         assertTrue(verboseStr.contains("TX Rate Statistics:"));
         assertTrue(verboseStr.contains("RX Rate Statistics:"));
-        assertTrue(verboseStr.contains("Rate index 1 [6 GHz, 160 MHz, NSS5]: count 5"));
+        assertTrue(verboseStr.contains("Rate CCK 2 Mbps [6 GHz, 160 MHz, NSS5]: count 5"));
         assertTrue(verboseStr.contains("Overall Chip Power State:"));
         assertTrue(verboseStr.contains("Total Power-on Time: 1000 ms"));
         assertTrue(verboseStr.contains("Sleep Level Durations: [100, 200] ms"));
+
+        // Test toVerboseString with legacy stats source
+        WifiChipStats wifiChipStatsLegacy = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_LEGACY,
+                1,
+                new WifiChipStats.CoreRadioStats[]{coreRadioStats},
+                new WifiChipStats.TxRateStats[]{txRateStats},
+                new WifiChipStats.RxRateStats[]{rxRateStats},
+                chipPowerState);
+        String legacyVerboseStr = wifiChipStatsLegacy.toVerboseString();
+        assertTrue(legacyVerboseStr.contains("Rate index 1 [6 GHz, 160 MHz, NSS5]: count 5"));
+    }
+
+    @Test
+    public void testRateInfoPreambleAndRateIdx() {
+        // Test when preamble = 0 (legacy enum mode in new power stats)
+        WifiChipStats.RateInfo legacyModeRate = new WifiChipStats.RateInfo(12, 1, 2, 1, 100);
+        assertEquals(0, legacyModeRate.getPreamble());
+        assertEquals(12, legacyModeRate.getRateIdx());
+        assertTrue(legacyModeRate.toString().contains("idx=12"));
+
+        // Test packed preamble and rate index: preamble=3 (MCS for HT/VHT/HE/EHT),
+        // rateIdx=11 (MCS11)
+        int packedMcsIdx = (3 << 16) | 11;
+        WifiChipStats.RateInfo mcsRate = new WifiChipStats.RateInfo(packedMcsIdx, 2, 3, 3, 500);
+        assertEquals(3, mcsRate.getPreamble());
+        assertEquals(11, mcsRate.getRateIdx());
+
+        // Test CCK (preamble=1, rateIdx=11 -> 5.5 Mbps)
+        WifiChipStats.RateInfo cckRate = new WifiChipStats.RateInfo((1 << 16) | 11, 0, 0, 0, 10);
+        // Test OFDM (preamble=2, rateIdx=54 -> 54 Mbps)
+        WifiChipStats.RateInfo ofdmRate = new WifiChipStats.RateInfo((2 << 16) | 54, 1, 0, 0, 20);
+
+        WifiChipStats stats = WifiChipStats.makeWifiChipStats(
+                WifiChipStats.STATS_SOURCE_NEW_POWER_STATS,
+                1,
+                new WifiChipStats.CoreRadioStats[0],
+                new WifiChipStats.TxRateStats[]{
+                        new WifiChipStats.TxRateStats(
+                                0,
+                                Arrays.asList(mcsRate, cckRate, ofdmRate, legacyModeRate))
+                },
+                new WifiChipStats.RxRateStats[0],
+                new WifiChipStats.ChipPowerState(0, 0, new int[0]));
+        String verboseStr = stats.toVerboseString();
+        assertTrue(verboseStr.contains("Rate MCS11 [6 GHz, 160 MHz, NSS4]: count 500"));
+        assertTrue(verboseStr.contains("Rate CCK 5.5 Mbps [2.4 GHz, 20 MHz, NSS1]: count 10"));
+        assertTrue(verboseStr.contains("Rate OFDM 54 Mbps [5 GHz, 20 MHz, NSS1]: count 20"));
+        assertTrue(verboseStr.contains("Rate MCS0 [5 GHz, 80 MHz, NSS2]: count 100"));
     }
 }

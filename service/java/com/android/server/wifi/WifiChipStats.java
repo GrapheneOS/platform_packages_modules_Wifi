@@ -132,7 +132,8 @@ public class WifiChipStats {
                     sb.append("      No TX rates reported.\n");
                 } else {
                     for (RateInfo rate : coreTx.rates) {
-                        sb.append("      - ").append(describeRateInfo(rate)).append("\n");
+                        sb.append("      - ")
+                                .append(describeRateInfo(rate, statsSource)).append("\n");
                     }
                 }
             }
@@ -147,7 +148,8 @@ public class WifiChipStats {
                     sb.append("      No RX rates reported.\n");
                 } else {
                     for (RateInfo rate : coreRx.rates) {
-                        sb.append("      - ").append(describeRateInfo(rate)).append("\n");
+                        sb.append("      - ")
+                                .append(describeRateInfo(rate, statsSource)).append("\n");
                     }
                 }
             }
@@ -170,7 +172,7 @@ public class WifiChipStats {
         return sb.toString().trim();
     }
 
-    private static String describeRateInfo(RateInfo rate) {
+    private static String describeRateInfo(RateInfo rate, int statsSource) {
         if (rate == null) return "null";
         String bandStr = switch (rate.band) {
             case 0 -> "2.4 GHz";
@@ -187,7 +189,40 @@ public class WifiChipStats {
             default -> "Unknown (" + rate.bw + ")";
         };
         String nssStr = "NSS" + (rate.nss + 1);
-        return "Rate index " + rate.rateIndex
+        String rateDesc;
+        if (statsSource == STATS_SOURCE_NEW_POWER_STATS) {
+            int preamble = rate.getPreamble();
+            int rateIdx = rate.getRateIdx();
+            if (preamble == 0) {
+                String legacyStr;
+                if (rateIdx >= 0 && rateIdx <= 3) {
+                    String[] cckRates = {"1", "2", "5.5", "11"};
+                    legacyStr = "CCK " + cckRates[rateIdx] + " Mbps";
+                } else if (rateIdx >= 4 && rateIdx <= 11) {
+                    int[] ofdmRates = {6, 9, 12, 18, 24, 36, 48, 54};
+                    legacyStr = "OFDM " + ofdmRates[rateIdx - 4] + " Mbps";
+                } else if (rateIdx >= 12 && rateIdx <= 25) {
+                    legacyStr = "MCS" + (rateIdx - 12);
+                } else {
+                    legacyStr = "index " + rateIdx;
+                }
+                rateDesc = "Rate " + legacyStr;
+            } else if (preamble == 1) {
+                String cckRate = (rateIdx % 2 == 0)
+                        ? String.valueOf(rateIdx / 2)
+                        : String.valueOf(rateIdx / 2.0);
+                rateDesc = "Rate CCK " + cckRate + " Mbps";
+            } else if (preamble == 2) {
+                rateDesc = "Rate OFDM " + rateIdx + " Mbps";
+            } else if (preamble == 3) {
+                rateDesc = "Rate MCS" + rateIdx;
+            } else {
+                rateDesc = "Rate preamble(" + preamble + ") index " + rateIdx;
+            }
+        } else {
+            rateDesc = "Rate index " + rate.rateIndex;
+        }
+        return rateDesc
                 + " [" + bandStr + ", " + bwStr + ", " + nssStr + "]: count " + rate.count;
     }
 
@@ -234,7 +269,13 @@ public class WifiChipStats {
      * This class defines the detailed information for a single transmit or receive data rate.
      */
     public static class RateInfo {
-        public final int rateIndex; // Index representing a specific data rate (CCK/OFDM, MCS rates)
+        /**
+         * Packed rate index representing both preamble and rate code/MCS index.
+         * Bits [31:16] Preamble information. 0: Legacy, 1: CCK, 2: OFDM, 3: HT/VHT/HE/EHT.
+         * Bits [15:0] When preamble != 0: OFDM/CCK rate code as per IEEE std (CCK in 0.5 Mbps,
+         * OFDM in Mbps); HT/VHT/HE/EHT: MCS index. When preamble == 0: legacy index (0..25).
+         */
+        public final int rateIndex;
         public final int band;      // Operating band (0: 2.4 GHz, 1: 5 GHz, 2: 6 GHz)
         public final int bw;        // Bandwidth (0: 20 MHz, 1: 40 MHz, 2: 80 MHz, etc.)
         public final int nss;       // Number of spatial streams (0: NSS1, 1: NSS2, etc.)
@@ -252,9 +293,27 @@ public class WifiChipStats {
             this.count = count;
         }
 
+        /**
+         * Returns the preamble type (upper 16 bits of {@link #rateIndex}).
+         * 0: Legacy, 1: CCK, 2: OFDM, 3: HT/VHT/HE/EHT.
+         */
+        public int getPreamble() {
+            return (rateIndex >>> 16) & 0xFFFF;
+        }
+
+        /**
+         * Returns the rate code or MCS index (lower 16 bits of {@link #rateIndex}).
+         * When preamble != 0: OFDM/CCK rate code as per IEEE std (CCK in 0.5 Mbps,
+         * OFDM in Mbps) or HT/VHT/HE/EHT MCS index. When preamble == 0: legacy index (0..25).
+         */
+        public int getRateIdx() {
+            return rateIndex & 0xFFFF;
+        }
+
         @Override
         public String toString() {
-            return "RateInfo{idx=" + rateIndex
+            return "RateInfo{idx=" + getRateIdx()
+                    + ", preamble=" + getPreamble()
                     + ", band=" + band
                     + ", bw=" + bw
                     + ", nss=" + nss

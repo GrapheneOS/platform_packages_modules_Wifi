@@ -40,6 +40,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.List;
 
 /**
  * Unit tests for {@link com.android.server.wifi.WifiPowerStatsManager}.
@@ -583,5 +584,103 @@ public class WifiPowerStatsManagerTest {
         assertEquals("Chip power-on time should be 0", 0, chip.wlanPwrOnTimeMs);
         assertEquals("Sleep levels count should be 0", 0, chip.sleepLevelsNum);
         assertEquals("Sleep time array should be empty", 0, chip.sleepTimeMsPerLevels.length);
+    }
+
+    @Test
+    public void testGetWlanPwrStats_PackedRateIndex() {
+        ByteBuffer buffer = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
+
+        // NUM_WIFI_CORE
+        buffer.putShort((short) (TLV_HEADER_SIZE + Integer.BYTES));
+        buffer.putShort((short) 1);
+        buffer.putInt(1);
+
+        // RADIO_INFO
+        buffer.putShort((short) (TLV_HEADER_SIZE + 84));
+        buffer.putShort((short) 2);
+        buffer.putInt(0); // coreIndex
+        buffer.putInt(1000); // radioOnTimeMs
+        buffer.putInt(200); // txTimeMs
+        buffer.putInt(300); // rxTimeMs
+        buffer.putInt(1); // rxListeningLevelsNum = 1
+        buffer.putInt(500); // rxListeningTimeMsPerLevels[0]
+        for (int i = 1; i < 16; i++) {
+            buffer.putInt(0);
+        }
+
+        // TX_RATE_INFO (3 rates)
+        // Rate 1: MCS11 (preamble=3, rateIdx=11) -> rateIndex = (3 << 16) | 11
+        // Rate 2: CCK 5.5 Mbps (preamble=1, rateIdx=11) -> rateIndex = (1 << 16) | 11
+        // Rate 3: OFDM 54 Mbps (preamble=2, rateIdx=54) -> rateIndex = (2 << 16) | 54
+        buffer.putShort((short) (TLV_HEADER_SIZE + 8 + 3 * 20));
+        buffer.putShort((short) 3);
+        buffer.putInt(0); // coreIndex
+        buffer.putInt(3); // rateInfoNum = 3
+
+        // Rate 1
+        buffer.putInt((3 << 16) | 11); // rateIndex
+        buffer.putInt(2); // band
+        buffer.putInt(3); // bw
+        buffer.putInt(3); // nss
+        buffer.putInt(500); // count
+
+        // Rate 2
+        buffer.putInt((1 << 16) | 11); // rateIndex
+        buffer.putInt(0); // band
+        buffer.putInt(0); // bw
+        buffer.putInt(0); // nss
+        buffer.putInt(10); // count
+
+        // Rate 3
+        buffer.putInt((2 << 16) | 54); // rateIndex
+        buffer.putInt(1); // band
+        buffer.putInt(0); // bw
+        buffer.putInt(0); // nss
+        buffer.putInt(20); // count
+
+        // RX_RATE_INFO (0 rates)
+        buffer.putShort((short) (TLV_HEADER_SIZE + 8));
+        buffer.putShort((short) 4);
+        buffer.putInt(0);
+        buffer.putInt(0);
+
+        // CHIP_POWER_STATS
+        buffer.putShort((short) (TLV_HEADER_SIZE + 24));
+        buffer.putShort((short) 5);
+        buffer.putInt(5000);
+        buffer.putInt(1);
+        buffer.putInt(100);
+        for (int i = 1; i < 4; i++) {
+            buffer.putInt(0);
+        }
+
+        buffer.flip();
+
+        when(mNl80211Native.getWifiChipStats(TEST_INTERFACE_NAME)).thenReturn(buffer);
+        WifiChipStats stats = mWifiPowerStatsManager.getWlanPwrStats();
+
+        assertNotNull(stats);
+        assertEquals(WifiChipStats.STATS_SOURCE_NEW_POWER_STATS, stats.statsSource);
+        assertEquals(1, stats.txRateStats.length);
+        List<WifiChipStats.RateInfo> rates = stats.txRateStats[0].rates;
+        assertEquals(3, rates.size());
+
+        // Validate Rate 1 (MCS11)
+        WifiChipStats.RateInfo rate1 = rates.get(0);
+        assertEquals(3, rate1.getPreamble());
+        assertEquals(11, rate1.getRateIdx());
+        assertEquals(500, rate1.count);
+
+        // Validate Rate 2 (CCK 5.5 Mbps)
+        WifiChipStats.RateInfo rate2 = rates.get(1);
+        assertEquals(1, rate2.getPreamble());
+        assertEquals(11, rate2.getRateIdx());
+        assertEquals(10, rate2.count);
+
+        // Validate Rate 3 (OFDM 54 Mbps)
+        WifiChipStats.RateInfo rate3 = rates.get(2);
+        assertEquals(2, rate3.getPreamble());
+        assertEquals(54, rate3.getRateIdx());
+        assertEquals(20, rate3.count);
     }
 }
