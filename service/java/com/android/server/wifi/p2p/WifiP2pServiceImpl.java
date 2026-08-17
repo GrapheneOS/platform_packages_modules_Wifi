@@ -3860,6 +3860,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                                     WifiP2pManager.NO_PERMISSION);
                             break;
                         }
+                        if (!mWifiPermissionsUtil.checkLocalMacAddressPermission(
+                                message.sendingUid)) {
+                            replyToMessage(message, WifiP2pManager.GET_DIR_INFO_FAILED,
+                                    WifiP2pManager.NO_PERMISSION);
+                            break;
+                        }
 
                         WifiP2pDirInfo dirInfo = mWifiNative.getDirInfo();
                         if (mVerboseLoggingEnabled) {
