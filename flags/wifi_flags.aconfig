@@ -213,7 +213,6 @@ flag {
     is_fixed_read_only: true
 }
 
-
 flag {
     name: "monitor_intent_for_all_users"
     is_exported: false
@@ -369,8 +368,6 @@ flag {
     bug: "391159870"
 }
 
-
-
 flag {
     name: "send_service_specific_info_in_bootstrapping_request"
     is_exported: true
@@ -385,13 +382,6 @@ flag {
     namespace: "wifi"
     description: "Add new API to set discovery channel for pairing"
     bug: "438011300"
-}
-
-flag {
-    name: "wifi_aware_supplicant_solution"
-    namespace: "wifi"
-    description: "Use the supplicant solution for wifi aware"
-    bug: "448421897"
 }
 
 flag {

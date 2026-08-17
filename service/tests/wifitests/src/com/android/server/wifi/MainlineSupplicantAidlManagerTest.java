@@ -254,14 +254,4 @@ public class MainlineSupplicantAidlManagerTest extends WifiBaseTest {
         // Should not have any more interactions.
         verifyNoMoreInteractions(deathEventHandler);
     }
-
-    @Test
-    public void testIsAwareSupported() {
-        when(mResources.getBoolean(
-                com.android.wifi.resources.R.bool.config_supplicantAwareEnabled)).thenReturn(false);
-        assertFalse(mDut.isAwareSupported());
-        when(mResources.getBoolean(
-                com.android.wifi.resources.R.bool.config_supplicantAwareEnabled)).thenReturn(true);
-        assertTrue(mDut.isAwareSupported());
-    }
 }

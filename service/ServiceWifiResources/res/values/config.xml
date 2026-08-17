@@ -1488,8 +1488,6 @@
     <bool translatable="false" name="config_wifiAwareSdeaHeaderFromFramework">false</bool>
     <!-- Boolean indicating whether the Wi-Fi network pre-evaluation is enabled. -->
     <bool translatable="false" name="config_preEvaluationEnabled">true</bool>
-    <!-- Config if supplicant aware should be enabled. -->
-    <bool translatable="false" name="config_supplicantAwareEnabled">false</bool>
     <!-- Boolean indicating whether wpa_supplicant is used for Wi-Fi Aware -->
     <bool translatable="false" name="config_wifiAwareUseSupplicant">false</bool>
     <!-- Boolean indicating whether wificond migration is enabled . -->

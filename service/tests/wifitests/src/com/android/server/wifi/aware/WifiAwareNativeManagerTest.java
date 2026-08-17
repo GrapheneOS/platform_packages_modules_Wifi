@@ -113,7 +113,6 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         when(mMainlineSupplicant.isInitializationComplete()).thenReturn(false);
         when(mMainlineSupplicant.getWifiNanIface(anyString())).thenReturn(mSupplicantNanIface);
         when(mMainlineSupplicant.startDaemon()).thenReturn(true);
-        when(mFeatureFlags.wifiAwareSupplicantSolution()).thenReturn(false);
         when(mSelfRecovery.isRecoveryInProgress()).thenReturn(false);
         when(mSupplicantNanIface.registerFrameworkCallback(any())).thenReturn(true);
         when(mWifiInjector.getWifiMetrics()).thenReturn(mWifiMetrics);
