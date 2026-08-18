@@ -355,6 +355,15 @@
     <!-- Wifi driver supports IEEE80211AX TWT (Target Wake Time) for softap -->
     <bool translatable="false" name="config_wifiSoftapHeTwtSupported">false</bool>
 
+    <!-- Wifi driver supports IEEE80211BE single user beamformer for softap -->
+    <bool translatable="false" name="config_wifiSoftapEhtSuBeamformerSupported">false</bool>
+
+    <!-- Wifi driver supports IEEE80211BE single user beamformee for softap -->
+    <bool translatable="false" name="config_wifiSoftapEhtSuBeamformeeSupported">false</bool>
+
+    <!-- Wifi driver supports IEEE80211BE multiple user beamformer for softap -->
+    <bool translatable="false" name="config_wifiSoftapEhtMuBeamformerSupported">false</bool>
+
     <!-- Wifi driver supports 2.4GHz band for softap when chip support 24GHz -->
     <bool translatable="false" name="config_wifiSoftap24ghzSupported">true</bool>
 
