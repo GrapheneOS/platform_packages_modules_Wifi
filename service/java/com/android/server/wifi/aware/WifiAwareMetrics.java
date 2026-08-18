@@ -24,6 +24,7 @@ import static android.net.wifi.aware.WifiAwareNetworkSpecifier.NETWORK_SPECIFIER
 import android.net.wifi.SupplicantState;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiScanner;
+import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.WifiAwareManager;
 import android.net.wifi.aware.WifiAwareNetworkSpecifier;
 import android.text.TextUtils;
@@ -42,9 +43,14 @@ import com.android.server.wifi.util.MetricsUtils;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -168,6 +174,36 @@ public class WifiAwareMetrics {
     }
     private Map<Integer, PeerFoundSession> mPeerFoundByClientId = new HashMap<>();
     private final SparseBooleanArray mHasEverScreenOffMap = new SparseBooleanArray();
+
+    public static class AutoPairingSessionRecord {
+        private static final DateTimeFormatter S_FORMATTER =
+                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
+                        .withZone(ZoneId.systemDefault());
+
+        public long timestamp;
+        public boolean isPublisher;
+        public int bootstrappingMethod;
+        public String endReason;
+        public int uid;
+        public long durationMs;
+
+        @Override
+        public String toString() {
+            StringBuilder sb = new StringBuilder();
+            sb.append("{")
+              .append("time=").append(timestamp == 0 ? "N/A"
+                : S_FORMATTER.format(Instant.ofEpochMilli(timestamp)))
+              .append(", role=").append(isPublisher ? "Publisher" : "Subscriber")
+              .append(", method=").append(bootstrappingMethod)
+              .append(", endReason=").append(endReason)
+              .append(", uid=").append(uid)
+              .append(", duration=").append(durationMs).append("ms")
+              .append("}");
+            return sb.toString();
+        }
+    }
+    private final List<AutoPairingSessionRecord> mAutoPairingHistory = new ArrayList<>();
+    private static final int MAX_AUTO_PAIRING_HISTORY_SIZE = 100;
 
     public WifiAwareMetrics(Clock clock) {
         mClock = clock;
@@ -769,6 +805,7 @@ public class WifiAwareMetrics {
 
             mHistogramNdpDuration.clear();
             mHistogramNdpRequestType.clear();
+            mAutoPairingHistory.clear();
         }
     }
 
@@ -908,6 +945,10 @@ public class WifiAwareMetrics {
             for (int i = 0; i < mHistogramNdpRequestType.size(); ++i) {
                 pw.println("  " + mHistogramNdpRequestType.keyAt(i) + ": "
                         + mHistogramNdpRequestType.valueAt(i));
+            }
+            pw.println("mAutoPairingHistory:");
+            for (AutoPairingSessionRecord record : mAutoPairingHistory) {
+                pw.println("  " + record);
             }
         }
     }
@@ -1180,5 +1221,74 @@ public class WifiAwareMetrics {
                 data.mHasEverScreenOff
         );
         mPeerFoundByClientId.remove(clientId);
+    }
+
+    /**
+     * Record an auto-pairing session metrics.
+     */
+    public void recordAutoPairingSession(boolean isPublisher, int bootstrappingMethod,
+            String endReason, int uid, long durationMs) {
+        WifiStatsLog.write(WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED,
+                isPublisher ? WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__ROLE__PUBLISHER
+                            : WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__ROLE__SUBSCRIBER,
+                mapBootstrappingMethod(bootstrappingMethod),
+                mapEndStatus(endReason),
+                uid,
+                durationMs);
+
+        synchronized (mLock) {
+            if (mAutoPairingHistory.size() >= MAX_AUTO_PAIRING_HISTORY_SIZE) {
+                mAutoPairingHistory.remove(0);
+            }
+            AutoPairingSessionRecord record = new AutoPairingSessionRecord();
+            record.timestamp = mClock.getWallClockMillis();
+            record.isPublisher = isPublisher;
+            record.bootstrappingMethod = bootstrappingMethod;
+            record.endReason = endReason;
+            record.uid = uid;
+            record.durationMs = durationMs;
+            mAutoPairingHistory.add(record);
+        }
+    }
+
+    private int mapBootstrappingMethod(int method) {
+        return switch (method) {
+            case AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__METHOD__PIN_DISPLAY;
+            case AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__METHOD__PIN_KEYPAD;
+            case AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__METHOD__PASSPHRASE_DISPLAY;
+            case AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_KEYPAD ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__METHOD__PASSPHRASE_KEYPAD;
+            default -> WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__METHOD__METHOD_UNKNOWN;
+        };
+    }
+
+    private int mapEndStatus(String reason) {
+        if (reason == null) {
+            return WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__STATUS_UNKNOWN;
+        }
+        return switch (reason) {
+            case "Pairing successful" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__SUCCESS;
+            case "Mismatching peer pairing config" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__FAIL_MISMATCH_PEER_CONFIG;
+            case "Bootstrapping failed" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__FAIL_BOOTSTRAPPING;
+            case "Failed to get WifiDialogManager" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__FAIL_GET_DIALOG_HANDLER;
+            case "Unsupported bootstrapping method" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__FAIL_UNSUPPORTED_METHOD;
+            case "Failed to get AutoPairingCallback" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__FAIL_GET_CALLBACK;
+            case "Failed to get cached passphrase" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__FAIL_GET_CACHED_PASSPHRASE;
+            case "Pairing failed" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__FAIL_PAIRING;
+            case "Discovery session terminated" ->
+                    WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__FAIL_TERMINATED;
+            default -> WifiStatsLog.WIFI_AWARE_AUTO_PAIRING_REPORTED__STATUS__STATUS_UNKNOWN;
+        };
     }
 }

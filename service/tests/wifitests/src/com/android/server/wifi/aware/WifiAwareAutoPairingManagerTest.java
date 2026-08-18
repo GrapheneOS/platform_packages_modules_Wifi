@@ -20,7 +20,21 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyBoolean;
+import static org.mockito.Mockito.anyInt;
+import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.nullable;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.Characteristics;
@@ -53,10 +67,13 @@ import java.util.Map;
 public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
     public static final int TEST_PEER_ID = 100;
     private static final String TEST_PAIRING_ALIAS = "Android1234";
+    private static final int TEST_UID = 2001;
+    private static final String TEST_TAG = "TestAttributionTag";
     @Mock private WifiInjector mWifiInjectorMock;
     @Mock private WifiDialogManager mWifiDialogManagerMock;
     @Mock private WifiDialogManager.DialogHandle mDialogHandleMock;
     @Mock private WifiAwareAutoPairingManager.AutoPairingCallback mCallbackMock;
+    @Mock private WifiAwareMetrics mWifiAwareMetricsMock;
 
     private StaticMockitoSession mSession;
     private WifiAwareAutoPairingManager mDut;
@@ -88,7 +105,7 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
                 nullable(String.class)))
                 .thenReturn(mDialogHandleMock);
 
-        mDut = new WifiAwareAutoPairingManager();
+        mDut = new WifiAwareAutoPairingManager(mWifiAwareMetricsMock, TEST_UID);
         mMsg = Message.obtain();
 
         mConfigDisplay = new AwarePairingConfig.Builder()
@@ -238,6 +255,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         // Display to Display is incompatible (needs Keypad on one side)
         assertFalse(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
         verify(mCallbackMock).sendMessage(mMsg);
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(false),
+                eq(0),
+                eq("Mismatching peer pairing config"),
+                eq(TEST_UID),
+                anyLong()
+        );
     }
 
     @Test
@@ -294,6 +318,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, false,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD));
         verify(mCallbackMock).sendMessage(mMsg);
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(false),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD),
+                eq("Bootstrapping failed"),
+                eq(TEST_UID),
+                anyLong()
+        );
     }
 
     @Test
@@ -304,6 +335,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
                 AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD));
         verify(mCallbackMock).sendMessage(mMsg);
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(false),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD),
+                eq("Failed to get WifiDialogManager"),
+                eq(TEST_UID),
+                anyLong()
+        );
     }
 
     @Test
@@ -415,6 +453,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertTrue(mDut.startAutoPairingAsSubscriber(1, 2, TEST_PEER_ID, mMsg, mCallbackMock));
         assertFalse(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true, 9999));
         verify(mCallbackMock).sendMessage(mMsg);
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(false),
+                eq(9999),
+                eq("Unsupported bootstrapping method"),
+                eq(TEST_UID),
+                anyLong()
+        );
     }
 
     @Test
@@ -465,6 +510,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertTrue(mDut.onPairingConfirmReceived(TEST_PEER_ID, true));
         verify(mDialogHandleMock).dismissDialog();
         verify(mCallbackMock, never()).sendMessage(any());
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(true),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY),
+                eq("Pairing successful"),
+                eq(TEST_UID),
+                anyLong()
+        );
     }
 
     @Test
@@ -480,6 +532,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertFalse(mDut.onPairingConfirmReceived(TEST_PEER_ID, false));
         verify(mDialogHandleMock).dismissDialog();
         verify(mCallbackMock, never()).sendMessage(any());
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(true),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY),
+                eq("Pairing failed"),
+                eq(TEST_UID),
+                anyLong()
+        );
     }
 
     @Test
@@ -492,6 +551,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertTrue(mDut.onPairingConfirmReceived(TEST_PEER_ID, true));
         verify(mDialogHandleMock).dismissDialog();
         verify(mCallbackMock).sendMessage(mMsg);
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(false),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD),
+                eq("Pairing successful"),
+                eq(TEST_UID),
+                anyLong()
+        );
     }
 
     @Test
@@ -504,6 +570,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertFalse(mDut.onPairingConfirmReceived(TEST_PEER_ID, false));
         verify(mDialogHandleMock).dismissDialog();
         verify(mCallbackMock).sendMessage(mMsg);
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(false),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_KEYPAD),
+                eq("Pairing failed"),
+                eq(TEST_UID),
+                anyLong()
+        );
     }
 
     @Test
@@ -521,6 +594,13 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertEquals(null, mDut.getServiceSpecificInfo());
         assertEquals(null, mDut.getAutoPairingSession(TEST_PEER_ID));
         verify(mDialogHandleMock).dismissDialog();
+        verify(mWifiAwareMetricsMock).recordAutoPairingSession(
+                eq(true),
+                eq(AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY),
+                eq("Discovery session terminated"),
+                eq(TEST_UID),
+                anyLong()
+        );
 
         java.io.StringWriter sw = new java.io.StringWriter();
         java.io.PrintWriter pw = new java.io.PrintWriter(sw);
@@ -541,4 +621,6 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertTrue(sw.toString().contains("WifiAwareAutoPairingManager:"));
         assertTrue(sw.toString().contains("mSelfSsi:"));
     }
+
+
 }

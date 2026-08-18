@@ -27,6 +27,7 @@ import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiConfiguration.NetworkSelectionStatus;
 import android.net.wifi.WifiConfiguration.NetworkSelectionStatus.DisableReasonInfo;
 import android.net.wifi.WifiConfiguration.NetworkSelectionStatus.NetworkSelectionDisableReason;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiSsid;
 import android.util.ArrayMap;
 import android.util.ArraySet;
@@ -136,6 +137,7 @@ public class WifiBlocklistMonitor {
     private final WifiMetrics mWifiMetrics;
     private final WifiPermissionsUtil mWifiPermissionsUtil;
     private ScanRequestProxy mScanRequestProxy;
+    private ActiveModeWarden mActiveModeWarden;
     private final Map<Integer, BssidDisableReason> mBssidDisableReasons =
             buildBssidDisableReasons();
     private final SparseArray<DisableReasonInfo> mDisableReasonInfo;
@@ -250,6 +252,11 @@ public class WifiBlocklistMonitor {
     /** Sets the ScanRequestProxy **/
     public void setScanRequestProxy(ScanRequestProxy scanRequestProxy) {
         mScanRequestProxy = scanRequestProxy;
+    }
+
+    /** Sets the ActiveModeWarden **/
+    public void setActiveModeWarden(ActiveModeWarden activeModeWarden) {
+        mActiveModeWarden = activeModeWarden;
     }
 
     /**
@@ -792,6 +799,23 @@ public class WifiBlocklistMonitor {
      * Clears the blocklist for BSSIDs associated with the input SSID only.
      * @param ssid
      */
+    private void updateFirmwareRoamingConfiguration() {
+        if (mActiveModeWarden == null) {
+            return;
+        }
+        Set<String> connectedSsids = new ArraySet<>();
+        Set<String> connectedBssids = new ArraySet<>();
+        for (ClientModeManager clientModeManager :
+                mActiveModeWarden.getInternetConnectivityClientModeManagers()) {
+            if (clientModeManager.isConnected()) {
+                WifiInfo wifiInfo = clientModeManager.getConnectionInfo();
+                connectedSsids.add(wifiInfo.getSSID());
+                connectedBssids.add(wifiInfo.getBSSID());
+            }
+        }
+        updateFirmwareRoamingConfiguration(connectedSsids, connectedBssids);
+    }
+
     @Keep
     public void clearBssidBlocklistForSsid(@NonNull String ssid) {
         int prevSize = mBssidStatusMap.size();
@@ -811,6 +835,7 @@ public class WifiBlocklistMonitor {
         if (diff > 0) {
             localLog(TAG + " clearBssidBlocklistForSsid: SSID=" + ssid
                     + ", num BSSIDs cleared=" + diff);
+            updateFirmwareRoamingConfiguration();
         }
     }
 
@@ -826,6 +851,7 @@ public class WifiBlocklistMonitor {
             mBssidStatusMap.clear();
             localLog(TAG + " clearBssidBlocklist: num BSSIDs cleared="
                     + (prevSize - mBssidStatusMap.size()));
+            updateFirmwareRoamingConfiguration();
         }
         mDisabledSsids.clear();
     }
@@ -846,23 +872,6 @@ public class WifiBlocklistMonitor {
         return (int) mBssidStatusMap.values().stream()
                 .filter(entry -> entry.isInBlocklist && ssids.contains(entry.ssid))
                 .count();
-    }
-
-    /**
-     * Overloaded version of updateAndGetBssidBlocklist.
-     * Accepts a @Nullable String ssid as input, and updates the firmware roaming
-     * configuration if the blocklist for the input ssid has been changed.
-     * @param ssids set of ssids to update firmware roaming configuration for.
-     * @return Set of BSSIDs currently in the blocklist
-     */
-    public Set<String> updateAndGetBssidBlocklistForSsids(@NonNull Set<String> ssids,
-            @NonNull Set<String> connectedBssids) {
-        int numBefore = getNumBlockedBssidsForSsids(ssids);
-        Set<String> bssidBlocklist = updateAndGetBssidBlocklist();
-        if (getNumBlockedBssidsForSsids(ssids) != numBefore) {
-            updateFirmwareRoamingConfiguration(ssids, connectedBssids);
-        }
-        return bssidBlocklist;
     }
 
     /**
