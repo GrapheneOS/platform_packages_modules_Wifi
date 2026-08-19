@@ -91,6 +91,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.wifi.SelfRecovery;
 import com.android.server.wifi.WifiChipStats;
 import com.android.server.wifi.WifiInjector;
+import com.android.server.wifi.util.InformationElementUtil;
 import com.android.server.wifi.util.NetdWrapper;
 import com.android.wifi.flags.Flags;
 import com.android.wifi.resources.R;
@@ -102,6 +103,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
@@ -563,34 +565,65 @@ public class Nl80211Native {
     }
 
     private int getAssociatedFreqMhz(@NonNull String ifaceName, @NonNull byte[] bssid) {
+        MacAddress targetMac = null;
+        try {
+            targetMac = MacAddress.fromBytes(bssid);
+        } catch (IllegalArgumentException e) {
+            Log.e(TAG, "Invalid associated BSSID: " + Arrays.toString(bssid), e);
+        }
+
         for (NativeScanResult scanResult : mNl80211Utils.getScanResults(ifaceName)) {
             if (!scanResult.isAssociated()) {
                 continue;
             }
-            if (Arrays.equals(scanResult.bssid, bssid) || isMloLinkBssid(scanResult.bssid)) {
+            MacAddress scanBssid = scanResult.getBssid();
+            if ((targetMac != null && Objects.equals(scanBssid, targetMac))
+                    || isMloLinkBssid(scanBssid)
+                    || isMldMacAddressMatch(scanResult.getInformationElements(), targetMac)) {
                 return scanResult.getFrequencyMhz();
             }
         }
         return 0;
     }
 
-    private boolean isMloLinkBssid(@NonNull byte[] bssid) {
-        if (mWifiInjector == null || mWifiInjector.getActiveModeWarden() == null) {
+    private boolean isMloLinkBssid(@Nullable MacAddress scanBssid) {
+        if (scanBssid == null || mWifiInjector == null
+                || mWifiInjector.getActiveModeWarden() == null) {
             return false;
         }
         WifiInfo wifiInfo = mWifiInjector.getActiveModeWarden().getConnectionInfo();
         if (wifiInfo == null || wifiInfo.getAffiliatedMloLinks().isEmpty()) {
             return false;
         }
-        try {
-            MacAddress scanMac = MacAddress.fromBytes(bssid);
-            for (MloLink link : wifiInfo.getAffiliatedMloLinks()) {
-                if (scanMac.equals(link.getApMacAddress())) {
-                    return true;
+        for (MloLink link : wifiInfo.getAffiliatedMloLinks()) {
+            if (scanBssid.equals(link.getApMacAddress())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isMldMacAddressMatch(
+            @Nullable byte[] infoElementsBytes, @Nullable MacAddress targetMldMac) {
+        if (infoElementsBytes == null || targetMldMac == null) {
+            return false;
+        }
+        ScanResult.InformationElement[] ies =
+                InformationElementUtil.parseInformationElements(infoElementsBytes);
+        for (ScanResult.InformationElement ie : ies) {
+            if (ie.getId() == ScanResult.InformationElement.EID_EXTENSION_PRESENT
+                    && ie.getIdExt() == ScanResult.InformationElement.EID_EXT_MULTI_LINK) {
+                InformationElementUtil.MultiLink multiLink = new InformationElementUtil.MultiLink();
+                try {
+                    multiLink.from(ie);
+                    if (multiLink.isPresent()
+                            && targetMldMac.equals(multiLink.getMldMacAddress())) {
+                        return true;
+                    }
+                } catch (RuntimeException e) {
+                    Log.e(TAG, "Failed to parse Multi-Link IE", e);
                 }
             }
-        } catch (IllegalArgumentException e) {
-            // Ignore invalid BSSID
         }
         return false;
     }
