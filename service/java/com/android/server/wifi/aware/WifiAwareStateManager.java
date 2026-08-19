@@ -5405,6 +5405,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
         mCapabilities = capabilities;
         mCapabilities.ndpSessionLimit = mMaxNdpSessionLimit;
+        mCapabilities.ndiLimit = mContext.getResources()
+                .getInteger(R.integer.config_wifiAwareNdiLimit);
         mAwareScheduleManager.setDbsSupported(mWifiManager.isDualBandSimultaneousSupported());
 
         if (mWifiAwarePullAtomCallback != null) {
