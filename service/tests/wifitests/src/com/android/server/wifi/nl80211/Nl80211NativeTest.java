@@ -665,6 +665,86 @@ public class Nl80211NativeTest {
     }
 
     @Test
+    public void testBroadcastEvent_onConnect_success_withMloMldMacAddress() {
+        byte[] testMldBssid = new byte[] {
+                (byte) 0x02, (byte) 0x03, (byte) 0x04, (byte) 0x05, (byte) 0x06, (byte) 0x08 };
+
+        NativeScanResult scanResult = new NativeScanResult();
+        scanResult.bssid = TEST_BSSID;
+        scanResult.frequency = TEST_FREQ;
+        scanResult.associated = true;
+        scanResult.infoElement = new byte[] {
+                (byte) 0xff, // EID_EXTENSION_PRESENT
+                (byte) 11,   // Element length (1 byte eidExt + 10 bytes MLO data)
+                (byte) 0x6b, // EID_EXT_MULTI_LINK
+                (byte) 0x10, // Link ID Info Present = true
+                (byte) 0x00,
+                (byte) 0x08, // Common Info Length = 8
+                (byte) 0x02, (byte) 0x03, (byte) 0x04, (byte) 0x05, (byte) 0x06, (byte) 0x08,
+                // AP MLD MAC Address (matches testMldBssid)
+                (byte) 0x00  // Link ID = 0
+        };
+
+        when(mNl80211Utils.getScanResults(CLIENT_IFACE_NAME)).thenReturn(List.of(scanResult));
+
+        com.android.server.wifi.ActiveModeWarden activeModeWarden =
+                mock(com.android.server.wifi.ActiveModeWarden.class);
+        android.net.wifi.WifiInfo wifiInfo = mock(android.net.wifi.WifiInfo.class);
+        when(mWifiInjector.getActiveModeWarden()).thenReturn(activeModeWarden);
+        when(activeModeWarden.getConnectionInfo()).thenReturn(wifiInfo);
+        when(wifiInfo.getAffiliatedMloLinks()).thenReturn(List.of());
+
+        GenericNetlinkMsg connectMsg = mock(GenericNetlinkMsg.class);
+        when(connectMsg.getAttributeValueAsInteger(NL80211_ATTR_IFINDEX))
+                .thenReturn(CLIENT_IFACE_INDEX);
+        when(connectMsg.getAttributeValueAsByteArray(NL80211_ATTR_MAC))
+                .thenReturn(testMldBssid);
+        when(connectMsg.getAttributeValueAsShort(eq(NetlinkConstants.NL80211_ATTR_STATUS_CODE)))
+                .thenReturn((short) 0);
+
+        testAssociationEvent(NetlinkConstants.NL80211_CMD_CONNECT, connectMsg,
+                /* expectSuccess */ true, testMldBssid, scanResult.frequency);
+    }
+
+    @Test
+    public void testBroadcastEvent_onConnect_malformedMloMldMacAddress_doesNotCrash() {
+        byte[] testMldBssid = new byte[] {
+                (byte) 0x02, (byte) 0x03, (byte) 0x04, (byte) 0x05, (byte) 0x06, (byte) 0x08 };
+
+        NativeScanResult scanResult = new NativeScanResult();
+        scanResult.bssid = TEST_BSSID;
+        scanResult.frequency = TEST_FREQ;
+        scanResult.associated = true;
+        // Truncated/corrupted Multi-Link IE
+        scanResult.infoElement = new byte[] {
+                (byte) 0xff, // EID_EXTENSION_PRESENT
+                (byte) 2,    // Element length
+                (byte) 0x6b, // EID_EXT_MULTI_LINK
+                (byte) 0x10  // Truncated data
+        };
+
+        when(mNl80211Utils.getScanResults(CLIENT_IFACE_NAME)).thenReturn(List.of(scanResult));
+
+        com.android.server.wifi.ActiveModeWarden activeModeWarden =
+                mock(com.android.server.wifi.ActiveModeWarden.class);
+        android.net.wifi.WifiInfo wifiInfo = mock(android.net.wifi.WifiInfo.class);
+        when(mWifiInjector.getActiveModeWarden()).thenReturn(activeModeWarden);
+        when(activeModeWarden.getConnectionInfo()).thenReturn(wifiInfo);
+        when(wifiInfo.getAffiliatedMloLinks()).thenReturn(List.of());
+
+        GenericNetlinkMsg connectMsg = mock(GenericNetlinkMsg.class);
+        when(connectMsg.getAttributeValueAsInteger(NL80211_ATTR_IFINDEX))
+                .thenReturn(CLIENT_IFACE_INDEX);
+        when(connectMsg.getAttributeValueAsByteArray(NL80211_ATTR_MAC))
+                .thenReturn(testMldBssid);
+        when(connectMsg.getAttributeValueAsShort(eq(NetlinkConstants.NL80211_ATTR_STATUS_CODE)))
+                .thenReturn((short) 0);
+
+        testAssociationEvent(NetlinkConstants.NL80211_CMD_CONNECT, connectMsg,
+                /* expectSuccess */ true, testMldBssid, /* expectedFreqMhz */ 0);
+    }
+
+    @Test
     public void testBroadcastEvent_onConnect_failureStatusCode() {
         GenericNetlinkMsg connectMsg = mock(GenericNetlinkMsg.class);
         when(connectMsg.getAttributeValueAsInteger(NL80211_ATTR_IFINDEX))
