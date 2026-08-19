@@ -1528,9 +1528,12 @@ public class WifiAwareDataPathStateManager {
             // 2. connectivity service does not allow (WTF) updates with reduced capabilities
         }
 
-        private NetworkCapabilities getNetworkCapabilities() {
+        @VisibleForTesting
+        NetworkCapabilities getNetworkCapabilities() {
             final NetworkCapabilities.Builder builder =
                     new NetworkCapabilities.Builder(sNetworkCapabilitiesFilter);
+            builder.setRequestorUid(uid);
+            builder.setRequestorPackageName(packageName);
             builder.setNetworkSpecifier(new WifiAwareAgentNetworkSpecifier(
                     equivalentRequests.stream()
                             .map(NetworkRequest::getNetworkSpecifier)
