@@ -16,6 +16,8 @@
 
 package com.android.server.wifi;
 
+import static com.android.net.module.util.MacAddressUtils.createRandomUnicastAddress;
+
 import android.annotation.NonNull;
 import android.content.pm.PackageManager;
 import android.hardware.wifi.supplicant.ISupplicant;
@@ -27,8 +29,6 @@ import android.os.RemoteException;
 import android.os.ServiceSpecificException;
 import android.system.wifi.mainline_supplicant.IMainlineSupplicant;
 import android.util.Log;
-
-import static com.android.net.module.util.MacAddressUtils.createRandomUnicastAddress;
 
 import com.android.server.wifi.WifiNative.SupplicantDeathEventHandler;
 import com.android.server.wifi.aware.AwareIfaceAidlSupplicantImpl;
@@ -360,14 +360,5 @@ public class MainlineSupplicantAidlManager {
      */
     public void unregisterDeathHandler(SupplicantDeathEventHandler deathEventHandler) {
         mDeathEventHandler.remove(deathEventHandler);
-    }
-
-    /**
-     * Check if Supplicant Aware is supported or not.
-     * @return true if supports, false otherwise
-     */
-    public boolean isAwareSupported() {
-        return mWifiContext.getResourceCache().getBoolean(
-                com.android.wifi.resources.R.bool.config_supplicantAwareEnabled);
     }
 }
