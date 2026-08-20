@@ -85,7 +85,6 @@ import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
-import android.net.wifi.IIntegerListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
@@ -149,7 +148,6 @@ import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.WifiLockManager;
 import com.android.server.wifi.WifiNative;
-import com.android.server.wifi.WifiThreadRunner;
 import com.android.server.wifi.WifiSettingsConfigStore;
 import com.android.server.wifi.aware.PairingConfigManager.PairingSecurityAssociationInfo;
 import com.android.server.wifi.hal.WifiNanIface.NanStatusCode;
@@ -183,7 +181,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Manages the state of the Wi-Fi Aware system service.
@@ -287,6 +284,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
      * Command type used when a session inactivity timeout occurs.
      */
     private static final int COMMAND_TYPE_SESSION_INACTIVITY_TIMEOUT = 133;
+    private static final int COMMAND_TYPE_SET_SCHEDULE = 134;
 
     private static final int RESPONSE_TYPE_ON_CONFIG_SUCCESS = 200;
     private static final int RESPONSE_TYPE_ON_CONFIG_FAIL = 201;
@@ -313,6 +311,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
     private static final int RESPONSE_TYPE_ON_SUSPEND = 222;
     private static final int RESPONSE_TYPE_ON_RESUME = 223;
     private static final int RESPONSE_TYPE_ON_END_PAIRING = 224;
+    private static final int RESPONSE_TYPE_ON_SET_SCHEDULE = 225;
 
     private static final int NOTIFICATION_TYPE_INTERFACE_CHANGE = 301;
     private static final int NOTIFICATION_TYPE_CLUSTER_CHANGE = 302;
@@ -503,6 +502,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
     private final int mMasterPref = mRandom.nextInt(126) + 2;
     private final AwareScheduleManager mAwareScheduleManager;
     private final WifiNative mWifiNative;
+    private NDLSchedule[] mLocalSchedule = null;
 
     /**
      * Current logged in user ID.
@@ -1749,6 +1749,15 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
     }
 
     /**
+     * Set the current local NDL schedule to the supplicant.
+     */
+    public void setSchedule() {
+        Message msg = mSm.obtainMessage(MESSAGE_TYPE_COMMAND);
+        msg.arg1 = COMMAND_TYPE_SET_SCHEDULE;
+        mSm.sendMessage(msg);
+    }
+
+    /**
      * Command to initiate a data-path (executed by the initiator).
      */
     public void initiateDataPathSetup(WifiAwareNetworkSpecifier networkSpecifier, int peerId,
@@ -2189,6 +2198,17 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         mSm.sendMessage(msg);
     }
 
+    /**
+     * Response from firmware to {@link #setSchedule()}.
+     */
+    public void onSetScheduleResponse(short transactionId, int status) {
+        Message msg = mSm.obtainMessage(MESSAGE_TYPE_RESPONSE);
+        msg.arg1 = RESPONSE_TYPE_ON_SET_SCHEDULE;
+        msg.arg2 = transactionId;
+        msg.getData().putInt(MESSAGE_BUNDLE_KEY_STATUS_CODE, status);
+        mSm.sendMessage(msg);
+    }
+
     /*
      * NOTIFICATIONS
      */
@@ -2224,12 +2244,6 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         msg.arg1 = NOTIFICATION_TYPE_PEER_SCHEDULE_UPDATED;
         msg.obj = new Pair<>(peerDiscMacAddr, schedule);
         mSm.sendMessage(msg);
-    }
-
-    public void notifyScheduleUpdated(short id, int status) {
-        if (mVerboseLoggingEnabled) {
-            Log.v(TAG, "notifyScheduleUpdated: id=" + id + ", status=" + status);
-        }
     }
 
     /**
@@ -2584,6 +2598,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                         -> "COMMAND_TYPE_CREATE_ALL_DATA_PATH_INTERFACES";
                 case COMMAND_TYPE_SESSION_INACTIVITY_TIMEOUT
                         -> "COMMAND_TYPE_SESSION_INACTIVITY_TIMEOUT";
+                case COMMAND_TYPE_SET_SCHEDULE -> "COMMAND_TYPE_SET_SCHEDULE";
 
                 case RESPONSE_TYPE_ON_CONFIG_SUCCESS -> "RESPONSE_TYPE_ON_CONFIG_SUCCESS";
                 case RESPONSE_TYPE_ON_CONFIG_FAIL -> "RESPONSE_TYPE_ON_CONFIG_FAIL";
@@ -2625,6 +2640,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                 case RESPONSE_TYPE_ON_SUSPEND -> "RESPONSE_TYPE_ON_SUSPEND";
                 case RESPONSE_TYPE_ON_RESUME -> "RESPONSE_TYPE_ON_RESUME";
                 case RESPONSE_TYPE_ON_END_PAIRING -> "RESPONSE_TYPE_ON_END_PAIRING";
+                case RESPONSE_TYPE_ON_SET_SCHEDULE -> "RESPONSE_TYPE_ON_SET_SCHEDULE";
 
                 case NOTIFICATION_TYPE_INTERFACE_CHANGE -> "NOTIFICATION_TYPE_INTERFACE_CHANGE";
                 case NOTIFICATION_TYPE_CLUSTER_CHANGE -> "NOTIFICATION_TYPE_CLUSTER_CHANGE";
@@ -3659,6 +3675,10 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     waitForResponse = false;
                     break;
                 }
+                case COMMAND_TYPE_SET_SCHEDULE: {
+                    waitForResponse = setScheduleLocal(mCurrentTransactionId);
+                    break;
+                }
                 default:
                     waitForResponse = false;
                     Log.wtf(TAG, "processCommand: this isn't a COMMAND -- msg=" + msg);
@@ -3900,6 +3920,16 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     onResumeResponseLocal(mCurrentCommand, success, reason);
                     break;
                 }
+                case RESPONSE_TYPE_ON_SET_SCHEDULE: {
+                    reason = msg.getData().getInt(MESSAGE_BUNDLE_KEY_STATUS_CODE);
+                    if (mVerboseLoggingEnabled) {
+                        Log.v(TAG, "onSetScheduleResponse: reason=" + reason);
+                    }
+                    if (reason != NanStatusCode.SUCCESS) {
+                        mLocalSchedule = null;
+                    }
+                    break;
+                }
                 default:
                     Log.wtf(TAG, "processResponse: this isn't a RESPONSE -- msg=" + msg);
                     return;
@@ -4033,6 +4063,10 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     break;
                 case COMMAND_TYPE_DISABLE:
                     onDisableResponseLocal(mCurrentCommand, NanStatusCode.INTERNAL_FAILURE);
+                    break;
+                case COMMAND_TYPE_SET_SCHEDULE:
+                    Log.e(TAG, "processTimeout: SET_SCHEDULE timed out");
+                    mLocalSchedule = null;
                     break;
                 default:
                     Log.wtf(TAG, "processTimeout: this isn't a COMMAND -- msg=" + msg);
@@ -4946,15 +4980,36 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         return mWifiAwareNativeApi.endDataPath(transactionId, ndpId, peer, ndiInitMac, ndiName);
     }
 
+    private boolean setScheduleLocal(short transactionId) {
+        NDLSchedule[] schedule = mAwareScheduleManager.getLocalSchedule();
+        if (Arrays.equals(schedule, mLocalSchedule)) {
+            if (mVerboseLoggingEnabled) {
+                Log.v(TAG, "setScheduleLocal: schedule is not changed");
+            }
+            return false;
+        }
+        if (mVerboseLoggingEnabled) {
+            Log.v(TAG, "setScheduleLocal: transactionId=" + transactionId
+                    + ", schedule=" + Arrays.toString(schedule));
+        }
+        boolean success = mWifiAwareNativeApi.setSchedule(transactionId, schedule);
+        if (success) {
+            mLocalSchedule = schedule;
+        }
+        return success;
+    }
+
     public void onPeerScheduleUpdatedLocal(byte[] peerDiscMacAddr, NDLSchedule schedule,
             boolean addPeer) {
-        if (peerDiscMacAddr == null || schedule == null) return;
-        if (mVerboseLoggingEnabled) {
-            Log.v(TAG, "onPeerScheduleUpdatedLocal: peerDiscMacAddr="
-                    + HexEncoding.encodeToString(peerDiscMacAddr));
-        }
+        if (peerDiscMacAddr == null || peerDiscMacAddr.length != 6) return;
+        if (addPeer && schedule == null) return;
         String peerMacStr = HexEncoding.encodeToString(peerDiscMacAddr);
-        if (schedule.mCommittedSchedules != null && schedule.mCommittedSchedules.length > 0) {
+        if (mVerboseLoggingEnabled) {
+            Log.v(TAG, "onPeerScheduleUpdatedLocal: peerDiscMacAddr=" + peerMacStr
+                    + ", schedule=" + schedule + ", addPeer=" + addPeer);
+        }
+        if (schedule != null && schedule.mCommittedSchedules != null
+                && schedule.mCommittedSchedules.length > 0) {
             if (addPeer) {
                 mAwareScheduleManager.addPeerSchedule(peerMacStr, schedule);
             } else {
@@ -4963,6 +5018,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         } else {
             mAwareScheduleManager.removePeerSchedule(peerMacStr);
         }
+        setSchedule();
     }
 
     private boolean endPairingLocal(short transactionId, int pairId) {
@@ -5004,6 +5060,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                 } else {
                     mDataPathMgr.createAllInterfaces();
                 }
+                setSchedule();
                 recordHalApiCall(COMMAND_TYPE_CONNECT, NanStatusCode.SUCCESS, mStartTime);
             } else {
                 recordHalApiCall(COMMAND_TYPE_RECONFIGURE, NanStatusCode.SUCCESS, mStartTime);
@@ -6114,6 +6171,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         mClients.clear();
         mPairingRequest.clear();
         mAwareScheduleManager.clear();
+        mLocalSchedule = null;
         mCurrentAwareConfiguration = null;
         mClusterId = ALL_ZERO_MAC;
         mSm.onAwareDownCleanupSendQueueState();

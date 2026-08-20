@@ -104,6 +104,11 @@ public class TestUtils {
             return true;
         }
 
+        public boolean setSchedule(short transactionId, NDLSchedule[] schedules) {
+            addTransactionId(transactionId);
+            return true;
+        }
+
         public boolean initiateDataPath(short transactionId, int peerId, int channelRequestType,
                 int channel, byte[] peer, String interfaceName,
                 boolean isOutOfBand, byte[] appInfo, Capabilities capabilities,

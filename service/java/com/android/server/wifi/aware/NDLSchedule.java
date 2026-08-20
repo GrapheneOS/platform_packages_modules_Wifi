@@ -16,8 +16,36 @@
 
 package com.android.server.wifi.aware;
 
+import java.util.Arrays;
+import java.util.Objects;
+
 public class NDLSchedule {
     int mMapId;
     ScheduleBitmap[] mCommittedSchedules;
     ScheduleBitmap[] mPotentialSchedules;
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof NDLSchedule)) return false;
+        NDLSchedule that = (NDLSchedule) o;
+        return mMapId == that.mMapId
+                && Arrays.equals(mCommittedSchedules, that.mCommittedSchedules)
+                && Arrays.equals(mPotentialSchedules, that.mPotentialSchedules);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(mMapId, Arrays.hashCode(mCommittedSchedules),
+                Arrays.hashCode(mPotentialSchedules));
+    }
+
+    @Override
+    public String toString() {
+        return "NDLSchedule{mMapId=" + mMapId
+                + ", mCommittedSchedules=" + Arrays.toString(mCommittedSchedules)
+                + ", mPotentialSchedules=" + Arrays.toString(mPotentialSchedules)
+                + "}";
+    }
 }
+
