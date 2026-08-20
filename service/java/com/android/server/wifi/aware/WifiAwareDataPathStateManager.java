@@ -254,7 +254,7 @@ public class WifiAwareDataPathStateManager {
             return;
         }
 
-        for (int i = 0; i < mMgr.getCapabilities().maxNdiInterfaces; ++i) {
+        for (int i = 0; i < mMgr.getCapabilities().getNDILimit(); ++i) {
             String name = AWARE_INTERFACE_PREFIX + i;
             if (mInterfaces.contains(name)) {
                 Log.e(TAG, "createAllInterfaces(): interface already up, " + name
@@ -1528,9 +1528,12 @@ public class WifiAwareDataPathStateManager {
             // 2. connectivity service does not allow (WTF) updates with reduced capabilities
         }
 
-        private NetworkCapabilities getNetworkCapabilities() {
+        @VisibleForTesting
+        NetworkCapabilities getNetworkCapabilities() {
             final NetworkCapabilities.Builder builder =
                     new NetworkCapabilities.Builder(sNetworkCapabilitiesFilter);
+            builder.setRequestorUid(uid);
+            builder.setRequestorPackageName(packageName);
             builder.setNetworkSpecifier(new WifiAwareAgentNetworkSpecifier(
                     equivalentRequests.stream()
                             .map(NetworkRequest::getNetworkSpecifier)

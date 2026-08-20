@@ -361,6 +361,55 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
     }
 
     /**
+     * Validates that creating and deleting all interfaces respects the NDI limit overlay.
+     */
+    @Test
+    public void testCreateDeleteAllInterfaces_withNdiLimitOverlay() throws Exception {
+        final int numNdis = 3;
+        final int ndiLimit = 1;
+
+        mResources.setInteger(R.integer.config_wifiAwareNdiLimit, ndiLimit);
+
+        Capabilities capabilities = new Capabilities();
+        capabilities.maxNdiInterfaces = numNdis;
+        capabilities.supportedDataPathCipherSuites = WIFI_AWARE_CIPHER_SUITE_NCS_SK_128;
+
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        ArgumentCaptor<String> interfaceName = ArgumentCaptor.forClass(String.class);
+        InOrder inOrder = inOrder(mMockNative);
+
+        // (1) get capabilities
+        mDut.queryCapabilities();
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).getCapabilities(transactionId.capture());
+        mDut.onCapabilitiesUpdateResponse(transactionId.getValue(), capabilities);
+        mMockLooper.dispatchAll();
+
+        // (2) create all interfaces (only ndiLimit interfaces should be created)
+        mDut.createAllDataPathInterfaces();
+        mMockLooper.dispatchAll();
+        for (int i = 0; i < ndiLimit; ++i) {
+            inOrder.verify(mMockNative).createAwareNetworkInterface(transactionId.capture(),
+                    interfaceName.capture());
+            collector.checkThat("interface created -- " + i, sAwareInterfacePrefix + i,
+                    equalTo(interfaceName.getValue()));
+            mDut.onCreateDataPathInterfaceResponse(transactionId.getValue(), true, 0);
+            mMockLooper.dispatchAll();
+        }
+
+        // (3) delete all interfaces
+        mDut.deleteAllDataPathInterfaces();
+        mMockLooper.dispatchAll();
+        for (int i = 0; i < numNdis; ++i) {
+            inOrder.verify(mMockNative).deleteAwareNetworkInterface(transactionId.capture(),
+                    interfaceName.capture());
+            mDut.onDeleteDataPathInterfaceResponse(transactionId.getValue(), true, 0);
+            mMockLooper.dispatchAll();
+        }
+        verify(mMockNativeManager, never()).releaseAware();
+    }
+
+    /**
      * Validate that trying to specify port info on subscriber results in failure.
      */
     @Test
@@ -3179,5 +3228,61 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         verify(mMockNative).respondToDataPathRequest(anyShort(), eq(true), eq(ndpId),
                 anyString(), any(), anyBoolean(), any(), any(), eq(pubId2), eq(false),
                 any(), any(), any());
+    }
+
+    /**
+     * Test that updateToSupportNewRequest preserves requestorUid and requestorPackageName
+     * when updating network agent capabilities.
+     */
+    @Test
+    public void testUpdateToSupportNewRequestPreservesRequestorUidAndPackageName()
+            throws Exception {
+        final int uid = 10150;
+        final String packageName = "com.example.victim";
+        final int clientId = 123;
+        final int sessionId = 456;
+        final int peerInstanceId = 789;
+
+        WifiAwareNetworkSpecifier specifier1 = (WifiAwareNetworkSpecifier) createNetworkSpecifier(
+                clientId, WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_INITIATOR, sessionId,
+                new PeerHandle(peerInstanceId), null, null, 1000, 6);
+        NetworkCapabilities nc1 = new NetworkCapabilities();
+        nc1.clearAll();
+        nc1.addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+        nc1.setNetworkSpecifier(specifier1);
+        nc1.setRequestorUid(uid);
+        nc1.setRequestorPackageName(packageName);
+        NetworkRequest nr1 = new NetworkRequest(nc1, 0, 1, NetworkRequest.Type.REQUEST);
+
+        WifiAwareNetworkSpecifier specifier2 = (WifiAwareNetworkSpecifier) createNetworkSpecifier(
+                clientId, WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_INITIATOR, sessionId,
+                new PeerHandle(peerInstanceId), null, null, 2000, 6);
+        NetworkCapabilities nc2 = new NetworkCapabilities();
+        nc2.clearAll();
+        nc2.addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE);
+        nc2.setNetworkSpecifier(specifier2);
+        nc2.setRequestorUid(uid);
+        nc2.setRequestorPackageName(packageName);
+        NetworkRequest nr2 = new NetworkRequest(nc2, 0, 2, NetworkRequest.Type.REQUEST);
+
+        WifiAwareDataPathStateManager.AwareNetworkRequestInformation anri =
+                new WifiAwareDataPathStateManager.AwareNetworkRequestInformation();
+        anri.state = WifiAwareDataPathStateManager.AwareNetworkRequestInformation.STATE_CONFIRMED;
+        anri.uid = uid;
+        anri.packageName = packageName;
+        anri.networkSpecifier = specifier1;
+        anri.equivalentRequests.add(nr1);
+
+        WifiAwareNetworkAgent mockAgent = mock(WifiAwareNetworkAgent.class);
+        anri.networkAgent = mockAgent;
+
+        anri.updateToSupportNewRequest(nr2);
+
+        ArgumentCaptor<NetworkCapabilities> ncCaptor =
+                ArgumentCaptor.forClass(NetworkCapabilities.class);
+        verify(mockAgent).sendNetworkCapabilities(ncCaptor.capture());
+        NetworkCapabilities updatedNc = ncCaptor.getValue();
+        assertEquals(uid, updatedNc.getRequestorUid());
+        assertEquals(packageName, updatedNc.getRequestorPackageName());
     }
 }
