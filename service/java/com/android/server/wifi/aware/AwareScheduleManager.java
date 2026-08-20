@@ -138,7 +138,7 @@ public class AwareScheduleManager {
     private NDLSchedule[] getLocalScheduleForNonDbs() {
         int[] schedule = new int[TOTAL_SLOTS_NUM];
         int total = TOTAL_SLOTS_NUM;
-        total -= fillInChannel(CHANNEL_2G, schedule, 7, 8);
+        total -= fillInChannel(CHANNEL_2G, schedule, 6, 8);
         if (mIs5gSupported) {
             total -= fillInChannel(mSocialChannel, schedule, 8, 16);
         }
@@ -174,7 +174,7 @@ public class AwareScheduleManager {
 
         int[] schedule2g = new int[TOTAL_SLOTS_NUM];
         int total = TOTAL_SLOTS_NUM;
-        total -= fillInChannel(CHANNEL_2G, schedule2g, 7, 8);
+        total -= fillInChannel(CHANNEL_2G, schedule2g, 6, 8);
         if (hasPeerDevices) {
             total -= updateCommitted(schedule2g, bitMaps.mCommitted2g,
                     ScanResult.is24GHz(mStaFrequency) ? mStaFrequency : 0);

@@ -59,7 +59,7 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         assertNotNull(schedules);
         assertEquals(1, schedules.length);
         assertEquals(2437, schedules[0].mCommittedSchedules[0].mChannelFrequency);
-        assertEquals("01000000", schedules[0].mCommittedSchedules[0].mBitmap);
+        assertEquals("03000000", schedules[0].mCommittedSchedules[0].mBitmap);
         assertNull(schedules[0].mPotentialSchedules);
     }
 
@@ -93,9 +93,9 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         assertNotNull(schedules);
         assertEquals(1, schedules.length);
         assertEquals(2437, schedules[0].mCommittedSchedules[0].mChannelFrequency);
-        assertEquals("01000000", schedules[0].mCommittedSchedules[0].mBitmap);
+        assertEquals("03000000", schedules[0].mCommittedSchedules[0].mBitmap);
         assertEquals(5180, schedules[0].mCommittedSchedules[1].mChannelFrequency);
-        assertEquals("fe00ffff", schedules[0].mCommittedSchedules[1].mBitmap);
+        assertEquals("fc00ffff", schedules[0].mCommittedSchedules[1].mBitmap);
         assertEquals(5745, schedules[0].mCommittedSchedules[2].mChannelFrequency);
         assertEquals("00ff0000", schedules[0].mCommittedSchedules[2].mBitmap);
     }
@@ -130,9 +130,9 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         assertNotNull(schedules);
         assertEquals(1, schedules.length);
         assertEquals(2437, schedules[0].mCommittedSchedules[0].mChannelFrequency);
-        assertEquals("01000000", schedules[0].mCommittedSchedules[0].mBitmap);
+        assertEquals("03000000", schedules[0].mCommittedSchedules[0].mBitmap);
         assertEquals(5745, schedules[0].mCommittedSchedules[1].mChannelFrequency);
-        assertEquals("feff0000", schedules[0].mCommittedSchedules[1].mBitmap);
+        assertEquals("fcff0000", schedules[0].mCommittedSchedules[1].mBitmap);
     }
 
     @Test
@@ -165,9 +165,9 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         assertNotNull(schedules);
         assertEquals(1, schedules.length);
         assertEquals(2437, schedules[0].mCommittedSchedules[0].mChannelFrequency);
-        assertEquals("01000000", schedules[0].mCommittedSchedules[0].mBitmap);
+        assertEquals("03000000", schedules[0].mCommittedSchedules[0].mBitmap);
         assertEquals(5745, schedules[0].mCommittedSchedules[1].mChannelFrequency);
-        assertEquals("feff0000", schedules[0].mCommittedSchedules[1].mBitmap);
+        assertEquals("fcff0000", schedules[0].mCommittedSchedules[1].mBitmap);
     }
 
     @Test
@@ -200,11 +200,11 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         assertNotNull(schedules);
         assertEquals(1, schedules.length);
         assertEquals(2437, schedules[0].mCommittedSchedules[0].mChannelFrequency);
-        assertEquals("01000000", schedules[0].mCommittedSchedules[0].mBitmap);
+        assertEquals("03000000", schedules[0].mCommittedSchedules[0].mBitmap);
         assertEquals(5180, schedules[0].mCommittedSchedules[1].mChannelFrequency);
         assertEquals("0000ff00", schedules[0].mCommittedSchedules[1].mBitmap);
         assertEquals(5745, schedules[0].mCommittedSchedules[2].mChannelFrequency);
-        assertEquals("feff0000", schedules[0].mCommittedSchedules[2].mBitmap);
+        assertEquals("fcff0000", schedules[0].mCommittedSchedules[2].mBitmap);
         assertEquals(5805, schedules[0].mCommittedSchedules[3].mChannelFrequency);
         assertEquals("000000ff", schedules[0].mCommittedSchedules[3].mBitmap);
     }
@@ -370,7 +370,7 @@ public class AwareScheduleManagerTest extends WifiBaseTest {
         assertEquals(2, schedules.length);
         assertEquals(0, schedules[0].mMapId);
         assertEquals(2437, schedules[0].mCommittedSchedules[0].mChannelFrequency);
-        assertEquals("01000000", schedules[0].mCommittedSchedules[0].mBitmap);
+        assertEquals("03000000", schedules[0].mCommittedSchedules[0].mBitmap);
         assertNull(schedules[0].mPotentialSchedules);
         assertEquals(1, schedules[1].mMapId);
         assertEquals(5745, schedules[1].mCommittedSchedules[0].mChannelFrequency);
