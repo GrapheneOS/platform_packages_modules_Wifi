@@ -18,6 +18,9 @@ package com.android.server.wifi;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.SuppressLint;
+import android.annotation.RequiresFlag;
+
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.PolicyIdentifier;
 import android.app.admin.ResolvedDeviceWidePolicyCallback;
@@ -44,7 +47,8 @@ public class WifiDevicePolicyChangeManager {
     private final FeatureFlags mFeatureFlags;
 
     private final Set<DevicePolicyUpdateCallback> mCallbacks = new CopyOnWriteArraySet<>();
-    private Integer mWifiSelectionPolicy = Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+    private Integer mWifiSelectionPolicy;
+    private Integer mLocalOnlyHotspotPolicy;
     private boolean mIsWifiServiceStarted = false;
 
 
@@ -59,6 +63,15 @@ public class WifiDevicePolicyChangeManager {
          *     Wifi.WIFI_NETWORK_SELECTION_MANAGED_ONLY}.
          */
         default void onWifiSelectionPolicyUpdate(@NonNull Integer newPolicy) {}
+
+        /**
+         * Called when the Wifi local only hotspot policy changes.
+         *
+         * @param newPolicy The new policy value, one of {@link
+         *     Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED} or {@link
+         *     Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED}.
+         */
+        default void onLocalOnlyHotspotPolicyUpdate(@NonNull Integer newPolicy) {}
     }
 
     public WifiDevicePolicyChangeManager(
@@ -67,6 +80,12 @@ public class WifiDevicePolicyChangeManager {
         mRunner = threadRunner;
         mWifiInjector = wifiInjector;
         mFeatureFlags = mWifiInjector.getDeviceConfigFacade().getFeatureFlags();
+        if (Flags.policyStreamliningWifiNetworkSelection()) {
+            mWifiSelectionPolicy = Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION;
+        }
+        if (Flags.policyStreamliningWifiLocalOnlyHotspot()) {
+            mLocalOnlyHotspotPolicy = Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED;
+        }
     }
 
     /**
@@ -74,6 +93,7 @@ public class WifiDevicePolicyChangeManager {
      * DevicePolicyManager} to start listening for resolved device policy updates. This method is
      * idempotent and will return immediately if already initialized.
      */
+    @SuppressLint("NewApi")
     public void handleBootCompleted() {
         if (mIsWifiServiceStarted) {
             return;
@@ -112,6 +132,32 @@ public class WifiDevicePolicyChangeManager {
                 handleWifiSelectionPolicyChange(policyValue);
             }
         }
+        if (Flags.policyStreamliningSubscriptions()
+                && Flags.policyStreamliningWifiLocalOnlyHotspot()) {
+            dpm.addResolvedDeviceWidePolicyCallback(
+                    Wifi.WIFI_LOCAL_ONLY_HOTSPOT,
+                    new HandlerExecutor(mRunner.getHandler()),
+                    new ResolvedDeviceWidePolicyCallback<Integer>() {
+                        @Override
+                        public void onValueChanged(
+                                @NonNull PolicyIdentifier<Integer> id,
+                                @Nullable Integer newValue,
+                                @Nullable Integer oldValue) {
+                            Log.i(
+                                    TAG,
+                                    "Wifi local only hotspot policy changed from "
+                                            + oldValue
+                                            + " to "
+                                            + newValue);
+                            handleLocalOnlyHotspotPolicyChange(newValue);
+                        }
+                    });
+            Integer policyValue =
+                    dpm.getResolvedDeviceWidePolicy(Wifi.WIFI_LOCAL_ONLY_HOTSPOT);
+            if (policyValue != null) {
+                handleLocalOnlyHotspotPolicyChange(policyValue);
+            }
+        }
         mIsWifiServiceStarted = true;
     }
 
@@ -125,6 +171,9 @@ public class WifiDevicePolicyChangeManager {
                 && Flags.policyStreamlining()
                 && Flags.policyStreamliningWifiNetworkSelection()) {
             callback.onWifiSelectionPolicyUpdate(mWifiSelectionPolicy);
+        }
+        if (Flags.policyStreamliningWifiLocalOnlyHotspot()) {
+            callback.onLocalOnlyHotspotPolicyUpdate(mLocalOnlyHotspotPolicy);
         }
     }
 
@@ -149,6 +198,36 @@ public class WifiDevicePolicyChangeManager {
         }
     }
 
+    @RequiresFlag(Flags.FLAG_POLICY_STREAMLINING_WIFI_LOCAL_ONLY_HOTSPOT)
+    private void handleLocalOnlyHotspotPolicyChange(@Nullable Integer newValue) {
+        Log.i(TAG, "handleLocalOnlyHotspotPolicyChange: newValue=" + newValue);
+        Integer newPolicy =
+                newValue != null
+                        ? newValue
+                        : Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED;
+
+        if (newPolicy.equals(mLocalOnlyHotspotPolicy)) {
+            Log.i(TAG, "Local only hotspot policy unchanged");
+            return;
+        }
+
+        mLocalOnlyHotspotPolicy = newPolicy;
+        for (DevicePolicyUpdateCallback cb : mCallbacks) {
+            cb.onLocalOnlyHotspotPolicyUpdate(mLocalOnlyHotspotPolicy);
+        }
+    }
+
+    /**
+     * @return true if local only hotspot is allowed by device policy, false otherwise.
+     */
+    public boolean isLocalOnlyHotspotAllowed() {
+        if (!Flags.policyStreamliningWifiLocalOnlyHotspot()) {
+            return true;
+        }
+        return mLocalOnlyHotspotPolicy == null
+                || mLocalOnlyHotspotPolicy != Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED;
+    }
+
     /**
      * Dump the state of WifiDevicePolicyChangeManager.
      */
@@ -156,6 +235,7 @@ public class WifiDevicePolicyChangeManager {
         pw.println("Dump of WifiDevicePolicyChangeManager");
         pw.println("WifiDevicePolicyChangeManager - Log Begin ----");
         pw.println("mWifiSelectionPolicy=" + mWifiSelectionPolicy);
+        pw.println("mLocalOnlyHotspotPolicy=" + mLocalOnlyHotspotPolicy);
         pw.println("mIsWifiServiceStarted=" + mIsWifiServiceStarted);
         pw.println("Callbacks registered: " + mCallbacks.size());
         pw.println("WifiDevicePolicyChangeManager - Log End ----");

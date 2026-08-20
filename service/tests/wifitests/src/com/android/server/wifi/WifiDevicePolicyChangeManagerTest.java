@@ -16,6 +16,8 @@
 
 package com.android.server.wifi;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -86,7 +88,9 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
 
         // Default platform flags to enabled
         when(Flags.policyStreamlining()).thenReturn(true);
+        when(Flags.policyStreamliningSubscriptions()).thenReturn(true);
         when(Flags.policyStreamliningWifiNetworkSelection()).thenReturn(true);
+        when(Flags.policyStreamliningWifiLocalOnlyHotspot()).thenReturn(true);
 
         when(mWifiInjector.getContext()).thenReturn(mContext);
         when(mContext.getSystemService(DevicePolicyManager.class)).thenReturn(mDevicePolicyManager);
@@ -112,7 +116,10 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
         mWifiDevicePolicyChangeManager.handleBootCompleted();
         mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
         verify(mDevicePolicyManager, never())
-                .addResolvedDeviceWidePolicyCallback(any(), any(), any());
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_NETWORK_SELECTION),
+                        any(),
+                        any());
     }
 
     @Test
@@ -121,7 +128,10 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
         mWifiDevicePolicyChangeManager.handleBootCompleted();
         mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
         verify(mDevicePolicyManager, never())
-                .addResolvedDeviceWidePolicyCallback(any(), any(), any());
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_NETWORK_SELECTION),
+                        any(),
+                        any());
     }
 
     @Test
@@ -130,7 +140,10 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
         mWifiDevicePolicyChangeManager.handleBootCompleted();
         mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
         verify(mDevicePolicyManager, never())
-                .addResolvedDeviceWidePolicyCallback(any(), any(), any());
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_NETWORK_SELECTION),
+                        any(),
+                        any());
     }
 
     @Test
@@ -410,6 +423,204 @@ public class WifiDevicePolicyChangeManagerTest extends WifiBaseTest {
 
         // Verify it updates to WIFI_NETWORK_SELECTION_NO_RESTRICTION
         verify(mCallback).onWifiSelectionPolicyUpdate(Wifi.WIFI_NETWORK_SELECTION_NO_RESTRICTION);
+    }
+
+
+    /**
+     * Verify that when the policyStreamliningWifiLocalOnlyHotspot flag is disabled,
+     * the WifiDevicePolicyChangeManager does not register a callback for local only hotspot
+     * policy changes.
+     */
+    @Test
+    public void testPolicyStreamliningWifiLocalOnlyHotspotFlagDisabled() {
+        when(Flags.policyStreamliningWifiLocalOnlyHotspot()).thenReturn(false);
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        verify(mDevicePolicyManager, never())
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_LOCAL_ONLY_HOTSPOT),
+                        any(),
+                        any());
+    }
+
+    /**
+     * Verify that when the local only hotspot policy changes, the registered callback is
+     * properly notified with the new policy value.
+     */
+    @Test
+    public void testLocalOnlyHotspotPolicyChangeNotification() {
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        verify(mDevicePolicyManager)
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_LOCAL_ONLY_HOTSPOT),
+                        any(Executor.class),
+                        mDpmCallbackCaptor.capture());
+
+        ResolvedDeviceWidePolicyCallback<Integer> dpmCallback = mDpmCallbackCaptor.getValue();
+        dpmCallback.onValueChanged(
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED);
+
+        mLooper.dispatchAll();
+
+        verify(mCallback)
+                .onLocalOnlyHotspotPolicyUpdate(
+                        Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED);
+    }
+
+
+    /**
+     * Verify that isLocalOnlyHotspotAllowed returns true if the streamlining flag is disabled,
+     * ignoring the actual policy.
+     */
+    @Test
+    public void testIsLocalOnlyHotspotAllowed_flagDisabled_returnsTrue() {
+        when(Flags.policyStreamliningWifiLocalOnlyHotspot()).thenReturn(false);
+        assertTrue(mWifiDevicePolicyChangeManager.isLocalOnlyHotspotAllowed());
+    }
+
+    /**
+     * Verify that isLocalOnlyHotspotAllowed returns true when the device policy is in its
+     * default un-configured state.
+     */
+    @Test
+    public void testIsLocalOnlyHotspotAllowed_default_returnsTrue() {
+        assertTrue(mWifiDevicePolicyChangeManager.isLocalOnlyHotspotAllowed());
+    }
+
+    /**
+     * Verify that isLocalOnlyHotspotAllowed returns false when the device policy explicitly
+     * restricts local only hotspot.
+     */
+    @Test
+    public void testIsLocalOnlyHotspotAllowed_policyDisabled_returnsFalse() {
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        verify(mDevicePolicyManager)
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_LOCAL_ONLY_HOTSPOT),
+                        any(Executor.class),
+                        mDpmCallbackCaptor.capture());
+
+        ResolvedDeviceWidePolicyCallback<Integer> dpmCallback = mDpmCallbackCaptor.getValue();
+        dpmCallback.onValueChanged(
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED);
+        mLooper.dispatchAll();
+
+        assertFalse(mWifiDevicePolicyChangeManager.isLocalOnlyHotspotAllowed());
+    }
+
+    /**
+     * Verify that initialization executes without errors and avoids asserting flagged APIs
+     * when the global policyStreamlining flag is disabled.
+     */
+    @Test
+    public void testConstructor_policyStreamliningPlatformFlagDisabled() {
+        when(Flags.policyStreamlining()).thenReturn(false);
+        WifiDevicePolicyChangeManager manager =
+                new WifiDevicePolicyChangeManager(mContext, mWifiThreadRunner, mWifiInjector);
+        // Initializing with false flag should not crash and still run.
+        when(Flags.policyStreamliningWifiLocalOnlyHotspot()).thenReturn(false);
+        assertTrue(manager.isLocalOnlyHotspotAllowed());
+    }
+
+    /**
+     * Verify that when the policyStreamliningSubscriptions flag is disabled,
+     * the WifiDevicePolicyChangeManager does not register callbacks for either
+     * WIFI_NETWORK_SELECTION or WIFI_LOCAL_ONLY_HOTSPOT policy changes.
+     */
+    @Test
+    public void testPolicyStreamliningSubscriptionsFlagDisabled() {
+        when(Flags.policyStreamliningSubscriptions()).thenReturn(false);
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        verify(mDevicePolicyManager, never())
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_LOCAL_ONLY_HOTSPOT),
+                        any(),
+                        any());
+    }
+
+    /**
+     * Verify that if an initial WIFI_LOCAL_ONLY_HOTSPOT policy exists when boot completes,
+     * the callback is immediately triggered with the resolved pre-existing policy.
+     */
+    @Test
+    public void testLocalOnlyHotspotInitialPolicyFetchedOnBootCompleted() {
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        clearInvocations(mCallback);
+
+        when(mDevicePolicyManager.getResolvedDeviceWidePolicy(Wifi.WIFI_LOCAL_ONLY_HOTSPOT))
+                .thenReturn(Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED);
+
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mLooper.dispatchAll();
+
+        verify(mCallback)
+                .onLocalOnlyHotspotPolicyUpdate(Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED);
+    }
+
+    /**
+     * Verify that the callback ignores redundant WIFI_LOCAL_ONLY_HOTSPOT policy changes
+     * when the new policy value matches the currently known value.
+     */
+    @Test
+    public void testLocalOnlyHotspotPolicyChangeNoNotificationIfSameValue() {
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        verify(mDevicePolicyManager)
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_LOCAL_ONLY_HOTSPOT),
+                        any(Executor.class),
+                        mDpmCallbackCaptor.capture());
+
+        clearInvocations(mCallback);
+
+        ResolvedDeviceWidePolicyCallback<Integer> dpmCallback = mDpmCallbackCaptor.getValue();
+        dpmCallback.onValueChanged(
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED);
+        mLooper.dispatchAll();
+
+        verify(mCallback, never()).onLocalOnlyHotspotPolicyUpdate(any());
+    }
+
+    /**
+     * Verify that an explicitly null WIFI_LOCAL_ONLY_HOTSPOT policy value
+     * is correctly translated and passed to the callback as WIFI_LOCAL_ONLY_HOTSPOT_ENABLED.
+     */
+    @Test
+    public void testLocalOnlyHotspotPolicyChangeNullValueTreatedAsEnabled() {
+        mWifiDevicePolicyChangeManager.handleBootCompleted();
+        mWifiDevicePolicyChangeManager.registerDevicePolicyUpdateCallback(mCallback);
+        verify(mDevicePolicyManager)
+                .addResolvedDeviceWidePolicyCallback(
+                        eq(Wifi.WIFI_LOCAL_ONLY_HOTSPOT),
+                        any(Executor.class),
+                        mDpmCallbackCaptor.capture());
+
+        ResolvedDeviceWidePolicyCallback<Integer> dpmCallback = mDpmCallbackCaptor.getValue();
+        dpmCallback.onValueChanged(
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED);
+        mLooper.dispatchAll();
+        verify(mCallback)
+                .onLocalOnlyHotspotPolicyUpdate(Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED);
+        clearInvocations(mCallback);
+
+        dpmCallback.onValueChanged(
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT,
+                null,
+                Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED);
+        mLooper.dispatchAll();
+
+        verify(mCallback).onLocalOnlyHotspotPolicyUpdate(Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED);
     }
 
     private static boolean isClassPresent(String className) {

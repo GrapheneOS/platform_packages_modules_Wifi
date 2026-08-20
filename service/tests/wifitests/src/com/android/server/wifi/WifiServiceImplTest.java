@@ -20,6 +20,9 @@ import static android.Manifest.permission.ACCESS_WIFI_STATE;
 import static android.Manifest.permission.MANAGE_WIFI_COUNTRY_CODE;
 import static android.Manifest.permission.WIFI_ACCESS_COEX_UNSAFE_CHANNELS;
 import static android.Manifest.permission.WIFI_UPDATE_COEX_UNSAFE_CHANNELS;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_LOCAL_ONLY_HOTSPOT;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_LOCAL_ONLY_HOTSPOT_ENABLED;
+import static android.app.admin.policy.DeviceConnectivityManagement.Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED;
 import static android.content.Intent.ACTION_SHUTDOWN;
 import static android.net.wifi.ScanResult.WIFI_BAND_60_GHZ;
 import static android.net.wifi.ScanResult.WIFI_BAND_6_GHZ;
@@ -601,6 +604,7 @@ public class WifiServiceImplTest extends WifiBaseTest {
                 .thenReturn(mWifiDeviceStateChangeManager);
         when(mWifiInjector.getWifiDevicePolicyChangeManager())
                 .thenReturn(mWifiDevicePolicyChangeManager);
+        when(mWifiDevicePolicyChangeManager.isLocalOnlyHotspotAllowed()).thenReturn(true);
         when(mWifiInjector.getWifiSettingsBackupRestore()).thenReturn(mWifiSettingsBackupRestore);
         when(mWifiInjector.getBackupRestoreController()).thenReturn(mBackupRestoreController);
         when(mWifiInjector.makeWsHelper(any())).thenReturn(mWorkSourceHelper);
@@ -3925,6 +3929,145 @@ public class WifiServiceImplTest extends WifiBaseTest {
         int result = mWifiServiceImpl.startLocalOnlyHotspot(
                 mLohsCallback, TEST_PACKAGE_NAME, TEST_FEATURE_ID, null, mExtras, false);
         assertEquals(LocalOnlyHotspotCallback.ERROR_INCOMPATIBLE_MODE, result);
+    }
+
+    /**
+     * Verify that a call to startLocalOnlyHotspot succeeds when WifiDevicePolicyChangeManager
+     * is not available (null).
+     */
+    @Test
+    public void testStartLocalOnlyHotspotSuccessIfDevicePolicyManagerNull() throws Exception {
+        assumeTrue(Environment.isAtLeast27Q2());
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiLocalOnlyHotspot())
+                .thenReturn(true);
+        setupLohsPermissions();
+
+        when(mWifiInjector.getWifiDevicePolicyChangeManager()).thenReturn(null);
+
+        int result = mWifiServiceImpl.startLocalOnlyHotspot(
+                mLohsCallback, TEST_PACKAGE_NAME, TEST_FEATURE_ID, null, mExtras, false);
+
+        assertEquals(LocalOnlyHotspotCallback.REQUEST_REGISTERED, result);
+    }
+
+    /**
+     * Verify that a call to startLocalOnlyHotspot succeeds, bypassing policy evaluation,
+     * if the policyStreamliningWifiLocalOnlyHotspot flag is disabled.
+     */
+    @Test
+    public void testStartLocalOnlyHotspotSuccessIfLohsFlagDisabled()
+            throws Exception {
+        assumeTrue(Environment.isAtLeast27Q2());
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiLocalOnlyHotspot())
+                .thenReturn(false);
+        setupLohsPermissions();
+
+        when(mWifiDevicePolicyChangeManager.isLocalOnlyHotspotAllowed())
+                .thenReturn(false); // Even if false, it should be bypassed.
+
+        int result = mWifiServiceImpl.startLocalOnlyHotspot(
+                mLohsCallback, TEST_PACKAGE_NAME, TEST_FEATURE_ID, null, mExtras, false);
+
+        assertEquals(LocalOnlyHotspotCallback.REQUEST_REGISTERED, result);
+    }
+
+    /**
+     * Verify that a call to startLocalOnlyHotspot returns ERROR_TETHERING_DISALLOWED
+     * if disallowed by the DevicePolicyManager WIFI_LOCAL_ONLY_HOTSPOT policy.
+     */
+    @Test
+    public void testStartLocalOnlyHotspotFailsIfDisallowedByDevicePolicy() throws Exception {
+        assumeTrue(Environment.isAtLeast27Q2());
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiLocalOnlyHotspot())
+                .thenReturn(true);
+        setupLohsPermissions();
+
+        when(mWifiDevicePolicyChangeManager.isLocalOnlyHotspotAllowed())
+                .thenReturn(false);
+
+        int result = mWifiServiceImpl.startLocalOnlyHotspot(
+                mLohsCallback, TEST_PACKAGE_NAME, TEST_FEATURE_ID, null, mExtras, false);
+
+        assertEquals(LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED, result);
+        verify(mActiveModeWarden, never()).startSoftAp(any(), any());
+    }
+
+    /**
+     * Verify that WIFI_LOCAL_ONLY_HOTSPOT policy callback is registered on startup
+     * and correctly triggers stopping the Local Only Hotspot when the policy is updated to
+     * WIFI_LOCAL_ONLY_HOTSPOT_DISABLED.
+     */
+    @Test
+    public void testWifiLocalOnlyHotspotPolicyCallbackRegistrationAndEnforcement()
+            throws Exception {
+        assumeTrue(Environment.isAtLeast27Q2());
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiLocalOnlyHotspot())
+                .thenReturn(true);
+
+        ArgumentCaptor<WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback> callbackCaptor =
+                ArgumentCaptor.forClass(
+                        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback.class);
+
+        mWifiServiceImpl.checkAndStartWifi();
+        mWifiServiceImpl.handleBootCompleted();
+        mLooper.dispatchAll();
+
+        verify(mWifiDevicePolicyChangeManager).registerDevicePolicyUpdateCallback(
+                callbackCaptor.capture());
+
+        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback callback =
+                callbackCaptor.getValue();
+        assertNotNull(callback);
+
+        // Trigger policy change to DISALLOWED
+        callback.onLocalOnlyHotspotPolicyUpdate(
+                WIFI_LOCAL_ONLY_HOTSPOT_DISABLED);
+
+        mLooper.dispatchAll();
+
+        // Verify that stopSoftAp was called for LOCAL_ONLY mode
+        verify(mActiveModeWarden).stopSoftAp(WifiManager.IFACE_IP_MODE_LOCAL_ONLY);
+    }
+
+    /**
+     * Verify that WIFI_LOCAL_ONLY_HOTSPOT policy callback triggers nothing when the policy is
+     * updated to WIFI_LOCAL_ONLY_HOTSPOT_ENABLED.
+     */
+    @Test
+    public void testWifiLocalOnlyHotspotPolicyCallback_EnabledDoesNotStopSoftAp()
+            throws Exception {
+        assumeTrue(Environment.isAtLeast27Q2());
+        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
+        when(android.app.admin.flags.Flags.policyStreamliningWifiLocalOnlyHotspot())
+                .thenReturn(true);
+
+        ArgumentCaptor<WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback> callbackCaptor =
+                ArgumentCaptor.forClass(
+                        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback.class);
+
+        mWifiServiceImpl.checkAndStartWifi();
+        mWifiServiceImpl.handleBootCompleted();
+        mLooper.dispatchAll();
+
+        verify(mWifiDevicePolicyChangeManager).registerDevicePolicyUpdateCallback(
+                callbackCaptor.capture());
+
+        WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback callback =
+                callbackCaptor.getValue();
+        assertNotNull(callback);
+
+        // Trigger policy change to ENABLED
+        callback.onLocalOnlyHotspotPolicyUpdate(
+                WIFI_LOCAL_ONLY_HOTSPOT_ENABLED);
+
+        mLooper.dispatchAll();
+
+        // Verify that stopSoftAp was NOT called
+        verify(mActiveModeWarden, never()).stopSoftAp(anyInt());
     }
 
     /**
@@ -15102,22 +15245,6 @@ public class WifiServiceImplTest extends WifiBaseTest {
         mLooper.dispatchAll();
 
         verify(primaryCmm, never()).disconnect();
-    }
-
-    @Test
-    public void testWifiDevicePolicyChangeNoRegistrationIfFlagDisabled() throws Exception {
-        when(mFeatureFlags.managedWifiForMum()).thenReturn(true);
-        when(android.app.admin.flags.Flags.policyStreamlining()).thenReturn(true);
-        when(android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection())
-                .thenReturn(false);
-
-        mWifiServiceImpl.handleBootCompleted();
-        mLooper.dispatchAll();
-
-        // Under the new architecture, handleBootCompleted is always called
-        verify(mWifiDevicePolicyChangeManager).handleBootCompleted();
-        // But registration of the callback is gated by the feature flags
-        verify(mWifiDevicePolicyChangeManager, never()).registerDevicePolicyUpdateCallback(any());
     }
 
     @Test
