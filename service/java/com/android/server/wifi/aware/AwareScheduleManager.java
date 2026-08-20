@@ -22,7 +22,7 @@ import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.SparseLongArray;
 
-
+import com.android.internal.annotations.VisibleForTesting;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -107,11 +107,18 @@ public class AwareScheduleManager {
     }
 
     /**
-     * Clear all peer schedules and reset STA frequency.
+     * Clear all peer schedules.
      */
     public void clear() {
         mAwareScheduleMap.clear();
-        mStaFrequency = 0;
+    }
+
+    /**
+     * Get the number of tracked peer schedules for testing.
+     */
+    @VisibleForTesting
+    public int getNumPeerSchedules() {
+        return mAwareScheduleMap.size();
     }
 
     /**
@@ -143,6 +150,8 @@ public class AwareScheduleManager {
             total -= fillInChannel(mSocialChannel, schedule, 8, 16);
         }
         if (mAwareScheduleMap.isEmpty()) {
+            schedule[7] = 0;
+            schedule[15] = 0;
             return new NDLSchedule[] {formatOutput(schedule, 1)};
         }
 
@@ -161,6 +170,8 @@ public class AwareScheduleManager {
         if (total > 0) {
             fillInChannel(mSocialChannel, schedule, 0, TOTAL_SLOTS_NUM);
         }
+        schedule[7] = 0;
+        schedule[15] = 0;
         return new NDLSchedule[] {formatOutput(schedule, 1)};
     }
 
@@ -188,6 +199,7 @@ public class AwareScheduleManager {
                 }
             }
         }
+        schedule2g[7] = 0;
         result[0] = formatOutput(schedule2g, 0);
 
         int[] schedule5g = new int[TOTAL_SLOTS_NUM];
@@ -206,6 +218,7 @@ public class AwareScheduleManager {
                 fillInChannel(mSocialChannel, schedule5g, 0, TOTAL_SLOTS_NUM);
             }
         }
+        schedule5g[15] = 0;
         result[1] = formatOutput(schedule5g, 1);
         return result;
     }

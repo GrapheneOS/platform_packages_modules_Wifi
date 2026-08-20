@@ -43,6 +43,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
@@ -3960,6 +3961,49 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.onPeerScheduleUpdatedLocal(mac, new NDLSchedule(), false);
         mMockLooper.dispatchAll();
         verify(mMockNative, atLeast(3)).setSchedule(anyShort(), any());
+    }
+
+    @Test
+    public void testClearScheduleManager_onDisableAware() throws Exception {
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        final int clientId = 1005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        ConfigRequest configRequest = new ConfigRequest.Builder().build();
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                any(), eq(true), eq(true), eq(false), eq(false),
+                eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+
+        byte[] mac = HexEncoding.decode("000102030405".toCharArray(), false);
+        NDLSchedule peerNdl = new NDLSchedule();
+        ScheduleBitmap committed2g = new ScheduleBitmap();
+        committed2g.mChannelFrequency = 2437;
+        committed2g.mBitmap = "01000000";
+        peerNdl.mCommittedSchedules = new ScheduleBitmap[] {committed2g};
+
+        mDut.onPeerScheduleUpdatedLocal(mac, peerNdl, true);
+        mMockLooper.dispatchAll();
+        assertEquals(1, mDut.getAwareScheduleManager().getNumPeerSchedules());
+
+        mDut.disconnect(clientId);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).disable(transactionId.capture());
+        mDut.onDisableResponse(transactionId.getValue(), NanStatusCode.SUCCESS);
+        mMockLooper.dispatchAll();
+
+        assertEquals(0, mDut.getAwareScheduleManager().getNumPeerSchedules());
     }
 
     @Test

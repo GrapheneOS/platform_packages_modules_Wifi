@@ -5192,6 +5192,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             // Need to release Aware
             mWifiAwareNativeManager.releaseAware();
         }
+        mAwareScheduleManager.clear();
         mAwareMetrics.recordDisableAware();
     }
 
@@ -6763,6 +6764,14 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
     @VisibleForTesting
     public void createAllDataPathInterfaces() {
         mDataPathMgr.createAllInterfaces();
+    }
+
+    /**
+     * Get the {@link AwareScheduleManager} for testing.
+     */
+    @VisibleForTesting
+    public AwareScheduleManager getAwareScheduleManager() {
+        return mAwareScheduleManager;
     }
 
     /**
