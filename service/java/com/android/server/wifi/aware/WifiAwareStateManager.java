@@ -85,7 +85,6 @@ import android.net.wifi.IBooleanListener;
 import android.net.wifi.IIntegerListener;
 import android.net.wifi.IListListener;
 import android.net.wifi.IMapListener;
-import android.net.wifi.IIntegerListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
@@ -149,7 +148,6 @@ import com.android.server.wifi.WifiGlobals;
 import com.android.server.wifi.WifiInjector;
 import com.android.server.wifi.WifiLockManager;
 import com.android.server.wifi.WifiNative;
-import com.android.server.wifi.WifiThreadRunner;
 import com.android.server.wifi.WifiSettingsConfigStore;
 import com.android.server.wifi.aware.PairingConfigManager.PairingSecurityAssociationInfo;
 import com.android.server.wifi.hal.WifiNanIface.NanStatusCode;
@@ -183,7 +181,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Manages the state of the Wi-Fi Aware system service.
@@ -2930,10 +2927,18 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     byte[] scid = msg.getData().getByteArray(MESSAGE_BUNDLE_KEY_SCID);
                     byte[] nonce = msg.getData().getByteArray(MESSAGE_BUNDLE_KEY_NONCE);
                     byte[] tag = msg.getData().getByteArray(MESSAGE_BUNDLE_KEY_TAG);
-                    AwarePairingConfig pairingConfig = msg.getData()
-                            .getParcelable(MESSAGE_BUNDLE_KEY_PAIRING_CONFIG);
-                    ArrayList<OuiKeyedData> vendorData =
-                            msg.getData().getParcelableArrayList(MESSAGE_BUNDLE_KEY_VENDOR_DATA);
+                    AwarePairingConfig pairingConfig = SdkLevel.isAtLeastT()
+                            ? msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_PAIRING_CONFIG,
+                                    AwarePairingConfig.class)
+                            : (AwarePairingConfig) msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_PAIRING_CONFIG);
+                    ArrayList<OuiKeyedData> vendorData = SdkLevel.isAtLeastT()
+                            ? msg.getData().getParcelableArrayList(
+                                    MESSAGE_BUNDLE_KEY_VENDOR_DATA,
+                                    OuiKeyedData.class)
+                            : msg.getData().getParcelableArrayList(
+                                    MESSAGE_BUNDLE_KEY_VENDOR_DATA);
 
                     onMatchLocal(pubSubId, requesterInstanceId, peerMac, serviceSpecificInfo,
                             matchFilter, rangingIndication, rangeMm, cipherSuite, scid, nonce, tag,
@@ -3226,8 +3231,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     Pair<IWifiAwareEventCallback, Object> callbackAndAttributionSource =
                             (Pair<IWifiAwareEventCallback, Object>) msg.obj;
                     IWifiAwareEventCallback callback = callbackAndAttributionSource.first;
-                    ConfigRequest configRequest = (ConfigRequest) msg.getData()
-                            .getParcelable(MESSAGE_BUNDLE_KEY_CONFIG);
+                    ConfigRequest configRequest = SdkLevel.isAtLeastT()
+                            ? msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG,
+                                    ConfigRequest.class)
+                            : (ConfigRequest) msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG);
                     int uid = msg.getData().getInt(MESSAGE_BUNDLE_KEY_UID);
                     int pid = msg.getData().getInt(MESSAGE_BUNDLE_KEY_PID);
                     String callingPackage = msg.getData().getString(
@@ -3308,8 +3317,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     int clientId = msg.arg2;
                     IWifiAwareDiscoverySessionCallback callback =
                             (IWifiAwareDiscoverySessionCallback) msg.obj;
-                    PublishConfig publishConfig = (PublishConfig) msg.getData()
-                            .getParcelable(MESSAGE_BUNDLE_KEY_CONFIG);
+                    PublishConfig publishConfig = SdkLevel.isAtLeastT()
+                            ? msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG,
+                                    PublishConfig.class)
+                            : (PublishConfig) msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG);
 
                     waitForResponse = publishLocal(mCurrentTransactionId, clientId, publishConfig,
                             callback);
@@ -3318,8 +3331,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                 case COMMAND_TYPE_UPDATE_PUBLISH: {
                     int clientId = msg.arg2;
                     int sessionId = msg.getData().getInt(MESSAGE_BUNDLE_KEY_SESSION_ID);
-                    PublishConfig publishConfig = (PublishConfig) msg.getData()
-                            .getParcelable(MESSAGE_BUNDLE_KEY_CONFIG);
+                    PublishConfig publishConfig = SdkLevel.isAtLeastT()
+                            ? msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG,
+                                    PublishConfig.class)
+                            : (PublishConfig) msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG);
                     waitForResponse = updatePublishLocal(mCurrentTransactionId, clientId, sessionId,
                             publishConfig);
                     break;
@@ -3335,8 +3352,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     int clientId = msg.arg2;
                     IWifiAwareDiscoverySessionCallback callback =
                             (IWifiAwareDiscoverySessionCallback) msg.obj;
-                    SubscribeConfig subscribeConfig = (SubscribeConfig) msg.getData()
-                            .getParcelable(MESSAGE_BUNDLE_KEY_CONFIG);
+                    SubscribeConfig subscribeConfig = SdkLevel.isAtLeastT()
+                            ? msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG,
+                                    SubscribeConfig.class)
+                            : (SubscribeConfig) msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG);
 
                     waitForResponse = subscribeLocal(mCurrentTransactionId, clientId,
                             subscribeConfig, callback);
@@ -3345,8 +3366,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                 case COMMAND_TYPE_UPDATE_SUBSCRIBE: {
                     int clientId = msg.arg2;
                     int sessionId = msg.getData().getInt(MESSAGE_BUNDLE_KEY_SESSION_ID);
-                    SubscribeConfig subscribeConfig = (SubscribeConfig) msg.getData()
-                            .getParcelable(MESSAGE_BUNDLE_KEY_CONFIG);
+                    SubscribeConfig subscribeConfig = SdkLevel.isAtLeastT()
+                            ? msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG,
+                                    SubscribeConfig.class)
+                            : (SubscribeConfig) msg.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_CONFIG);
 
                     waitForResponse = updateSubscribeLocal(mCurrentTransactionId, clientId,
                             sessionId, subscribeConfig);
@@ -3532,8 +3557,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     String interfaceName = data.getString(MESSAGE_BUNDLE_KEY_INTERFACE_NAME);
                     boolean isOutOfBand = data.getBoolean(MESSAGE_BUNDLE_KEY_OOB);
                     byte[] appInfo = data.getByteArray(MESSAGE_BUNDLE_KEY_APP_INFO);
-                    AwareDataPathRequest request =
-                            data.getParcelable(MESSAGE_BUNDLE_KEY_DATA_PATH_REQUEST);
+                    AwareDataPathRequest request = SdkLevel.isAtLeastT()
+                            ? data.getParcelable(
+                                    MESSAGE_BUNDLE_KEY_DATA_PATH_REQUEST,
+                                    AwareDataPathRequest.class)
+                            : (AwareDataPathRequest) data.getParcelable(
+                                    MESSAGE_BUNDLE_KEY_DATA_PATH_REQUEST);
 
                     waitForResponse = initiateDataPathSetupLocal(mCurrentTransactionId,
                             networkSpecifier, peerId, channelRequestType, channel, peer,
@@ -3555,8 +3584,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     int clientId = msg.arg2;
                     int sessionId = data.getInt(MESSAGE_BUNDLE_KEY_SESSION_ID);
                     int peerId = data.getInt(MESSAGE_BUNDLE_KEY_PEER_ID);
-                    AwareDataPathRequest request =
-                            data.getParcelable(MESSAGE_BUNDLE_KEY_DATA_PATH_REQUEST);
+                    AwareDataPathRequest request = SdkLevel.isAtLeastT()
+                            ? data.getParcelable(
+                                    MESSAGE_BUNDLE_KEY_DATA_PATH_REQUEST,
+                                    AwareDataPathRequest.class)
+                            : (AwareDataPathRequest) data.getParcelable(
+                                    MESSAGE_BUNDLE_KEY_DATA_PATH_REQUEST);
                     waitForResponse = respondToDataPathRequestLocal(mCurrentTransactionId, accept,
                             ndpId, interfaceName, appInfo, isOutOfBand, specifier, peerMac, peerId,
                             clientId, sessionId, request, ndiInitMac);
@@ -3712,8 +3745,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     break;
                 }
                 case RESPONSE_TYPE_ON_MESSAGE_SEND_QUEUED_SUCCESS: {
-                    Message sentMessage = mCurrentCommand.getData().getParcelable(
-                            MESSAGE_BUNDLE_KEY_SENT_MESSAGE);
+                    Message sentMessage = SdkLevel.isAtLeastT()
+                            ? mCurrentCommand.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_SENT_MESSAGE,
+                                    Message.class)
+                            : mCurrentCommand.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_SENT_MESSAGE);
                     sentMessage.getData().putLong(MESSAGE_BUNDLE_KEY_SEND_MESSAGE_ENQUEUE_TIME,
                             SystemClock.elapsedRealtime());
                     mFwQueuedSendMessages.put(mCurrentTransactionId, sentMessage);
@@ -3734,8 +3771,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                         Log.v(TAG, "processResponse: ON_MESSAGE_SEND_QUEUED_FAIL - blocking!");
                     }
                     reason = (int) msg.obj;
-                    Message sentMessage = mCurrentCommand.getData().getParcelable(
-                            MESSAGE_BUNDLE_KEY_SENT_MESSAGE);
+                    Message sentMessage = SdkLevel.isAtLeastT()
+                            ? mCurrentCommand.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_SENT_MESSAGE,
+                                    Message.class)
+                            : mCurrentCommand.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_SENT_MESSAGE);
                     if (reason == NanStatusCode.FOLLOWUP_TX_QUEUE_FULL) {
                         int arrivalSeq = sentMessage.getData().getInt(
                                 MESSAGE_BUNDLE_KEY_MESSAGE_ARRIVAL_SEQ);
@@ -3974,8 +4015,12 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                     break;
                 }
                 case COMMAND_TYPE_TRANSMIT_NEXT_MESSAGE: {
-                    Message sentMessage = mCurrentCommand.getData().getParcelable(
-                            MESSAGE_BUNDLE_KEY_SENT_MESSAGE);
+                    Message sentMessage = SdkLevel.isAtLeastT()
+                            ? mCurrentCommand.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_SENT_MESSAGE,
+                                    Message.class)
+                            : mCurrentCommand.getData().getParcelable(
+                                    MESSAGE_BUNDLE_KEY_SENT_MESSAGE);
                     onMessageSendFailLocal(sentMessage, NanStatusCode.INTERNAL_FAILURE);
                     mSendQueueBlocked = false;
                     transmitNextMessage();
@@ -5015,8 +5060,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             Pair<IWifiAwareEventCallback, Object> callbackAndAttributionSource =
                     (Pair<IWifiAwareEventCallback, Object>) completedCommand.obj;
             IWifiAwareEventCallback callback = callbackAndAttributionSource.first;
-            ConfigRequest configRequest = (ConfigRequest) data
-                    .getParcelable(MESSAGE_BUNDLE_KEY_CONFIG);
+            ConfigRequest configRequest = SdkLevel.isAtLeastT()
+                    ? data.getParcelable(
+                            MESSAGE_BUNDLE_KEY_CONFIG, ConfigRequest.class)
+                    : (ConfigRequest) data.getParcelable(
+                            MESSAGE_BUNDLE_KEY_CONFIG);
             int uid = data.getInt(MESSAGE_BUNDLE_KEY_UID);
             int pid = data.getInt(MESSAGE_BUNDLE_KEY_PID);
             boolean notifyIdentityChange = data.getBoolean(
@@ -5155,8 +5203,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
         boolean isFrameworkOffloadedPairingEnabled = false;
         byte[] selfServiceSpecificInfo;
         if (isPublish) {
-            PublishConfig publishConfig = completedCommand.getData().getParcelable(
-                    MESSAGE_BUNDLE_KEY_CONFIG);
+            PublishConfig publishConfig = SdkLevel.isAtLeastT()
+                    ? completedCommand.getData().getParcelable(
+                            MESSAGE_BUNDLE_KEY_CONFIG, PublishConfig.class)
+                    : completedCommand.getData().getParcelable(
+                            MESSAGE_BUNDLE_KEY_CONFIG);
             isRangingEnabled = publishConfig.mEnableRanging;
             enableInstantMode = publishConfig.isInstantCommunicationModeEnabled();
             isSuspendable = SdkLevel.isAtLeastU() && publishConfig.isSuspendable();
@@ -5168,8 +5219,11 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             }
             selfServiceSpecificInfo = publishConfig.mServiceSpecificInfo;
         } else {
-            SubscribeConfig subscribeConfig = completedCommand.getData().getParcelable(
-                    MESSAGE_BUNDLE_KEY_CONFIG);
+            SubscribeConfig subscribeConfig = SdkLevel.isAtLeastT()
+                    ? completedCommand.getData().getParcelable(
+                            MESSAGE_BUNDLE_KEY_CONFIG, SubscribeConfig.class)
+                    : completedCommand.getData().getParcelable(
+                            MESSAGE_BUNDLE_KEY_CONFIG);
             isRangingEnabled =
                     subscribeConfig.mEgressDistanceMmSet || subscribeConfig.mIngressDistanceMmSet
                             || subscribeConfig.mPeriodicRangingEnabled;

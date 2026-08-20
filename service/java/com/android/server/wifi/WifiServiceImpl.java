@@ -1107,8 +1107,10 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                         public void onReceive(Context context, Intent intent) {
                             String action = intent.getAction();
                             if (Intent.ACTION_USER_REMOVED.equals(action)) {
-                                UserHandle userHandle =
-                                        intent.getParcelableExtra(Intent.EXTRA_USER);
+                                UserHandle userHandle = SdkLevel.isAtLeastT()
+                                        ? intent.getParcelableExtra(
+                                                Intent.EXTRA_USER, UserHandle.class)
+                                        : intent.getParcelableExtra(Intent.EXTRA_USER);
                                 if (userHandle == null) {
                                     Log.e(TAG,
                                             "User removed broadcast received with no user handle");
@@ -4708,8 +4710,11 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             if (extras == null) {
                 throw new SecurityException("extras bundle is null");
             }
-            AttributionSource as = extras.getParcelable(
-                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
+            AttributionSource as = SdkLevel.isAtLeastT()
+                    ? extras.getParcelable(
+                            WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                            AttributionSource.class)
+                    : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
             if (as == null) {
                 throw new SecurityException("addOrUpdateNetwork attributionSource is null");
             }
@@ -5210,8 +5215,11 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (!isDeviceAdmin && SdkLevel.isAtLeastS()) {
             // direct caller is not device admin but there exists and attribution chain. Check
             // if the original caller is device admin.
-            AttributionSource as = extras.getParcelable(
-                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
+            AttributionSource as = SdkLevel.isAtLeastT()
+                    ? extras.getParcelable(
+                            WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                            AttributionSource.class)
+                    : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
             if (as != null) {
                 AttributionSource asLast = as;
                 while (asLast.getNext() != null) {
@@ -8006,8 +8014,11 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         final int uidToUse;
         final String packageNameToUse;
         if (SdkLevel.isAtLeastS() && UserHandle.getAppId(uid) == Process.SYSTEM_UID) {
-            AttributionSource as = extras.getParcelable(
-                    WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
+            AttributionSource as = SdkLevel.isAtLeastT()
+                    ? extras.getParcelable(
+                            WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                            AttributionSource.class)
+                    : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
             if (as == null) {
                 throw new SecurityException("connect attributionSource is null");
             }
@@ -9650,8 +9661,11 @@ public class WifiServiceImpl extends IWifiManager.Stub {
         if (!SdkLevel.isAtLeastS() || extras == null) {
             return PACKAGE_NAME_NOT_AVAILABLE;
         }
-        AttributionSource attributionSource = extras.getParcelable(
-                WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
+        AttributionSource attributionSource = SdkLevel.isAtLeastT()
+                ? extras.getParcelable(
+                        WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE,
+                        AttributionSource.class)
+                : extras.getParcelable(WifiManager.EXTRA_PARAM_KEY_ATTRIBUTION_SOURCE);
         if (attributionSource == null) return PACKAGE_NAME_NOT_AVAILABLE;
         String packageName = attributionSource.getPackageName();
         if (packageName == null) return PACKAGE_NAME_NOT_AVAILABLE;
