@@ -77,6 +77,7 @@ import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
+import android.annotation.RequiresFlag;
 import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.WifiSsidPolicy;
@@ -1190,18 +1191,25 @@ public class WifiServiceImpl extends IWifiManager.Stub {
                     mWifiInjector.getWifiDevicePolicyChangeManager();
             if (policyManager != null) {
                 policyManager.handleBootCompleted();
-                if (mFeatureFlags.managedWifiForMum()
-                        && android.app.admin.flags.Flags.policyStreamlining()
-                        && android.app.admin.flags.Flags.policyStreamliningWifiNetworkSelection()) {
-                    policyManager.registerDevicePolicyUpdateCallback(
-                            new WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback() {
-                                @Override
-                                public void onWifiSelectionPolicyUpdate(
-                                        @NonNull Integer newPolicy) {
-                                    onWifiSelectionPolicyChange(newPolicy);
+                policyManager.registerDevicePolicyUpdateCallback(
+                        new WifiDevicePolicyChangeManager.DevicePolicyUpdateCallback() {
+                            @Override
+                            public void onWifiSelectionPolicyUpdate(
+                                    @NonNull Integer newPolicy) {
+                                onWifiSelectionPolicyChange(newPolicy);
+                            }
+
+                            @Override
+                            @RequiresFlag(android.app.admin.flags.Flags
+                                    .FLAG_POLICY_STREAMLINING_WIFI_LOCAL_ONLY_HOTSPOT)
+                            public void onLocalOnlyHotspotPolicyUpdate(
+                                    @NonNull Integer newPolicy) {
+                                if (newPolicy.equals(Wifi.WIFI_LOCAL_ONLY_HOTSPOT_DISABLED)) {
+                                    mLog.info("stopSoftAp WIFI_LOCAL_ONLY_HOTSPOT set").flush();
+                                    stopSoftApInternal(WifiManager.IFACE_IP_MODE_LOCAL_ONLY);
                                 }
-                            });
-                }
+                            }
+                        });
             }
             setPulledAtomCallbacks();
             mTwtManager.registerWifiNativeTwtEvents();
@@ -3486,7 +3494,7 @@ public class WifiServiceImpl extends IWifiManager.Stub {
      * Method to start LocalOnlyHotspot.  In this method, permissions, settings and modes are
      * checked to verify that we can enter softapmode.  This method returns
      * {@link LocalOnlyHotspotCallback#REQUEST_REGISTERED} if we will attempt to start, otherwise,
-     * possible startup erros may include tethering being disallowed failure reason {@link
+     * possible startup errors may include tethering being disallowed failure reason {@link
      * LocalOnlyHotspotCallback#ERROR_TETHERING_DISALLOWED} or an incompatible mode failure reason
      * {@link LocalOnlyHotspotCallback#ERROR_INCOMPATIBLE_MODE}.
      *
@@ -3571,6 +3579,17 @@ public class WifiServiceImpl extends IWifiManager.Stub {
             if (mUserManager.hasUserRestrictionForUser(
                     UserManager.DISALLOW_CONFIG_TETHERING, UserHandle.getUserHandleForUid(uid))) {
                 return LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED;
+            }
+
+            // TODO: b/543040062 update SDK version
+            if (Environment.isSdkAtLeastC()
+                    && android.app.admin.flags.Flags.policyStreamliningWifiLocalOnlyHotspot()) {
+                WifiDevicePolicyChangeManager policyManager =
+                        mWifiInjector.getWifiDevicePolicyChangeManager();
+                if (policyManager != null && !policyManager.isLocalOnlyHotspotAllowed()) {
+                    mLog.info("Local Only Hotspot is disallowed by device policy.").flush();
+                    return LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED;
+                }
             }
 
             mLastCallerInfoManager.put(WifiManager.API_START_LOCAL_ONLY_HOTSPOT, Process.myTid(),

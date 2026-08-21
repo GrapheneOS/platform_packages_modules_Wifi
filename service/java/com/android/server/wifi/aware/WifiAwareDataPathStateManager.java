@@ -1559,7 +1559,8 @@ public class WifiAwareDataPathStateManager {
         CanonicalConnectionInfo getCanonicalDescriptor() {
             return new CanonicalConnectionInfo(specifiedPeerDiscoveryMac,
                     networkSpecifier.sessionId,
-                    networkSpecifier.getWifiAwareDataPathSecurityConfig());
+                    networkSpecifier.getWifiAwareDataPathSecurityConfig(),
+                    uid);
         }
 
         static AwareNetworkRequestInformation processNetworkSpecifier(NetworkRequest request,
@@ -1687,6 +1688,12 @@ public class WifiAwareDataPathStateManager {
                         return null;
                     }
                 }
+            } else {
+                if (ns.sessionId != 0) {
+                    Log.e(TAG, "processNetworkSpecifier: networkSpecifier=" + ns
+                            + " -- OOB specifier must have sessionId == 0");
+                    return null;
+                }
             }
 
             // validate UID && package name
@@ -1752,20 +1759,21 @@ public class WifiAwareDataPathStateManager {
      */
     static class CanonicalConnectionInfo {
         CanonicalConnectionInfo(byte[] peerDiscoveryMac, int sessionId,
-                WifiAwareDataPathSecurityConfig securityConfig) {
+                WifiAwareDataPathSecurityConfig securityConfig, int uid) {
             this.peerDiscoveryMac = peerDiscoveryMac;
             this.sessionId = sessionId;
             this.securityConfig = securityConfig;
+            this.uid = uid;
         }
 
         public final byte[] peerDiscoveryMac;
-
-
         public final int sessionId;
         public final WifiAwareDataPathSecurityConfig securityConfig;
+        public final int uid;
 
         public boolean matches(CanonicalConnectionInfo other) {
-            return Arrays.equals(peerDiscoveryMac, other.peerDiscoveryMac)
+            return uid == other.uid
+                    && Arrays.equals(peerDiscoveryMac, other.peerDiscoveryMac)
                     && Objects.equals(securityConfig, other.securityConfig)
                     && sessionId == other.sessionId;
         }
@@ -1776,7 +1784,8 @@ public class WifiAwareDataPathStateManager {
             sb.append("peerDiscoveryMac=").append(peerDiscoveryMac == null ? ""
                     : String.valueOf(HexEncoding.encode(peerDiscoveryMac)))
                     .append(", security=").append(securityConfig == null ? "" : securityConfig)
-                    .append(", sessionId=").append(sessionId).append("]");
+                    .append(", sessionId=").append(sessionId)
+                    .append(", uid=").append(uid).append("]");
             return sb.toString();
         }
     }
