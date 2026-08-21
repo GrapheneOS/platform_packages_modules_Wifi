@@ -1320,8 +1320,6 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
 
     /**
      * Listener for config manager network config related events.
-     * TODO (b/117601161) : Move some of the existing handling in WifiConnectivityManager's listener
-     * for the same events.
      */
     private class OnNetworkUpdateListener implements
             WifiConfigManager.OnNetworkUpdateListener {
