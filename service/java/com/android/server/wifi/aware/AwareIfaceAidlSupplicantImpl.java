@@ -486,6 +486,23 @@ public class AwareIfaceAidlSupplicantImpl {
     }
 
     /**
+     * @see ISupplicantNanIface#setSchedule(char, NanSchedule[])
+     */
+    public boolean setSchedule(short transactionId, NDLSchedule[] schedules) {
+        final String methodStr = "setSchedule";
+        try {
+            if (!checkIfaceAndLogFailure(methodStr)) return false;
+            mWifiNanIface.setSchedule((char) transactionId, createNanSchedule(schedules));
+            return true;
+        } catch (RemoteException e) {
+            handleRemoteException(e, methodStr);
+        } catch (ServiceSpecificException e) {
+            handleServiceSpecificException(e, methodStr);
+        }
+        return false;
+    }
+
+    /**
      * @see ISupplicantNanIface#respondToPairingIndicationRequest(char,
      * NanRespondToPairingIndicationRequest)
      */

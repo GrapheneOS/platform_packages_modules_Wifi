@@ -30,7 +30,6 @@ import static android.system.OsConstants.NETLINK_ROUTE;
 
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.staticMockMarker;
 import static com.android.server.wifi.WifiSettingsConfigStore.D2D_ALLOWED_WHEN_INFRA_STA_DISABLED;
-import static com.android.server.wifi.aware.WifiAwareDiscoverySessionState.INVALID_INSTANCE_ID;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_CAPABILITIES;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_CAPABILITIES__IS_PERIODIC_RANGING_SUPPORTED__TRI_STATE_FALSE;
 import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_PEER_FOUND_REPORTED__RESULT__EXPIRED;
@@ -59,6 +58,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNotNull;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -89,8 +89,8 @@ import android.net.MacAddress;
 import android.net.ip.IIpClient;
 import android.net.ip.IpClientCallbacks;
 import android.net.wifi.IBooleanListener;
-import android.net.wifi.IMapListener;
 import android.net.wifi.IIntegerListener;
+import android.net.wifi.IMapListener;
 import android.net.wifi.OuiKeyedData;
 import android.net.wifi.WifiAvailableChannel;
 import android.net.wifi.WifiManager;
@@ -334,6 +334,11 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         when(mDeviceConfigFacade.getFeatureFlags()).thenReturn(mFeatureFlags);
         when(mFeatureFlags.multiUserWifiEnhancement()).thenReturn(true);
         mDut = new WifiAwareStateManager(mWifiInjector, mPairingConfigManager);
+        doAnswer(inv -> {
+            short transactionId = inv.getArgument(0);
+            mDut.onSetScheduleResponse(transactionId, NanStatusCode.SUCCESS);
+            return true;
+        }).when(mMockNative).setSchedule(anyShort(), any());
         mDut.setNative(mMockNativeManager, mMockNative);
         mDut.start(mMockContext, mMockLooper.getLooper(), mAwareMetricsMock,
                 mWifiPermissionsUtil, mPermissionsWrapperMock, new Clock(),
@@ -675,7 +680,9 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         assertFalse(mDut.isDeviceAttached());
 
-        verifyNoMoreInteractions(mMockNative);
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
+        verify(mMockAwareDataPathStatemanager, atLeast(0)).getNumOfNdps();
+        verifyNoMoreInteractions(mMockNative, mMockAwareDataPathStatemanager);
     }
 
     /**
@@ -716,7 +723,6 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 configRequest, false, mExtras, false);
         mMockLooper.dispatchAll();
         inOrder.verify(mockCallback).onConnectFail(anyInt());
-
         verifyNoMoreInteractions(mMockNative, mockCallback);
     }
 
@@ -814,6 +820,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 sparseArrayCaptor.capture(), eq(6), eq(callingFeature), eq(clientId));
         collector.checkThat("num of clients", sparseArrayCaptor.getValue().size(), equalTo(1));
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mAwareMetricsMock);
     }
 
@@ -952,6 +959,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         validateInternalClientInfoCleanedUp(clientId2);
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNativeManager).releaseAware();
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback1, mockCallback2, mMockNative);
     }
 
@@ -1024,6 +1032,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 eq(true), anyInt(), eq(6), eq(callingFeature));
         inOrderM.verify(mAwareMetricsMock).recordPeerFoundStart(clientId, true);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mockSessionCallback, mAwareMetricsMock);
     }
 
@@ -1099,6 +1108,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 6, callingFeature);
         validateInternalNoSessions(clientId);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -1197,6 +1207,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -1305,6 +1316,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.onConfigSuccessResponse(transactionId.getValue());
         mMockLooper.dispatchAll();
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -1410,6 +1422,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.onConfigSuccessResponse(transactionId.getValue());
         mMockLooper.dispatchAll();
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -1689,6 +1702,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.updatePublish(clientId, sessionId.getValue(), publishConfig);
         mMockLooper.dispatchAll();
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -1774,6 +1788,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         assertFalse(mDut.isDeviceAttached());
         validateInternalClientInfoCleanedUp(clientId);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -1846,6 +1861,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         inOrderM.verify(mAwareMetricsMock).recordDiscoveryStatus(uid, reasonFail, false,
                 6, callingFeature);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -1942,6 +1958,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -2054,6 +2071,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         inOrderM.verify(mAwareMetricsMock).recordDiscoveryStatus(uid, reasonFail, false,
                 6, callingFeature);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -2121,6 +2139,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalClientInfoCleanedUp(clientId);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative);
     }
 
@@ -2274,6 +2293,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         validateInternalSendMessageQueuesCleanedUp(messageId);
         validateInternalSendMessageQueuesCleanedUp(messageId2);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative, mAwareMetricsMock);
 
         // (6) Send message but FW queue is full
@@ -2397,6 +2417,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         validateInternalSendMessageQueuesCleanedUp(msgToPeerId1);
         validateInternalSendMessageQueuesCleanedUp(msgToPeerId2);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mockSessionCallback);
     }
 
@@ -2501,6 +2522,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         inOrder.verify(mockSessionCallback).onMessageSendSuccess(msgToPeerId2);
         validateInternalSendMessageQueuesCleanedUp(msgToPeerId2);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mockSessionCallback);
     }
 
@@ -2575,6 +2597,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 NanStatusCode.INTERNAL_FAILURE);
         validateInternalSendMessageQueuesCleanedUp(messageId);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative);
     }
 
@@ -2707,6 +2730,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSendMessageQueuesCleanedUp(messageId + 1);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative);
     }
 
@@ -2800,6 +2824,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         inOrder.verify(mockSessionCallback).onMessageSendSuccess(messageId);
         validateInternalSendMessageQueuesCleanedUp(messageId);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative);
     }
 
@@ -2893,6 +2918,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 NanStatusCode.NO_OTA_ACK);
         validateInternalSendMessageQueuesCleanedUp(messageId);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative);
     }
 
@@ -3433,6 +3459,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         inOrder.verify(mockSessionCallback).onMessageSendSuccess(messageId);
         validateInternalSendMessageQueuesCleanedUp(messageId);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative);
     }
 
@@ -3678,6 +3705,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         inOrder.verify(mMockNative).disable(anyShort());
         assertFalse(mDut.isDeviceAttached());
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback1, mockCallback2, mockCallback3);
     }
 
@@ -3761,6 +3789,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.onSessionTerminatedNotification(publishId, 0, true);
         mMockLooper.dispatchAll();
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mockSessionCallback);
     }
 
@@ -3817,6 +3846,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         inOrder.verify(mMockNative).publish(transactionId.capture(), eq((byte) 0),
                 eq(publishConfig), isNull());
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mockPublishSessionCallback);
     }
 
@@ -3852,6 +3882,181 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 eq(true), eq(true), eq(false), eq(false), eq(false), anyInt(), anyInt());
 
         verifyNoMoreInteractions(mMockNative, mockCallback, mockSessionCallback);
+    }
+
+    @Test
+    public void testSetSchedule() throws Exception {
+        mDut.setSchedule();
+        mMockLooper.dispatchAll();
+        verify(mMockNative).setSchedule(anyShort(), any());
+    }
+
+    @Test
+    public void testSetSchedule_onInitialConnection() throws Exception {
+        final int clientId = 1294;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+
+        ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
+
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).enableAndConfigure(transactionId.capture(), eq(configRequest),
+                eq(true), eq(true), eq(false), eq(false), eq(false), anyInt(), anyInt());
+
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+        verify(mMockNative).setSchedule(anyShort(), any());
+    }
+
+    @Test
+    public void testSetSchedule_onPeerScheduleUpdate() throws Exception {
+        if (mActiveCountryCodeChangedCallback != null) {
+            List<WifiAvailableChannel> channels = List.of(
+                    new WifiAvailableChannel(5180, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                            CHANNEL_WIDTH_80MHZ),
+                    new WifiAvailableChannel(5200, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                            CHANNEL_WIDTH_80MHZ),
+                    new WifiAvailableChannel(2412, WifiAvailableChannel.OP_MODE_WIFI_AWARE,
+                            CHANNEL_WIDTH_80MHZ));
+            when(mWifiNative.getUsableChannels(eq(WifiScanner.WIFI_BAND_BOTH_WITH_DFS),
+                    eq(WifiAvailableChannel.OP_MODE_WIFI_AWARE),
+                    eq(WifiAvailableChannel.getUsableFilter()))).thenReturn(channels);
+            mActiveCountryCodeChangedCallback.onActiveCountryCodeChanged("US");
+            mStateChangeCallback.onStaConnectionStateChanged(true, 5180);
+            mMockLooper.dispatchAll();
+        }
+        byte[] mac = HexEncoding.decode("000102030405".toCharArray(), false);
+        NDLSchedule schedule = new NDLSchedule();
+        schedule.mCommittedSchedules = new ScheduleBitmap[]{
+                new ScheduleBitmap(0x000000FFL, true, 5180, 1, 1)
+        };
+        mDut.onPeerScheduleUpdatedLocal(mac, schedule, true);
+        mMockLooper.dispatchAll();
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
+
+        NDLSchedule schedule2 = new NDLSchedule();
+        schedule2.mCommittedSchedules = new ScheduleBitmap[]{
+                new ScheduleBitmap(0x0000FF00L, true, 5200, 1, 1)
+        };
+        if (mStateChangeCallback != null) {
+            mStateChangeCallback.onStaConnectionStateChanged(true, 5200);
+        }
+        mDut.onPeerScheduleUpdatedLocal(mac, schedule2, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative, atLeast(2)).setSchedule(anyShort(), any());
+
+        if (mStateChangeCallback != null) {
+            mStateChangeCallback.onStaConnectionStateChanged(false, 0);
+        }
+        mDut.onPeerScheduleUpdatedLocal(mac, new NDLSchedule(), false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative, atLeast(3)).setSchedule(anyShort(), any());
+    }
+
+    @Test
+    public void testClearScheduleManager_onDisableAware() throws Exception {
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        final int clientId = 1005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        ConfigRequest configRequest = new ConfigRequest.Builder().build();
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                any(), eq(true), eq(true), eq(false), eq(false),
+                eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+
+        byte[] mac = HexEncoding.decode("000102030405".toCharArray(), false);
+        NDLSchedule peerNdl = new NDLSchedule();
+        ScheduleBitmap committed2g = new ScheduleBitmap();
+        committed2g.mChannelFrequency = 2437;
+        committed2g.mBitmap = "01000000";
+        peerNdl.mCommittedSchedules = new ScheduleBitmap[] {committed2g};
+
+        mDut.onPeerScheduleUpdatedLocal(mac, peerNdl, true);
+        mMockLooper.dispatchAll();
+        assertEquals(1, mDut.getAwareScheduleManager().getNumPeerSchedules());
+
+        mDut.disconnect(clientId);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).disable(transactionId.capture());
+        mDut.onDisableResponse(transactionId.getValue(), NanStatusCode.SUCCESS);
+        mMockLooper.dispatchAll();
+
+        assertEquals(0, mDut.getAwareScheduleManager().getNumPeerSchedules());
+    }
+
+    @Test
+    public void testSetSchedule_deduplicationWhenScheduleUnchanged() throws Exception {
+        mDut.setSchedule();
+        mMockLooper.dispatchAll();
+        verify(mMockNative, times(1)).setSchedule(anyShort(), any());
+
+        mDut.setSchedule();
+        mMockLooper.dispatchAll();
+        verify(mMockNative, times(1)).setSchedule(anyShort(), any());
+    }
+
+    @Test
+    public void testSetSchedule_onPeerScheduleUpdate_nullArgs() throws Exception {
+        byte[] mac = HexEncoding.decode("000102030405".toCharArray(), false);
+        NDLSchedule schedule = new NDLSchedule();
+
+        mDut.onPeerScheduleUpdatedLocal(null, schedule, true);
+        mMockLooper.dispatchAll();
+        mDut.onPeerScheduleUpdatedLocal(mac, null, true);
+        mMockLooper.dispatchAll();
+
+        verify(mMockNative, never()).setSchedule(anyShort(), any());
+    }
+
+    @Test
+    public void testSetSchedule_timeout() throws Exception {
+        when(mMockNative.setSchedule(anyShort(), any())).thenReturn(true);
+        mDut.setSchedule();
+        mMockLooper.dispatchAll();
+
+        assertTrue(mAlarmManager.dispatch(WifiAwareStateManager.HAL_COMMAND_TIMEOUT_TAG));
+        mMockLooper.dispatchAll();
+
+        mDut.setSchedule();
+        mMockLooper.dispatchAll();
+        verify(mMockNative, times(2)).setSchedule(anyShort(), any());
+    }
+
+    @Test
+    public void testSetSchedule_failureResponse() throws Exception {
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        when(mMockNative.setSchedule(transactionId.capture(), any())).thenReturn(true);
+        mDut.setSchedule();
+        mMockLooper.dispatchAll();
+
+        mDut.onSetScheduleResponse(transactionId.getValue(), NanStatusCode.INTERNAL_FAILURE);
+        mMockLooper.dispatchAll();
+
+        mDut.setSchedule();
+        mMockLooper.dispatchAll();
+        verify(mMockNative, times(2)).setSchedule(anyShort(), any());
     }
 
     /**
@@ -3907,6 +4112,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.onSessionConfigSuccessResponse(transactionIdConfig, false, pubSubId);
         mMockLooper.dispatchAll();
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback);
     }
 
@@ -4002,6 +4208,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         inOrder.verify(mockSessionCallback).onSessionConfigFail(NanStatusCode.INTERNAL_FAILURE);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mockSessionCallback);
     }
 
@@ -4061,6 +4268,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
         inOrder.verify(mockSessionCallback).onSessionConfigFail(NanStatusCode.INTERNAL_FAILURE);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mockSessionCallback);
     }
 
@@ -4190,6 +4398,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.onConfigSuccessResponse(transactionId.getValue());
         mMockLooper.dispatchAll();
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback);
     }
 
@@ -4259,6 +4468,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.onConfigSuccessResponse(transactionId.getValue());
         mMockLooper.dispatchAll();
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback);
     }
 
@@ -4339,6 +4549,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         collector.checkThat("usage enabled", mDut.isUsageEnabled(), equalTo(true));
         validateCorrectAwareStatusChangeBroadcast(inOrder);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNativeManager, mMockNative, mockCallback);
     }
 
@@ -4408,6 +4619,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         // client 2 is still attached and usage is enabeld.
         assertTrue(mDut.isDeviceAttached());
         collector.checkThat("usage disabled", mDut.isUsageEnabled(), equalTo(true));
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNativeManager, mMockNative, mockCallback, mockCallback2);
     }
 
@@ -4497,6 +4709,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         collector.checkThat("usage enabled", mDut.isUsageEnabled(), equalTo(true));
         validateCorrectAwareStatusChangeBroadcast(inOrder);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNativeManager, mMockNative, mockCallback);
     }
 
@@ -4559,6 +4772,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         assertTrue(mDut.isDeviceAttached());
         inOrder.verify(mockCallback).onConnectSuccess(clientId);
 
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback);
     }
 
@@ -4683,6 +4897,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         verify(mAwareMetricsMock, atLeastOnce()).updatePeerFoundResult(eq(clientId),
                 eq(sessionId.getValue()),
                 eq(WIFI_AWARE_PEER_FOUND_REPORTED__RESULT__EXPIRED), eq(0), any());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -4809,6 +5024,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 sparseArrayCaptor.capture(), eq(6), eq(callingFeature), eq(clientId));
         collector.checkThat("num of clients", sparseArrayCaptor.getValue().size(), equalTo(1));
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mAwareMetricsMock);
     }
 
@@ -4891,6 +5107,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
                 sparseArrayCaptor.capture(), eq(6), eq(callingFeature), eq(clientId));
         collector.checkThat("num of clients", sparseArrayCaptor.getValue().size(), equalTo(1));
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mockCallback, mAwareMetricsMock);
     }
 
@@ -4978,6 +5195,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(), eq(configRequest),
                 eq(true), eq(true), eq(false), eq(false), eq(false), anyInt(), anyInt());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback, mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -5217,6 +5435,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -5376,6 +5595,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -5542,6 +5762,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -5705,6 +5926,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -5846,6 +6068,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -5959,6 +6182,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -6072,6 +6296,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -6480,6 +6705,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         validateInternalClientInfoCleanedUp(clientId2);
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNativeManager).releaseAware();
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback1, mockCallback2, mMockNative);
     }
 
@@ -6565,6 +6791,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         validateInternalClientInfoCleanedUp(clientId2);
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNativeManager).releaseAware();
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback1, mockCallback2, mMockNative);
     }
 
@@ -6707,6 +6934,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         validateInternalClientInfoCleanedUp(clientId1);
         mMockLooper.dispatchAll();
         inOrder.verify(mMockNativeManager).releaseAware();
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockCallback1, mMockNative);
     }
 
@@ -7047,6 +7275,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 
@@ -7283,6 +7512,7 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
 
         validateInternalSessionInfoCleanedUp(clientId, sessionId.getValue());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mockSessionCallback, mMockNative, mAwareMetricsMock);
     }
 

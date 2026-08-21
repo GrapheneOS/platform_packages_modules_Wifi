@@ -73,6 +73,9 @@ public class WifiAwareNativeCallbackTest extends WifiBaseTest {
 
         mDut.eventDisabled(0);
         verify(mWifiAwareStateManager).onAwareDownNotification(0);
+
+        mDut.notifyScheduleUpdated((short) 10, NanStatusCode.SUCCESS);
+        verify(mWifiAwareStateManager).onSetScheduleResponse((short) 10, NanStatusCode.SUCCESS);
     }
 
     @Test

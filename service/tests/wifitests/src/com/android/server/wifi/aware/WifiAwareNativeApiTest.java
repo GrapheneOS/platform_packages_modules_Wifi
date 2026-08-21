@@ -420,6 +420,22 @@ public class WifiAwareNativeApiTest extends WifiBaseTest {
     }
 
     @Test
+    public void testSetScheduleWithSupplicant() {
+        NDLSchedule[] schedule = new NDLSchedule[0];
+        when(mAwareIfaceAidlSupplicantImplMock.setSchedule(eq((short) 1), eq(schedule)))
+                .thenReturn(true);
+        assertTrue(mDut.setSchedule((short) 1, schedule));
+        verify(mAwareIfaceAidlSupplicantImplMock).setSchedule(eq((short) 1), eq(schedule));
+    }
+
+    @Test
+    public void testSetScheduleWithoutSupplicant() {
+        NDLSchedule[] schedule = new NDLSchedule[0];
+        when(mWifiAwareNativeManagerMock.getSupplicantNanIface()).thenReturn(null);
+        assertFalse(mDut.setSchedule((short) 1, schedule));
+    }
+
+    @Test
     public void testEndPairing() {
         byte[] peerMac = HexEncoding.decode("010203040506".toCharArray(), false);
         when(mWifiAwareNativeManagerMock.getSupplicantNanIface()).thenReturn(null);
