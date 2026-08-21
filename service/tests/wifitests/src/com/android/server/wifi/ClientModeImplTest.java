@@ -944,7 +944,11 @@ public class ClientModeImplTest extends WifiBaseTest {
                 // not the correct type
                 return false;
             }
-            NetworkInfo networkInfo = intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
+            NetworkInfo networkInfo =
+                    SdkLevel.isAtLeastT()
+                            ? intent.getParcelableExtra(
+                                    WifiManager.EXTRA_NETWORK_INFO, NetworkInfo.class)
+                            : intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
             return networkInfo.getDetailedState() == mState;
         }
     }

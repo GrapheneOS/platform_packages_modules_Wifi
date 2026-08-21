@@ -20,8 +20,8 @@ import static android.net.wifi.ScanResult.CHANNEL_WIDTH_80MHZ;
 import static android.net.wifi.aware.Characteristics.WIFI_AWARE_CIPHER_SUITE_NCS_SK_128;
 import static android.system.OsConstants.NETLINK_ROUTE;
 
-import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_PEER_FOUND_REPORTED__RESULT__PEER_FOUND;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.staticMockMarker;
+import static com.android.server.wifi.proto.WifiStatsLog.WIFI_AWARE_PEER_FOUND_REPORTED__RESULT__PEER_FOUND;
 
 import static org.hamcrest.core.IsEqual.equalTo;
 import static org.junit.Assert.assertArrayEquals;
@@ -143,7 +143,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
 
 /**
  * Unit test harness for WifiAwareDataPathStateManager class.
@@ -3150,7 +3149,8 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         Intent intent = captor.getValue();
         collector.checkThat("intent action", intent.getAction(),
                 equalTo(WifiAwareManager.ACTION_WIFI_AWARE_RESOURCE_CHANGED));
-        return intent.getParcelableExtra(WifiAwareManager.EXTRA_AWARE_RESOURCES);
+        return intent.getParcelableExtra(
+                WifiAwareManager.EXTRA_AWARE_RESOURCES, AwareResources.class);
     }
 
     @Test

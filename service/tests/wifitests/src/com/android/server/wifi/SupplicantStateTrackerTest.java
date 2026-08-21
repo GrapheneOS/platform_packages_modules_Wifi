@@ -32,6 +32,7 @@ import android.os.test.TestLooper;
 
 import androidx.test.filters.SmallTest;
 
+import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.ClientModeManagerBroadcastQueue.QueuedBroadcast;
 
 import org.junit.After;
@@ -105,7 +106,11 @@ public class SupplicantStateTrackerTest extends WifiBaseTest {
         verify(mContext).sendStickyBroadcastAsUser(mIntentCaptor.capture(), eq(UserHandle.ALL));
         Intent intent = mIntentCaptor.getValue();
         assertThat(intent.getAction()).isEqualTo(WifiManager.SUPPLICANT_STATE_CHANGED_ACTION);
-        assertThat(intent.<SupplicantState>getParcelableExtra(WifiManager.EXTRA_NEW_STATE))
+        assertThat(
+                SdkLevel.isAtLeastT()
+                        ? intent.getParcelableExtra(
+                                WifiManager.EXTRA_NEW_STATE, SupplicantState.class)
+                        : intent.<SupplicantState>getParcelableExtra(WifiManager.EXTRA_NEW_STATE))
                 .isEqualTo(SupplicantState.SCANNING);
     }
 
@@ -125,7 +130,11 @@ public class SupplicantStateTrackerTest extends WifiBaseTest {
         verify(mContext).sendStickyBroadcastAsUser(mIntentCaptor.capture(), eq(UserHandle.ALL));
         Intent intent = mIntentCaptor.getValue();
         assertThat(intent.getAction()).isEqualTo(WifiManager.SUPPLICANT_STATE_CHANGED_ACTION);
-        assertThat(intent.<SupplicantState>getParcelableExtra(WifiManager.EXTRA_NEW_STATE))
+        assertThat(
+                SdkLevel.isAtLeastT()
+                        ? intent.getParcelableExtra(
+                                WifiManager.EXTRA_NEW_STATE, SupplicantState.class)
+                        : intent.<SupplicantState>getParcelableExtra(WifiManager.EXTRA_NEW_STATE))
                 .isEqualTo(SupplicantState.AUTHENTICATING);
         assertThat(intent.getIntExtra(WifiManager.EXTRA_SUPPLICANT_ERROR, 0)).isEqualTo(0);
     }
@@ -149,7 +158,11 @@ public class SupplicantStateTrackerTest extends WifiBaseTest {
         verify(mContext).sendStickyBroadcastAsUser(mIntentCaptor.capture(), eq(UserHandle.ALL));
         Intent intent = mIntentCaptor.getValue();
         assertThat(intent.getAction()).isEqualTo(WifiManager.SUPPLICANT_STATE_CHANGED_ACTION);
-        assertThat(intent.<SupplicantState>getParcelableExtra(WifiManager.EXTRA_NEW_STATE))
+        assertThat(
+                SdkLevel.isAtLeastT()
+                        ? intent.getParcelableExtra(
+                                WifiManager.EXTRA_NEW_STATE, SupplicantState.class)
+                        : intent.<SupplicantState>getParcelableExtra(WifiManager.EXTRA_NEW_STATE))
                 .isEqualTo(SupplicantState.AUTHENTICATING);
         assertThat(intent.getIntExtra(WifiManager.EXTRA_SUPPLICANT_ERROR, 0))
                 .isEqualTo(WifiManager.ERROR_AUTHENTICATING);
@@ -175,7 +188,11 @@ public class SupplicantStateTrackerTest extends WifiBaseTest {
         verify(mContext).sendStickyBroadcastAsUser(mIntentCaptor.capture(), eq(UserHandle.ALL));
         Intent intent = mIntentCaptor.getValue();
         assertThat(intent.getAction()).isEqualTo(WifiManager.SUPPLICANT_STATE_CHANGED_ACTION);
-        assertThat(intent.<SupplicantState>getParcelableExtra(WifiManager.EXTRA_NEW_STATE))
+        assertThat(
+                SdkLevel.isAtLeastT()
+                        ? intent.getParcelableExtra(
+                                WifiManager.EXTRA_NEW_STATE, SupplicantState.class)
+                        : intent.<SupplicantState>getParcelableExtra(WifiManager.EXTRA_NEW_STATE))
                 .isEqualTo(SupplicantState.AUTHENTICATING);
         assertThat(intent.getIntExtra(WifiManager.EXTRA_SUPPLICANT_ERROR, 0))
                 .isEqualTo(WifiManager.ERROR_AUTHENTICATING);
