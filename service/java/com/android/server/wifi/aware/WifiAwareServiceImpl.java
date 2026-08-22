@@ -260,8 +260,13 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         int uid = getMockableCallingUid();
         mWifiPermissionsUtil.checkPackage(uid, callingPackage);
         enforceChangePermission();
-        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
-            throw new SecurityException("UID " + uid + " not visible to the current user");
+        long callingIdentity = Binder.clearCallingIdentity();
+        try {
+            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
+                throw new SecurityException("UID " + uid + " not visible to the current user");
+            }
+        } finally {
+            Binder.restoreCallingIdentity(callingIdentity);
         }
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "resetPairedDevices: callingPackage=" + callingPackage);
@@ -274,8 +279,13 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         int uid = getMockableCallingUid();
         mWifiPermissionsUtil.checkPackage(uid, callingPackage);
         enforceChangePermission();
-        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
-            throw new SecurityException("UID " + uid + " not visible to the current user");
+        long callingIdentity = Binder.clearCallingIdentity();
+        try {
+            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
+                throw new SecurityException("UID " + uid + " not visible to the current user");
+            }
+        } finally {
+            Binder.restoreCallingIdentity(callingIdentity);
         }
         if (mVerboseLoggingEnabled) {
             Log.v(TAG, "removePairedDevice: callingPackage=" + callingPackage + ", alias=" + alias);
@@ -291,8 +301,13 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         int uid = getMockableCallingUid();
         mWifiPermissionsUtil.checkPackage(uid, callingPackage);
         enforceAccessPermission();
-        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
-            throw new SecurityException("UID " + uid + " not visible to the current user");
+        long callingIdentity = Binder.clearCallingIdentity();
+        try {
+            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
+                throw new SecurityException("UID " + uid + " not visible to the current user");
+            }
+        } finally {
+            Binder.restoreCallingIdentity(callingIdentity);
         }
         mStateManager.getPairedDevices(callingPackage, listener);
     }
@@ -333,8 +348,13 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         int uid = getMockableCallingUid();
         mWifiPermissionsUtil.checkPackage(uid, callingPackage);
         enforceChangePermission();
-        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
-            throw new SecurityException("UID " + uid + " not visible to the current user");
+        long callingIdentity = Binder.clearCallingIdentity();
+        try {
+            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
+                throw new SecurityException("UID " + uid + " not visible to the current user");
+            }
+        } finally {
+            Binder.restoreCallingIdentity(callingIdentity);
         }
         if (mVerboseLoggingEnabled) {
             Log.v(
@@ -356,8 +376,13 @@ public class WifiAwareServiceImpl extends IWifiAwareManager.Stub {
         int uid = getMockableCallingUid();
         mWifiPermissionsUtil.checkPackage(uid, callingPackage);
         enforceAccessPermission();
-        if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
-            throw new SecurityException("UID " + uid + " not visible to the current user");
+        long callingIdentity = Binder.clearCallingIdentity();
+        try {
+            if (!mWifiPermissionsUtil.doesUidBelongToCurrentUserOrDeviceOwnerOrController(uid)) {
+                throw new SecurityException("UID " + uid + " not visible to the current user");
+            }
+        } finally {
+            Binder.restoreCallingIdentity(callingIdentity);
         }
         mStateManager.isOpportunistic(callingPackage, listener);
     }
