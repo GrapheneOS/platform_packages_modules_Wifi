@@ -608,6 +608,36 @@ public class AwareIfaceAidlSupplicantImplTest extends WifiBaseTest {
     }
 
     @Test
+    public void testSetSchedule() throws Exception {
+        short transactionId = 120;
+        NDLSchedule[] schedule = new NDLSchedule[0];
+
+        assertTrue(mDut.setSchedule(transactionId, schedule));
+        verify(mMockSupplicantNanIface)
+                .setSchedule(eq((char) transactionId), any());
+    }
+
+    @Test
+    public void testSetSchedule_remoteException() throws Exception {
+        short transactionId = 121;
+        NDLSchedule[] schedule = new NDLSchedule[0];
+
+        doThrow(new RemoteException()).when(mMockSupplicantNanIface)
+                .setSchedule(anyChar(), any());
+        assertFalse(mDut.setSchedule(transactionId, schedule));
+    }
+
+    @Test
+    public void testSetSchedule_serviceSpecificException() throws Exception {
+        short transactionId = 122;
+        NDLSchedule[] schedule = new NDLSchedule[0];
+
+        doThrow(new ServiceSpecificException(0, "error")).when(mMockSupplicantNanIface)
+                .setSchedule(anyChar(), any());
+        assertFalse(mDut.setSchedule(transactionId, schedule));
+    }
+
+    @Test
     public void testRespondToPairingRequest() throws Exception {
         short transactionId = 120;
         int pairingId = 300;

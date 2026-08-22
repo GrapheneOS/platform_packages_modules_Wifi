@@ -475,7 +475,7 @@ public class WifiAwareNativeCallback implements WifiNanIface.Callback,
 
     @Override
     public void notifyScheduleUpdated(short id, int status) {
-        mWifiAwareStateManager.notifyScheduleUpdated(id, status);
+        mWifiAwareStateManager.onSetScheduleResponse(id, status);
     }
 
     /**

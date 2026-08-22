@@ -779,6 +779,25 @@ public class WifiAwareNativeApi implements WifiAwareShellCommand.DelegatedShellC
     }
 
     /**
+     * Set local NDL schedule.
+     *
+     * @param transactionId Transaction ID for the transaction - used in the async callback to
+     *                      match with the original request.
+     * @param schedules     Local NDL schedule
+     */
+    public boolean setSchedule(short transactionId, NDLSchedule[] schedules) {
+        if (mVerboseLoggingEnabled) {
+            Log.v(TAG, "setSchedule: transactionId=" + transactionId);
+        }
+        recordTransactionId(transactionId);
+        AwareIfaceAidlSupplicantImpl supplicant = mHal.getSupplicantNanIface();
+        if (supplicant != null) {
+            return supplicant.setSchedule(transactionId, schedules);
+        }
+        return false;
+    }
+
+    /**
      * Terminate an existing pairing setup
      *
      * @param transactionId Transaction ID for the transaction - used in the async callback to

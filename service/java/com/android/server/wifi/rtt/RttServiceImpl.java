@@ -1764,6 +1764,13 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             return false;
         }
 
+        /**
+         * Cleans up all continuous ranging sessions matching the given UID or WorkSource.
+         *
+         * Triggered on client stop request, binder death, or Wi-Fi disable.
+         * Active sessions are cancelled via Supplicant HAL and removed, while pending retry
+         * sessions are cancelled directly.
+         */
         private void cleanUpContinuousRangingSessions(int uid, WorkSource workSource,
                 @ContinuousRangingResultCallback.RangingTerminateReason int reason) {
             if (VDBG) {
@@ -2664,6 +2671,13 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             return true;
         }
 
+        /**
+         * Cleans up individual session resources (timers, metrics, callbacks, death recipient)
+         * for a terminating continuous ranging request.
+         *
+         * If all continuous ranging sessions (active and pending) have ended, this also rotates
+         * the Proximity Ranging MAC address/device name and resumes queued single-shot requests.
+         */
         @SuppressLint("NewApi")
         private void cleanUpContinuousSessionResources(ContinuousRangingRequestInfo session,
                 int reason) {
@@ -2687,8 +2701,25 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             } catch (NoSuchElementException e) {
                 Log.e(TAG, "cleanUpContinuousSessionResources: unlinkToDeath failed -- " + e);
             }
+
+            if (mContinuousRangingSessions.isEmpty() && mPendingRetrySession == null) {
+                updateProximityRangingMacAddressAndNotify();
+                setProximityRangingDeviceName(generateProximityRangingRandomizedDeviceName());
+                if (mSupplicantWifiRttController != null) {
+                    mSupplicantWifiRttController.setProximityRangingDeviceName(
+                            mProximityRangingDeviceName);
+                }
+                executeNextRangingRequestIfPossible(false);
+            }
         }
 
+        /**
+         * Removes an active continuous ranging session by command ID.
+         *
+         * Triggered when Supplicant HAL reports session termination or when an active session
+         * is cancelled. If OTA negotiation failed and retries remain, the session is moved to
+         * the pending retry slot; otherwise, session resources are cleaned up.
+         */
         @SuppressLint("NewApi")
         private void removeContinuousRangingSession(int cmdId, int reason) {
             ContinuousRangingRequestInfo session = mContinuousRangingSessions.get(cmdId);
@@ -2706,16 +2737,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
 
             mContinuousRangingSessions.remove(cmdId);
             cleanUpContinuousSessionResources(session, reason);
-
-            if (mContinuousRangingSessions.isEmpty() && mPendingRetrySession == null) {
-                updateProximityRangingMacAddressAndNotify();
-                setProximityRangingDeviceName(generateProximityRangingRandomizedDeviceName());
-                if (mSupplicantWifiRttController != null) {
-                    mSupplicantWifiRttController.setProximityRangingDeviceName(
-                            mProximityRangingDeviceName);
-                }
-                executeNextRangingRequestIfPossible(false);
-            }
         }
 
         private void drainPendingRetrySessions() {

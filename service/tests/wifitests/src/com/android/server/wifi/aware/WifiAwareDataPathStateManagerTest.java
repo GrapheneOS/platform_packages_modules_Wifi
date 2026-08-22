@@ -41,7 +41,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNotNull;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -255,6 +257,11 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         when(mWifiInjector.getWifiDeviceStateChangeManager())
                 .thenReturn(mWifiDeviceStateChangeManager);
         mDut = new WifiAwareStateManager(mWifiInjector, mPairingConfigManager);
+        doAnswer(inv -> {
+            short transactionId = inv.getArgument(0);
+            mDut.onSetScheduleResponse(transactionId, NanStatusCode.SUCCESS);
+            return true;
+        }).when(mMockNative).setSchedule(anyShort(), any());
         mDut.setNative(mMockNativeManager, mMockNative);
         mDut.start(mMockContext, mMockLooper.getLooper(), mAwareMetricsMock,
                 mWifiPermissionsUtil, mPermissionsWrapperMock, mClock, mMockNetdWrapper,
@@ -587,6 +594,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         verifyRequestDeclaredUnfullfillable(nr);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
         // failure if there's further activity
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper);
     }
 
@@ -739,6 +747,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             mMockLooper.dispatchAll();
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper,
                 mWifiLockManager);
     }
@@ -913,6 +922,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         mDut.onConfigSuccessResponse(transactionId.getValue());
         mMockLooper.dispatchAll();
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mMockCallback, mMockSessionCallback,
                 mAwareMetricsMock, mMockNetdWrapper, mWifiLockManager);
     }
@@ -1011,6 +1021,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         // verify that each interface name is unique
         assertEquals("Number of unique interface names", numNdis, interfaces.size());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mMockCallback, mMockSessionCallback,
                 mAwareMetricsMock, mMockNetdWrapper, mWifiLockManager);
     }
@@ -1111,6 +1122,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         // verify that each interface name is unique
         assertEquals("Number of unique interface names", 1, interfaces.size());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mMockCallback, mMockSessionCallback,
                 mAwareMetricsMock, mMockNetdWrapper, mWifiLockManager);
     }
@@ -1213,6 +1225,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         // verify that each interface name is unique
         assertEquals("Number of unique interface names", numNdis, interfaces.size());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mMockCallback, mMockSessionCallback,
                 mAwareMetricsMock, mMockNetdWrapper, mWifiLockManager);
     }
@@ -1340,6 +1353,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         // It should be reject as interface already has a request to this peer.
         verifyRequestDeclaredUnfullfillable(nr);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mMockCallback, mMockSessionCallback,
                 mAwareMetricsMock, mMockNetdWrapper, mWifiLockManager);
     }
@@ -1788,6 +1802,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                     eq(false), any(), any(), any());
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper);
     }
 
@@ -1852,6 +1867,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                     eq(false), any(), any(), any());
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper);
     }
 
@@ -1915,6 +1931,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                     eq(false), any(), any(), any());
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper);
     }
 
@@ -2005,6 +2022,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                     eq(useDirect), anyInt(), anyLong(), anyInt());
             verifyRequestDeclaredUnfullfillable(nr);
             verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+            verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
             verifyNoMoreInteractions(mMockNative, mAwareMetricsMock);
             return;
         }
@@ -2155,6 +2173,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             mMockLooper.dispatchAll();
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper,
                 mMockNetworkInterface, mWifiLockManager);
     }
@@ -2307,6 +2326,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             mMockLooper.dispatchAll();
         }
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper,
                 mWifiLockManager);
     }
@@ -2847,6 +2867,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
         inOrder.verify(mMockNetdWrapper).setInterfaceDown(anyString());
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
         verify(mWifiLockManager, atLeastOnce()).updateAwareConnected(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper,
                 mWifiLockManager);
     }
@@ -3070,6 +3091,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                 .isPending(WifiAwareStateManager.HAL_DATA_PATH_CONFIRM_TIMEOUT_TAG));
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
         // failure if there's further activity
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock, mMockNetdWrapper);
     }
 
@@ -3119,6 +3141,7 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
                 eq(WifiAwareManager.WIFI_AWARE_DATA_PATH_ROLE_INITIATOR), anyLong(), anyInt());
         verifyRequestDeclaredUnfullfillable(nr);
         verify(mAwareMetricsMock, atLeastOnce()).reportAwareInstantModeEnabled(anyBoolean());
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
         verifyNoMoreInteractions(mMockNative, mAwareMetricsMock);
     }
 

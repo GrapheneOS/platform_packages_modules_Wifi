@@ -2877,12 +2877,25 @@ public class RttServiceImplTest extends WifiBaseTest {
 
         verify(callback2).onRangingFailure(ContinuousRangingResultCallback.FAILURE_REASON_RTT_BUSY);
 
+        // Register MAC callback to verify rotation
+        IProximityDetectionMacAddressCallback macCallback =
+                mock(IProximityDetectionMacAddressCallback.class);
+        when(macCallback.asBinder()).thenReturn(mock(IBinder.class));
+        mDut.registerProximityDetectionMacAddressCallback(macCallback);
+        mMockLooper.dispatchAll();
+        // Initial callback invocation upon registration
+        verify(macCallback, times(1)).onResult(any());
+
         // 3. Stop the pending continuous ranging session
         mDut.stopContinuousRanging(mDefaultWs);
         mMockLooper.dispatchAll();
 
         verify(callback1).onRangingStopped(
                 ContinuousRangingResultCallback.TERMINATE_REASON_USER_REQUEST);
+        // Verify MAC and device name rotation occurred upon cancelling pending session
+        verify(macCallback, times(2)).onResult(any());
+        verify(mMockSupplicantRttController, times(2)).setProximityRangingMacAddress(any());
+        verify(mMockSupplicantRttController, times(2)).setProximityRangingDeviceName(any());
     }
 
     /**
