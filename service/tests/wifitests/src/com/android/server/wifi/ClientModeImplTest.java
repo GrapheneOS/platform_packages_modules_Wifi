@@ -4108,6 +4108,16 @@ public class ClientModeImplTest extends WifiBaseTest {
         assertFalse(mCmi.isRecentlySelectedByTheUser(currentConfig));
     }
 
+    /**
+     * Test that the helper method
+     * {@link ClientModeImpl#isRecentlySelectedByTheUser(WifiConfiguration)}
+     * returns false when currentConfig is null.
+     */
+    @Test
+    public void testIsRecentlySelectedByTheUser_nullConfig() {
+        assertFalse(mCmi.isRecentlySelectedByTheUser(null));
+    }
+
     private void expectRegisterNetworkAgent(Consumer<NetworkAgentConfig> configChecker,
             Consumer<NetworkCapabilities> networkCapabilitiesChecker) {
         // Expects that the code calls registerNetworkAgent and provides a way for the test to
