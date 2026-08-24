@@ -1115,6 +1115,14 @@ public class HostapdHalAidlImp implements IHostapdHal {
             hwModeParams.enable80211BE = config.isIeee80211beEnabled();
             hwModeParams.maximumChannelBandwidth =
                     mapSoftApInfoBandwidthToHal(config.getMaxChannelBandwidth());
+            if (Flags.softapEhtBeamforming() && isServiceVersionAtLeast(4)) {
+                hwModeParams.enableEhtSingleUserBeamformer = mResourceCache.getBoolean(
+                        R.bool.config_wifiSoftapEhtSuBeamformerSupported);
+                hwModeParams.enableEhtSingleUserBeamformee = mResourceCache.getBoolean(
+                        R.bool.config_wifiSoftapEhtSuBeamformeeSupported);
+                hwModeParams.enableEhtMultiUserBeamformer = mResourceCache.getBoolean(
+                        R.bool.config_wifiSoftapEhtMuBeamformerSupported);
+            }
         } else {
             hwModeParams.maximumChannelBandwidth = ChannelBandwidth.BANDWIDTH_AUTO;
         }

@@ -321,6 +321,120 @@ public class HostapdHalAidlImpTest extends WifiBaseTest {
     }
 
     /**
+     * Verifies that EHT beamforming parameters are populated when flag is enabled,
+     * service version is at least 4, and resource overlays are true.
+     */
+    @Test
+    public void testAddAccessPointWithEhtBeamformingEnabled() throws Exception {
+        when(Flags.softapEhtBeamforming()).thenReturn(true);
+        when(mIHostapdMock.getInterfaceVersion()).thenReturn(4);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtSuBeamformerSupported, true);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtSuBeamformeeSupported, true);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtMuBeamformerSupported, true);
+        executeAndValidateInitializationSequence(true);
+
+        Builder configurationBuilder = new SoftApConfiguration.Builder();
+        configurationBuilder.setSsid(NETWORK_SSID);
+        configurationBuilder.setPassphrase(NETWORK_PSK, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK);
+        configurationBuilder.setChannel(6, SoftApConfiguration.BAND_2GHZ);
+        configurationBuilder.setIeee80211beEnabled(true);
+
+        assertTrue(mHostapdHal.addAccessPoint(IFACE_NAME,
+                configurationBuilder.build(), true, false, Collections.emptyList(),
+                () -> mSoftApHalCallback.onFailure()));
+        verify(mIHostapdMock).addAccessPoint(any(), any());
+
+        assertTrue(mIfaceParamsCaptor.getValue().hwModeParams.enable80211BE);
+        assertTrue(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtSingleUserBeamformer);
+        assertTrue(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtSingleUserBeamformee);
+        assertTrue(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtMultiUserBeamformer);
+    }
+
+    /**
+     * Verifies that EHT beamforming parameters remain false when resource overlays are false.
+     */
+    @Test
+    public void testAddAccessPointWithEhtBeamformingDisabled_OverlaysFalse() throws Exception {
+        when(Flags.softapEhtBeamforming()).thenReturn(true);
+        when(mIHostapdMock.getInterfaceVersion()).thenReturn(4);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtSuBeamformerSupported, false);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtSuBeamformeeSupported, false);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtMuBeamformerSupported, false);
+        executeAndValidateInitializationSequence(true);
+
+        Builder configurationBuilder = new SoftApConfiguration.Builder();
+        configurationBuilder.setSsid(NETWORK_SSID);
+        configurationBuilder.setPassphrase(NETWORK_PSK, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK);
+        configurationBuilder.setChannel(6, SoftApConfiguration.BAND_2GHZ);
+        configurationBuilder.setIeee80211beEnabled(true);
+
+        assertTrue(mHostapdHal.addAccessPoint(IFACE_NAME,
+                configurationBuilder.build(), true, false, Collections.emptyList(),
+                () -> mSoftApHalCallback.onFailure()));
+
+        assertTrue(mIfaceParamsCaptor.getValue().hwModeParams.enable80211BE);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtSingleUserBeamformer);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtSingleUserBeamformee);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtMultiUserBeamformer);
+    }
+
+    /**
+     * Verifies that EHT beamforming parameters are ignored when HAL service version is 3 (legacy).
+     */
+    @Test
+    public void testAddAccessPointWithEhtBeamformingDisabled_HalVersion3() throws Exception {
+        when(Flags.softapEhtBeamforming()).thenReturn(true);
+        when(mIHostapdMock.getInterfaceVersion()).thenReturn(3);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtSuBeamformerSupported, true);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtSuBeamformeeSupported, true);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtMuBeamformerSupported, true);
+        executeAndValidateInitializationSequence(true);
+
+        Builder configurationBuilder = new SoftApConfiguration.Builder();
+        configurationBuilder.setSsid(NETWORK_SSID);
+        configurationBuilder.setPassphrase(NETWORK_PSK, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK);
+        configurationBuilder.setChannel(6, SoftApConfiguration.BAND_2GHZ);
+        configurationBuilder.setIeee80211beEnabled(true);
+
+        assertTrue(mHostapdHal.addAccessPoint(IFACE_NAME,
+                configurationBuilder.build(), true, false, Collections.emptyList(),
+                () -> mSoftApHalCallback.onFailure()));
+
+        assertTrue(mIfaceParamsCaptor.getValue().hwModeParams.enable80211BE);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtSingleUserBeamformer);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtSingleUserBeamformee);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtMultiUserBeamformer);
+    }
+
+    /**
+     * Verifies that EHT beamforming parameters are ignored when flag is disabled.
+     */
+    @Test
+    public void testAddAccessPointWithEhtBeamformingDisabled_FlagDisabled() throws Exception {
+        when(Flags.softapEhtBeamforming()).thenReturn(false);
+        when(mIHostapdMock.getInterfaceVersion()).thenReturn(4);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtSuBeamformerSupported, true);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtSuBeamformeeSupported, true);
+        mResources.setBoolean(R.bool.config_wifiSoftapEhtMuBeamformerSupported, true);
+        executeAndValidateInitializationSequence(true);
+
+        Builder configurationBuilder = new SoftApConfiguration.Builder();
+        configurationBuilder.setSsid(NETWORK_SSID);
+        configurationBuilder.setPassphrase(NETWORK_PSK, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK);
+        configurationBuilder.setChannel(6, SoftApConfiguration.BAND_2GHZ);
+        configurationBuilder.setIeee80211beEnabled(true);
+
+        assertTrue(mHostapdHal.addAccessPoint(IFACE_NAME,
+                configurationBuilder.build(), true, false, Collections.emptyList(),
+                () -> mSoftApHalCallback.onFailure()));
+
+        assertTrue(mIfaceParamsCaptor.getValue().hwModeParams.enable80211BE);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtSingleUserBeamformer);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtSingleUserBeamformee);
+        assertFalse(mIfaceParamsCaptor.getValue().hwModeParams.enableEhtMultiUserBeamformer);
+    }
+
+    /**
      * Verifies the successful addition of access point.
      */
     @Test

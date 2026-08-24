@@ -610,3 +610,11 @@ flag {
     bug: "509341540"
 }
 
+flag {
+    name: "softap_eht_beamforming"
+    namespace: "wifi"
+    description: "Enable EHT (802.11be) beamforming capabilities for SoftAP"
+    bug: "548536179"
+}
+
+
