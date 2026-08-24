@@ -1068,6 +1068,10 @@ public class WifiScoreReport {
         }
         WifiConfiguration wifiConfiguration = mWifiConfigManager.getConfiguredNetwork(
                 mWifiInfo.getNetworkId());
+        if (wifiConfiguration == null) {
+            Log.w(TAG, "Wifi is not connected - Cannot start external scoring");
+            return false;
+        }
         mWifiInfo.setScore(isPrimary() ? ConnectedScorer.WIFI_MAX_SCORE
                 : ConnectedScorer.WIFI_SECONDARY_MAX_SCORE);
         boolean isPreEvaluationNeeded = mNetworkPreEvaluationManager.isPreEvaluationNeeded(

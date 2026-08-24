@@ -2110,6 +2110,32 @@ public class WifiScoreReportTest extends WifiBaseTest {
     }
 
     @Test
+    public void startConnectedNetworkScorer_nullWifiConfiguration() throws Exception {
+        when(mWifiConfigManager.getConfiguredNetwork(anyInt())).thenReturn(null);
+        // Register Client for verification.
+        mWifiScoreReport.setWifiConnectedNetworkScorer(mAppBinder, mWifiConnectedNetworkScorer,
+                TEST_UID);
+        verify(mExternalScoreUpdateObserverProxy).registerCallback(any());
+        when(mNetwork.getNetId()).thenReturn(TEST_NETWORK_ID);
+
+        assertFalse(mWifiScoreReport.startConnectedNetworkScorer(TEST_NETWORK_ID,
+                TEST_USER_SELECTED));
+
+        verify(mWifiConnectedNetworkScorer, never()).onStart(any());
+    }
+
+    @Test
+    public void setWifiConnectedNetworkScorer_nullWifiConfiguration() throws Exception {
+        when(mWifiConfigManager.getConfiguredNetwork(anyInt())).thenReturn(null);
+        when(mNetwork.getNetId()).thenReturn(TEST_NETWORK_ID);
+
+        assertTrue(mWifiScoreReport.setWifiConnectedNetworkScorer(mAppBinder,
+                mWifiConnectedNetworkScorer, TEST_UID));
+
+        verify(mWifiConnectedNetworkScorer, never()).onStart(any());
+    }
+
+    @Test
     public void setWifiConnectedNetworkScorer_onStartThrowsRemoteException_revertsToDefault()
             throws Exception {
         // Register Client.

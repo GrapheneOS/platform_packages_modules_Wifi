@@ -7801,6 +7801,9 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
      */
     @VisibleForTesting
     public boolean isRecentlySelectedByTheUser(@NonNull WifiConfiguration currentConfig) {
+        if (currentConfig == null) {
+            return false;
+        }
         long currentTimeMillis = mClock.getElapsedSinceBootMillis();
         return mWifiConfigManager.getLastSelectedNetwork() == currentConfig.networkId
                 && currentTimeMillis - mWifiConfigManager.getLastSelectedTimeStamp()
@@ -8043,13 +8046,13 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
             mWifiDeviceStateChangeManager.handleStaConnectionStateChanged(
                     true, mWifiInfo.getFrequency());
             WifiConfiguration config = getConnectedWifiConfigurationInternal();
-            if (mWifiScoreReport.startConnectedNetworkScorer(
+            if (config != null && mWifiScoreReport.startConnectedNetworkScorer(
                     mNetworkAgent.getNetwork().getNetId(), isRecentlySelectedByTheUser(config))) {
                 mPreEvaluationActive = true;
                 updateCapabilities();
-                mNetworkPreEvaluationManager.startPreEvaluation(
-                        config.getProfileKey(), mPreEvaluationResultCallback);
-            };
+                    mNetworkPreEvaluationManager.startPreEvaluation(
+                            config.getProfileKey(), mPreEvaluationResultCallback);
+            }
             mWifiScoreCard.noteIpConfiguration(mWifiInfo);
             // too many places to record L3 failure with too many failure reasons.
             // So only record success here.
