@@ -3864,8 +3864,12 @@ public class Nl80211NativeTest {
             assertNotNull(capturedParams);
             assertEquals("test_value", capturedParams.getString("test_key"));
             List<WifiSsid> capturedHiddenSsids =
-                    capturedParams.getParcelableArrayList(
-                            WifiScanResultInterceptor.EXTRA_SCANNING_PARAM_HIDDEN_SSIDS);
+                    SdkLevel.isAtLeastT()
+                            ? capturedParams.getParcelableArrayList(
+                                    WifiScanResultInterceptor.EXTRA_SCANNING_PARAM_HIDDEN_SSIDS,
+                                    WifiSsid.class)
+                            : capturedParams.getParcelableArrayList(
+                                    WifiScanResultInterceptor.EXTRA_SCANNING_PARAM_HIDDEN_SSIDS);
             assertNotNull(capturedHiddenSsids);
             assertEquals(1, capturedHiddenSsids.size());
             assertArrayEquals(new byte[]{'h', 'i'}, capturedHiddenSsids.get(0).getBytes());
@@ -3973,8 +3977,12 @@ public class Nl80211NativeTest {
             Bundle capturedParams = paramsCaptor.getValue();
             assertNotNull(capturedParams);
             android.net.wifi.nl80211.PnoSettings capturedPnoSettings =
-                    capturedParams.getParcelable(
-                            WifiScanResultInterceptor.EXTRA_PNO_SETTINGS);
+                    SdkLevel.isAtLeastT()
+                            ? capturedParams.getParcelable(
+                                    WifiScanResultInterceptor.EXTRA_PNO_SETTINGS,
+                                    android.net.wifi.nl80211.PnoSettings.class)
+                            : capturedParams.getParcelable(
+                                    WifiScanResultInterceptor.EXTRA_PNO_SETTINGS);
             assertNotNull(capturedPnoSettings);
             assertEquals(1, capturedPnoSettings.getPnoNetworks().size());
             assertArrayEquals("test-ssid".getBytes(),
