@@ -59,11 +59,25 @@ public class ScanDetailCache {
         mConfig = config;
         mMaxSize = maxSize;
         mTrimSize = trimSize;
-        mMap = new HashMap(16, 0.75f);
+        mMap = new HashMap<>(16, 0.75f);
+    }
+
+    /**
+     * Remove scan results that are older than |maxAgeMs|.
+     *
+     * @param maxAgeMs Maximum age of scan results to keep in milliseconds.
+     * @param nowMs Current wall-clock time in milliseconds.
+     */
+    public void ageOut(long maxAgeMs, long nowMs) {
+        if (maxAgeMs <= 0) {
+            return;
+        }
+        mMap.values().removeIf(scanDetail ->
+                scanDetail == null || (nowMs - scanDetail.getSeen()) > maxAgeMs);
     }
 
     void put(ScanDetail scanDetail) {
-        // First check if we have reached |maxSize|. if yes, trim it down to |trimSize|.
+        // First check if we have reached |maxSize|. If yes, trim it down to |trimSize|.
         if (mMap.size() >= mMaxSize) {
             trim();
         }
@@ -123,13 +137,11 @@ public class ScanDetailCache {
         if (currentSize < mTrimSize) {
             return; // Nothing to trim
         }
-        ArrayList<ScanDetail> list = new ArrayList<ScanDetail>(mMap.values());
+        ArrayList<ScanDetail> list = new ArrayList<>(mMap.values());
         if (list.size() != 0) {
             // Sort by ascending timestamp (oldest scan results first)
-            Collections.sort(list, new Comparator() {
-                public int compare(Object o1, Object o2) {
-                    ScanDetail a = (ScanDetail) o1;
-                    ScanDetail b = (ScanDetail) o2;
+            Collections.sort(list, new Comparator<ScanDetail>() {
+                public int compare(ScanDetail a, ScanDetail b) {
                     if (a.getSeen() > b.getSeen()) {
                         return 1;
                     }
@@ -164,12 +176,12 @@ public class ScanDetailCache {
      */
     @Hide
     private ArrayList<ScanDetail> sort() {
-        ArrayList<ScanDetail> list = new ArrayList<ScanDetail>(mMap.values());
+        ArrayList<ScanDetail> list = new ArrayList<>(mMap.values());
         if (list.size() != 0) {
-            Collections.sort(list, new Comparator() {
-                public int compare(Object o1, Object o2) {
-                    ScanResult a = ((ScanDetail) o1).getScanResult();
-                    ScanResult b = ((ScanDetail) o2).getScanResult();
+            Collections.sort(list, new Comparator<ScanDetail>() {
+                public int compare(ScanDetail o1, ScanDetail o2) {
+                    ScanResult a = o1.getScanResult();
+                    ScanResult b = o2.getScanResult();
                     if (a.seen > b.seen) {
                         return -1;
                     }

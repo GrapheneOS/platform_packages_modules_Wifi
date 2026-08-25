@@ -2506,6 +2506,74 @@ public class WifiConfigManagerTest extends WifiBaseTest {
     }
 
     /**
+     * Verifies that scan detail cache entries are aged out when the non-wakeup alarm triggers.
+     */
+    @Test
+    public void testScanDetailCacheAgeOutAlarm() {
+        // Add a single network.
+        WifiConfiguration openNetwork = WifiConfigurationTestUtil.createOpenNetwork();
+        verifyAddNetworkToWifiConfigManager(openNetwork);
+
+        String testBssid1 = "00:a5:b8:c9:45:01";
+        String testBssid2 = "00:a5:b8:c9:45:02";
+
+        when(mClock.getWallClockMillis()).thenReturn(1000L);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(1000L);
+
+        ScanDetail scanDetail1 = createScanDetailForNetwork(openNetwork, testBssid1);
+        mWifiConfigManager.updateScanDetailForNetwork(openNetwork.networkId, scanDetail1);
+
+        ScanDetailCache scanDetailCache =
+                mWifiConfigManager.getScanDetailCacheForNetwork(openNetwork.networkId);
+        assertEquals(1, scanDetailCache.size());
+        assertEquals(scanDetail1, scanDetailCache.getScanDetail(testBssid1));
+        assertTrue(mAlarmManager.isPending(
+                WifiConfigManager.SCAN_DETAIL_CACHE_AGE_OUT_ALARM_TAG));
+
+        // Add a second scan detail 2 minutes later
+        long time2 = 1000L + 2 * 60 * 1000;
+        when(mClock.getWallClockMillis()).thenReturn(time2);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(time2);
+
+        ScanDetail scanDetail2 = createScanDetailForNetwork(openNetwork, testBssid2);
+        mWifiConfigManager.updateScanDetailForNetwork(openNetwork.networkId, scanDetail2);
+        assertEquals(2, scanDetailCache.size());
+
+        // Advance clock past MAX_SCAN_AGE_MS for scanDetail1, but before MAX_SCAN_AGE_MS for
+        // scanDetail2
+        long triggerTime1 = 1000L + WifiConfigManager.SCAN_CACHE_ENTRIES_MAX_AGE_MS + 1;
+        when(mClock.getWallClockMillis()).thenReturn(triggerTime1);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(triggerTime1);
+
+        // Dispatch the alarm
+        mAlarmManager.dispatch(WifiConfigManager.SCAN_DETAIL_CACHE_AGE_OUT_ALARM_TAG);
+        mLooper.dispatchAll();
+
+        scanDetailCache =
+                mWifiConfigManager.getScanDetailCacheForNetwork(openNetwork.networkId);
+        // scanDetail1 should be aged out, scanDetail2 remains
+        assertEquals(1, scanDetailCache.size());
+        assertNull(scanDetailCache.getScanDetail(testBssid1));
+        assertEquals(scanDetail2, scanDetailCache.getScanDetail(testBssid2));
+        assertTrue(mAlarmManager.isPending(
+                WifiConfigManager.SCAN_DETAIL_CACHE_AGE_OUT_ALARM_TAG));
+
+        // Advance clock past MAX_SCAN_AGE_MS for scanDetail2
+        long triggerTime2 = time2 + WifiConfigManager.SCAN_CACHE_ENTRIES_MAX_AGE_MS + 1;
+        when(mClock.getWallClockMillis()).thenReturn(triggerTime2);
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(triggerTime2);
+
+        mAlarmManager.dispatch(WifiConfigManager.SCAN_DETAIL_CACHE_AGE_OUT_ALARM_TAG);
+        mLooper.dispatchAll();
+
+        scanDetailCache =
+                mWifiConfigManager.getScanDetailCacheForNetwork(openNetwork.networkId);
+        // All entries in scanDetailCache should be aged out
+        assertEquals(0, scanDetailCache.size());
+        assertNull(scanDetailCache.getScanDetail(testBssid2));
+    }
+
+    /**
      * Verifies that hasEverConnected is false for a newly added network.
      */
     @Test
