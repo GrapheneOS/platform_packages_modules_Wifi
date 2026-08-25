@@ -6128,8 +6128,10 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         }
         verify(mWifiInjector).getUserManager();
         verify(mPackageManager).getNameForUid(anyInt());
-        // Called twice: 1. factoryReset check, 2. onPersistentGroupsChanged broadcast check.
-        verify(mWifiPermissionsUtil, times(2)).checkNetworkSettingsPermission(anyInt());
+        // Called twice on T+ (1. factoryReset check, 2. onPersistentGroupsChanged listener check)
+        // or once on S (no listener registered in setUp).
+        verify(mWifiPermissionsUtil, times(SdkLevel.isAtLeastT() ? 2 : 1))
+                .checkNetworkSettingsPermission(anyInt());
         verify(mUserManager).hasUserRestrictionForUser(
                 eq(UserManager.DISALLOW_NETWORK_RESET), any());
         verify(mUserManager).hasUserRestrictionForUser(eq(UserManager.DISALLOW_CONFIG_WIFI), any());
@@ -6174,11 +6176,14 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         when(mWifiSettingsConfigStore.get(eq(WIFI_P2P_PENDING_FACTORY_RESET))).thenReturn(true);
         forceP2pEnabled(mClient1);
         verify(mPackageManager, times(2)).getNameForUid(anyInt());
-        // Called 3 times in this phase:
+        // On T+: Called 3 times in this phase:
         // 1. factoryReset(SYSTEM_UID) check.
-        // 2. normal broadcast check.
-        // 3. factoryReset broadcast check.
-        verify(mWifiPermissionsUtil, times(3)).checkNetworkSettingsPermission(anyInt());
+        // 2. normal broadcast listener check.
+        // 3. factoryReset broadcast listener check.
+        // On S (no listener registered in setUp): Called 1 time in this phase:
+        // 1. factoryReset(SYSTEM_UID) check.
+        verify(mWifiPermissionsUtil, times(SdkLevel.isAtLeastT() ? 3 : 1))
+                .checkNetworkSettingsPermission(anyInt());
         verify(mUserManager, times(2)).hasUserRestrictionForUser(
                 eq(UserManager.DISALLOW_NETWORK_RESET), any());
         verify(mUserManager, times(2)).hasUserRestrictionForUser(
