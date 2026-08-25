@@ -47,22 +47,22 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
@@ -1388,7 +1388,11 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
     }
 
     private void verifyDeviceChangedBroadcastIntent(Intent intent) {
-        WifiP2pDevice device = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_DEVICE);
+        WifiP2pDevice device =
+                SdkLevel.isAtLeastT()
+                        ? intent.getParcelableExtra(
+                                WifiP2pManager.EXTRA_WIFI_P2P_DEVICE, WifiP2pDevice.class)
+                        : intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_DEVICE);
         assertEquals(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION, intent.getAction());
         assertEquals(Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT, intent.getFlags());
         assertEquals(mTestThisDevice.deviceName, device.deviceName);
@@ -1493,7 +1497,11 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
             if (mState == null) {
                 return true;
             }
-            NetworkInfo networkInfo = intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
+            NetworkInfo networkInfo =
+                    SdkLevel.isAtLeastT()
+                            ? intent.getParcelableExtra(
+                                    WifiManager.EXTRA_NETWORK_INFO, NetworkInfo.class)
+                            : intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
             return networkInfo.getDetailedState() == mState;
         }
     }
@@ -4931,7 +4939,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         assertEquals(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION,
                 broadcastIntent.getAction());
         assertEquals(gateway, broadcastIntent.getSerializableExtra(
-                WifiP2pManager.EXTRA_GATEWAY_IPV4_ADDRESS, java.net.Inet4Address.class));
+                WifiP2pManager.EXTRA_GATEWAY_IPV4_ADDRESS, Inet4Address.class));
     }
 
     @Test
@@ -4951,7 +4959,7 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         assertEquals(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION,
                 broadcastIntent.getAction());
         assertNull(broadcastIntent.getSerializableExtra(
-                WifiP2pManager.EXTRA_GATEWAY_IPV4_ADDRESS, java.net.Inet4Address.class));
+                WifiP2pManager.EXTRA_GATEWAY_IPV4_ADDRESS, Inet4Address.class));
     }
 
     private void mockEnterGroupClientState() throws Exception {
@@ -8055,7 +8063,11 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         List<Message> messages = messageCaptor.getAllValues();
         assertEquals(WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED, messages.get(1).what);
         Bundle bundle = (Bundle) messages.get(1).obj;
-        WifiP2pConfig config = bundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
+        WifiP2pConfig config =
+                SdkLevel.isAtLeastT()
+                        ? bundle.getParcelable(
+                                WifiP2pManager.EXTRA_PARAM_KEY_CONFIG, WifiP2pConfig.class)
+                        : bundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
         assertNotNull(config);
         if (wpsType != WpsInfo.INVALID) {
             assertEquals(wpsType, config.wps.setup);
@@ -8100,7 +8112,11 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         assertEquals(expectedMessage, messages.get(2).what);
         Bundle bundle = (Bundle) messages.get(2).obj;
         if (WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED == expectedMessage) {
-            WifiP2pConfig config = bundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
+            WifiP2pConfig config =
+                    SdkLevel.isAtLeastT()
+                            ? bundle.getParcelable(
+                                    WifiP2pManager.EXTRA_PARAM_KEY_CONFIG, WifiP2pConfig.class)
+                            : bundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
             assertNotNull(config);
             assertNotNull(config.getPairingBootstrappingConfig());
             assertEquals(method, config.getPairingBootstrappingConfig()
@@ -8193,7 +8209,11 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         List<Message> messages = messageCaptor.getAllValues();
         assertEquals(WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED, messages.get(1).what);
         Bundle bundle = (Bundle) messages.get(1).obj;
-        WifiP2pDevice device = bundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE);
+        WifiP2pDevice device =
+                SdkLevel.isAtLeastT()
+                        ? bundle.getParcelable(
+                                WifiP2pManager.EXTRA_PARAM_KEY_DEVICE, WifiP2pDevice.class)
+                        : bundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE);
         assertNotNull(device);
         assertEquals(mTestWifiP2pDevice.deviceAddress, device.deviceAddress);
     }
@@ -8245,8 +8265,11 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         assertEquals(WifiP2pManager.EXTERNAL_APPROVER_CONNECTION_REQUESTED,
                 messages.get(0).what);
         Bundle requestBundle = (Bundle) messages.get(0).obj;
-        WifiP2pDevice requestDevice = requestBundle.getParcelable(
-                WifiP2pManager.EXTRA_PARAM_KEY_DEVICE);
+        WifiP2pDevice requestDevice =
+                SdkLevel.isAtLeastT()
+                        ? requestBundle.getParcelable(
+                                WifiP2pManager.EXTRA_PARAM_KEY_DEVICE, WifiP2pDevice.class)
+                        : requestBundle.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_DEVICE);
         assertEquals(mTestWifiP2pDevice.deviceAddress, requestDevice.deviceAddress);
 
         assertEquals(WifiP2pManager.EXTERNAL_APPROVER_DETACH,
@@ -9128,9 +9151,12 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
             receiverPermissions = new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
                     android.Manifest.permission.ACCESS_WIFI_STATE};
             verify(mContext).sendBroadcastWithMultiplePermissions(argThat((Intent intent) -> {
-                WifiP2pInfo p2pInfo = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO);
-                WifiP2pGroup p2pGroup = intent.getParcelableExtra(
-                        WifiP2pManager.EXTRA_WIFI_P2P_GROUP);
+                WifiP2pInfo p2pInfo =
+                        intent.getParcelableExtra(
+                                WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo.class);
+                WifiP2pGroup p2pGroup =
+                        intent.getParcelableExtra(
+                                WifiP2pManager.EXTRA_WIFI_P2P_GROUP, WifiP2pGroup.class);
                 assert p2pInfo != null;
                 return intent.getAction().equals(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
                         && intent.getFlags() == Intent.FLAG_RECEIVER_REGISTERED_ONLY_BEFORE_BOOT
@@ -9146,8 +9172,12 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
             Intent intent = intentCaptor.getValue();
             assertEquals(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION, intent.getAction());
             assertEquals(flags, intent.getFlags());
-            WifiP2pInfo p2pInfo = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO);
-            WifiP2pGroup p2pGroup = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_GROUP);
+            WifiP2pInfo p2pInfo =
+                    intent.getParcelableExtra(
+                            WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo.class);
+            WifiP2pGroup p2pGroup =
+                    intent.getParcelableExtra(
+                            WifiP2pManager.EXTRA_WIFI_P2P_GROUP, WifiP2pGroup.class);
             assert p2pInfo != null;
             assertFalse(p2pInfo.groupFormed);
             assertFalse(p2pInfo.isGroupOwner);
@@ -9216,10 +9246,12 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         Intent intent = intentArrayList.get(1);
         assertEquals(flags, intent.getFlags());
         assertNull(intent.getPackage());
-        WifiP2pInfo p2pInfo = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO);
+        WifiP2pInfo p2pInfo =
+                intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo.class);
         assert p2pInfo != null;
         assertFalse(p2pInfo.groupFormed);
-        WifiP2pGroup p2pGroup = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_GROUP);
+        WifiP2pGroup p2pGroup =
+                intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_GROUP, WifiP2pGroup.class);
         assert p2pGroup != null;
         assertTrue(p2pGroup.isGroupOwner());
         assertEquals(receiverPermissions, permissionArrayList.get(1));
@@ -9227,10 +9259,12 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         intent = intentArrayList.get(2);
         assertEquals(flags, intent.getFlags());
         assertNotNull(intent.getPackage());
-        p2pInfo = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO);
+        p2pInfo = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo.class);
         assert p2pInfo != null;
         assertTrue(p2pInfo.groupFormed);
-        p2pGroup = intent.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_GROUP);
+        p2pGroup =
+                intent.getParcelableExtra(
+                        WifiP2pManager.EXTRA_WIFI_P2P_GROUP, WifiP2pGroup.class);
         assert p2pGroup != null;
         assertTrue(p2pGroup.isGroupOwner());
         if (!SdkLevel.isAtLeastU()) {

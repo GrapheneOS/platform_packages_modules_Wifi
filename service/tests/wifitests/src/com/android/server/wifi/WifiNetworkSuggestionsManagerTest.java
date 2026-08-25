@@ -27,11 +27,11 @@ import static android.net.wifi.WifiManager.ACTION_REMOVE_SUGGESTION_LINGER;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.doReturn;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.mockitoSession;
 import static com.android.dx.mockito.inline.extended.ExtendedMockito.when;
+import static com.android.server.wifi.TestUtil.createCapabilityBitset;
 import static com.android.server.wifi.WifiNetworkSuggestionsManager.DEFAULT_LINGER_DELAY_MS;
 import static com.android.server.wifi.WifiNetworkSuggestionsManager.NOTIFICATION_USER_ALLOWED_APP_INTENT_ACTION;
 import static com.android.server.wifi.WifiNetworkSuggestionsManager.NOTIFICATION_USER_DISALLOWED_APP_INTENT_ACTION;
 import static com.android.server.wifi.WifiNetworkSuggestionsManager.NOTIFICATION_USER_DISMISSED_INTENT_ACTION;
-import static com.android.server.wifi.TestUtil.createCapabilityBitset;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -3248,7 +3248,11 @@ public class WifiNetworkSuggestionsManagerTest extends WifiBaseTest {
                 intent.getAction());
         String packageName = intent.getPackage();
         WifiNetworkSuggestion networkSuggestion =
-                intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_SUGGESTION);
+                SdkLevel.isAtLeastT()
+                        ? intent.getParcelableExtra(
+                                WifiManager.EXTRA_NETWORK_SUGGESTION,
+                                WifiNetworkSuggestion.class)
+                        : intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_SUGGESTION);
         assertEquals(expectedPackageName, packageName);
         assertEquals(expectedNetworkSuggestion, networkSuggestion);
     }

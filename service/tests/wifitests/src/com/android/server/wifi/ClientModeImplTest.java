@@ -944,7 +944,11 @@ public class ClientModeImplTest extends WifiBaseTest {
                 // not the correct type
                 return false;
             }
-            NetworkInfo networkInfo = intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
+            NetworkInfo networkInfo =
+                    SdkLevel.isAtLeastT()
+                            ? intent.getParcelableExtra(
+                                    WifiManager.EXTRA_NETWORK_INFO, NetworkInfo.class)
+                            : intent.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
             return networkInfo.getDetailedState() == mState;
         }
     }
@@ -4102,6 +4106,16 @@ public class ClientModeImplTest extends WifiBaseTest {
                 ClientModeImpl.LAST_SELECTED_NETWORK_EXPIRATION_AGE_MILLIS - 1);
         currentConfig.networkId = 4;
         assertFalse(mCmi.isRecentlySelectedByTheUser(currentConfig));
+    }
+
+    /**
+     * Test that the helper method
+     * {@link ClientModeImpl#isRecentlySelectedByTheUser(WifiConfiguration)}
+     * returns false when currentConfig is null.
+     */
+    @Test
+    public void testIsRecentlySelectedByTheUser_nullConfig() {
+        assertFalse(mCmi.isRecentlySelectedByTheUser(null));
     }
 
     private void expectRegisterNetworkAgent(Consumer<NetworkAgentConfig> configChecker,
