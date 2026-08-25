@@ -2738,8 +2738,6 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
 
                         WifiAwareDiscoverySessionState session = mActiveNdps.get(ndpId);
                         if (session != null) {
-                            mActiveNdps.remove(ndpId);
-                            cleanupNdi();
                             int peerId = session.getPeerId(ndpId);
                             session.onDataPathRequestFailure(peerId,
                                     DATA_PATH_CONNECTION_FAILURE_REASON_TIME_OUT);
@@ -2749,6 +2747,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                                 endDataPath(peerId, data.first.getClientId(),
                                         data.second.getSessionId(), ndpId);
                             } else {
+                                mActiveNdps.remove(ndpId);
+                                cleanupNdi();
                                 Log.e(TAG, "Could not find client with active pubsubId?");
                             }
                         } else {

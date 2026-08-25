@@ -8307,5 +8307,100 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mMockLooper.dispatchAll();
     }
 
+    /**
+     * Verify that when data path setup times out in a discovery session, data path request failure
+     * is notified to the session callback and endDataPath is initiated to clean up.
+     */
+    @Test
+    public void testDataPathTimeoutInDiscoverySession_defersCleanupAndEndsDataPath()
+            throws Exception {
+        final int clientId = 2005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        final byte subscribeId = 15;
+        final int peerId = 20;
+        final int ndpId = 1;
+        final byte[] peerMac = HexEncoding.decode("060708090A0B".toCharArray(), false);
+
+        ConfigRequest configRequest = new ConfigRequest.Builder().setMasterPreference(5).build();
+        SubscribeConfig subscribeConfig = new SubscribeConfig.Builder().build();
+
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+        IWifiAwareDiscoverySessionCallback mockSessionCallback = mock(
+                IWifiAwareDiscoverySessionCallback.class);
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        ArgumentCaptor<Integer> sessionId = ArgumentCaptor.forClass(Integer.class);
+        ArgumentCaptor<Integer> peerIdCaptor = ArgumentCaptor.forClass(Integer.class);
+        InOrder inOrder = inOrder(mockCallback, mockSessionCallback, mMockNative, mMockContext);
+        InOrder inOrderM = inOrder(mAwareMetricsMock);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).getCapabilities(transactionId.capture());
+        inOrderM.verify(mAwareMetricsMock).recordEnableUsage();
+
+        // (1) Connect
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).enableAndConfigure(transactionId.capture(), eq(configRequest),
+                eq(true), eq(true), eq(false), eq(false), eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+        assertTrue(mDut.isDeviceAttached());
+        inOrder.verify(mockCallback).onConnectSuccess(clientId);
+        inOrderM.verify(mAwareMetricsMock).recordAttachSession(eq(uid), eq(false), any(),
+                eq(6), eq(callingFeature), eq(clientId));
+        mDut.onClusterChangeNotification(IdentityChangedListener.CLUSTER_CHANGE_EVENT_STARTED,
+                CLUSTER_ID);
+        mMockLooper.dispatchAll();
+
+        // (2) Initial subscribe
+        mDut.subscribe(clientId, subscribeConfig, mockSessionCallback);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).subscribe(transactionId.capture(), eq((byte) 0),
+                eq(subscribeConfig), isNull());
+
+        // (3) Subscribe success
+        mDut.onSessionConfigSuccessResponse(transactionId.getValue(), false, subscribeId);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mockSessionCallback).onSessionStarted(sessionId.capture());
+
+        // (4) Match peer
+        mDut.onMatchNotification(subscribeId, peerId, peerMac, null, null, 0, 0, null, 0, null,
+                null, null, null);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mockSessionCallback).onMatch(peerIdCaptor.capture(), isNull(),
+                isNull(), anyInt(), isNull(), isNull(), any(), isNull());
+        int localPeerId = peerIdCaptor.getValue();
+
+        // (5) Initiate datapath
+        AwareDataPathRequest request = new AwareDataPathRequest.Builder().build();
+        mDut.requestDataPath(clientId, sessionId.getValue(), localPeerId, request);
+        mMockLooper.dispatchAll();
+        inOrder.verify(mMockNative).initiateDataPath(transactionId.capture(), eq(peerId), eq(0),
+                eq(0), any(), eq("aware_data0"), eq(false), isNull(), any(), any(),
+                eq(subscribeId), eq(false), any());
+
+        // (6) Initiate datapath response success from HAL (schedules confirm timeout)
+        mDut.onInitiateDataPathResponseSuccess(transactionId.getValue(), ndpId);
+        mMockLooper.dispatchAll();
+
+        // (7) Confirm timeout triggers
+        assertTrue(mAlarmManager.dispatch(WifiAwareStateManager.HAL_DATA_PATH_CONFIRM_TIMEOUT_TAG));
+        mMockLooper.dispatchAll();
+
+        // (8) Verify data path failure notification and endDataPath is called
+        inOrder.verify(mockSessionCallback).onDataPathRequestFailure(eq(localPeerId),
+                eq(AwareDataPathRequest.DATA_PATH_CONNECTION_FAILURE_REASON_TIME_OUT));
+        inOrder.verify(mMockNative).endDataPath(transactionId.capture(), eq(ndpId), eq(peerMac),
+                any(), eq("aware_data0"));
+
+        // (9) HAL completes endDataPath response
+        mDut.onEndDataPathResponse(transactionId.getValue(), true, 0);
+        mMockLooper.dispatchAll();
+    }
 }
 
