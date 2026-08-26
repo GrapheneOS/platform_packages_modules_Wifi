@@ -51,7 +51,7 @@
     <string name="wifi_connect_alert_message" msgid="7226456300982080746">"Aplikacija %1$s se želi povezati s WiFi mrežom %2$s"</string>
     <string name="wifi_connect_default_application" msgid="8917703737222707062">"Aplikacija"</string>
     <string name="accept" msgid="8346431649376483879">"Prihvati"</string>
-    <string name="decline" msgid="4172251727603762084">"Odbijte"</string>
+    <string name="decline" msgid="4172251727603762084">"Odbij"</string>
     <string name="ok" msgid="847575529546290102">"Uredu"</string>
     <string name="wifi_p2p_invitation_sent_title" msgid="6552639940428040869">"Pozivnica poslana"</string>
     <string name="wifi_p2p_invitation_to_connect_title" msgid="8917157937652519251">"Pozivnica za povezivanje"</string>
