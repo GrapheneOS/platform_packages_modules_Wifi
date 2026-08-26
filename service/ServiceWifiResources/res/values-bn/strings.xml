@@ -50,7 +50,7 @@
     <string name="wifi_connect_alert_title" msgid="2368200646665663612">"সংযোগের অনুমতি দেবেন?"</string>
     <string name="wifi_connect_alert_message" msgid="7226456300982080746">"অ্যাপ্লিকেশান %1$s ওয়াই ফাই নেটওয়ার্ক %2$s এর সাথে সংযোগ করতে চায়"</string>
     <string name="wifi_connect_default_application" msgid="8917703737222707062">"একটি অ্যাপ্লিকেশান"</string>
-    <string name="accept" msgid="8346431649376483879">"গ্রহণ করুন"</string>
+    <string name="accept" msgid="8346431649376483879">"সম্মতি দিন"</string>
     <string name="decline" msgid="4172251727603762084">"অস্বীকার করুন"</string>
     <string name="ok" msgid="847575529546290102">"ঠিক আছে"</string>
     <string name="wifi_p2p_invitation_sent_title" msgid="6552639940428040869">"আমন্ত্রণ পাঠানো হয়েছে"</string>
