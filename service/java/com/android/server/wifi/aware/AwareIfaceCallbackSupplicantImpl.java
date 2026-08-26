@@ -30,13 +30,11 @@ import android.annotation.SuppressLint;
 import android.hardware.wifi.supplicant.RttResult;
 import android.hardware.wifi.supplicant.RttType;
 import android.net.MacAddress;
-import android.net.wifi.rtt.ResponderLocation;
-import com.android.server.wifi.rtt.SupplicantWifiRttController;
-import com.android.server.wifi.rtt.SupplicantWifiRttControllerAidlImpl;
 import android.net.wifi.aware.AwarePairingConfig;
 import android.net.wifi.aware.Characteristics;
 import android.net.wifi.aware.WifiAwareChannelInfo;
 import android.net.wifi.rtt.RangingResult;
+import android.net.wifi.rtt.ResponderLocation;
 import android.net.wifi.util.HexEncoding;
 import android.os.RemoteException;
 import android.system.wifi.mainline_supplicant.ISupplicantNanIfaceEventCallback;
@@ -66,6 +64,8 @@ import android.util.Log;
 
 import com.android.server.wifi.hal.WifiNanIface;
 import com.android.server.wifi.hal.WifiRttControllerAidlImpl;
+import com.android.server.wifi.rtt.SupplicantWifiRttController;
+import com.android.server.wifi.rtt.SupplicantWifiRttControllerAidlImpl;
 import com.android.server.wifi.util.HalAidlUtil;
 
 import java.util.ArrayList;
@@ -737,6 +737,7 @@ public class AwareIfaceCallbackSupplicantImpl extends ISupplicantNanIfaceEventCa
         frameworkCapabilities.isSetClusterIdSupported = true;
         frameworkCapabilities.isSuspensionSupported = capabilities.supportsSuspension;
         frameworkCapabilities.isPeriodicRangingSupported = capabilities.supportsPeriodicRanging;
+        frameworkCapabilities.isRangingSupported = capabilities.supportsRanging;
         frameworkCapabilities.maxSupportedRangingPktBandWidth = WifiRttControllerAidlImpl
                 .halToFrameworkChannelBandwidth(capabilities.maxSupportedBandwidth);
         frameworkCapabilities.maxSupportedRxChains =

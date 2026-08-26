@@ -30,6 +30,7 @@ from mobly import utils
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib import callback_handler_v2
 from mobly.snippet import callback_event
+from mobly.snippet import errors
 
 RUNTIME_PERMISSIONS = (
     'android.permission.ACCESS_FINE_LOCATION',
@@ -2282,7 +2283,7 @@ class WiFiAwareDiscoveryWithRangingTest(base_test.BaseTestClass):
             )
             if constants.WifiAwareSnippetParams.DISTANCE_MM in discover_data.data:
                 break
-        except callback_handler_v2.TimeoutError:
+        except errors.CallbackHandlerTimeoutError:
             logging.info('discovered with in_range timeout, skip it')
 
         num_events = num_events + 1
