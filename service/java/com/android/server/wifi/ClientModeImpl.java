@@ -6179,22 +6179,15 @@ public class ClientModeImpl extends StateMachine implements ClientMode {
         if (targetSsid == null) {
             return false;
         }
-        // When connecting to another network while already connected, the old network will first
-        // disconnect before the new connection can begin. Thus, the presence of a mLastNetworkId
-        // that's different from the mTargetNetworkId indicates that this network disconnection is
-        // triggered for the previously connected network as opposed to the current ongoing
-        // connection.
-        boolean isConnectingWhileAlreadyConnected =
-                mLastNetworkId != WifiConfiguration.INVALID_NETWORK_ID
-                && mLastNetworkId != mTargetNetworkId;
+        // When already connected, a new connection is in progress if and only if
+        // we are targeting a different network than the currently connected one.
+        if (mLastNetworkId != WifiConfiguration.INVALID_NETWORK_ID) {
+            return mLastNetworkId != mTargetNetworkId;
+        }
 
-        // This second condition is needed to catch cases where 2 simultaneous connections happen
-        // back-to-back. When a new connection start before the previous one finishes, the
-        // previous network will get removed from the supplicant and cause a disconnect message
-        // to be received with the previous network's SSID. Thus, if the disconnecting SSID does not
-        // match the target SSID, it means a new connection is in progress.
-        boolean isConnectingToAnotherNetwork = !disconnectingSsid.equals(targetSsid);
-        return isConnectingWhileAlreadyConnected || isConnectingToAnotherNetwork;
+        // When not previously connected, check if back-to-back connection attempts occurred
+        // where the disconnecting SSID belongs to a superseded connection attempt.
+        return !disconnectingSsid.equals(targetSsid);
     }
 
     private void unwantedNetwork(int reason) {
