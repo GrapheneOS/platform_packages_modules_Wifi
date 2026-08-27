@@ -199,7 +199,13 @@ public class WifiAwareNativeManager {
                 com.android.wifi.resources.R.bool.config_wifiAwareUseSupplicant);
         Log.d(TAG, "config_wifiAwareUseSupplicant: " + configWifiAwareUseSupplicant);
         boolean useSupplicant = mMainlineSupplicant.isServiceAvailableMockable(mContext)
-                && configWifiAwareUseSupplicant;
+                && (MainlineSupplicantAidlManager.hasPcFeature(mContext)
+                || configWifiAwareUseSupplicant);
+        if (useSupplicant && mWifiNativeNanIface != null
+                && mWifiNativeNanIface.name!= null
+                && !mWifiNativeNanIface.name.contains("-")) {
+            mWifiNativeNanIface.name = getSupplicantNanIfaceName(mWifiNativeNanIface.name);
+        }
         if (useSupplicant) {
             String parentIfaceName = null;
             int hyphenIndex = mWifiNativeNanIface.name.lastIndexOf('-');
@@ -410,6 +416,16 @@ public class WifiAwareNativeManager {
                 awareIsDown(mWifiAwareStateManager.isD2dAllowedWhenStaDisabled());
             }
         }
+    }
+
+    private String getSupplicantNanIfaceName(String halIfaceName) {
+        if (halIfaceName.contains("-")) {
+            return halIfaceName;
+        }
+        // Extract index from halIfaceName (e.g. wlan0 -> 0)
+        String indexStr = halIfaceName.replaceAll("\\D+", "");
+        String nanIfaceName = "nan" + (indexStr.isEmpty() ? "0" : indexStr);
+        return nanIfaceName + "-" + halIfaceName;
     }
 
     /**

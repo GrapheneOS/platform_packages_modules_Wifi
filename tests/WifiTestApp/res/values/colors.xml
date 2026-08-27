@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+
+<resources>
+    <color name="colorPrimary">#1A73E8</color>
+    <color name="colorPrimaryDark">#174EA6</color>
+    <color name="colorAccent">#1A73E8</color>
+
+    <color name="background_page">#F1F3F4</color>
+    <color name="card_background">#FFFFFF</color>
+    <color name="card_stroke">#DADCE0</color>
+
+    <color name="text_primary">#202124</color>
+    <color name="text_secondary">#5F6368</color>
+    <color name="text_hint">#80868B</color>
+
+    <color name="score_high">#1E8E3E</color>
+    <color name="score_medium">#F9AB00</color>
+    <color name="score_low">#D93025</color>
+    <color name="score_unknown">#70757A</color>
+
+    <color name="badge_ml">#E8F0FE</color>
+    <color name="badge_ml_text">#1A73E8</color>
+    <color name="badge_velocity">#FEF7E0</color>
+    <color name="badge_velocity_text">#B06000</color>
+
+    <color name="log_background">#1A1A1A</color>
+    <color name="log_text">#D4D4D4</color>
+    <color name="log_console_text">#D4D4D4</color>
+    <color name="log_highlight">#8AB4F8</color>
+    <color name="log_success">#81C995</color>
+    <color name="log_warning">#FDD663</color>
+    <color name="log_error">#F28B82</color>
+
+    <color name="button_disabled">#BDC1C6</color>
+</resources>

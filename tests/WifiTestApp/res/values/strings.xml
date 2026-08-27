@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">Wi-Fi Test App</string>
+    <string name="title_main_modules">Wi-Fi Test Modules</string>
+    <string name="title_usability_stats">WifiUsabilityStatsEntry</string>
+    <string name="desc_usability_stats">Internal ML &amp; Velocity Scorer, Signal, Traffic, Radio &amp; Coex stats</string>
+    <string name="title_external_scorer">External scorer</string>
+    <string name="desc_external_scorer">Register Network Scorer, Session Management, NUD &amp; BSSID controls</string>
+
+    <string name="title_current_wifi">Current Wi-Fi Connection</string>
+    <string name="title_internal_scorer">Internal Scorer</string>
+    <string name="title_external_scorer_controls">External Scorer Controls</string>
+    <string name="title_scorer_actions">Scorer Actions &amp; Triggers</string>
+    <string name="title_scorer_history">Internal Scorer History</string>
+    <string name="title_live_events">Live Event Log</string>
+    <string name="title_usability_listener_controls">Usability Listener Controls</string>
+    <string name="title_signal_link_details">Signal &amp; Link Details</string>
+    <string name="title_traffic_radio_details">Packet Traffic &amp; Radio Times</string>
+    <string name="title_cellular_coex_details">Cellular &amp; Coexistence</string>
+
+    <string name="title_wifi_aware">Wi-Fi Aware</string>
+    <string name="title_wifi_direct">Wi-Fi Direct (P2P)</string>
+    <string name="title_network_suggestions">Network Suggestions</string>
+    <string name="title_network_specifier">Network Specifier</string>
+    <string name="title_ranging">Wi-Fi Ranging (RTT)</string>
+    <string name="title_cell_switching">Wi-Fi / Cell Switching</string>
+    <string name="title_misc_apis">Misc Wi-Fi APIs</string>
+
+    <string name="btn_back">&#x2190; Back</string>
+    <string name="btn_start_listener">Start Usability Listener</string>
+    <string name="btn_stop_listener">Stop Usability Listener</string>
+    <string name="btn_set_scorer">Register Network Scorer</string>
+    <string name="btn_clear_scorer">Clear Network Scorer</string>
+    <string name="btn_trigger_stats_update">Trigger Stats Update</string>
+    <string name="btn_notify_usable">Notify Usable</string>
+    <string name="btn_notify_unusable">Notify Unusable</string>
+    <string name="btn_request_nud">Request NUD</string>
+    <string name="btn_blocklist_bssid">Blocklist BSSID</string>
+    <string name="btn_unblock_bssids">Unblock BSSIDs</string>
+    <string name="btn_clear_log">Clear Log</string>
+    <string name="btn_copy_log">Copy Log</string>
+    <string name="btn_clear_history">Clear History</string>
+    <string name="btn_copy_history">Copy All Data</string>
+    <string name="cb_pre_evaluation">Enable Pre-evaluation</string>
+
+    <string name="label_score">Score</string>
+    <string name="label_score_max">/ 100</string>
+    <string name="label_scorer_type">Scorer Type</string>
+    <string name="label_seq_num">Seq Num</string>
+    <string name="label_same_bssid_freq">Same BSSID/Freq</string>
+    <string name="label_rssi">RSSI</string>
+    <string name="label_tx_link_speed">Tx Link Speed</string>
+    <string name="label_rx_link_speed">Rx Link Speed</string>
+    <string name="label_probe_status">Probe Status</string>
+    <string name="label_tx_success">Tx Success</string>
+    <string name="label_tx_retries">Tx Retries</string>
+    <string name="label_tx_bad">Tx Bad</string>
+    <string name="label_rx_success">Rx Success</string>
+    <string name="label_radio_on_time">Radio On Time</string>
+    <string name="label_cca_busy_time">CCA Busy Time</string>
+    <string name="label_cell_network_type">Cellular Type</string>
+    <string name="label_cell_signal_dbm">Cellular Signal</string>
+    <string name="label_history_nav">History &#x203A;</string>
+
+    <string name="status_wifi_checking">Checking Wi-Fi status&#8230;</string>
+    <string name="wifi_manager_unavailable">Wi-Fi Manager unavailable</string>
+    <string name="wifi_disabled">Wi-Fi is currently disabled</string>
+    <string name="wifi_disconnected">Wi-Fi is enabled, but not connected to any network</string>
+    <string name="wifi_connected_summary">Connected to %1$s (RSSI: %2$d dBm, %3$d MHz, %4$d Mbps)</string>
+
+    <string name="status_listener_stopped">Usability Stats Listener: Stopped</string>
+    <string name="status_listener_running">Usability Stats Listener: Running</string>
+    <string name="status_listener_running_callbacks">Usability Stats Listener: Running (Callbacks: %1$d)</string>
+    <string name="status_scorer_unregistered">Connected Network Scorer: Not Registered</string>
+    <string name="status_scorer_registered">Connected Network Scorer: Registered</string>
+    <string name="status_scorer_registered_session">Connected Network Scorer: Registered [Session ID: %1$d]</string>
+
+    <string name="empty_history_message">No score history recorded yet.\nStart Usability Listener to record entries.</string>
+    <string name="text_awaiting_stats">Awaiting stats callback&#8230;</string>
+    <string name="text_history_stats_empty">Latest: &#8212; | Avg: &#8212;</string>
+
+    <string name="format_seq_num">Seq: #%1$d</string>
+    <string name="format_same_ap">Same AP: %1$s</string>
+    <string name="format_updated_time">Updated: %1$s</string>
+    <string name="format_entries_count">Entries: %1$d</string>
+    <string name="format_history_stats">Latest: %1$d | Avg: %2$d</string>
+    <string name="format_time">Time: %1$s</string>
+    <string name="format_metrics_info">RSSI: %1$d dBm | Tx: %2$d Mbps | Rx: %3$d Mbps | ChUtil: %4$d/255</string>
+    <string name="format_traffic_info" tools:ignore="PluralsCandidate">Tx: %1$d succ, %2$d retry, %3$d bad | Rx: %4$d succ</string>
+
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+</resources>

@@ -289,11 +289,14 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
     public void testReferenceCountingWithSupplicant() throws Exception {
         when(mMainlineSupplicant.isServiceAvailableMockable(any())).thenReturn(true);
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_PC)).thenReturn(true);
+        when(mWifiNative.isStaIfaceSetupInSupplicant(anyString())).thenReturn(true);
         // configure HalDeviceManager as ready/wifi started (and to return an interface if
         // requested)
         when(mHalDeviceManager.isStarted()).thenReturn(true);
         when(mWifiNative.createNanIface(any(), any(), any()))
                 .thenReturn(mWifiNativeNanIfaceMock);
+
+        String expectedSupplicantIfaceName = "nan0-" + IFACE_NAME;
 
         // 1. onStatusChange (ready/started)
         mManagerStatusListenerCaptor.getValue().onStatusChanged();
@@ -305,7 +308,7 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mInOrder.verify(mWifiNative).createNanIface(mDestroyedListenerCaptor.capture(),
                 any(), eq(TEST_WS));
         mInOrder.verify(mMainlineSupplicant).startDaemon();
-        mInOrder.verify(mMainlineSupplicant).getWifiNanIface(IFACE_NAME);
+        mInOrder.verify(mMainlineSupplicant).getWifiNanIface(expectedSupplicantIfaceName);
         mInOrder.verify(mSupplicantNanIface).registerFrameworkCallback(any());
         mInOrder.verify(mSupplicantNanIface).enableVerboseLogging(anyBoolean());
         mInOrder.verify(mWifiNanIfaceMock).enableVerboseLogging(anyBoolean());
@@ -314,7 +317,7 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
 
         // 3. release (interface released)
         mDut.releaseAware();
-        mInOrder.verify(mMainlineSupplicant).removeWifiNanIface(eq(IFACE_NAME));
+        mInOrder.verify(mMainlineSupplicant).removeWifiNanIface(eq(expectedSupplicantIfaceName));
         mInOrder.verify(mHalDeviceManager).removeIface(mWifiNanIfaceMock);
         mInOrder.verify(mWifiNative).teardownNanIface(anyInt());
         assertNull("Interface non-null!", mDut.getWifiNanIface());
@@ -327,7 +330,7 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
         mInOrder.verify(mWifiNative).createNanIface(mDestroyedListenerCaptor.capture(),
                 any(), eq(TEST_WS));
         mInOrder.verify(mMainlineSupplicant).startDaemon();
-        mInOrder.verify(mMainlineSupplicant).getWifiNanIface(IFACE_NAME);
+        mInOrder.verify(mMainlineSupplicant).getWifiNanIface(expectedSupplicantIfaceName);
         mInOrder.verify(mSupplicantNanIface).registerFrameworkCallback(any());
         mInOrder.verify(mSupplicantNanIface).enableVerboseLogging(anyBoolean());
         mInOrder.verify(mWifiNanIfaceMock).enableVerboseLogging(anyBoolean());
@@ -348,7 +351,7 @@ public class WifiAwareNativeManagerTest extends WifiBaseTest {
 
         // 7. release (interface released)
         mDut.releaseAware();
-        mInOrder.verify(mMainlineSupplicant).removeWifiNanIface(eq(IFACE_NAME));
+        mInOrder.verify(mMainlineSupplicant).removeWifiNanIface(eq(expectedSupplicantIfaceName));
         mInOrder.verify(mHalDeviceManager).removeIface(mWifiNanIfaceMock);
         mInOrder.verify(mWifiNative).teardownNanIface(anyInt());
         assertNull("Interface non-null!", mDut.getWifiNanIface());

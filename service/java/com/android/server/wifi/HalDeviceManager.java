@@ -172,8 +172,11 @@ public class HalDeviceManager {
                                 WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)) {
                         return;
                     }
-                    NetworkInfo networkInfo =
-                            intent.getParcelableExtra(WifiP2pManager.EXTRA_NETWORK_INFO);
+                    NetworkInfo networkInfo = SdkLevel.isAtLeastT()
+                            ? intent.getParcelableExtra(
+                                    WifiP2pManager.EXTRA_NETWORK_INFO,
+                                    NetworkInfo.class)
+                            : intent.getParcelableExtra(WifiP2pManager.EXTRA_NETWORK_INFO);
                     mIsP2pConnected = networkInfo != null
                             && networkInfo.getDetailedState()
                                     == NetworkInfo.DetailedState.CONNECTED;

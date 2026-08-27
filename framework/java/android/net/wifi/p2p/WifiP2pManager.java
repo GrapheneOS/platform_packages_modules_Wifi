@@ -4154,6 +4154,10 @@ public class WifiP2pManager {
      * this feature. If {@link #isWiFiDirectR2Supported()} return {@code false} then
      * this method will throw {@link UnsupportedOperationException}.
      * <p>
+     * The caller must hold the {@link android.Manifest.permission#LOCAL_MAC_ADDRESS} permission
+     * to obtain {@link WifiP2pDirInfo}. If the caller does not hold this permission,
+     * {@link OutcomeReceiver#onError(Throwable)} is called with a {@link SecurityException}.
+     * <p>
      * The application must have {@link android.Manifest.permission#NEARBY_WIFI_DEVICES} with
      * android:usesPermissionFlags="neverForLocation". If the application does not declare
      * android:usesPermissionFlags="neverForLocation", then it must also have

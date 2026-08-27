@@ -226,6 +226,42 @@ public class SupplicantStaIfaceHalTest extends WifiBaseTest {
     }
 
     /**
+     * Tests isAidlService and isAidlServiceVersionAtLeast with AIDL Mainline implementation.
+     */
+    @Test
+    public void testAidlServiceVersionChecksMainline() {
+        initializeWithAidlMainlineImpl(true);
+        assertTrue(mDut.isAidlService());
+        when(mStaIfaceHalAidlMainlineMock.isServiceVersionAtLeast(1)).thenReturn(true);
+        when(mStaIfaceHalAidlMainlineMock.isServiceVersionAtLeast(2)).thenReturn(false);
+        assertTrue(mDut.isAidlServiceVersionAtLeast(1));
+        assertFalse(mDut.isAidlServiceVersionAtLeast(2));
+    }
+
+    /**
+     * Tests isAidlService and isAidlServiceVersionAtLeast with AIDL Vendor implementation.
+     */
+    @Test
+    public void testAidlServiceVersionChecksVendor() {
+        initializeWithAidlVendorImpl(true);
+        assertTrue(mDut.isAidlService());
+        when(mStaIfaceHalAidlMock.isServiceVersionAtLeast(6)).thenReturn(true);
+        when(mStaIfaceHalAidlMock.isServiceVersionAtLeast(7)).thenReturn(false);
+        assertTrue(mDut.isAidlServiceVersionAtLeast(6));
+        assertFalse(mDut.isAidlServiceVersionAtLeast(7));
+    }
+
+    /**
+     * Tests isAidlService and isAidlServiceVersionAtLeast with HIDL implementation.
+     */
+    @Test
+    public void testAidlServiceVersionChecksHidl() {
+        initializeWithHidlImpl(true);
+        assertFalse(mDut.isAidlService());
+        assertFalse(mDut.isAidlServiceVersionAtLeast(1));
+    }
+
+    /**
      * Tests failed initialization with the AIDL Vendor implementation.
      */
     @Test

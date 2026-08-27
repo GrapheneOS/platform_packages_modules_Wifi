@@ -149,6 +149,21 @@ public class WifiConfigManager {
                 }
             };
 
+    /** Alarm tag to use for starting non-wakeup alarms for aging out scan detail caches. */
+    @VisibleForTesting
+    public static final String SCAN_DETAIL_CACHE_AGE_OUT_ALARM_TAG = "ScanDetailCacheAgeOutAlarm";
+    /** Max age of scan results in scan detail caches (1 hour). */
+    @VisibleForTesting
+    public static final long SCAN_CACHE_ENTRIES_MAX_AGE_MS = 60 * 60 * 1000;
+    private boolean mScanDetailCacheAgeOutPending;
+    /** Alarm listener for aging out scan detail caches. */
+    private final AlarmManager.OnAlarmListener mScanDetailCacheAgeOutListener =
+            new AlarmManager.OnAlarmListener() {
+                public void onAlarm() {
+                    ageOutScanDetailCaches();
+                }
+            };
+
     /**
      * Interface for other modules to listen to the network updated events.
      * Note: Credentials are masked to avoid accidentally sending credentials outside the stack.
@@ -3163,6 +3178,7 @@ public class WifiConfigManager {
 
         // Add the scan detail to this network's scan detail cache.
         scanDetailCache.put(scanDetail);
+        startScanDetailCacheAgeOutAlarm();
     }
 
     /**
@@ -3922,6 +3938,7 @@ public class WifiConfigManager {
         mNonCarrierMergedNetworksStatusTracker.clear();
         mRandomizedMacAddressMapping.clear();
         mScanDetailCaches.clear();
+        stopScanDetailCacheAgeOutAlarm();
         clearLastSelectedNetwork();
     }
 
@@ -3960,6 +3977,7 @@ public class WifiConfigManager {
         mUserTemporarilyDisabledList.clear();
         mNonCarrierMergedNetworksStatusTracker.clear();
         mScanDetailCaches.clear();
+        stopScanDetailCacheAgeOutAlarm();
         clearLastSelectedNetwork();
         return removedNetworkIds;
     }
@@ -4244,6 +4262,47 @@ public class WifiConfigManager {
         if (mBufferedWritePending) {
             mAlarmManager.cancel(mBufferedWriteListener);
             mBufferedWritePending = false;
+        }
+    }
+
+    /**
+     * Helper method to start a scan detail cache age out non-wakeup alarm if one doesn't
+     * already exist.
+     */
+    private void startScanDetailCacheAgeOutAlarm() {
+        if (!mScanDetailCacheAgeOutPending) {
+            mAlarmManager.set(
+                    AlarmManager.ELAPSED_REALTIME,
+                    mClock.getElapsedSinceBootMillis() + SCAN_CACHE_ENTRIES_MAX_AGE_MS,
+                    SCAN_DETAIL_CACHE_AGE_OUT_ALARM_TAG,
+                    mScanDetailCacheAgeOutListener,
+                    mHandler);
+            mScanDetailCacheAgeOutPending = true;
+        }
+    }
+
+    /** Helper method to stop a scan detail cache age out alarm if one exists. */
+    private void stopScanDetailCacheAgeOutAlarm() {
+        if (mScanDetailCacheAgeOutPending) {
+            mAlarmManager.cancel(mScanDetailCacheAgeOutListener);
+            mScanDetailCacheAgeOutPending = false;
+        }
+    }
+
+    /**
+     * Age out stale entries across all ScanDetailCache instances.
+     */
+    @VisibleForTesting
+    public void ageOutScanDetailCaches() {
+        mScanDetailCacheAgeOutPending = false;
+        long now = mClock.getWallClockMillis();
+        for (ScanDetailCache cache : mScanDetailCaches.values()) {
+            if (cache != null) {
+                cache.ageOut(SCAN_CACHE_ENTRIES_MAX_AGE_MS, now);
+            }
+        }
+        if (!mScanDetailCaches.isEmpty()) {
+            startScanDetailCacheAgeOutAlarm();
         }
     }
 

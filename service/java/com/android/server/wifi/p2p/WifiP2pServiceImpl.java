@@ -2806,8 +2806,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                     case WifiP2pManager.ADD_EXTERNAL_APPROVER: {
                         Bundle extras = message.getData().getBundle(
                                 WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
-                        MacAddress devAddr = extras.getParcelable(
-                                WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS);
+                        MacAddress devAddr = SdkLevel.isAtLeastT()
+                                ? extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS,
+                                        MacAddress.class)
+                                : extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS);
                         IBinder binder = extras.getBinder(WifiP2pManager.CALLING_BINDER);
                         if (!checkExternalApproverCaller(message, binder, devAddr,
                                 "ADD_EXTERNAL_APPROVER")) {
@@ -2835,8 +2839,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                     case WifiP2pManager.REMOVE_EXTERNAL_APPROVER: {
                         Bundle extras = message.getData().getBundle(
                                 WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
-                        MacAddress devAddr = extras.getParcelable(
-                                WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS);
+                        MacAddress devAddr = SdkLevel.isAtLeastT()
+                                ? extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS,
+                                        MacAddress.class)
+                                : extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS);
                         IBinder binder = extras.getBinder(WifiP2pManager.CALLING_BINDER);
                         if (!checkExternalApproverCaller(message, binder, devAddr,
                                 "REMOVE_EXTERNAL_APPROVER")) {
@@ -2877,8 +2885,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         }
                         Bundle extras = message.getData()
                                 .getBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
-                        ArrayList<ScanResult.InformationElement> ies =
-                                extras.getParcelableArrayList(
+                        ArrayList<ScanResult.InformationElement> ies = SdkLevel.isAtLeastT()
+                                ? extras.getParcelableArrayList(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_INFORMATION_ELEMENT_LIST,
+                                        ScanResult.InformationElement.class)
+                                : extras.getParcelableArrayList(
                                         WifiP2pManager.EXTRA_PARAM_KEY_INFORMATION_ELEMENT_LIST);
                         String packageName = getCallingPkgName(message.sendingUid, message.replyTo);
                         if (!updateVendorElements(packageName, ies)) {
@@ -3461,8 +3472,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         int freq = extras.getInt(
                                     WifiP2pManager.EXTRA_PARAM_KEY_PEER_DISCOVERY_FREQ,
                                     WifiP2pManager.WIFI_P2P_SCAN_FREQ_UNSPECIFIED);
-                        WifiP2pDiscoveryConfig discoveryConfig = (WifiP2pDiscoveryConfig)
-                                extras.getParcelable(
+                        WifiP2pDiscoveryConfig discoveryConfig = SdkLevel.isAtLeastT()
+                                ? extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_DISCOVERY_CONFIG,
+                                        WifiP2pDiscoveryConfig.class)
+                                : (WifiP2pDiscoveryConfig) extras.getParcelable(
                                         WifiP2pManager.EXTRA_PARAM_KEY_DISCOVERY_CONFIG);
                         boolean hasPermission = false;
                         if (scanType != WifiP2pManager.WIFI_P2P_SCAN_FULL
@@ -3860,6 +3874,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                                     WifiP2pManager.NO_PERMISSION);
                             break;
                         }
+                        if (!mWifiPermissionsUtil.checkLocalMacAddressPermission(
+                                message.sendingUid)) {
+                            replyToMessage(message, WifiP2pManager.GET_DIR_INFO_FAILED,
+                                    WifiP2pManager.NO_PERMISSION);
+                            break;
+                        }
 
                         WifiP2pDirInfo dirInfo = mWifiNative.getDirInfo();
                         if (mVerboseLoggingEnabled) {
@@ -3887,8 +3907,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         }
                         Bundle extras = message.getData()
                                 .getBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
-                        WifiP2pDirInfo dirInfo = extras.getParcelable(
-                                WifiP2pManager.EXTRA_PARAM_KEY_DIR_INFO);
+                        WifiP2pDirInfo dirInfo = SdkLevel.isAtLeastT()
+                                ? extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_DIR_INFO,
+                                        WifiP2pDirInfo.class)
+                                : extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_DIR_INFO);
                         if (dirInfo == null) {
                             replyToMessage(message, WifiP2pManager.VALIDATE_DIR_INFO_FAILED,
                                     WifiP2pManager.ERROR);
@@ -4004,8 +4028,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         mLastCallerInfoManager.put(WifiManager.API_P2P_CONNECT,
                                 Process.myTid(), uid, 0, packageName, true);
                         if (mVerboseLoggingEnabled) logd(getName() + " sending connect");
-                        WifiP2pConfig config = (WifiP2pConfig)
-                                extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
+                        WifiP2pConfig config = SdkLevel.isAtLeastT()
+                                ? extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG,
+                                        WifiP2pConfig.class)
+                                : (WifiP2pConfig) extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
 
                         boolean isConnectFailed = false;
                         if (isConfigValidAsGroup(config)) {
@@ -4242,7 +4269,10 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         }
                         mAutonomousGroup = true;
                         int netId = message.arg1;
-                        config = extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
+                        config = SdkLevel.isAtLeastT()
+                                ? extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG,
+                                        WifiP2pConfig.class)
+                                : extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
                         mLastCallerInfoManager.put(config == null
                                         ? WifiManager.API_P2P_CREATE_GROUP
                                         : WifiManager.API_P2P_CREATE_GROUP_P2P_CONFIG,
@@ -5958,8 +5988,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         }
                         mLastCallerInfoManager.put(WifiManager.API_P2P_CONNECT,
                                 Process.myTid(), uid, 0, packageName, true);
-                        WifiP2pConfig config = (WifiP2pConfig)
-                                extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
+                        WifiP2pConfig config = SdkLevel.isAtLeastT()
+                                ? extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_CONFIG,
+                                        WifiP2pConfig.class)
+                                : (WifiP2pConfig) extras.getParcelable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_CONFIG);
                         if (isConfigInvalid(config)) {
                             loge("Dropping connect request " + config);
                             replyToMessage(message, WifiP2pManager.CONNECT_FAILED);
@@ -6163,8 +6196,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                 Bundle bundle = message.getData()
                         .getBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
                 Inet4Address gatewayAddress = bundle != null
-                        ? (Inet4Address) bundle.getSerializable(
-                                WifiP2pManager.EXTRA_PARAM_KEY_GATEWAY_IPV4_ADDRESS)
+                        ? (SdkLevel.isAtLeastT()
+                                ? bundle.getSerializable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_GATEWAY_IPV4_ADDRESS,
+                                        Inet4Address.class)
+                                : (Inet4Address) bundle.getSerializable(
+                                        WifiP2pManager.EXTRA_PARAM_KEY_GATEWAY_IPV4_ADDRESS))
                         : null;
                 if (!isValidExternalGateway(gatewayAddress)) {
                     loge("Invalid external gateway address: " + gatewayAddress);
@@ -8431,8 +8468,11 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         WifiP2pManager.ERROR);
                 return;
             }
-            WifiP2pUsdBasedServiceDiscoveryConfig serviceDiscoveryConfig =
-                    extras.getParcelable(WifiP2pManager
+            WifiP2pUsdBasedServiceDiscoveryConfig serviceDiscoveryConfig = SdkLevel.isAtLeastT()
+                    ? extras.getParcelable(WifiP2pManager
+                            .EXTRA_PARAM_KEY_USD_BASED_SERVICE_DISCOVERY_CONFIG,
+                            WifiP2pUsdBasedServiceDiscoveryConfig.class)
+                    : extras.getParcelable(WifiP2pManager
                             .EXTRA_PARAM_KEY_USD_BASED_SERVICE_DISCOVERY_CONFIG);
             if (serviceDiscoveryConfig == null) {
                 Log.e(TAG, "Service discovery config null!");
@@ -8667,8 +8707,10 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
             Messenger m = message.replyTo;
             Bundle extras = message.getData()
                     .getBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
-            WifiP2pServiceInfo servInfo =
-                    extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_SERVICE_INFO);
+            WifiP2pServiceInfo servInfo = SdkLevel.isAtLeastT()
+                    ? extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_SERVICE_INFO,
+                            WifiP2pServiceInfo.class)
+                    : extras.getParcelable(WifiP2pManager.EXTRA_PARAM_KEY_SERVICE_INFO);
             if (m == null || servInfo == null) {
                 Log.e(TAG, "Illegal arguments");
                 return false;
@@ -8693,9 +8735,14 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
                         && servInfo.getWifiP2pUsdBasedServiceConfig() != null) {
                     WifiP2pUsdBasedServiceConfig usdServiceConfig =
                             servInfo.getWifiP2pUsdBasedServiceConfig();
+                    String advKey = WifiP2pManager
+                            .EXTRA_PARAM_KEY_USD_BASED_LOCAL_SERVICE_ADVERTISEMENT_CONFIG;
                     WifiP2pUsdBasedLocalServiceAdvertisementConfig advertisementConfig =
-                            extras.getParcelable(WifiP2pManager
-                                    .EXTRA_PARAM_KEY_USD_BASED_LOCAL_SERVICE_ADVERTISEMENT_CONFIG);
+                            SdkLevel.isAtLeastT()
+                                    ? extras.getParcelable(
+                                            advKey,
+                                            WifiP2pUsdBasedLocalServiceAdvertisementConfig.class)
+                                    : extras.getParcelable(advKey);
                     sessionId = mWifiNative.startUsdBasedServiceAdvertisement(usdServiceConfig,
                             advertisementConfig,
                             USD_BASED_SERVICE_ADVERTISEMENT_DISCOVERY_TIMEOUT_S);
@@ -9215,8 +9262,12 @@ public class WifiP2pServiceImpl extends IWifiP2pManager.Stub {
 
         private boolean handleSetConnectionResultCommon(@NonNull Message message) {
             Bundle extras = message.getData().getBundle(WifiP2pManager.EXTRA_PARAM_KEY_BUNDLE);
-            MacAddress devAddr = extras.getParcelable(
-                    WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS);
+            MacAddress devAddr = SdkLevel.isAtLeastT()
+                    ? extras.getParcelable(
+                            WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS,
+                            MacAddress.class)
+                    : extras.getParcelable(
+                            WifiP2pManager.EXTRA_PARAM_KEY_PEER_ADDRESS);
             IBinder binder = extras.getBinder(WifiP2pManager.CALLING_BINDER);
             if (!checkExternalApproverCaller(message, binder, devAddr,
                     "SET_CONNECTION_REQUEST_RESULT")) {

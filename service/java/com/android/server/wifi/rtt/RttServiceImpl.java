@@ -565,11 +565,14 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
         mWifiNative = wifiNative;
         mActiveModeWarden = activeModeWarden;
         mClientModeImplMonitor = clientModeImplMonitor;
-        if (isProximityRangingFeatureSupported()) {
-            setProximityRangingDeviceName(generateProximityRangingRandomizedDeviceName());
-            mProximityRangingRandomizedMacAddress = generateProximityRangingRandomizedMacAddress();
-            if (mClientModeImplMonitor != null) {
-                mClientModeImplMonitor.registerListener(new ClientModeImplListenerInternal());
+        if (isProximityRangingFeatureSupported() || isAwareViaSupplicantSupported()) {
+            if (isProximityRangingFeatureSupported()) {
+                setProximityRangingDeviceName(generateProximityRangingRandomizedDeviceName());
+                mProximityRangingRandomizedMacAddress =
+                        generateProximityRangingRandomizedMacAddress();
+                if (mClientModeImplMonitor != null) {
+                    mClientModeImplMonitor.registerListener(new ClientModeImplListenerInternal());
+                }
             }
             mActiveModeWarden
                     .registerPrimaryClientModeManagerChangedCallback(mPrimaryCmmChangedCallback);
@@ -714,7 +717,8 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
     }
 
     private boolean isAwareViaSupplicantSupported() {
-        return mWifiNative.isUsingAidlMainlineSupplicantService()
+        return (mWifiNative.isUsingAidlMainlineSupplicantService()
+                || mWifiNative.isSupplicantAidlServiceVersionAtLeast(6))
                 && (mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_PC)
                 || mContext.getResources().getBoolean(
                             R.bool.config_wifiAwareUseSupplicant));
@@ -722,7 +726,6 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
 
     private boolean isAwareRttViaSupplicantSupported() {
         return isAwareViaSupplicantSupported()
-                && mWifiNative.isSupplicantAidlServiceVersionAtLeast(6)
                 && mSupplicantWifiRttController != null
                 && mSupplicantWifiRttController.isAwareRangingSupported();
     }
@@ -740,8 +743,10 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
             return;
         }
 
-        if (!(isProximityRangingFeatureSupported()
-                && isSupplicantHalProximityRangingFeatureSupported())) {
+        boolean isProximityRangingSupported = isProximityRangingFeatureSupported()
+                && isSupplicantHalProximityRangingFeatureSupported();
+        boolean isAwareSupported = isAwareViaSupplicantSupported();
+        if (!isProximityRangingSupported && !isAwareSupported) {
             return;
         }
         if (newState != WifiManager.WIFI_STATE_ENABLED
@@ -1093,15 +1098,19 @@ public class RttServiceImpl extends IWifiRttManager.Stub {
         // Cache the capabilities
         mProximityRangingCapabilities = mSupplicantWifiRttController
                 .getProximityRangingCapabilities();
-        if (mProximityRangingCapabilities == null) {
-            Log.e(TAG, "Failed to get proximity ranging capabilities");
-            return false;
-        }
-        // Set the device name
-        mSupplicantWifiRttController.setProximityRangingDeviceName(mProximityRangingDeviceName);
-        // Set the device randomized MAC address
-        if (!updateProximityRangingMacAddressAndNotify()) {
-            Log.e(TAG, "Failed to set randomized MAC address");
+        if (mProximityRangingCapabilities != null && isProximityRangingFeatureSupported()) {
+            if (mProximityRangingDeviceName != null) {
+                // Set the device name
+                mSupplicantWifiRttController
+                        .setProximityRangingDeviceName(mProximityRangingDeviceName);
+            }
+            // Set the device randomized MAC address
+            if (!updateProximityRangingMacAddressAndNotify()) {
+                Log.e(TAG, "Failed to set randomized MAC address");
+                return false;
+            }
+        } else if (!mSupplicantWifiRttController.isAwareRangingSupported()) {
+            Log.e(TAG, "Neither Proximity Ranging nor Aware Ranging is supported");
             return false;
         }
         Log.d(TAG, "initializeSupplicantWifiRttController success");

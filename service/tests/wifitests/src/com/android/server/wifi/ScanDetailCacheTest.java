@@ -93,6 +93,34 @@ public class ScanDetailCacheTest extends WifiBaseTest {
         assertEquals(s4, mScanDetailCache.getScanDetail(TEST_BSSID_4));
     }
 
+    @Test
+    public void testAgeOut() {
+        long maxAgeMs = 5000;
+        setClockTime(1000);
+        ScanDetail s1 = createScanDetailForNetwork(mWifiConfiguration, TEST_BSSID_1,
+                TEST_RSSI, TEST_FREQUENCY);
+        setClockTime(2000);
+        ScanDetail s2 = createScanDetailForNetwork(mWifiConfiguration, TEST_BSSID_2,
+                TEST_RSSI, TEST_FREQUENCY);
+
+        mScanDetailCache.put(s1);
+        mScanDetailCache.put(s2);
+        assertEquals(2, mScanDetailCache.size());
+
+        // At time 6500: s1 age is 5500 (> maxAgeMs), s2 age is 4500 (<= maxAgeMs)
+        mScanDetailCache.ageOut(maxAgeMs, 6500);
+
+        assertEquals(1, mScanDetailCache.size());
+        assertNull(mScanDetailCache.getScanDetail(TEST_BSSID_1));
+        assertEquals(s2, mScanDetailCache.getScanDetail(TEST_BSSID_2));
+
+        // At time 7500: s2 age is 5500 (> maxAgeMs)
+        mScanDetailCache.ageOut(maxAgeMs, 7500);
+
+        assertEquals(0, mScanDetailCache.size());
+        assertNull(mScanDetailCache.getScanDetail(TEST_BSSID_2));
+    }
+
     private void setClockTime(long millis) {
         when(mClock.getUptimeSinceBootMillis()).thenReturn(millis);
         when(mClock.getWallClockMillis()).thenReturn(millis);

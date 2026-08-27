@@ -615,9 +615,8 @@ public class SupplicantWifiRttControllerAidlImplTest {
                 SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.HE));
         assertEquals(ResponderConfig.PREAMBLE_EHT,
                 SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(RttPreamble.EHT));
-        assertThrows(IllegalArgumentException.class, () -> {
-            SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(-1);
-        });
+        assertEquals(ResponderConfig.PREAMBLE_LEGACY,
+                SupplicantWifiRttControllerAidlImpl.halToFrameworkPreamble(-1));
     }
 
     @Test
@@ -889,8 +888,31 @@ public class SupplicantWifiRttControllerAidlImplTest {
     }
 
     @Test
+    public void testIsAwareRangingSupported_true_withoutPrDeviceInfo() throws RemoteException {
+        RttCapabilities capabilities = new RttCapabilities();
+        capabilities.supportedRangingTypes = RttCapabilities.SupportedRangingTypeMask.AWARE_RANGING;
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
+        setupDut();
+        assertTrue(mDut.isAwareRangingSupported());
+        assertNull(mDut.getProximityRangingCapabilities());
+    }
+
+    @Test
+    public void testIsAwareRangingSupported_true_withPrDeviceInfoOnly() throws RemoteException {
+        RttCapabilities capabilities = createDefaultCapabilities();
+        capabilities.supportedRangingTypes =
+                RttCapabilities.SupportedRangingTypeMask.PROXIMITY_RANGING;
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
+        setupDut();
+        assertTrue(mDut.isAwareRangingSupported());
+        assertNotNull(mDut.getProximityRangingCapabilities());
+    }
+
+    @Test
     public void testIsAwareRangingSupported_false() throws RemoteException {
-        // Default capabilities has supportedRangingTypes = 0
+        // Capabilities with no AWARE_RANGING and no prDeviceInfo
+        RttCapabilities capabilities = new RttCapabilities();
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
         setupDut();
         assertFalse(mDut.isAwareRangingSupported());
     }
@@ -899,7 +921,37 @@ public class SupplicantWifiRttControllerAidlImplTest {
     public void testRangeRequest_Aware_supported() throws RemoteException {
         assumeTrue(Environment.isSdkNewerThanB());
         RttCapabilities capabilities = createDefaultCapabilities();
-        capabilities.supportedRangingTypes = RttCapabilities.SupportedRangingTypeMask.AWARE_RANGING;
+        capabilities.supportedRangingTypes =
+                RttCapabilities.SupportedRangingTypeMask.AWARE_RANGING;
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
+        setupDut();
+
+        ResponderConfig responder = createDefaultResponderConfigBuilder()
+                .setMacAddress(TEST_MAC_ADDRESS)
+                .setResponderType(ResponderConfig.RESPONDER_AWARE)
+                .setChannelWidth(ScanResult.CHANNEL_WIDTH_80MHZ)
+                .setPreamble(ScanResult.PREAMBLE_VHT)
+                .set80211mcSupported(true)
+                .build();
+        RangingRequest request = new RangingRequest.Builder()
+                .addResponder(responder)
+                .build();
+
+        assertTrue(mDut.rangeRequest(1, request));
+
+        ArgumentCaptor<RttConfig[]> rttConfigCaptor = ArgumentCaptor.forClass(RttConfig[].class);
+        verify(mMockHalRttController).rangeRequest(eq(1), rttConfigCaptor.capture());
+        RttConfig[] halConfigs = rttConfigCaptor.getValue();
+        assertEquals(1, halConfigs.length);
+        assertEquals(RttConfig.RttPeerType.AWARE, halConfigs[0].peer);
+    }
+
+    @Test
+    public void testRangeRequest_Aware_supported_withPrDeviceInfoOnly() throws RemoteException {
+        assumeTrue(Environment.isSdkNewerThanB());
+        RttCapabilities capabilities = createDefaultCapabilities();
+        capabilities.supportedRangingTypes =
+                RttCapabilities.SupportedRangingTypeMask.PROXIMITY_RANGING;
         when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
         setupDut();
 
@@ -926,6 +978,8 @@ public class SupplicantWifiRttControllerAidlImplTest {
     @Test
     public void testRangeRequest_Aware_unsupported() throws RemoteException {
         assumeTrue(Environment.isSdkNewerThanB());
+        RttCapabilities capabilities = new RttCapabilities();
+        when(mMockHalRttController.getCapabilities()).thenReturn(capabilities);
         setupDut();
 
         ResponderConfig responder = new ResponderConfig.Builder()
