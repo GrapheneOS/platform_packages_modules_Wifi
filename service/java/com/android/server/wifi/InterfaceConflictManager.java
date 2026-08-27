@@ -46,6 +46,7 @@ import androidx.annotation.NonNull;
 
 import com.android.internal.util.State;
 import com.android.internal.util.StateMachine;
+import com.android.modules.utils.build.SdkLevel;
 import com.android.server.wifi.util.WaitingState;
 import com.android.server.wifi.util.WorkSourceHelper;
 import com.android.wifi.flags.Flags;
@@ -117,8 +118,12 @@ public class InterfaceConflictManager {
             public void onReceive(Context context, Intent intent) {
                 String action = intent.getAction();
                 if (action.equals(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)) {
-                    NetworkInfo mNetworkInfo = (NetworkInfo) intent.getParcelableExtra(
-                            WifiP2pManager.EXTRA_NETWORK_INFO);
+                    NetworkInfo mNetworkInfo = SdkLevel.isAtLeastT()
+                            ? intent.getParcelableExtra(
+                                    WifiP2pManager.EXTRA_NETWORK_INFO,
+                                    NetworkInfo.class)
+                            : (NetworkInfo) intent.getParcelableExtra(
+                                    WifiP2pManager.EXTRA_NETWORK_INFO);
                     if (mNetworkInfo.getDetailedState() == NetworkInfo.DetailedState.CONNECTED) {
                         mIsP2pConnected = true;
                     } else {
