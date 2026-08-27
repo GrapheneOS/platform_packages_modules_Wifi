@@ -9552,17 +9552,36 @@ public class WifiP2pServiceImplTest extends WifiBaseTest {
         forceP2pEnabled(mClient1);
         when(mWifiPermissionsUtil.checkNearbyDevicesPermission(any(), anyBoolean(), any()))
                 .thenReturn(false);
-        sendSimpleMsg(mClientMessenger, WifiP2pManager.GET_DIR_INFO);
-        assertTrue(mClientHandler.hasMessages(WifiP2pManager.GET_DIR_INFO_FAILED));
-
-        when(mWifiPermissionsUtil.checkNearbyDevicesPermission(any(), anyBoolean(), any()))
+        when(mWifiPermissionsUtil.checkLocalMacAddressPermission(anyInt()))
                 .thenReturn(true);
         sendSimpleMsg(mClientMessenger, WifiP2pManager.GET_DIR_INFO);
+        assertTrue(mClientHandler.hasMessages(WifiP2pManager.GET_DIR_INFO_FAILED));
+        verify(mWifiNative, never()).getDirInfo();
 
-        verify(mClientHandler, times(2)).sendMessage(mMessageCaptor.capture());
+        // When caller lacks LOCAL_MAC_ADDRESS permission, GET_DIR_INFO should fail
+        // with NO_PERMISSION.
+        when(mWifiPermissionsUtil.checkNearbyDevicesPermission(any(), anyBoolean(), any()))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.checkLocalMacAddressPermission(anyInt()))
+                .thenReturn(false);
+        sendSimpleMsg(mClientMessenger, WifiP2pManager.GET_DIR_INFO);
+        verify(mWifiNative, never()).getDirInfo();
+
+        // When caller holds both permissions, GET_DIR_INFO succeeds with RESPONSE_GET_DIR_INFO.
+        when(mWifiPermissionsUtil.checkNearbyDevicesPermission(any(), anyBoolean(), any()))
+                .thenReturn(true);
+        when(mWifiPermissionsUtil.checkLocalMacAddressPermission(anyInt()))
+                .thenReturn(true);
+        sendSimpleMsg(mClientMessenger, WifiP2pManager.GET_DIR_INFO);
+        verify(mWifiNative, times(1)).getDirInfo();
+
+        verify(mClientHandler, times(3)).sendMessage(mMessageCaptor.capture());
         List<Message> messages = mMessageCaptor.getAllValues();
         assertEquals(WifiP2pManager.GET_DIR_INFO_FAILED, messages.get(0).what);
-        assertEquals(WifiP2pManager.RESPONSE_GET_DIR_INFO, messages.get(1).what);
+        assertEquals(WifiP2pManager.NO_PERMISSION, messages.get(0).arg1);
+        assertEquals(WifiP2pManager.GET_DIR_INFO_FAILED, messages.get(1).what);
+        assertEquals(WifiP2pManager.NO_PERMISSION, messages.get(1).arg1);
+        assertEquals(WifiP2pManager.RESPONSE_GET_DIR_INFO, messages.get(2).what);
     }
 
     /**
