@@ -39,6 +39,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 
@@ -418,7 +419,7 @@ public final class WifiAwareAutoPairingManager {
             if (method == AwarePairingConfig.PAIRING_BOOTSTRAPPING_PASSPHRASE_DISPLAY) {
                 passphrase = generateRandomAlphaNumericString(8);
             } else {
-                passphrase = String.format("%06d", new Random().nextInt(1000000));
+                passphrase = String.format(Locale.US, "%06d", new Random().nextInt(1000000));
             }
             session.cachedPinPassphrase = passphrase;
             Log.i(TAG, "Creating AwarePairingDisplayDialog for peerId: " + peerId
