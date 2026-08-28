@@ -60,6 +60,7 @@ import org.mockito.MockitoAnnotations;
 import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /** Unit test for {@link WifiAwareAutoPairingManager} */
@@ -365,6 +366,31 @@ public class WifiAwareAutoPairingManagerTest extends WifiBaseTest {
         assertNotNull(password);
         assertEquals(6, password.length());
         assertTrue(password.matches("^[0-9]+$"));
+    }
+
+    @Test
+    public void testOnBootStrappingConfirmReceived_displayMethod_pin_foreignLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(new Locale("ar"));
+            mDut.setServiceSpecificInfo(mSelfSsi);
+            assertTrue(mDut.startAutoPairingAsPublisher(TEST_PEER_ID, mCallbackMock, mPeerSsi));
+            assertEquals(mPeerSsi, mDut.getMatchedSsi(TEST_PEER_ID));
+            assertTrue(mDut.onBootStrappingConfirmReceived(1, 2, TEST_PEER_ID, true,
+                    AwarePairingConfig.PAIRING_BOOTSTRAPPING_PIN_CODE_DISPLAY));
+
+            ArgumentCaptor<String> passwordCaptor = ArgumentCaptor.forClass(String.class);
+            verify(mWifiDialogManagerMock).createAwarePairingDisplayDialog(passwordCaptor.capture(),
+                    eq("Pixel-5678"));
+            verify(mDialogHandleMock).launchDialog();
+
+            String password = passwordCaptor.getValue();
+            assertNotNull(password);
+            assertEquals(6, password.length());
+            assertTrue(password.matches("^[0-9]+$"));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 
     @Test
