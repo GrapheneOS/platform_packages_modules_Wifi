@@ -281,7 +281,7 @@ public class WifiAwareDataPathStateManager {
             return;
         }
 
-        for (int i = 0; i < mMgr.getCapabilities().maxNdiInterfaces; ++i) {
+        for (int i = 0; i < mMgr.getCapabilities().getNDILimit(); ++i) {
             String name = AWARE_INTERFACE_PREFIX + i;
             mMgr.deleteDataPathInterface(name);
         }

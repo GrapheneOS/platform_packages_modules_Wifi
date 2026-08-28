@@ -407,10 +407,10 @@ public class WifiAwareDataPathStateManagerTest extends WifiBaseTest {
             mMockLooper.dispatchAll();
         }
 
-        // (3) delete all interfaces
+        // (3) delete all interfaces (only ndiLimit interfaces should be deleted)
         mDut.deleteAllDataPathInterfaces();
         mMockLooper.dispatchAll();
-        for (int i = 0; i < numNdis; ++i) {
+        for (int i = 0; i < ndiLimit; ++i) {
             inOrder.verify(mMockNative).deleteAwareNetworkInterface(transactionId.capture(),
                     interfaceName.capture());
             mDut.onDeleteDataPathInterfaceResponse(transactionId.getValue(), true, 0);
