@@ -846,6 +846,7 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
                         } else {
                             mAwareScheduleManager.setStaFrequency(0);
                         }
+                        setSchedule();
                     }
                 });
 
@@ -4450,6 +4451,8 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             mClusterId = ALL_ZERO_MAC;
             mBootstrappingRequest.clear();
             mPairingRequest.clear();
+            mAwareScheduleManager.clear();
+            mLocalSchedule = null;
             mDataPathMgr.deleteAllInterfaces();
             mCurrentRangingEnabled = false;
             mCurrentIdentityNotification = false;
@@ -5243,7 +5246,6 @@ public class WifiAwareStateManager implements WifiAwareShellCommand.DelegatedShe
             // Need to release Aware
             mWifiAwareNativeManager.releaseAware();
         }
-        mAwareScheduleManager.clear();
         mAwareMetrics.recordDisableAware();
     }
 

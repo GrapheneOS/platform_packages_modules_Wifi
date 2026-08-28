@@ -8402,5 +8402,80 @@ public class WifiAwareStateManagerTest extends WifiBaseTest {
         mDut.onEndDataPathResponse(transactionId.getValue(), true, 0);
         mMockLooper.dispatchAll();
     }
+
+    @Test
+    public void testStaConnectionStateChanged_triggersSetSchedule() throws Exception {
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        final int clientId = 1005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        ConfigRequest configRequest = new ConfigRequest.Builder().build();
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                any(), eq(true), eq(true), eq(false), eq(false),
+                eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+
+        // 1. STA connected: onStaConnectionStateChanged(true, 5180) updates schedule and
+        // triggers setSchedule
+        mStateChangeCallback.onStaConnectionStateChanged(true, 5180);
+        mMockLooper.dispatchAll();
+        verify(mMockNative, atLeast(1)).setSchedule(anyShort(), any());
+
+        // 2. STA disconnected: onStaConnectionStateChanged(false, 0) resets STA frequency and
+        // triggers setSchedule
+        mStateChangeCallback.onStaConnectionStateChanged(false, 0);
+        mMockLooper.dispatchAll();
+        verify(mMockNative, atLeast(2)).setSchedule(anyShort(), any());
+    }
+
+    @Test
+    public void testOnAwareDownLocal_clearsScheduleManagerAndLocalSchedule() throws Exception {
+        ArgumentCaptor<Short> transactionId = ArgumentCaptor.forClass(Short.class);
+        final int clientId = 1005;
+        final int uid = 1000;
+        final int pid = 2000;
+        final String callingPackage = "com.google.somePackage";
+        final String callingFeature = "com.google.someFeature";
+        ConfigRequest configRequest = new ConfigRequest.Builder().build();
+        IWifiAwareEventCallback mockCallback = mock(IWifiAwareEventCallback.class);
+
+        mDut.enableUsage();
+        mMockLooper.dispatchAll();
+
+        mDut.connect(clientId, uid, pid, callingPackage, callingFeature, mockCallback,
+                configRequest, false, mExtras, false);
+        mMockLooper.dispatchAll();
+        verify(mMockNative).enableAndConfigure(transactionId.capture(),
+                any(), eq(true), eq(true), eq(false), eq(false),
+                eq(false), anyInt(), anyInt());
+        mDut.onConfigSuccessResponse(transactionId.getValue());
+        mMockLooper.dispatchAll();
+
+        byte[] mac = HexEncoding.decode("000102030405".toCharArray(), false);
+        NDLSchedule peerNdl = new NDLSchedule();
+        ScheduleBitmap committed2g = new ScheduleBitmap(0x01000000L, true, 2437, 1, 1);
+        peerNdl.mCommittedSchedules = new ScheduleBitmap[] {committed2g};
+
+        mDut.onPeerScheduleUpdatedLocal(mac, peerNdl, true);
+        mMockLooper.dispatchAll();
+        assertEquals(1, mDut.getAwareScheduleManager().getNumPeerSchedules());
+
+        // Aware down notification cleans up AwareScheduleManager and local schedule
+        mDut.onAwareDownNotification(NanStatusCode.SUCCESS);
+        mMockLooper.dispatchAll();
+
+        assertEquals(0, mDut.getAwareScheduleManager().getNumPeerSchedules());
+    }
 }
 
