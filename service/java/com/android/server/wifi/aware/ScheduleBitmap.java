@@ -16,8 +16,6 @@
 
 package com.android.server.wifi.aware;
 
-import android.text.TextUtils;
-
 import java.util.Locale;
 import java.util.Objects;
 
@@ -87,13 +85,28 @@ public class ScheduleBitmap {
         if (!(o instanceof ScheduleBitmap)) return false;
         if (this == o) return true;
         ScheduleBitmap that = (ScheduleBitmap) o;
-        return TextUtils.equals(mBitmap, that.mBitmap) && mIsFrequencySet == that.mIsFrequencySet
+        return getValue() == that.getValue() && mIsFrequencySet == that.mIsFrequencySet
                 && mChannelFrequency == that.mChannelFrequency
                 && mBand == that.mBand && mPreference == that.mPreference;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mBitmap, mIsFrequencySet, mChannelFrequency, mBand, mPreference);
+        return Objects.hash(getValue(), mIsFrequencySet, mChannelFrequency, mBand, mPreference);
+    }
+
+    @Override
+    public String toString() {
+        return "ScheduleBitmap [bitmap="
+                + mBitmap
+                + ", isFrequencySet="
+                + mIsFrequencySet
+                + ", channelFrequency="
+                + mChannelFrequency
+                + ", band="
+                + mBand
+                + ", preference="
+                + mPreference
+                + "]";
     }
 }
