@@ -2222,6 +2222,136 @@ public class WifiNetworkFactoryTest extends WifiBaseTest {
         verify(mWifiConnectivityManager).setSpecificNetworkRequestInProgress(false);
     }
 
+    /**
+     * Verify synchronous connect failure inside ConnectHelper tears down the request cleanly
+     * without leaving mPendingConnectionSuccess stuck true.
+     */
+    @Test
+    public void testSynchronousConnectFailureThenConnectionSuccessDoesNotCrash() throws Exception {
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(0L);
+        sendNetworkRequestAndSetupForUserSelection(TEST_SSID_1, false);
+
+        INetworkRequestUserSelectionCallback callback =
+                mNetworkRequestUserSelectionCallback.getValue();
+        assertNotNull(callback);
+
+        doAnswer(invocation -> {
+            ActionListenerWrapper wrapper = invocation.getArgument(2);
+            wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
+            return null;
+        }).when(mConnectHelper).connectToNetwork(any(), any(), any(), anyInt(), any(), any());
+
+        mSelectedNetwork = WifiConfigurationTestUtil.createPskNetwork();
+        mSelectedNetwork.SSID = "\"" + TEST_SSID_1 + "\"";
+        mSelectedNetwork.preSharedKey = TEST_WPA_PRESHARED_KEY;
+        sendUserSelectionSelect(callback, mSelectedNetwork);
+        mLooper.dispatchAll();
+
+        verify(mNetworkRequestMatchCallback).onUserSelectionConnectFailure(
+                argThat(new WifiConfigMatcher(mSelectedNetwork)));
+        verify(mConnectivityManager).declareNetworkRequestUnfulfillable(eq(mNetworkRequest));
+
+        // A late L3 connection success for the same network must not NPE with no active request.
+        mWifiNetworkFactory.handleConnectionAttemptEnded(
+                WifiMetrics.ConnectionEvent.FAILURE_NONE, mSelectedNetwork, TEST_BSSID_1,
+                WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
+
+        verify(mNetworkRequestMatchCallback, never()).onUserSelectionConnectSuccess(any());
+    }
+
+    /**
+     * Verify a second user selection whose connect fails synchronously cannot overwrite
+     * mPendingConnectionSuccess back to true after teardown and later NPE on connection success.
+     */
+    @Test
+    public void testDuplicateSelectionWithSynchronousFailureThenConnectionSuccessDoesNotCrash()
+            throws Exception {
+        sendNetworkRequestAndSetupForConnectionStatus();
+
+        INetworkRequestUserSelectionCallback callback =
+                mNetworkRequestUserSelectionCallback.getValue();
+        assertNotNull(callback);
+
+        doAnswer(invocation -> {
+            ActionListenerWrapper wrapper = invocation.getArgument(2);
+            wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
+            return null;
+        }).when(mConnectHelper).connectToNetwork(any(), any(), any(), anyInt(), any(), any());
+
+        sendUserSelectionSelect(callback, mSelectedNetwork);
+        mLooper.dispatchAll();
+
+        verify(mNetworkRequestMatchCallback).onUserSelectionConnectFailure(
+                argThat(new WifiConfigMatcher(mSelectedNetwork)));
+        verify(mConnectivityManager).declareNetworkRequestUnfulfillable(eq(mNetworkRequest));
+
+        // Simulate the earlier connection attempt completing after teardown while a replacement
+        // request is actively scanning (not yet selected). If mPendingConnectionSuccess had been
+        // overwritten back to true, the late success would hijack/complete the replacement request.
+        attachDefaultWifiNetworkSpecifierAndAppInfo(TEST_UID_2, false, new int[0], false);
+        NetworkRequest replacementRequest = mNetworkRequest;
+        mWifiNetworkFactory.needNetworkFor(replacementRequest);
+        mWifiNetworkFactory.handleConnectionAttemptEnded(
+                WifiMetrics.ConnectionEvent.FAILURE_NONE, mSelectedNetwork, TEST_BSSID_1,
+                WifiMetricsProto.ConnectionEvent.FAILURE_REASON_UNKNOWN);
+
+        assertTrue(mWifiNetworkFactory.hasConnectionRequests());
+        verify(mNetworkRequestMatchCallback, never()).onUserSelectionConnectSuccess(any());
+        // Releasing the replacement request still tears it down as an active (not connected) one.
+        mWifiNetworkFactory.releaseNetworkFor(replacementRequest);
+        mLooper.dispatchAll();
+        assertFalse(mWifiNetworkFactory.hasConnectionRequests());
+        verify(mConnectivityManager).declareNetworkRequestUnfulfillable(eq(replacementRequest));
+    }
+
+    /**
+     * Verify an inline car-mode synchronous connect failure during cached scan processing in
+     * needNetworkFor() returns cleanly without calling startUi() or startPeriodicScans() on the
+     * cleared active request.
+     */
+    @Test
+    public void testCachedScanInlineCarModeFailureDoesNotCrashStartingUi() throws Exception {
+        when(mClock.getElapsedSinceBootMillis()).thenReturn(0L);
+        when(mWifiPermissionsUtil.checkEnterCarModePrioritized(TEST_UID_1)).thenReturn(true);
+        when(mActiveModeWarden.getPrimaryClientModeManager()).thenReturn(mClientModeManager);
+
+        attachDefaultWifiNetworkSpecifierAndAppInfo(TEST_UID_1, false, new int[0], false);
+        WifiConfiguration requestConfig =
+                ((WifiNetworkSpecifier) mNetworkRequest.getNetworkSpecifier()).wifiConfiguration;
+        WifiConfiguration savedConfig = new WifiConfiguration(requestConfig);
+        savedConfig.SSID = "\"" + TEST_SSID_1 + "\"";
+        when(mWifiConfigManager.getConfiguredNetworksWithPasswords())
+                .thenReturn(List.of(savedConfig));
+
+        // Pre-approve the SSID so triggerConnectIfUserApprovedMatchFound() sets mSkipUserDialogue
+        // and lets handleScanResults(cachedScanResults) trigger inline connect via car-mode path.
+        mWifiNetworkFactory.mUserApprovedAccessPointMap.put(
+                TEST_PACKAGE_NAME_1,
+                new LinkedHashSet<>(List.of(new WifiNetworkFactory.AccessPoint(
+                        TEST_SSID_1, MacAddress.fromString(TEST_BSSID_1),
+                        WifiConfiguration.SECURITY_TYPE_PSK))));
+
+        // Provide matching cached scan results (single SSID, non-specific BSSID so
+        // triggerConnectIfUserApprovedMatchFound returns false and sets mSkipUserDialogue = true).
+        setupScanData(SCAN_RESULT_TYPE_WPA_PSK, TEST_SSID_1, TEST_SSID_2, TEST_SSID_3, TEST_SSID_4);
+        when(mWifiScanner.getSingleScanResults())
+                .thenReturn(Arrays.asList(mTestScanDatas[0].getResults()));
+
+        doAnswer(invocation -> {
+            ActionListenerWrapper wrapper = invocation.getArgument(2);
+            wrapper.sendFailure(WifiManager.ActionListener.FAILURE_INTERNAL_ERROR);
+            return null;
+        }).when(mConnectHelper).connectToNetwork(any(), any(), any(), anyInt(), any(), any());
+
+        mWifiNetworkFactory.needNetworkFor(mNetworkRequest);
+        mLooper.dispatchAll();
+
+        verify(mConnectivityManager).declareNetworkRequestUnfulfillable(eq(mNetworkRequest));
+        verify(mContext, never()).startActivityAsUser(any(), any());
+        verify(mWifiScanner, never()).startScan(any(), any(), any(), any());
+        assertFalse(mWifiNetworkFactory.hasConnectionRequests());
+    }
+
 
     /**
      * Verify handling of connection success then disconnection.

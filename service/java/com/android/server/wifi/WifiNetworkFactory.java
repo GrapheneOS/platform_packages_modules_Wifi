@@ -291,6 +291,9 @@ public class WifiNetworkFactory extends NetworkFactory {
                 Log.v(TAG, "Received " + scanResults.length + " scan results");
             }
             handleScanResults(scanResults);
+            if (mActiveSpecificNetworkRequest == null) {
+                return;
+            }
             if (mActiveMatchedScanResults != null) {
                 if (mSkipUserDialogue) {
                     if (!mActiveMatchedScanResults.isEmpty()) {
@@ -1015,6 +1018,9 @@ public class WifiNetworkFactory extends NetworkFactory {
                     Log.v(TAG, "Using cached " + cachedScanResults.length + " scan results");
                 }
                 handleScanResults(cachedScanResults);
+                if (mActiveSpecificNetworkRequest == null) {
+                    return;
+                }
                 // Start UI to let the user grant/disallow this request from the app.
                 if (!mSkipUserDialogue) {
                     startUi();
@@ -1352,6 +1358,11 @@ public class WifiNetworkFactory extends NetworkFactory {
                 || !mPendingConnectionSuccess) {
             return;
         }
+        if (mActiveSpecificNetworkRequest == null) {
+            Log.w(TAG, "Connected to network with no active request. Ignoring...");
+            mPendingConnectionSuccess = false;
+            return;
+        }
         if (!isUserSelectedNetwork(connectedNetwork, connectedBssid)) {
             Log.w(TAG, "Connected to unknown network " + connectedNetwork + ":" + connectedBssid
                     + ". Ignoring...");
@@ -1518,6 +1529,12 @@ public class WifiNetworkFactory extends NetworkFactory {
 
     // Invoked at the start of new connected request processing.
     private void setupForConnectedRequest(boolean newConnection) {
+        final NetworkRequest activeRequest = mActiveSpecificNetworkRequest;
+        if (activeRequest == null) {
+            Log.e(TAG, "setupForConnectedRequest invoked with no active request");
+            mPendingConnectionSuccess = false;
+            return;
+        }
         if (mRegisteredCallbacks != null) {
             int itemCount = mRegisteredCallbacks.beginBroadcast();
             for (int i = 0; i < itemCount; i++) {
@@ -1531,13 +1548,13 @@ public class WifiNetworkFactory extends NetworkFactory {
             mRegisteredCallbacks.finishBroadcast();
         }
         if (newConnection) {
-            mConnectedSpecificNetworkRequest = mActiveSpecificNetworkRequest;
+            mConnectedSpecificNetworkRequest = activeRequest;
             mConnectedSpecificNetworkRequestSpecifier = mActiveSpecificNetworkRequestSpecifier;
             mConnectedUids.clear();
             mDisconnectionCallbackTriggered = false;
         }
 
-        mConnectedUids.add(mActiveSpecificNetworkRequest.getRequestorUid());
+        mConnectedUids.add(activeRequest.getRequestorUid());
         mActiveSpecificNetworkRequest = null;
         mActiveSpecificNetworkRequestSpecifier = null;
         mSkipUserDialogue = false;
@@ -1640,10 +1657,12 @@ public class WifiNetworkFactory extends NetworkFactory {
         }
         removeNetworkFromWifiConfigManager(mUserSelectedNetwork);
 
+        // Mark connection pending before triggering connection so any synchronous failure
+        // inside connectToNetwork() (e.g. ConnectHelper invalid networkId) is processed
+        // as an active attempt and cannot be overwritten after teardownForActiveRequest().
+        mPendingConnectionSuccess = true;
         // Trigger connection to the network.
         connectToNetwork(mUserSelectedNetwork);
-        // Triggered connection to network, now wait for the connection status.
-        mPendingConnectionSuccess = true;
     }
 
     private void handleClientModeManagerRemovalOrFailure() {
